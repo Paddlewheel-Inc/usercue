@@ -19,6 +19,7 @@ export class CaptchaError extends Error {
 export interface CaptchaSettings {
   siteKey: string;
   configured: boolean;
+  captchaType: string;
   actions: Record<CaptchaAction, boolean>;
   fromEnv: Record<CaptchaAction, boolean>;
 }
@@ -32,9 +33,11 @@ export async function captchaSettings(): Promise<CaptchaSettings> {
   const configured = Boolean(env.recaptchaSiteKey && env.recaptchaSecretKey);
   const enabled = (action: CaptchaAction, column: number) =>
     configured && (column === 1 || forced(action));
+  const captchaType = env.captchaType.toLowerCase();
   return {
     siteKey: env.recaptchaSiteKey,
     configured,
+    captchaType,
     actions: {
       posts: enabled("posts", workspace.captcha_posts),
       comments: enabled("comments", workspace.captcha_comments),

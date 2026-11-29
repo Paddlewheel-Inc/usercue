@@ -22,6 +22,7 @@ export function useCaptcha(action: CaptchaAction) {
   return {
     siteKey,
     enabled: Boolean(me?.captcha?.actions?.[action] && siteKey),
+    captchaType: me?.captcha?.captchaType || "none",
   };
 }
 
@@ -29,20 +30,47 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
   { onVerify, action = "posts", className },
   ref,
 ) {
-  const { siteKey } = useCaptcha(action);
+  const { siteKey, enabled, captchaType } = useCaptcha(action);
   const widget = useRef<ReCAPTCHA>(null);
   useImperativeHandle(ref, () => ({ reset: () => widget.current?.reset() }), []);
   if (!siteKey) return null;
+  if (!enabled) return null;
+  if (captchaType === "hcaptcha") {
+    return (
+      <div className={className}>
+        <HCaptcha
+          sitekey={siteKey}
+          onVerify={onVerify}
+          onExpire={() => onVerify(null)}
+          onError={() => onVerify(null)}
+        />
+      </div>
+    )
+  }
+  if (captchaType === "turnstile") {
+    return (
+      <div className={className}>
+        <Turnstile
+          siteKey={siteKey}
+          onExpire={() => onVerify(null)}
+          onError={() => onVerify(null)}
+        />
+      </div>
+    )
+  }
+  if (captchaType === "recaptcha") {
+    return (
+      <div className={className}>
+        <ReCAPTCHA
+          ref={widget}
+          sitekey={siteKey}
+          onChange={onVerify}
+          onExpired={() => onVerify(null)}
+          onErrored={() => onVerify(null)}
+        />
+      </div>
+    );
+  }
 
-  return (
-    <div className={className}>
-      <ReCAPTCHA
-        ref={widget}
-        sitekey={siteKey}
-        onChange={onVerify}
-        onExpired={() => onVerify(null)}
-        onErrored={() => onVerify(null)}
-      />
-    </div>
-  );
+  return null;
 });
