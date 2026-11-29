@@ -52,6 +52,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
       <div className={className}>
         <Turnstile
           siteKey={siteKey}
+          onSuccess={onVerify}
           onExpire={() => onVerify(null)}
           onError={() => onVerify(null)}
         />
