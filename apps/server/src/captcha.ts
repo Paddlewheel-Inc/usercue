@@ -60,6 +60,7 @@ interface VerifyOptions {
   fetcher?: typeof fetch;
 }
 
+
 export async function verifyCaptcha({
   secret,
   token,
@@ -69,29 +70,62 @@ export async function verifyCaptcha({
   if (typeof token !== "string" || !token.trim()) {
     throw new CaptchaError("Complete the captcha to continue.");
   }
-  if (!secret) throw new CaptchaError("Captcha is not configured on this instance.", 503);
 
-  const body = new URLSearchParams({ secret, response: token });
-  if (remoteIp) body.set("remoteip", remoteIp);
+  if (!secret) {
+    throw new CaptchaError("Captcha is not configured on this instance.", 503);
+  }
+
+  const captchaType = env.captchaType.toLowerCase();
+
+  const verifyUrls: Record<string, string> = {
+    recaptcha: RECAPTCHA_VERIFY_URL,
+    hcaptcha: HCAPTCHA_VERIFY_URL,
+    turnstile: TURNSTILE_VERIFY_URL,
+  };
+
+  const verifyUrl = verifyUrls[captchaType];
+
+  if (!verifyUrl) {
+    throw new CaptchaError("Invalid captcha provider configuration.", 503);
+  }
+
+  const body = new URLSearchParams({
+    secret,
+    response: token,
+  });
+
+  if (remoteIp) {
+    body.set("remoteip", remoteIp);
+  }
 
   let response: Response;
+
   try {
-    response = await fetcher(RECAPTCHA_VERIFY_URL, {
+    response = await fetcher(verifyUrl, {
       method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     throw new CaptchaError("Could not verify the captcha. Try again.", 503);
   }
+
   if (!response.ok) {
     throw new CaptchaError("Could not verify the captcha. Try again.", 503);
   }
-  const result = (await response.json().catch(() => null)) as { success?: boolean } | null;
+
+  const result = (await response.json().catch(() => null)) as {
+    success?: boolean;
+  } | null;
+
   if (result?.success !== true) {
     throw new CaptchaError("Captcha check failed. Try again.");
   }
 }
+
 
 function clientIp(c: Context<AppEnv>): string | undefined {
   const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
