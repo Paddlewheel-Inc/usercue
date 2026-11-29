@@ -26,9 +26,9 @@ export function CaptchaSettings() {
   return (
     <div className="flex flex-col gap-9">
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium">reCAPTCHA keys</h2>
+        <h2 className="text-[13px] font-medium">CAPTCHA keys</h2>
         <p className="text-[12px] text-muted">
-          Add <code>RECAPTCHA_SITE_KEY</code> and <code>RECAPTCHA_SECRET_KEY</code> to your server
+          Add <code>CAPTCHA_SITE_KEY</code> and <code>CAPTCHA_SECRET_KEY</code> to your server
           environment and restart. The site key is public; the secret key stays on the server and
           verifies every challenge. Turn on only the actions you want to protect.
         </p>

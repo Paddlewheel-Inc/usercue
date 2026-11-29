@@ -30,12 +30,12 @@ function forced(action: CaptchaAction): boolean {
 
 export async function captchaSettings(): Promise<CaptchaSettings> {
   const workspace = await getWorkspace();
-  const configured = Boolean(env.recaptchaSiteKey && env.recaptchaSecretKey);
+  const configured = Boolean(env.captchaSiteKey && env.captchaSecretKey);
   const enabled = (action: CaptchaAction, column: number) =>
     configured && (column === 1 || forced(action));
   const captchaType = env.captchaType.toLowerCase();
   return {
-    siteKey: env.recaptchaSiteKey,
+    siteKey: env.captchaSiteKey,
     configured,
     captchaType,
     actions: {
@@ -103,7 +103,7 @@ export async function enforceCaptcha(
   if (c.get("apiKeyId")) return;
   const settings = await captchaSettings();
   if (!settings.actions[action]) return;
-  await verifyCaptcha({ secret: env.recaptchaSecretKey, token, remoteIp: clientIp(c) });
+  await verifyCaptcha({ secret: env.captchaSecretKey, token, remoteIp: clientIp(c) });
 }
 
 export async function checkCaptcha(

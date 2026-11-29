@@ -720,10 +720,10 @@ export const settings = new Hono<AppEnv>()
         [body.captchaPosts, body.captchaComments, body.captchaLogin, body.captchaSetup].some(
           Boolean,
         ) &&
-        !(env.recaptchaSiteKey && env.recaptchaSecretKey)
+        !(env.captchaSiteKey && env.captchaSecretKey)
       ) {
         return c.json(
-          { error: "Set RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY before turning on captchas." },
+          { error: "Set CAPTCHA_SITE_KEY and CAPTCHA_SECRET_KEY before turning on captchas." },
           400,
         );
       }

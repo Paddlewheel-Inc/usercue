@@ -147,7 +147,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `POSTBOUND_API_KEY`, `POSTBOUND_FROM` | empty | Email for staff invites, used when settings have no key |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured |
 | `USERCUE_PLAN_FILE` | empty | Path to a JSON plan file that limits staff seats |
-| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | empty | Public and server-side reCAPTCHA v2 keys. Both are needed before captchas can be turned on |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | empty | Public and server-side CAPTCHA keys for supported CAPTCHA providers (currently reCAPTCHA v2, Cloudflare Turnstile, and hCaptcha). Both are needed before captchas can be turned on |
 | `CAPTCHA_ACTIONS` | empty | Comma-separated actions (`posts`, `comments`, `login`, `setup`, or `all`) to require a captcha for regardless of the settings toggles. Useful for protecting initial setup |
 
 > [!TIP]
