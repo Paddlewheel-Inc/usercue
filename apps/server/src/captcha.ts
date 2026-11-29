@@ -4,7 +4,10 @@ import { env } from "./env";
 import type { AppEnv } from "./middleware";
 import { getWorkspace } from "./workspace";
 
-const VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const HCAPTCHA_VERIFY_URL = "https://api.hcaptcha.com/siteverify";
+
 const TIMEOUT_MS = 8_000;
 
 export class CaptchaError extends Error {
@@ -73,7 +76,7 @@ export async function verifyCaptcha({
 
   let response: Response;
   try {
-    response = await fetcher(VERIFY_URL, {
+    response = await fetcher(RECAPTCHA_VERIFY_URL, {
       method: "POST",
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
