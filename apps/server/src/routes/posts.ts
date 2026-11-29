@@ -94,7 +94,7 @@ const createComment = v.object({
   body: text(LIMITS.comment),
   name: v.optional(text(LIMITS.name)),
   parentId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
+  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2500))),
 });
 
 const idParam = v.object({ id: numberParam(1, Number.MAX_SAFE_INTEGER) });

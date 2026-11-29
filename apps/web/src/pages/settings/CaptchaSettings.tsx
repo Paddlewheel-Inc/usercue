@@ -23,12 +23,20 @@ export function CaptchaSettings() {
   if (isLoading || !data) return null;
   const captcha = data.captcha;
 
+  function getCaptchaTypeString() {
+    const type = captcha.captchaType?.toLowerCase();
+    if (type === "turnstile") return "Cloudflare Turnstile";
+    if (type === "recaptcha") return "Google reCAPTCHA";
+    if (type === "hcaptcha") return "hCaptcha";
+    return "Unknown captcha type";
+  }
+
   return (
     <div className="flex flex-col gap-9">
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium">reCAPTCHA keys</h2>
+        <h2 className="text-[13px] font-medium">CAPTCHA keys</h2>
         <p className="text-[12px] text-muted">
-          Add <code>RECAPTCHA_SITE_KEY</code> and <code>RECAPTCHA_SECRET_KEY</code> to your server
+          Add <code>CAPTCHA_SITE_KEY</code> and <code>CAPTCHA_SECRET_KEY</code> to your server
           environment and restart. The site key is public; the secret key stays on the server and
           verifies every challenge. Turn on only the actions you want to protect.
         </p>
@@ -39,6 +47,9 @@ export function CaptchaSettings() {
         )}
         {captcha.configured && (
           <p className="text-[12px] text-muted">Keys detected. Protection is ready to turn on.</p>
+        )}
+        {captcha.configured && (
+          <p className="text-[12px] text-muted">You are using {getCaptchaTypeString()}.</p>
         )}
         <ErrorText error={save.error} />
       </section>
@@ -62,7 +73,7 @@ export function CaptchaSettings() {
             </Checkbox>
             <p className="pl-7 text-[11px] text-faint">
               {captcha.fromEnv[action]
-                ? "Turned on by RECAPTCHA_ACTIONS on the server and cannot be changed here."
+                ? "Turned on by CAPTCHA_ACTIONS on the server and cannot be changed here."
                 : HINTS[action]}
             </p>
           </div>

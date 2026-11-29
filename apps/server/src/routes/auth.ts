@@ -30,7 +30,7 @@ import {
 const credentials = v.object({
   email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email()),
   password: v.pipe(v.string(), v.minLength(8), v.maxLength(200)),
-  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
+  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2500))),
 });
 
 const setupSchema = v.object({
