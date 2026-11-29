@@ -4,13 +4,9 @@
   "workspaces": {
     "": {
       "name": "usercue",
-      "dependencies": {
-        "react-google-recaptcha": "^3.1.0",
-      },
       "devDependencies": {
         "@biomejs/biome": "^2.2.0",
         "@types/bun": "^1.4.3",
-        "@types/react-google-recaptcha": "^2.1.9",
         "typescript": "^5.9.0",
       },
     },
@@ -43,6 +39,7 @@
         "wouter": "^3.7.0",
       },
       "devDependencies": {
+        "@hcaptcha/react-hcaptcha": "^2.2.0",
         "@tailwindcss/vite": "^4.1.0",
         "@types/bun": "latest",
         "@types/react": "^19.1.0",
@@ -319,6 +316,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
     "@fontsource-variable/geist": ["@fontsource-variable/geist@5.3.0", "", {}, "sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA=="],
+
+    "@hcaptcha/react-hcaptcha": ["@hcaptcha/react-hcaptcha@2.2.0", "", {}, "sha512-/HrPgNLRrJziLrh2s+qFRO33ubBSuHn9sdNsQcP0wQElpORxlpR6wnq3X9j/bZGd+uQtYIvPl4QSU2la+Jl9Hg=="],
 
     "@hono/valibot-validator": ["@hono/valibot-validator@0.5.3", "", { "peerDependencies": { "hono": ">=3.9.0", "valibot": "^1.0.0 || ^1.0.0-beta.4 || ^1.0.0-rc" } }, "sha512-91wjmjDvrTdEm2ZcuCyLBghtld78QoLEduzfkqLo1L74n6sqqoVfc0gDfmju1Ar6w1eK8Q0UyIubrtj4KMWVnQ=="],
 

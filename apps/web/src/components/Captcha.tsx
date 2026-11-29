@@ -15,7 +15,7 @@ interface CaptchaProps {
 
 export function useCaptcha(action: CaptchaAction) {
   const { data: me } = useMe();
-  const siteKey = me?.captcha?.siteKey?.trim() || import.meta.env.VITE_RECAPTCHA_SITE_KEY || "";
+  const siteKey = me?.captcha?.siteKey?.trim() || "";
   return {
     siteKey,
     enabled: Boolean(me?.captcha?.actions?.[action] && siteKey),

@@ -19,6 +19,7 @@
     "wouter": "^3.7.0"
   },
   "devDependencies": {
+    "@hcaptcha/react-hcaptcha": "^2.2.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/bun": "latest",
     "@types/react": "^19.1.0",
