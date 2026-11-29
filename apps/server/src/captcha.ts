@@ -60,7 +60,6 @@ interface VerifyOptions {
   fetcher?: typeof fetch;
 }
 
-
 export async function verifyCaptcha({
   secret,
   token,
@@ -125,7 +124,6 @@ export async function verifyCaptcha({
     throw new CaptchaError("Captcha check failed. Try again.");
   }
 }
-
 
 function clientIp(c: Context<AppEnv>): string | undefined {
   const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();

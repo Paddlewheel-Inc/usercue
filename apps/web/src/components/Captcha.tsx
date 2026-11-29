@@ -1,9 +1,9 @@
+import HCaptcha from "@hcaptcha/react-hcaptcha";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
+import { Turnstile } from "@marsidev/react-turnstile";
 import type { CaptchaAction } from "@usercue/shared";
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
-import HCaptcha from '@hcaptcha/react-hcaptcha';
-import { Turnstile } from '@marsidev/react-turnstile';
-import type { TurnstileInstance } from '@marsidev/react-turnstile';
 import { useMe } from "../lib/queries";
 
 export interface CaptchaHandle {
@@ -46,7 +46,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
           onError={() => onVerify(null)}
         />
       </div>
-    )
+    );
   }
   if (captchaType === "turnstile") {
     return (
@@ -58,7 +58,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
           onError={() => onVerify(null)}
         />
       </div>
-    )
+    );
   }
   if (captchaType === "recaptcha") {
     return (

@@ -40,6 +40,9 @@ export function CaptchaSettings() {
         {captcha.configured && (
           <p className="text-[12px] text-muted">Keys detected. Protection is ready to turn on.</p>
         )}
+        {captcha.configured && (
+          <p className="text-[12px] text-muted">You are using {captcha.captchaType}.</p>
+        )}
         <ErrorText error={save.error} />
       </section>
 
