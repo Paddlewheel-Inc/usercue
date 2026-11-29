@@ -1,10 +1,18 @@
-import { CAPTCHA_ACTIONS, type CaptchaAction } from "@usercue/shared";
+import {
+  CAPTCHA_ACTIONS,
+  CAPTCHA_PROVIDERS,
+  type CaptchaAction,
+  type CaptchaProvider,
+} from "@usercue/shared";
 import type { Context } from "hono";
 import { env } from "./env";
 import type { AppEnv } from "./middleware";
 import { getWorkspace } from "./workspace";
 
-const VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+const VERIFY_URLS: Record<CaptchaProvider, string> = {
+  recaptcha: "https://www.google.com/recaptcha/api/siteverify",
+  hcaptcha: "https://api.hcaptcha.com/siteverify",
+};
 const TIMEOUT_MS = 8_000;
 
 export class CaptchaError extends Error {
@@ -17,24 +25,50 @@ export class CaptchaError extends Error {
 }
 
 export interface CaptchaSettings {
+  provider: CaptchaProvider | null;
   siteKey: string;
   configured: boolean;
+  available: Record<CaptchaProvider, boolean>;
   actions: Record<CaptchaAction, boolean>;
   fromEnv: Record<CaptchaAction, boolean>;
 }
 
 function forced(action: CaptchaAction): boolean {
-  return env.recaptchaActions.includes("all") || env.recaptchaActions.includes(action);
+  return env.captchaActions.includes("all") || env.captchaActions.includes(action);
+}
+
+function keysFor(provider: CaptchaProvider): { siteKey: string; secretKey: string } {
+  return provider === "hcaptcha"
+    ? { siteKey: env.hcaptchaSiteKey, secretKey: env.hcaptchaSecretKey }
+    : { siteKey: env.recaptchaSiteKey, secretKey: env.recaptchaSecretKey };
+}
+
+function availableProviders(): Record<CaptchaProvider, boolean> {
+  const has = (provider: CaptchaProvider) => {
+    const keys = keysFor(provider);
+    return Boolean(keys.siteKey && keys.secretKey);
+  };
+  return { recaptcha: has("recaptcha"), hcaptcha: has("hcaptcha") };
+}
+
+export function activeProvider(): CaptchaProvider | null {
+  const available = availableProviders();
+  const wanted = CAPTCHA_PROVIDERS.find((provider) => provider === env.captchaProvider);
+  if (wanted) return available[wanted] ? wanted : null;
+  return CAPTCHA_PROVIDERS.find((provider) => available[provider]) ?? null;
 }
 
 export async function captchaSettings(): Promise<CaptchaSettings> {
   const workspace = await getWorkspace();
-  const configured = Boolean(env.recaptchaSiteKey && env.recaptchaSecretKey);
+  const provider = activeProvider();
+  const configured = provider !== null;
   const enabled = (action: CaptchaAction, column: number) =>
     configured && (column === 1 || forced(action));
   return {
-    siteKey: env.recaptchaSiteKey,
+    provider,
+    siteKey: provider ? keysFor(provider).siteKey : "",
     configured,
+    available: availableProviders(),
     actions: {
       posts: enabled("posts", workspace.captcha_posts),
       comments: enabled("comments", workspace.captcha_comments),
@@ -48,14 +82,18 @@ export async function captchaSettings(): Promise<CaptchaSettings> {
 }
 
 interface VerifyOptions {
+  provider?: CaptchaProvider;
   secret: string;
+  siteKey?: string;
   token: unknown;
   remoteIp?: string;
   fetcher?: typeof fetch;
 }
 
 export async function verifyCaptcha({
+  provider = "recaptcha",
   secret,
+  siteKey,
   token,
   remoteIp,
   fetcher = fetch,
@@ -67,10 +105,11 @@ export async function verifyCaptcha({
 
   const body = new URLSearchParams({ secret, response: token });
   if (remoteIp) body.set("remoteip", remoteIp);
+  if (provider === "hcaptcha" && siteKey) body.set("sitekey", siteKey);
 
   let response: Response;
   try {
-    response = await fetcher(VERIFY_URL, {
+    response = await fetcher(VERIFY_URLS[provider], {
       method: "POST",
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -99,8 +138,15 @@ export async function enforceCaptcha(
 ): Promise<void> {
   if (c.get("apiKeyId")) return;
   const settings = await captchaSettings();
-  if (!settings.actions[action]) return;
-  await verifyCaptcha({ secret: env.recaptchaSecretKey, token, remoteIp: clientIp(c) });
+  if (!settings.actions[action] || !settings.provider) return;
+  const keys = keysFor(settings.provider);
+  await verifyCaptcha({
+    provider: settings.provider,
+    secret: keys.secretKey,
+    siteKey: keys.siteKey,
+    token,
+    remoteIp: clientIp(c),
+  });
 }
 
 export async function checkCaptcha(

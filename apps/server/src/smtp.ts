@@ -40,6 +40,7 @@ export async function sendSmtpEmail(input: {
   to: string;
   subject: string;
   html: string;
+  headers?: Record<string, string>;
 }): Promise<{ sent: boolean; error?: string }> {
   const credentials = await smtpCredentials();
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
@@ -59,6 +60,7 @@ export async function sendSmtpEmail(input: {
       to: input.to,
       subject: input.subject,
       html: input.html,
+      headers: input.headers,
     });
     return { sent: true };
   } catch (error) {

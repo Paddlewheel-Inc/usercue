@@ -1,20 +1,45 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Captcha, type CaptchaHandle, useCaptcha } from "../components/Captcha";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Lock, Mail, UserIcon } from "../components/icons";
 import { OAuthButtons } from "../components/OAuthButtons";
 import { Logo } from "../components/PublicLayout";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { ErrorText } from "../components/ui";
-import { useAuth, useAuthMethods } from "../lib/queries";
+import { useAuth, useAuthMethods, useMe } from "../lib/queries";
+
+function Field({
+  icon,
+  trailing,
+  children,
+}: {
+  icon: ReactNode;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="group relative">
+      <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint transition-colors group-focus-within:text-accent-text">
+        {icon}
+      </span>
+      {children}
+      {trailing && <div className="absolute top-1/2 right-2 -translate-y-1/2">{trailing}</div>}
+    </div>
+  );
+}
+
+const FIELD = "input h-9! pl-10! focus:bg-hover! focus:shadow-none! focus:ring-0!";
 
 export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const { login, setup } = useAuth();
+  const { data: me } = useMe();
   const { data: methods, isFetched } = useAuthMethods();
   const [, navigate] = useLocation();
   const oauthError = new URLSearchParams(useSearch()).get("error");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showSecret, setShowSecret] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
 
@@ -26,6 +51,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const showOAuth = !isSetup && Boolean(methods?.providers.length);
   const forceOAuth = isFetched && methods?.passwordLogin === false;
   const showPassword = isSetup || (!isSignin && isFetched && !forceOAuth);
+  const siteName = me?.siteName?.trim() || "your workspace";
 
   function resetCaptcha() {
     captchaRef.current?.reset();
@@ -48,78 +74,170 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
     }
   }
 
+  const title = isSetup
+    ? "Create your workspace"
+    : isSignin || forceOAuth
+      ? "Sign in"
+      : "Welcome back";
+  const subtitle = isSetup
+    ? "This account will own the workspace and can invite everyone else."
+    : isSignin
+      ? "Use a connected account to post, vote and comment."
+      : forceOAuth
+        ? "Use a connected account to continue."
+        : `Sign in to manage ${siteName}.`;
+
   return (
-    <div className="relative flex min-h-dvh items-center justify-center px-4">
-      <div className="absolute top-4 right-4">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-48 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
+        <div className="absolute -right-40 -bottom-40 size-[28rem] rounded-full bg-accent/10 blur-3xl" />
+      </div>
+
+      <div className="absolute top-4 right-4 z-10">
         <ThemeToggle />
       </div>
-      <form onSubmit={submit} className="flex w-full max-w-sm animate-in flex-col gap-3">
-        <div className="mb-4 flex flex-col items-center gap-3 text-center">
-          <Logo wordmark={false} />
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">
-              {isSetup
-                ? "Create your workspace"
-                : isSignin || forceOAuth
-                  ? "Sign in"
-                  : "Workspace login"}
-            </h1>
-            <p className="mt-1 text-muted">
-              {isSetup
-                ? "This account will own the workspace."
-                : isSignin || forceOAuth
-                  ? isSignin
-                    ? "Use a connected account to post and comment."
-                    : "Use a connected account."
-                  : "Welcome back."}
-            </p>
+
+      <div className="relative flex w-full max-w-[22rem] animate-in flex-col items-center gap-6">
+        <form onSubmit={submit} className="flex w-full flex-col gap-3">
+          <div className="mb-5 flex flex-col items-center gap-5 text-center">
+            <Logo wordmark={false} large />
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+              <p className="mt-1.5 text-[13px] leading-5 text-balance text-muted">{subtitle}</p>
+            </div>
           </div>
-        </div>
 
-        {oauthError && <p className="text-center text-xs text-rose-500">{oauthError}</p>}
+          {oauthError && (
+            <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-center text-xs text-rose-500">
+              {oauthError}
+            </p>
+          )}
 
-        {captchaEnabled && (
-          <Captcha
-            ref={captchaRef}
-            action={captchaAction}
-            className="self-center"
-            onVerify={setCaptchaToken}
-          />
-        )}
-
-        {showOAuth && (
-          <>
-            <OAuthButtons
-              next={isSignin ? "board" : "admin"}
-              captchaToken={captchaEnabled ? captchaToken : undefined}
+          {captchaEnabled && (
+            <Captcha
+              ref={captchaRef}
+              action={captchaAction}
+              className="self-center"
+              onVerify={setCaptchaToken}
             />
-            {showPassword && (
-              <div className="flex items-center gap-3 text-[11px] tracking-[0.12em] text-faint uppercase">
-                <span className="h-px flex-1 bg-line" />
-                or
-                <span className="h-px flex-1 bg-line" />
-              </div>
-            )}
-          </>
-        )}
+          )}
 
-        {!showOAuth && forceOAuth && !isSignin && (
-          <p className="text-center text-[12px] text-muted">No sign-in methods are turned on.</p>
-        )}
+          {showOAuth && (
+            <>
+              <OAuthButtons
+                next={isSignin ? "board" : "admin"}
+                className="btn-quiet h-9 w-full gap-2.5"
+                captchaToken={captchaEnabled ? captchaToken : undefined}
+              />
+              {showPassword && (
+                <p className="my-1 text-center text-[11px] tracking-[0.14em] text-faint uppercase">
+                  or
+                </p>
+              )}
+            </>
+          )}
 
-        {isSignin && !forceOAuth && (
-          <p className="mt-2 text-center text-[12px] text-muted">
-            {showOAuth ? (
+          {!showOAuth && forceOAuth && !isSignin && (
+            <p className="text-center text-[12px] text-muted">No sign-in methods are turned on.</p>
+          )}
+
+          {isSignin && forceOAuth && !showOAuth && (
+            <p className="text-center text-[12px] text-muted">Sign-in isn&apos;t configured yet.</p>
+          )}
+
+          {showPassword && (
+            <>
+              {isSetup && (
+                <Field icon={<UserIcon width={15} height={15} />}>
+                  <input
+                    className={FIELD}
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    required
+                  />
+                </Field>
+              )}
+              <Field icon={<Mail width={15} height={15} />}>
+                <input
+                  className={FIELD}
+                  type="email"
+                  placeholder="Email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  required
+                />
+              </Field>
+              <Field
+                icon={<Lock width={15} height={15} />}
+                trailing={
+                  <button
+                    type="button"
+                    className="flex size-7 items-center justify-center rounded-full text-faint transition-colors hover:bg-fg/[0.06] hover:text-fg"
+                    aria-label={showSecret ? "Hide password" : "Show password"}
+                    aria-pressed={showSecret}
+                    onClick={() => setShowSecret((value) => !value)}
+                  >
+                    {showSecret ? (
+                      <EyeOff width={15} height={15} />
+                    ) : (
+                      <Eye width={15} height={15} />
+                    )}
+                  </button>
+                }
+              >
+                <input
+                  className={`${FIELD} pr-10!`}
+                  type={showSecret ? "text" : "password"}
+                  placeholder="Password (min. 8 characters)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={isSetup ? "new-password" : "current-password"}
+                  minLength={8}
+                  required
+                />
+              </Field>
+              <ErrorText error={mutation.error} />
+              <button
+                type="submit"
+                className="btn-primary mt-2 h-9 w-full gap-1 text-sm"
+                disabled={mutation.isPending || (captchaEnabled && !captchaToken)}
+              >
+                {mutation.isPending
+                  ? isSetup
+                    ? "Creating workspace…"
+                    : "Signing in…"
+                  : isSetup
+                    ? "Create workspace"
+                    : "Continue"}
+                {!mutation.isPending && <ChevronRight width={14} height={14} />}
+              </button>
+            </>
+          )}
+        </form>
+
+        {isSignin && (
+          <p className="text-center text-[12px] text-muted">
+            {forceOAuth ? null : showOAuth ? (
               <>
                 Staff?{" "}
-                <Link href="/login" className="text-fg underline-offset-2 hover:underline">
+                <Link
+                  href="/login"
+                  className="font-medium text-fg underline-offset-2 hover:underline"
+                >
                   Workspace login
                 </Link>
               </>
             ) : (
               <>
                 Sign-in isn&apos;t configured yet.{" "}
-                <Link href="/login" className="text-fg underline-offset-2 hover:underline">
+                <Link
+                  href="/login"
+                  className="font-medium text-fg underline-offset-2 hover:underline"
+                >
                   Staff can log in here
                 </Link>
                 .
@@ -128,54 +246,16 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
           </p>
         )}
 
-        {isSignin && forceOAuth && !showOAuth && (
-          <p className="mt-2 text-center text-[12px] text-muted">
-            Sign-in isn&apos;t configured yet.
-          </p>
+        {!isSetup && !isSignin && (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1 text-[12px] text-muted transition-colors hover:text-fg"
+          >
+            <ChevronLeft width={12} height={12} />
+            Back to the board
+          </Link>
         )}
-
-        {showPassword && (
-          <>
-            {isSetup && (
-              <input
-                className="input h-9"
-                placeholder="Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
-                required
-              />
-            )}
-            <input
-              className="input h-9"
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              required
-            />
-            <input
-              className="input h-9"
-              type="password"
-              placeholder="Password (min. 8 characters)"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={isSetup ? "new-password" : "current-password"}
-              minLength={8}
-              required
-            />
-            <ErrorText error={mutation.error} />
-            <button
-              type="submit"
-              className="btn-primary mt-1 h-9"
-              disabled={mutation.isPending || (captchaEnabled && !captchaToken)}
-            >
-              {isSetup ? "Create workspace" : "Continue"}
-            </button>
-          </>
-        )}
-      </form>
+      </div>
     </div>
   );
 }

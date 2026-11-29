@@ -63,7 +63,9 @@ export function StaffSettings() {
               <p className="truncate text-[13px] font-medium">{person.name}</p>
               <p className="truncate text-[11px] text-faint">
                 {person.email}
-                {person.roleName ? ` · ${person.roleName}` : ""}
+                {person.roles.length
+                  ? ` · ${person.roles.map((role) => role.name).join(", ")}`
+                  : ""}
               </p>
             </div>
             {person.id !== me?.user?.id && (

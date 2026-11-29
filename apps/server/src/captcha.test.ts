@@ -82,4 +82,27 @@ describe("verifyCaptcha", () => {
     expect(called).toBe(true);
     expect(globalThis.fetch).toBe(originalFetch);
   });
+
+  test("verifies hCaptcha tokens against hCaptcha with the site key", async () => {
+    const seen = stubFetch({ success: true });
+    await verifyCaptcha({
+      provider: "hcaptcha",
+      secret: SECRET,
+      siteKey: "site-key",
+      token: TOKEN,
+      remoteIp: "203.0.113.5",
+    });
+    expect(seen()?.url).toBe("https://api.hcaptcha.com/siteverify");
+    expect(seen()?.body.get("secret")).toBe(SECRET);
+    expect(seen()?.body.get("response")).toBe(TOKEN);
+    expect(seen()?.body.get("sitekey")).toBe("site-key");
+    expect(seen()?.body.get("remoteip")).toBe("203.0.113.5");
+  });
+
+  test("rejects a failed hCaptcha check", async () => {
+    stubFetch({ success: false, "error-codes": ["invalid-or-already-seen-response"] });
+    await expect(
+      verifyCaptcha({ provider: "hcaptcha", secret: SECRET, token: TOKEN }),
+    ).rejects.toBeInstanceOf(CaptchaError);
+  });
 });

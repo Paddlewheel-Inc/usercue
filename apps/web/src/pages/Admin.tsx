@@ -16,7 +16,6 @@ import {
   Pen,
   Plus,
   Roadmap,
-  Search,
   Tasks,
   Trash,
 } from "../components/icons";
@@ -24,9 +23,9 @@ import { NotificationBell } from "../components/NotificationBell";
 import { PostDetail } from "../components/PostDetail";
 import { PostRow } from "../components/PostRow";
 import { Logo } from "../components/PublicLayout";
-import { RequestFilters } from "../components/RequestFilters";
+import { RequestFilters, RequestSort } from "../components/RequestFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Avatar, Empty, RoleBadge } from "../components/ui";
+import { Avatar, Empty, RoleStack } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
 import {
@@ -212,9 +211,7 @@ function Sidebar({
         <div className="flex items-center gap-2 rounded-xl px-2 py-1.5">
           <Avatar name={me?.user?.name ?? "?"} src={me?.user?.avatarUrl} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{me?.user?.name}</span>
-          {me?.user?.staff && me.user.roleName && (
-            <RoleBadge name={me.user.roleName} iconUrl={me.user.roleIcon} size="xs" />
-          )}
+          {me?.user?.staff && <RoleStack roles={me.user.roles} size="xs" />}
           <NotificationBell placement="up" />
           <button
             type="button"
@@ -466,17 +463,9 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
             <span className="text-[13px] font-medium text-faint tabular-nums">{shown}</span>
           )}
         </h2>
+        <RequestSort filter={filter} onChange={change} />
       </header>
-      <div className="flex flex-col gap-2 px-4 pb-3">
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-          <input
-            className="input pl-8"
-            placeholder="Search requests…"
-            value={filter.q ?? ""}
-            onChange={(e) => change({ q: e.target.value || undefined })}
-          />
-        </div>
+      <div className="max-h-[55dvh] shrink-0 overflow-y-auto px-4 pb-3">
         <RequestFilters filter={filter} onChange={change} />
       </div>
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">

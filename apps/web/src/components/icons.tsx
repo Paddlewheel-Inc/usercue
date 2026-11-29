@@ -69,6 +69,26 @@ export const Search = (p: P) => (
     <path d="m10.5 10.5 3 3" />
   </Icon>
 );
+export const Sliders = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 5h6M12 5h1.5M2.5 11h1.5M7.5 11h6" />
+    <circle cx="10.2" cy="5" r="1.7" />
+    <circle cx="5.8" cy="11" r="1.7" />
+  </Icon>
+);
+export const ListView = (p: P) => (
+  <Icon {...p}>
+    <path d="M5.5 4h8M5.5 8h8M5.5 12h8" />
+    <path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01" strokeWidth="2" />
+  </Icon>
+);
+export const BoardView = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.25" y="2.5" width="3" height="11" rx="1" />
+    <rect x="6.5" y="2.5" width="3" height="7" rx="1" />
+    <rect x="10.75" y="2.5" width="3" height="9" rx="1" />
+  </Icon>
+);
 export const Comment = (p: P) => (
   <Icon {...p}>
     <path d="M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7l-3 2.5V10.5a2 2 0 0 1-1.5-2z" />
@@ -294,5 +314,100 @@ export const StatusClosed = (p: P) => (
   <Icon {...p}>
     <circle cx="8" cy="8" r="5" />
     <path d="m6 6 4 4M10 6l-4 4" />
+  </Icon>
+);
+
+export const Workflow = (p: P) => (
+  <Icon {...p}>
+    <circle cx="3.8" cy="4" r="1.6" />
+    <circle cx="12.2" cy="8" r="1.6" />
+    <circle cx="3.8" cy="12" r="1.6" />
+    <path d="m5.2 4.7 5.6 2.6M5.2 11.3l5.6-2.6" />
+  </Icon>
+);
+export const Palette = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 2.5a5.5 5.5 0 1 0 0 11c.9 0 1.3-.6 1.1-1.3-.2-.7.2-1.5 1-1.5H12a1.9 1.9 0 0 0 1.9-1.9C13.5 4.8 11 2.5 8 2.5z" />
+    <circle cx="5" cy="7.2" r=".6" fill="currentColor" />
+    <circle cx="7.4" cy="5" r=".6" fill="currentColor" />
+    <circle cx="10.2" cy="5.7" r=".6" fill="currentColor" />
+  </Icon>
+);
+export const Tag = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7l5.3 5.3a1 1 0 0 1 0 1.4l-4.3 4.3a1 1 0 0 1-1.4 0L2.5 8.2z" />
+    <circle cx="5.6" cy="5.6" r=".7" fill="currentColor" />
+  </Icon>
+);
+export const Plug = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0V5zM8 11v3" />
+  </Icon>
+);
+export const Key = (p: P) => (
+  <Icon {...p}>
+    <circle cx="5.5" cy="10.5" r="2.5" />
+    <path d="m7.4 8.6 6-6M11 5l1.8 1.8M9.3 6.7l1.4 1.4" />
+  </Icon>
+);
+export const Lock = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="7" width="10" height="6.5" rx="1.6" />
+    <path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" />
+  </Icon>
+);
+export const CheckSquare = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="3" />
+    <path d="m5.5 8.2 1.8 1.8 3.2-3.5" />
+  </Icon>
+);
+export const ListChecks = (p: P) => (
+  <Icon {...p}>
+    <path d="m2.5 4.2 1.1 1.1 1.9-2M2.5 9.2l1.1 1.1 1.9-2M8 4.5h5.5M8 9.5h5.5M2.8 13h2.4M8 13h5.5" />
+  </Icon>
+);
+export const UsersIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="6" cy="5.5" r="2.2" />
+    <path d="M2 13c0-2.2 1.8-3.8 4-3.8s4 1.6 4 3.8M10.5 3.6a2.2 2.2 0 0 1 0 3.8M12 9.4c1.2.5 2 1.7 2 3.1" />
+  </Icon>
+);
+export const UserIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="8" cy="5.5" r="2.5" />
+    <path d="M3 13.5c0-2.5 2.2-4.2 5-4.2s5 1.7 5 4.2" />
+  </Icon>
+);
+export const History = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1L2.5 5.5M2.5 2.5v3h3M8 5v3l2 1.2" />
+  </Icon>
+);
+export const Alert = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 2.5 14 13H2L8 2.5zM8 6.8v2.8M8 11.6v.1" />
+  </Icon>
+);
+export const Mail = (p: P) => (
+  <Icon {...p}>
+    <rect x="2" y="3.5" width="12" height="9" rx="2" />
+    <path d="m2.8 5 5.2 4 5.2-4" />
+  </Icon>
+);
+export const Eye = (p: P) => (
+  <Icon {...p}>
+    <path d="M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8z" />
+    <circle cx="8" cy="8" r="1.9" />
+  </Icon>
+);
+export const EyeOff = (p: P) => (
+  <Icon {...p}>
+    <path d="M2 2l12 12M6.4 3.8A6.4 6.4 0 0 1 8 3.5c4.2 0 6.5 4.5 6.5 4.5a10.6 10.6 0 0 1-2 2.5M9.6 12.2A6.4 6.4 0 0 1 8 12.5C3.8 12.5 1.5 8 1.5 8a10.6 10.6 0 0 1 2.7-3.2M6.6 6.6a1.9 1.9 0 0 0 2.8 2.8" />
+  </Icon>
+);
+export const Chart = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 13.5h11M4.5 11V8M8 11V3.5M11.5 11V6" />
   </Icon>
 );

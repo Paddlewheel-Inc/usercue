@@ -1,6 +1,7 @@
 import type { AssignmentMode } from "@usercue/shared";
 import { ACCENT_IDS, ASSIGNMENT_MODES, isHexColor, SITE_DEFAULTS } from "@usercue/shared";
 import { db } from "./db";
+import { userPermissionsSql } from "./roles";
 import { encryptSecret, hashSecret } from "./secret";
 
 export interface WorkspaceRow {
@@ -60,6 +61,8 @@ export interface WorkspaceRow {
   captcha_comments: number;
   captcha_login: number;
   captcha_setup: number;
+  analytics_enabled: number;
+  analytics_id: string;
 }
 
 export interface WorkspaceExtras {
@@ -82,6 +85,8 @@ export interface WorkspaceExtras {
   captchaComments?: boolean;
   captchaLogin?: boolean;
   captchaSetup?: boolean;
+  analyticsEnabled?: boolean;
+  analyticsId?: string;
 }
 
 export interface Branding {
@@ -142,8 +147,7 @@ const setCursor = db.query("UPDATE workspace SET assignment_cursor = ? WHERE id 
 const listStaff = db.query<{ id: number; name: string; avatar_url: string | null }>(
   `SELECT u.id, u.name, u.avatar_url
    FROM users u
-   LEFT JOIN roles r ON r.id = u.role_id
-   WHERE u.suspended = 0 AND r.permissions LIKE '%"dashboard"%'
+   WHERE u.suspended = 0 AND ${userPermissionsSql("u.id")} LIKE '%"dashboard"%'
    ORDER BY u.id`,
 );
 
@@ -204,6 +208,8 @@ const empty: WorkspaceRow = {
   captcha_comments: 0,
   captcha_login: 0,
   captcha_setup: 0,
+  analytics_enabled: 0,
+  analytics_id: "",
 };
 
 export function parseAssignmentMode(value: string | null | undefined): AssignmentMode {
@@ -266,6 +272,10 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   if (patch.captchaComments !== undefined) columns.captcha_comments = flag(patch.captchaComments);
   if (patch.captchaLogin !== undefined) columns.captcha_login = flag(patch.captchaLogin);
   if (patch.captchaSetup !== undefined) columns.captcha_setup = flag(patch.captchaSetup);
+  if (patch.analyticsEnabled !== undefined)
+    columns.analytics_enabled = flag(patch.analyticsEnabled);
+  if (patch.analyticsId !== undefined)
+    columns.analytics_id = patch.analyticsId.trim().toUpperCase();
 
   await updateColumns(columns);
 }
@@ -446,6 +456,11 @@ export async function changelogFlags(): Promise<ChangelogFlags> {
     comments: row.changelog_comments === 1,
     reactions: row.changelog_reactions === 1,
   };
+}
+
+export async function analyticsMeasurementId(): Promise<string | null> {
+  const row = await getWorkspace();
+  return row.analytics_enabled === 1 && row.analytics_id ? row.analytics_id : null;
 }
 
 export async function guestsAllowed(): Promise<boolean> {

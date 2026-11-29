@@ -6,7 +6,7 @@ import { useAddBlocker, useCreateTask, useRemoveBlocker, useTasks } from "../lib
 import { AutoTextarea } from "./AutoTextarea";
 import { Close, Plus, Search } from "./icons";
 import { ErrorText } from "./ui";
-import { TaskStatusIcon } from "./work";
+import { SectionTitle, TaskStatusIcon } from "./work";
 
 const isResolved = (status: string) => status === "done" || status === "cancelled";
 
@@ -26,32 +26,24 @@ export function BlockedSection({
   const cleared = total > 0 && resolved === total;
 
   return (
-    <div className="mt-1 flex flex-col pt-2">
-      <div className="flex items-center justify-between gap-2 px-2 pb-1">
-        <span className="flex items-baseline gap-2 text-[12px] text-faint">
-          Blocked by
-          {total > 0 && (
-            <span className="text-[11px] tabular-nums">
-              {resolved}/{total}
-            </span>
-          )}
-        </span>
+    <section className="flex flex-col gap-1">
+      <SectionTitle title="Blocked by" count={total > 0 ? `${resolved}/${total}` : undefined}>
         <button
           type="button"
           title="Mark unblocked"
-          className="rounded-full px-2 py-0.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg"
+          className="rounded-full px-2.5 py-1 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg"
           onClick={onUnblock}
         >
           Unblock
         </button>
-      </div>
+      </SectionTitle>
 
       <AutoTextarea
         aria-label="Why this task is blocked"
         placeholder="Why is it blocked?"
         value={reason}
         maxLength={WORK_LIMITS.blockedReason}
-        className="min-h-8 w-full rounded-lg bg-transparent px-2 py-1 text-[13px] leading-5 outline-none transition-colors placeholder:text-faint hover:bg-hover/60 focus:bg-hover"
+        className="-mx-2 min-h-8 w-[calc(100%+1rem)] rounded-lg bg-transparent px-2 py-1 text-[13px] leading-5 outline-none transition-colors placeholder:text-faint hover:bg-hover/50 focus:bg-hover/70"
         onChange={(e) => setReason(e.target.value)}
         onBlur={() => {
           if (reason.trim() !== task.blockedReason) onReason(reason.trim());
@@ -59,7 +51,7 @@ export function BlockedSection({
       />
 
       {task.blockedBy.length > 0 && (
-        <ul className="mt-1 flex flex-col">
+        <ul className="-mx-2 mt-1 flex flex-col">
           {task.blockedBy.map((item) => {
             const finished = isResolved(item.status);
             return (
@@ -95,7 +87,7 @@ export function BlockedSection({
       {cleared && (
         <button
           type="button"
-          className="mt-1 flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[13px] text-accent-text transition-colors hover:bg-hover/60"
+          className="-mx-2 mt-1 flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[13px] text-accent-text transition-colors hover:bg-hover/60"
           onClick={onUnblock}
         >
           Everything is done. Resume work
@@ -103,7 +95,7 @@ export function BlockedSection({
       )}
 
       <AddBlocker task={task} />
-    </div>
+    </section>
   );
 }
 
@@ -142,7 +134,7 @@ function AddBlocker({ task }: { task: TaskDetail }) {
     return (
       <button
         type="button"
-        className="flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-muted transition-colors hover:bg-hover/60 hover:text-fg"
+        className="-mx-2 flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-muted transition-colors hover:bg-hover/60 hover:text-fg"
         onClick={() => setAdding(true)}
       >
         <Plus className="text-faint" />

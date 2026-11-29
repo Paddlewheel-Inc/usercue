@@ -2,7 +2,7 @@ import { vValidator } from "@hono/valibot-validator";
 import { IMPORT_LIMITS, LIMITS, WEBHOOK_EVENT_IDS, WEBHOOK_LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
-import { listAudit, recordAudit } from "../audit";
+import { AUDIT_KIND_IDS, listAudit, recordAudit } from "../audit";
 import { importPosts } from "../importer";
 import { type AppEnv, requirePermission } from "../middleware";
 import {
@@ -142,10 +142,11 @@ export const integrations = new Hono<AppEnv>()
       v.object({
         before: v.optional(queryNumber(1, Number.MAX_SAFE_INTEGER)),
         limit: v.optional(queryNumber(1, MAX_AUDIT_PAGE), "50"),
+        kind: v.optional(v.picklist(AUDIT_KIND_IDS)),
       }),
     ),
     async (c) => {
-      const { before, limit } = c.req.valid("query");
-      return c.json(await listAudit(before ?? null, limit));
+      const { before, limit, kind } = c.req.valid("query");
+      return c.json(await listAudit(before ?? null, limit, kind ?? null));
     },
   );

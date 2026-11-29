@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+import { resetConsent } from "../lib/consent";
 import { useAuth, useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
 import { ArrowUpRight, Close, Menu } from "./icons";
@@ -47,10 +48,12 @@ export function Logo({
   compact = false,
   wordmark = true,
   brand = false,
+  large = false,
 }: {
   compact?: boolean;
   wordmark?: boolean;
   brand?: boolean;
+  large?: boolean;
 }) {
   const { data: me } = useMe();
   const [theme] = useTheme();
@@ -62,7 +65,11 @@ export function Logo({
         src={src}
         alt={wordmark ? "" : "UserCue"}
         className={
-          compact ? "h-5 w-auto max-w-28 object-contain" : "h-6 w-auto max-w-32 object-contain"
+          large
+            ? "h-12 w-auto max-w-48 object-contain"
+            : compact
+              ? "h-5 w-auto max-w-28 object-contain"
+              : "h-6 w-auto max-w-32 object-contain"
         }
       />
       {wordmark ? "UserCue" : null}
@@ -143,6 +150,13 @@ function Footer() {
               Paddlewheel Inc.
             </a>
           </p>
+          <button
+            type="button"
+            className="w-fit text-[12px] text-faint transition-colors hover:text-fg"
+            onClick={resetConsent}
+          >
+            Cookie settings
+          </button>
         </div>
         <FooterCol title="Product">
           <li>

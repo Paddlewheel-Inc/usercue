@@ -25,7 +25,7 @@ A key can only do what its permissions allow. `GET /api/v1/me` returns the key's
 
 ## Captchas
 
-When captchas are turned on under **Settings → Captchas**, public submissions have to include a reCAPTCHA v2 token. Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/auth/login`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token with Google before running the action. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
+When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2 or hCaptcha). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/auth/login`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token with the provider before running the action. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
 
 ## Webhooks
 

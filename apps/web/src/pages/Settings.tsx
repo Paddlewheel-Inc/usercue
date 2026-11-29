@@ -12,10 +12,34 @@ import {
 } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Redirect, useParams } from "wouter";
-import { ArrowUpRight, Check, ChevronDown, Copy, More, Plus, Trash } from "../components/icons";
+import {
+  Alert,
+  ArrowUpRight,
+  Bell,
+  Chart,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  Copy,
+  Gear,
+  History,
+  Key,
+  ListChecks,
+  Lock,
+  More,
+  Palette,
+  Plug,
+  Plus,
+  Shield,
+  Tag,
+  Trash,
+  UserIcon,
+  UsersIcon,
+  Workflow,
+} from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
 import { SectionHead } from "../components/SectionHead";
-import { Avatar, Checkbox, CopyField, ErrorText, useToast } from "../components/ui";
+import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
@@ -46,31 +70,97 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { AdminShell } from "./Admin";
+import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
+import { RuleSettings } from "./settings/RuleSettings";
 import { StaffSettings } from "./settings/StaffSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
 
 const TABS = [
-  { id: "general", href: "/admin/settings", label: "General" },
-  { id: "workflow", href: "/admin/settings/workflow", label: "Workflow" },
-  { id: "branding", href: "/admin/settings/branding", label: "Branding" },
-  { id: "tags", href: "/admin/settings/tags", label: "Tags" },
-  { id: "notifications", href: "/admin/settings/notifications", label: "Notifications" },
-  { id: "integrations", href: "/admin/settings/integrations", label: "Integrations" },
-  { id: "api-keys", href: "/admin/settings/api-keys", label: "API keys" },
-  { id: "auth", href: "/admin/settings/auth", label: "Authentication" },
-  { id: "captchas", href: "/admin/settings/captchas", label: "Captchas" },
-  { id: "team", href: "/admin/settings/team", label: "Team" },
-  { id: "users", href: "/admin/settings/users", label: "Users" },
-  { id: "roles", href: "/admin/settings/roles", label: "Roles" },
-  { id: "audit", href: "/admin/settings/audit", label: "Audit log" },
-  { id: "danger", href: "/admin/settings/danger", label: "Danger zone" },
+  { id: "general", href: "/admin/settings", label: "General", icon: Gear, group: "workspace" },
+  {
+    id: "workflow",
+    href: "/admin/settings/workflow",
+    label: "Workflow",
+    icon: Workflow,
+    group: "workspace",
+  },
+  {
+    id: "branding",
+    href: "/admin/settings/branding",
+    label: "Branding",
+    icon: Palette,
+    group: "workspace",
+  },
+  { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "workspace" },
+  {
+    id: "rules",
+    href: "/admin/settings/rules",
+    label: "Rules",
+    icon: ListChecks,
+    group: "workspace",
+  },
+  {
+    id: "notifications",
+    href: "/admin/settings/notifications",
+    label: "Notifications",
+    icon: Bell,
+    group: "connect",
+  },
+  {
+    id: "integrations",
+    href: "/admin/settings/integrations",
+    label: "Integrations",
+    icon: Plug,
+    group: "connect",
+  },
+  {
+    id: "analytics",
+    href: "/admin/settings/analytics",
+    label: "Analytics",
+    icon: Chart,
+    group: "connect",
+  },
+  {
+    id: "api-keys",
+    href: "/admin/settings/api-keys",
+    label: "API keys",
+    icon: Key,
+    group: "connect",
+  },
+  {
+    id: "auth",
+    href: "/admin/settings/auth",
+    label: "Authentication",
+    icon: Lock,
+    group: "access",
+  },
+  {
+    id: "captchas",
+    href: "/admin/settings/captchas",
+    label: "Captchas",
+    icon: CheckSquare,
+    group: "access",
+  },
+  { id: "team", href: "/admin/settings/team", label: "Team", icon: UsersIcon, group: "access" },
+  { id: "users", href: "/admin/settings/users", label: "Users", icon: UserIcon, group: "access" },
+  { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "access" },
+  { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "admin" },
+  {
+    id: "danger",
+    href: "/admin/settings/danger",
+    label: "Danger zone",
+    icon: Alert,
+    group: "admin",
+  },
 ] as const;
+
+const GROUPS = ["workspace", "connect", "access", "admin"] as const;
 
 type SettingsTab = (typeof TABS)[number]["id"];
 
@@ -94,6 +184,8 @@ export function Settings() {
         "audit",
         "auth",
         "captchas",
+        "rules",
+        "analytics",
       ].includes(tab.id)
     ) {
       return can(me, "manage_settings");
@@ -123,19 +215,27 @@ export function Settings() {
     <AdminShell settings>
       <section className="min-w-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-7 px-5 py-7 sm:px-8 sm:py-10">
-          <header className="flex max-w-2xl flex-col gap-4">
+          <header className="flex max-w-4xl flex-col gap-4">
             <div>
               <h1 className="text-base font-semibold tracking-tight">Settings</h1>
               <p className="mt-1.5 text-muted">
                 Control who can leave feedback and who can triage it.
               </p>
             </div>
-            <nav className="flex flex-wrap gap-1">
-              {visible.map((item) => (
-                <TabLink key={item.id} href={item.href} active={tab === item.id}>
-                  {item.label}
-                </TabLink>
-              ))}
+            <nav className="flex flex-wrap gap-0.5">
+              {GROUPS.flatMap((group) => visible.filter((item) => item.group === group)).map(
+                (item) => (
+                  <TabLink
+                    key={item.id}
+                    href={item.href}
+                    active={tab === item.id}
+                    danger={item.id === "danger"}
+                    icon={<item.icon width={14} height={14} />}
+                  >
+                    {item.label}
+                  </TabLink>
+                ),
+              )}
             </nav>
           </header>
           <div className={`flex flex-col ${wide ? "max-w-2xl" : "max-w-xl"}`}>
@@ -149,6 +249,10 @@ export function Settings() {
               <BrandingSettings />
             ) : tab === "tags" ? (
               <TagsSettings />
+            ) : tab === "rules" ? (
+              <RuleSettings />
+            ) : tab === "analytics" ? (
+              <AnalyticsSettings />
             ) : tab === "users" ? (
               <UsersSettings />
             ) : tab === "roles" ? (
@@ -175,16 +279,32 @@ export function Settings() {
   );
 }
 
-function TabLink({ href, active, children }: { href: string; active: boolean; children: string }) {
+function TabLink({
+  href,
+  active,
+  danger = false,
+  icon,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  danger?: boolean;
+  icon: ReactNode;
+  children: string;
+}) {
   return (
     <Link
       href={href}
-      className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors ${
+      aria-current={active ? "page" : undefined}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
         active
           ? "bg-surface text-fg shadow-(--shadow)"
-          : "text-muted hover:bg-hover/70 hover:text-fg"
+          : danger
+            ? "text-muted hover:bg-rose-500/10 hover:text-rose-500"
+            : "text-muted hover:bg-hover/70 hover:text-fg"
       }`}
     >
+      <span className={active ? "text-accent-text" : "opacity-70"}>{icon}</span>
       {children}
     </Link>
   );
@@ -201,35 +321,64 @@ function ApiKeyPermissionPicker({
   onChange: (permissions: Permission[]) => void;
   disabled?: boolean;
 }) {
+  const grantable = PERMISSIONS.filter((permission) => accountPermissions.includes(permission));
+  const count = selected.filter((permission) => grantable.includes(permission)).length;
+
   return (
-    <div className="flex flex-col gap-2.5">
-      {PERMISSIONS.map((permission) => {
-        const allowed = accountPermissions.includes(permission);
-        return (
-          <Checkbox
-            key={permission}
-            checked={selected.includes(permission)}
-            disabled={!allowed || disabled}
-            onChange={(checked) =>
-              onChange(
-                checked
-                  ? [...selected, permission]
-                  : selected.filter((item) => item !== permission),
-              )
-            }
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between text-[12px]">
+        <span className="text-faint tabular-nums">
+          {count === 0 ? "No staff permissions" : `${count} of ${grantable.length} selected`}
+        </span>
+        <span className="flex gap-1">
+          <button
+            type="button"
+            className="rounded-full px-2.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+            disabled={disabled || count === grantable.length}
+            onClick={() => onChange(grantable)}
           >
-            <span className="flex flex-col">
-              <span className="flex flex-wrap items-center gap-x-1.5">
-                <span>{PERMISSION_META[permission].label}</span>
-                {!allowed && <span className="text-[11px] text-faint">Not assigned</span>}
+            Select all
+          </button>
+          <button
+            type="button"
+            className="rounded-full px-2.5 py-1 text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+            disabled={disabled || count === 0}
+            onClick={() => onChange([])}
+          >
+            Clear
+          </button>
+        </span>
+      </div>
+      <div className="-mx-3 flex flex-col">
+        {PERMISSIONS.map((permission) => {
+          const allowed = accountPermissions.includes(permission);
+          return (
+            <Checkbox
+              key={permission}
+              className="w-[calc(100%+1.5rem)] rounded-xl px-3 py-2 transition-colors hover:bg-hover/50"
+              checked={selected.includes(permission)}
+              disabled={!allowed || disabled}
+              onChange={(checked) =>
+                onChange(
+                  checked
+                    ? [...selected, permission]
+                    : selected.filter((item) => item !== permission),
+                )
+              }
+            >
+              <span className="flex flex-col">
+                <span className="flex flex-wrap items-center gap-x-1.5">
+                  <span>{PERMISSION_META[permission].label}</span>
+                  {!allowed && <span className="text-[11px] text-faint">Not assigned</span>}
+                </span>
+                <span className="text-[12px] text-muted">
+                  {PERMISSION_META[permission].description}
+                </span>
               </span>
-              <span className="text-[12px] text-muted">
-                {PERMISSION_META[permission].description}
-              </span>
-            </span>
-          </Checkbox>
-        );
-      })}
+            </Checkbox>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -248,6 +397,7 @@ function ApiKeysSettings() {
   const [editingPermissions, setEditingPermissions] = useState<Permission[]>([]);
   const [createdKey, setCreatedKey] = useState<{ name: string; value: string } | null>(null);
   const accountPermissions = me?.user?.permissions ?? [];
+  const seeAll = can(me, "manage_settings");
 
   function continueToPermissions(e: FormEvent) {
     e.preventDefault();
@@ -321,13 +471,6 @@ function ApiKeysSettings() {
           onSubmit={creationStep === "name" ? continueToPermissions : submit}
           className="flex flex-col gap-4"
         >
-          <div className="flex items-center gap-2 text-[11px] text-muted">
-            <span className={creationStep === "name" ? "font-medium text-fg" : ""}>1. Name</span>
-            <span aria-hidden="true">/</span>
-            <span className={creationStep === "permissions" ? "font-medium text-fg" : ""}>
-              2. Permissions
-            </span>
-          </div>
           {creationStep === "name" ? (
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
@@ -336,7 +479,7 @@ function ApiKeysSettings() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={60}
-                placeholder="Website integration"
+                placeholder="Name your key, e.g. Website integration"
                 autoComplete="off"
               />
               <button type="submit" className="btn-primary h-9 shrink-0" disabled={!name.trim()}>
@@ -345,21 +488,20 @@ function ApiKeysSettings() {
             </div>
           ) : (
             <>
-              <div className="flex flex-col gap-3 rounded-2xl bg-hover/60 p-3.5">
-                <div>
-                  <h3 className="text-[13px] font-medium">Permissions for {name.trim()}</h3>
-                  <p className="mt-1 text-[12px] text-muted">
-                    Public API actions are available by default. Select any staff permissions this
-                    key needs; permissions you don&apos;t have are disabled.
-                  </p>
-                </div>
-                <ApiKeyPermissionPicker
-                  selected={selectedPermissions}
-                  accountPermissions={accountPermissions}
-                  onChange={setSelectedPermissions}
-                  disabled={create.isPending}
-                />
+              <div className="flex flex-col gap-1">
+                <p className="text-[11px] text-faint">Step 2 of 2</p>
+                <h3 className="text-[13px] font-medium">What can “{name.trim()}” do?</h3>
+                <p className="text-[12px] text-muted">
+                  Public API actions are always included. Add staff permissions only if this key
+                  needs them. You can only grant what your own account has.
+                </p>
               </div>
+              <ApiKeyPermissionPicker
+                selected={selectedPermissions}
+                accountPermissions={accountPermissions}
+                onChange={setSelectedPermissions}
+                disabled={create.isPending}
+              />
               <div className="flex justify-between gap-2">
                 <button
                   type="button"
@@ -386,7 +528,8 @@ function ApiKeysSettings() {
             <div className="min-w-0 flex-1">
               <h2 className="text-[13px] font-medium">{createdKey.name} is ready</h2>
               <p className="mt-1 text-[12px] text-muted">
-                Copy it now. For your security, the full key will not be shown again.
+                Copy it now and keep it somewhere safe. We only store a hash, so it can never be
+                shown again.
               </p>
             </div>
             <button
@@ -413,9 +556,16 @@ function ApiKeysSettings() {
 
       <section className="flex flex-col gap-3">
         <div>
-          <h2 className="text-[13px] font-medium">Active keys</h2>
+          <h2 className="flex items-baseline gap-2 text-[13px] font-medium">
+            {seeAll ? "Workspace keys" : "Your keys"}
+            {keys && keys.length > 0 && (
+              <span className="text-[12px] text-faint tabular-nums">{keys.length}</span>
+            )}
+          </h2>
           <p className="mt-1 text-[12px] text-muted">
-            Revoke a key at any time to stop integrations from using it.
+            {seeAll
+              ? "Every key in the workspace, whoever created it. Secrets are never shown again."
+              : "Revoke a key at any time to stop integrations from using it."}
           </p>
         </div>
         {isLoading ? (
@@ -423,13 +573,45 @@ function ApiKeysSettings() {
         ) : error ? (
           <ErrorText error={error} />
         ) : keys?.length ? (
-          <ul className="flex flex-col divide-y divide-line rounded-2xl bg-surface px-3 shadow-[var(--shadow)]">
+          <ul className="-mx-3 flex flex-col">
             {keys.map((key) => (
-              <li key={key.id} className="flex min-w-0 flex-col gap-3 py-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <li
+                key={key.id}
+                className="flex min-w-0 flex-col gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-hover/40"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="pt-0.5">
+                    <Avatar name={key.createdBy.name} src={key.createdBy.avatarUrl} size="md" />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">{key.name}</p>
-                    <p className="mt-1 flex flex-wrap gap-1">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="truncate text-[13px] font-medium">{key.name}</span>
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-muted">
+                      {key.ownerId === me?.user?.id ? "You" : key.createdBy.name}
+                      <span className="text-faint">
+                        {" "}
+                        · created{" "}
+                        <span title={longDate(key.createdAt)}>{timeAgo(key.createdAt)}</span>
+                        {" · "}
+                        {key.lastUsedAt === null ? (
+                          "never used"
+                        ) : (
+                          <span title={dateTimeLabel(key.lastUsedAt)}>
+                            used {timeAgo(key.lastUsedAt)}
+                          </span>
+                        )}
+                        {key.lastModifiedAt > key.createdAt && (
+                          <>
+                            {" · edited "}
+                            <span title={longDate(key.lastModifiedAt)}>
+                              {timeAgo(key.lastModifiedAt)}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </p>
+                    <p className="mt-1.5 flex flex-wrap gap-1">
                       {key.permissions.length > 0 ? (
                         key.permissions.map((permission) => (
                           <span key={permission} className="chip h-5 px-2 text-[10px]">
@@ -439,26 +621,6 @@ function ApiKeysSettings() {
                       ) : (
                         <span className="text-[11px] text-faint">No additional permissions</span>
                       )}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
-                      <Avatar name={key.createdBy.name} src={key.createdBy.avatarUrl} size="xs" />
-                      <span>Created by</span>
-                      <span className="font-medium text-fg">{key.createdBy.name}</span>
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-faint">
-                      <code>{key.prefix}…</code>
-                      <span aria-hidden="true">·</span>
-                      <span title={longDate(key.createdAt)}>Created {timeAgo(key.createdAt)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span title={longDate(key.lastModifiedAt)}>
-                        Last modified {timeAgo(key.lastModifiedAt)}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {key.lastUsedAt === null
-                          ? "Never used"
-                          : `Last used ${dateTimeLabel(key.lastUsedAt)}`}
-                      </span>
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -490,7 +652,7 @@ function ApiKeysSettings() {
                   </div>
                 </div>
                 {editingKeyId === key.id && (
-                  <div className="flex flex-col gap-3 rounded-2xl bg-hover/60 p-3.5">
+                  <div className="flex flex-col gap-3 pl-11">
                     <div>
                       <h3 className="text-[13px] font-medium">Edit permissions</h3>
                       <p className="mt-1 text-[12px] text-muted">
@@ -1060,7 +1222,6 @@ function UsersSettings() {
         <ul className="card">
           {data.users.map((person) => {
             const self = person.id === me?.user?.id;
-            const current = roles?.roles.find((role) => role.id === person.roleId);
             return (
               <li
                 key={person.id}
@@ -1088,12 +1249,11 @@ function UsersSettings() {
                 <div className="flex shrink-0 items-center gap-1">
                   <RolePicker
                     name={person.name}
-                    currentId={person.roleId}
-                    currentName={current?.name ?? person.roleName}
-                    currentIcon={current?.iconUrl}
+                    current={person.roles}
                     roles={roles?.roles ?? []}
-                    disabled={self || update.isPending || !can(me, "manage_roles")}
-                    onSelect={(roleId) => update.mutate({ id: person.id, roleId })}
+                    busy={update.isPending}
+                    disabled={self || !can(me, "manage_roles")}
+                    onChange={(roleIds) => update.mutate({ id: person.id, roleIds })}
                   />
                   {!self && (
                     <UserMore
@@ -1161,31 +1321,35 @@ function Menu({
 
 function RoleIcon({ src, size = "sm" }: { src?: string | null; size?: "sm" | "md" }) {
   const box = size === "md" ? "size-5" : "size-4";
-  if (!src) return <span className={`${box} shrink-0`} aria-hidden />;
+  if (!src) return null;
   return <img src={src} alt="" className={`${box} shrink-0 object-contain`} />;
 }
 
 function RolePicker({
   name,
-  currentId,
-  currentName,
-  currentIcon,
+  current,
   roles,
   disabled,
-  onSelect,
+  busy,
+  onChange,
 }: {
   name: string;
-  currentId: number | null;
-  currentName: string | null;
-  currentIcon?: string | null;
+  current: { id: number; name: string; iconUrl: string | null }[];
   roles: { id: number; name: string; iconUrl: string | null }[];
   disabled?: boolean;
-  onSelect: (roleId: number) => void;
+  busy?: boolean;
+  onChange: (roleIds: number[]) => void;
 }) {
-  const label = currentName ?? "No role";
+  const first = current[0];
+  const label = first
+    ? current.length > 1
+      ? `${first.name} +${current.length - 1}`
+      : first.name
+    : "No role";
+  const selected = new Set(current.map((role) => role.id));
   const chip = (
-    <span className="inline-flex h-7 max-w-44 items-center gap-1.5 rounded-full bg-hover px-2.5 text-[12px] text-muted">
-      <RoleIcon src={currentIcon} />
+    <span className="inline-flex h-7 max-w-52 items-center gap-1.5 rounded-full bg-hover px-2.5 text-[12px] text-muted">
+      <RoleStack roles={current} size="md" />
       <span className="min-w-0 truncate">{label}</span>
       {!disabled && <ChevronDown width={11} height={11} className="shrink-0 opacity-70" />}
     </span>
@@ -1193,7 +1357,11 @@ function RolePicker({
 
   if (disabled || roles.length === 0) {
     return (
-      <span className={disabled ? "opacity-60" : undefined} aria-label={`Role for ${name}`}>
+      <span
+        className={disabled ? "opacity-60" : undefined}
+        aria-label={`Roles for ${name}`}
+        title={current.map((role) => role.name).join(", ")}
+      >
         {chip}
       </span>
     );
@@ -1207,7 +1375,7 @@ function RolePicker({
           className={`rounded-full outline-none transition-colors ${
             open ? "bg-line text-fg" : "hover:bg-hover"
           }`}
-          aria-label={`Role for ${name}`}
+          aria-label={`Roles for ${name}`}
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={toggle}
@@ -1216,36 +1384,42 @@ function RolePicker({
         </button>
       )}
     >
-      {(close) => (
+      {() => (
         <div className="px-2.5 pt-2.5 pb-2">
           <p className="px-2 pb-1.5 text-[10px] font-medium tracking-wide text-faint uppercase">
-            Role
+            Roles
           </p>
           <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
             {roles.map((role) => {
-              const selected = role.id === currentId;
+              const on = selected.has(role.id);
+              const onlyOne = on && selected.size === 1;
               return (
                 <button
                   key={role.id}
                   type="button"
-                  role="menuitem"
-                  className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors ${
-                    selected
-                      ? "bg-fg/[0.06] text-fg"
-                      : "text-fg/75 hover:bg-fg/[0.06] hover:text-fg"
+                  role="menuitemcheckbox"
+                  aria-checked={on}
+                  disabled={onlyOne || busy}
+                  title={onlyOne ? "Everyone needs at least one role" : undefined}
+                  className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors disabled:cursor-default ${
+                    on ? "bg-fg/[0.06] text-fg" : "text-fg/75 hover:bg-fg/[0.06] hover:text-fg"
                   }`}
-                  onClick={() => {
-                    onSelect(role.id);
-                    close();
-                  }}
+                  onClick={() =>
+                    onChange(
+                      on ? [...selected].filter((id) => id !== role.id) : [...selected, role.id],
+                    )
+                  }
                 >
                   <RoleIcon src={role.iconUrl} size="md" />
                   <span className="min-w-0 flex-1 truncate text-left">{role.name}</span>
-                  {selected && <Check width={12} height={12} className="shrink-0 text-fg" />}
+                  {on && <Check width={12} height={12} className="shrink-0 text-fg" />}
                 </button>
               );
             })}
           </div>
+          <p className="px-2 pt-2 text-[11px] text-faint">
+            Permissions from every role add up. Roles are ranked in Settings, Roles.
+          </p>
         </div>
       )}
     </Menu>

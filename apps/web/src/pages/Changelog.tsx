@@ -14,7 +14,7 @@ import { ChevronLeft, Close, Comment, Hash, Pencil, Plus, Trash } from "../compo
 import { OAuthButtons } from "../components/OAuthButtons";
 import { PostLink, RichText } from "../components/RichText";
 import { Select } from "../components/Select";
-import { Avatar, Empty, ErrorText, PeopleCard, RoleBadge, useHoverCard } from "../components/ui";
+import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
 import { type ChangelogComment, type ChangelogEntry, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
@@ -979,9 +979,7 @@ function CommentItem({ entryId, comment }: { entryId: number; comment: Changelog
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[13px] font-medium">{comment.authorName}</span>
-          {comment.authorRole && (
-            <RoleBadge name={comment.authorRole.name} iconUrl={comment.authorRole.iconUrl} />
-          )}
+          <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
           {comment.canDelete && (
             <button

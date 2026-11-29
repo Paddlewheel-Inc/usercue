@@ -1,4 +1,11 @@
-import { CAPTCHA_ACTION_LABELS, CAPTCHA_ACTIONS, type CaptchaAction } from "@usercue/shared";
+import {
+  CAPTCHA_ACTION_LABELS,
+  CAPTCHA_ACTIONS,
+  CAPTCHA_PROVIDER_LABELS,
+  CAPTCHA_PROVIDERS,
+  type CaptchaAction,
+  type CaptchaProvider,
+} from "@usercue/shared";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
@@ -16,6 +23,38 @@ function patchFor(action: CaptchaAction, value: boolean) {
   return { captchaSetup: value };
 }
 
+const KEYS: Record<CaptchaProvider, [string, string]> = {
+  recaptcha: ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"],
+  hcaptcha: ["HCAPTCHA_SITE_KEY", "HCAPTCHA_SECRET_KEY"],
+};
+
+function ProviderRow({
+  provider,
+  ready,
+  active,
+}: {
+  provider: CaptchaProvider;
+  ready: boolean;
+  active: boolean;
+}) {
+  const [site, secret] = KEYS[provider];
+  return (
+    <li className="flex items-baseline justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS[provider]}</p>
+        <p className="text-[11px] text-faint">
+          <code>{site}</code> and <code>{secret}</code>
+        </p>
+      </div>
+      <span
+        className={`shrink-0 text-[11px] ${active ? "text-fg" : ready ? "text-muted" : "text-faint"}`}
+      >
+        {active ? "In use" : ready ? "Keys set" : "Not set up"}
+      </span>
+    </li>
+  );
+}
+
 export function CaptchaSettings() {
   const { data, isLoading } = useSettings();
   const save = useSaveSettings();
@@ -25,20 +64,35 @@ export function CaptchaSettings() {
 
   return (
     <div className="flex flex-col gap-9">
-      <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium">reCAPTCHA keys</h2>
-        <p className="text-[12px] text-muted">
-          Add <code>RECAPTCHA_SITE_KEY</code> and <code>RECAPTCHA_SECRET_KEY</code> to your server
-          environment and restart. The site key is public; the secret key stays on the server and
-          verifies every challenge. Turn on only the actions you want to protect.
-        </p>
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Provider</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Use reCAPTCHA v2 or hCaptcha. Add a provider's site and secret keys to your server
+            environment and restart. The site key is public; the secret key stays on the server and
+            verifies every challenge.
+          </p>
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {CAPTCHA_PROVIDERS.map((provider) => (
+            <ProviderRow
+              key={provider}
+              provider={provider}
+              ready={captcha.available[provider]}
+              active={captcha.provider === provider}
+            />
+          ))}
+        </ul>
         {!captcha.configured && (
           <p className="text-[12px] text-amber-500">
-            Captchas are off until both keys are set on the server.
+            Captchas are off until a provider has both keys set on the server.
           </p>
         )}
-        {captcha.configured && (
-          <p className="text-[12px] text-muted">Keys detected. Protection is ready to turn on.</p>
+        {captcha.configured && captcha.available.recaptcha && captcha.available.hcaptcha && (
+          <p className="text-[12px] text-muted">
+            Both providers are set up. Set <code>CAPTCHA_PROVIDER</code> to <code>recaptcha</code>{" "}
+            or <code>hcaptcha</code> to choose which one is used.
+          </p>
         )}
         <ErrorText error={save.error} />
       </section>
@@ -62,7 +116,7 @@ export function CaptchaSettings() {
             </Checkbox>
             <p className="pl-7 text-[11px] text-faint">
               {captcha.fromEnv[action]
-                ? "Turned on by RECAPTCHA_ACTIONS on the server and cannot be changed here."
+                ? "Turned on by CAPTCHA_ACTIONS on the server and cannot be changed here."
                 : HINTS[action]}
             </p>
           </div>

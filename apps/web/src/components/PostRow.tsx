@@ -3,7 +3,7 @@ import type { Post } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { useVote } from "../lib/queries";
 import { Comment } from "./icons";
-import { Avatar, RoleBadge, TagChip, VoteButton } from "./ui";
+import { Avatar, RoleStack, TagChip, VoteButton } from "./ui";
 import { StatusIcon } from "./WorkflowIcon";
 
 interface PostRowProps {
@@ -41,9 +41,7 @@ export function PostRow({ post, href, active = false, compact = false, index = 0
           <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
             <Avatar name={post.authorName} src={post.authorAvatar} size="xs" />
             <span className="truncate">{post.authorName}</span>
-            {post.authorRole && (
-              <RoleBadge name={post.authorRole.name} iconUrl={post.authorRole.iconUrl} size="xs" />
-            )}
+            <RoleStack roles={post.authorRoles} size="xs" />
             <span className="text-faint">·</span>
             <span className="shrink-0">{shortDate(post.createdAt)}</span>
             {post.status !== "open" && <StatusIcon status={post.status} size={12} />}
@@ -85,9 +83,7 @@ export function PostRow({ post, href, active = false, compact = false, index = 0
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
           <Avatar name={post.authorName} src={post.authorAvatar} size="xs" />
           <span className="truncate">{post.authorName}</span>
-          {post.authorRole && (
-            <RoleBadge name={post.authorRole.name} iconUrl={post.authorRole.iconUrl} size="xs" />
-          )}
+          <RoleStack roles={post.authorRoles} size="xs" />
           <span className="text-faint">·</span>
           <span>{shortDate(post.createdAt)}</span>
           {post.status !== "open" && (

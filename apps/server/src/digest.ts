@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { type DigestSection, emailEnabled, sendDigestEmail } from "./mail";
 import { jobOrigin } from "./origin";
-import { hasPermission, parsePermissions } from "./roles";
+import { hasPermission, parsePermissions, userPermissionsSql } from "./roles";
+import { unsubscribeLinks } from "./unsubscribe";
 import { getWorkspace } from "./workspace";
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -15,6 +16,7 @@ interface PostLine {
 }
 
 interface Recipient {
+  id: number;
   email: string;
   permissions: string | null;
 }
@@ -54,9 +56,8 @@ const shippedPosts = db.query<PostLine>(
    LIMIT ${ITEMS_PER_SECTION}`,
 );
 const listRecipients = db.query<Recipient>(
-  `SELECT u.email, r.permissions
+  `SELECT u.id, u.email, ${userPermissionsSql("u.id")} AS permissions
    FROM users u
-   JOIN roles r ON r.id = u.role_id
    WHERE u.suspended = 0 AND u.email_digest = 1 AND u.email IS NOT NULL AND u.email <> ''
    ORDER BY u.id`,
 );
@@ -123,6 +124,7 @@ export async function runDigest(now = new Date()): Promise<void> {
       siteName: workspace.site_name,
       url: `${origin}/admin`,
       accountUrl: `${origin}/account`,
+      unsubscribe: unsubscribeLinks(origin, recipient.id, "digest"),
       sections,
     }).catch(() => undefined);
   }

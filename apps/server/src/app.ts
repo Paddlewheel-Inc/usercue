@@ -14,10 +14,12 @@ import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
 import { people } from "./routes/people";
 import { posts } from "./routes/posts";
+import { rules } from "./routes/rules";
 import { settings } from "./routes/settings";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { triage } from "./routes/triage";
+import { unsubscribe } from "./routes/unsubscribe";
 import { uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
@@ -52,10 +54,12 @@ const api = new Hono<AppEnv>()
   .route("/changelog", changelog)
   .route("/tasks", tasks)
   .route("/notifications", notifications)
+  .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/og", og)
   .route("/settings", settings)
   .route("/tags", tags)
+  .route("/rules", rules)
   .route("/uploads", uploads)
   .route("/views", views)
   .route("/ai", ai)

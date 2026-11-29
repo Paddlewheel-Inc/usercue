@@ -1,6 +1,7 @@
 import { env } from "./env";
 import { decryptSecret } from "./secret";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
+import { EMAIL_KIND_LABELS, type UnsubscribeLinks } from "./unsubscribe";
 import { getWorkspace } from "./workspace";
 
 async function postboundFields(): Promise<{ key: string; from: string }> {
@@ -58,6 +59,7 @@ export async function sendEmail(options: {
   to: string;
   subject: string;
   html: string;
+  unsubscribe?: UnsubscribeLinks;
 }): Promise<{ sent: boolean; error?: string }> {
   const creds = await postboundCredentials();
   if (creds && (await getWorkspace()).postbound_enabled === 1) {
@@ -88,6 +90,12 @@ export async function sendEmail(options: {
       to: options.to,
       subject: options.subject,
       html: options.html,
+      headers: options.unsubscribe
+        ? {
+            "List-Unsubscribe": `<${options.unsubscribe.apiUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          }
+        : undefined,
     });
   }
 
@@ -147,6 +155,8 @@ export async function sendMentionEmail(options: {
   authorName: string;
   title: string;
   url: string;
+  accountUrl: string;
+  unsubscribe: UnsubscribeLinks;
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
   if (!url) return { sent: false, error: "Invalid link" };
@@ -165,8 +175,10 @@ export async function sendMentionEmail(options: {
       Open comment
     </a>
   </p>
-  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0;word-break:break-all">${escapeHtml(url)}</p>
+  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0 0 20px;word-break:break-all">${escapeHtml(url)}</p>
+  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0">${preferencesFooter(options.accountUrl, options.unsubscribe)}</p>
 </div>`,
+    unsubscribe: options.unsubscribe,
   });
 }
 
@@ -196,11 +208,16 @@ function emailPage(options: {
 </div>`;
 }
 
-function preferencesFooter(accountUrl: string): string {
-  const url = safeHttpUrl(accountUrl);
-  return url
-    ? `You can change which emails you get in <a href="${escapeHtml(url)}" style="color:#a1a1aa">your account settings</a>.`
-    : "You can change which emails you get in your account settings.";
+export function preferencesFooter(accountUrl: string, unsubscribe: UnsubscribeLinks): string {
+  const link = (href: string, label: string) =>
+    `<a href="${escapeHtml(href)}" style="color:#a1a1aa;text-decoration:underline">${label}</a>`;
+  const stop = safeHttpUrl(unsubscribe.pageUrl);
+  const account = safeHttpUrl(accountUrl);
+  const parts = [
+    stop ? link(stop, `Unsubscribe from ${EMAIL_KIND_LABELS[unsubscribe.kind]}`) : null,
+    account ? link(account, "Manage email preferences") : null,
+  ].filter(Boolean);
+  return parts.join(" &nbsp;·&nbsp; ");
 }
 
 export async function sendShippedEmail(options: {
@@ -209,6 +226,7 @@ export async function sendShippedEmail(options: {
   statusName: string;
   url: string;
   accountUrl: string;
+  unsubscribe: UnsubscribeLinks;
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
   if (!url) return { sent: false, error: "Invalid link" };
@@ -220,8 +238,9 @@ export async function sendShippedEmail(options: {
       heading: `${escapeHtml(options.statusName)}: ${escapeHtml(title)}`,
       intro: `Something you voted for just moved to <strong>${escapeHtml(options.statusName)}</strong>.`,
       action: { label: "See the update", url },
-      footer: preferencesFooter(options.accountUrl),
+      footer: preferencesFooter(options.accountUrl, options.unsubscribe),
     }),
+    unsubscribe: options.unsubscribe,
   });
 }
 
@@ -230,6 +249,7 @@ export async function sendDigestEmail(options: {
   siteName: string;
   url: string;
   accountUrl: string;
+  unsubscribe: UnsubscribeLinks;
   sections: DigestSection[];
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
@@ -259,7 +279,8 @@ export async function sendDigestEmail(options: {
       intro: "Here is what changed since the last digest.",
       body,
       action: { label: "Open the workspace", url },
-      footer: preferencesFooter(options.accountUrl),
+      footer: preferencesFooter(options.accountUrl, options.unsubscribe),
     }),
+    unsubscribe: options.unsubscribe,
   });
 }

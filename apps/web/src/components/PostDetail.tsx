@@ -24,19 +24,13 @@ import { Editor } from "./Editor";
 import { Check, More, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
+import { PostTasks } from "./PostTasks";
 import { RichText } from "./RichText";
-import { TriagePanel } from "./TriagePanel";
-import {
-  Avatar,
-  Empty,
-  ErrorText,
-  RoleBadge,
-  ShareButton,
-  StatusBadge,
-  TagChip,
-  VoteButton,
-} from "./ui";
+import { Select } from "./Select";
+import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
+import { Avatar, Empty, ErrorText, RoleStack, ShareButton, TagChip, VoteButton } from "./ui";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
+import { PropertyRow, SectionTitle } from "./work";
 
 interface PostDetailProps {
   id: number;
@@ -65,110 +59,97 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const canTriage = can(me, "manage_posts");
 
   return (
-    <article className="flex animate-in items-start gap-10">
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <header className="flex items-start gap-4">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] leading-7 font-semibold tracking-tight">{post.title}</h1>
-            <p className="mt-3 flex items-center gap-2 text-[13px] text-muted">
+    <article className="@container animate-in">
+      <div className="grid gap-x-14 gap-y-8 @2xl:grid-cols-[minmax(0,1fr)_14.5rem] @2xl:grid-rows-[auto_1fr]">
+        <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
+          <header className="flex flex-col gap-3">
+            <div className="flex items-start gap-3">
+              <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight">
+                {post.title}
+              </h1>
+              <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                <ShareButton url={`${window.location.origin}/post/${post.id}`} />
+                {canTriage && (
+                  <PostMenu
+                    onMerge={() => setMerging(true)}
+                    onDelete={() => {
+                      if (confirm("Delete this post and all its comments?")) {
+                        remove.mutate(undefined, { onSuccess: onDeleted });
+                      }
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
               <Avatar name={post.authorName} src={post.authorAvatar} size="sm" />
               <span className="text-fg">{post.authorName}</span>
-              {post.authorRole && (
-                <RoleBadge name={post.authorRole.name} iconUrl={post.authorRole.iconUrl} />
-              )}
+              <RoleStack roles={post.authorRoles} />
               <span className="text-faint">·</span>
               <span>{timeAgo(post.createdAt)}</span>
+              <span className="text-faint">·</span>
+              <span>{post.boardName}</span>
             </p>
-            <PostTags
-              tags={post.tags}
-              canTriage={canTriage}
-              onChange={(tagIds) => update.mutate({ tagIds })}
-            />
-          </div>
-          <div className="md:hidden">
-            <VoteButton
-              postId={post.id}
-              count={post.voteCount}
-              voted={post.voted}
-              onClick={() => vote.mutate(post.id)}
-            />
-          </div>
-        </header>
+          </header>
 
-        {post.body && (
-          <div className="rounded-2xl bg-hover/60 px-4 py-3">
-            <RichText html={post.body} />
-          </div>
-        )}
+          {post.body && (
+            <div className="text-[15px] leading-7">
+              <RichText html={post.body} />
+            </div>
+          )}
 
-        {post.shippedIn && (
-          <Link
-            href={`/changelog/${post.shippedIn.id}`}
-            className="chip w-fit text-accent-text hover:bg-accent-soft"
-          >
-            Shipped in {post.shippedIn.title}
-          </Link>
-        )}
-
-        <PostActions
-          postId={post.id}
-          status={post.status}
-          board={post.board}
-          boardName={post.boardName}
-          assignee={post.assignee}
-          canTriage={canTriage}
-          onStatus={(status) => update.mutate({ status })}
-          onBoard={(board) => update.mutate({ board })}
-          onAssign={(assigneeId) => update.mutate({ assigneeId })}
-          onMerge={() => setMerging(true)}
-          onDelete={() => {
-            if (confirm("Delete this post and all its comments?")) {
-              remove.mutate(undefined, { onSuccess: onDeleted });
-            }
-          }}
-        />
-
-        {merging && (
-          <MergePanel
-            postId={post.id}
-            onClose={() => setMerging(false)}
-            onMerged={(targetId) =>
-              navigate(
-                location.startsWith("/admin")
-                  ? `/admin/requests/${targetId}${window.location.search}`
-                  : `/post/${targetId}`,
-              )
-            }
+          <PostTags
+            tags={post.tags}
+            canTriage={canTriage}
+            onChange={(tagIds) => update.mutate({ tagIds })}
           />
-        )}
 
-        <div className="md:hidden">
-          <StatusRoad current={post.status} />
+          {post.shippedIn && (
+            <Link
+              href={`/changelog/${post.shippedIn.id}`}
+              className="chip w-fit text-accent-text hover:bg-accent-soft"
+            >
+              Shipped in {post.shippedIn.title}
+            </Link>
+          )}
+
+          {merging && (
+            <MergePanel
+              postId={post.id}
+              onClose={() => setMerging(false)}
+              onMerged={(targetId) =>
+                navigate(
+                  location.startsWith("/admin")
+                    ? `/admin/requests/${targetId}${window.location.search}`
+                    : `/post/${targetId}`,
+                )
+              }
+            />
+          )}
         </div>
 
-        {canTriage && <TriagePanel post={post} />}
+        <aside className="flex flex-col gap-6 @2xl:sticky @2xl:top-20 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:self-start">
+          {canTriage ? (
+            <Properties post={post} onVote={() => vote.mutate(post.id)} />
+          ) : (
+            <>
+              <VoteButton
+                postId={post.id}
+                count={post.voteCount}
+                voted={post.voted}
+                onClick={() => vote.mutate(post.id)}
+              />
+              <StatusRoad current={post.status} />
+            </>
+          )}
+        </aside>
 
-        <ActivityLog history={post.history ?? []} />
-
-        <section className="flex flex-col gap-5 border-t pt-6">
-          <h2 className="text-[13px] font-medium">
-            Comments
-            <span className="ml-2 text-faint tabular-nums">{post.comments.length}</span>
-          </h2>
-
-          <CommentThread postId={id} comments={post.comments} />
-        </section>
+        <div className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2">
+          {canTriage && <PostTasks postId={post.id} title={post.title} />}
+          {canTriage && <TeamNotes post={post} />}
+          <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
+        </div>
       </div>
-
-      <aside className="sticky top-20 hidden w-40 shrink-0 flex-col items-center gap-6 md:flex">
-        <VoteButton
-          postId={post.id}
-          count={post.voteCount}
-          voted={post.voted}
-          onClick={() => vote.mutate(post.id)}
-        />
-        <StatusRoad current={post.status} />
-      </aside>
     </article>
   );
 }
@@ -181,7 +162,140 @@ type StatusStop = {
   createdAt: number;
 };
 
-type Assignee = { id: number; name: string; avatarUrl: string | null };
+type PostData = NonNullable<ReturnType<typeof usePost>["data"]>;
+
+const noAvatar = (
+  <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />
+);
+
+function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
+  const update = useUpdatePost(post.id);
+  const { data: me } = useMe();
+  const { data: boards = [] } = useBoards();
+  const { statuses } = useWorkflow();
+  const { scoring } = useTriageAccess(post);
+  const mode = me?.assignmentMode ?? "off";
+  const { data: settings } = useSettings(mode !== "off");
+  const staff = settings?.staff ?? [];
+
+  return (
+    <div className="flex flex-col">
+      <PropertyRow label="Votes">
+        <span className="px-3">
+          <VoteButton
+            compact
+            postId={post.id}
+            count={post.voteCount}
+            voted={post.voted}
+            onClick={onVote}
+          />
+        </span>
+      </PropertyRow>
+      <PropertyRow label="Status">
+        <Select
+          quiet
+          label="Status"
+          value={post.status}
+          options={statuses.map((item) => ({
+            value: item.id,
+            label: item.name,
+            icon: <StatusIcon status={item.id} />,
+          }))}
+          onChange={(status) => update.mutate({ status })}
+        />
+      </PropertyRow>
+      {boards.length > 1 && (
+        <PropertyRow label="Board">
+          <Select
+            quiet
+            label="Board"
+            value={post.board}
+            options={boards.map((item) => ({ value: item.slug, label: item.name }))}
+            onChange={(board) => update.mutate({ board })}
+          />
+        </PropertyRow>
+      )}
+      {mode !== "off" && (
+        <PropertyRow label="Assignee">
+          <Select
+            quiet
+            label="Assignee"
+            value={post.assignee ? String(post.assignee.id) : "0"}
+            options={[
+              { value: "0", label: "Unassigned", icon: noAvatar },
+              ...staff.map((person) => ({
+                value: String(person.id),
+                label: person.name,
+                icon: <Avatar name={person.name} src={person.avatarUrl} size="sm" />,
+              })),
+            ]}
+            onChange={(value) =>
+              update.mutate({ assigneeId: value === "0" ? null : Number(value) })
+            }
+          />
+        </PropertyRow>
+      )}
+      {scoring && <ScoreRows post={post} />}
+      <ErrorText error={update.error} />
+    </div>
+  );
+}
+
+function PostMenu({ onMerge, onDelete }: { onMerge: () => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
+        aria-label="More actions"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <More />
+      </button>
+      {open && (
+        <div role="menu" className="menu absolute right-0 z-30 mt-1.5 w-44">
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false);
+              onMerge();
+            }}
+          >
+            Merge into…
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item gap-2 text-rose-500"
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            <Trash width={14} height={14} />
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StatusRoad({ current }: { current: Status }) {
   const { statuses } = useWorkflow();
@@ -227,26 +341,6 @@ function StatusRoad({ current }: { current: Status }) {
   );
 }
 
-function ActivityLog({ history }: { history: StatusStop[] }) {
-  const events = history.filter((item, i) => !(i === 0 && item.status === "open"));
-  if (events.length === 0) return null;
-
-  return (
-    <ul className="flex flex-col gap-3">
-      {events.map((item) => (
-        <li key={item.id} className="flex items-start gap-2.5">
-          <Avatar name={item.actorName} src={item.actorAvatar} size="sm" />
-          <p className="min-w-0 pt-0.5 text-[13px] leading-5 text-muted">
-            <span className="font-medium text-fg">{item.actorName}</span>
-            {" updated this status to "}
-            <StatusName status={item.status} />
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function StopHeart({
   status,
   active,
@@ -263,281 +357,91 @@ function StopHeart({
   );
 }
 
-function AssigneeControl({
-  assignee,
-  canTriage,
-  onAssign,
-}: {
-  assignee: Assignee | null;
-  canTriage: boolean;
-  onAssign: (assigneeId: number | null) => void;
-}) {
-  const { data: me } = useMe();
-  const mode = me?.assignmentMode ?? "off";
-  const { data: settings } = useSettings(mode !== "off" && canTriage);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const staff = settings?.staff ?? [];
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
-  }, [open]);
-
-  if (mode === "off") return null;
-
-  const label = assignee ? (
-    <span className="inline-flex items-center gap-1.5">
-      <Avatar name={assignee.name} src={assignee.avatarUrl} size="xs" />
-      <span className="max-w-32 truncate">{assignee.name}</span>
-    </span>
-  ) : (
-    <span>Unassigned</span>
-  );
-
-  if (!canTriage) {
-    return <span className="chip text-muted">{label}</span>;
-  }
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        className="chip text-muted hover:bg-hover hover:text-fg"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        {label}
-      </button>
-      {open && (
-        <div role="menu" className="menu absolute left-0 z-30 mt-1.5 w-48">
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              onAssign(null);
-              setOpen(false);
-            }}
-          >
-            Unassigned
-          </button>
-          {staff.map((person) => (
-            <button
-              key={person.id}
-              type="button"
-              role="menuitem"
-              className="menu-item gap-2"
-              onClick={() => {
-                onAssign(person.id);
-                setOpen(false);
-              }}
-            >
-              <Avatar name={person.name} src={person.avatarUrl} size="xs" />
-              <span className="min-w-0 flex-1 truncate text-left">{person.name}</span>
-              {assignee?.id === person.id && <Check width={12} height={12} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PostActions({
-  postId,
-  status,
-  board,
-  boardName,
-  assignee,
-  canTriage,
-  onStatus,
-  onBoard,
-  onAssign,
-  onMerge,
-  onDelete,
-}: {
-  postId: number;
-  status: Status;
-  board: string;
-  boardName: string;
-  assignee: Assignee | null;
-  canTriage: boolean;
-  onStatus: (status: Status) => void;
-  onBoard: (board: string) => void;
-  onAssign: (assigneeId: number | null) => void;
-  onMerge: () => void;
-  onDelete: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const { data: boards = [] } = useBoards();
-  const { statuses } = useWorkflow();
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
-  }, [open]);
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <StatusBadge status={status} />
-      <span className="text-xs text-faint">{boardName}</span>
-      <ShareButton url={`${window.location.origin}/post/${postId}`} />
-      <AssigneeControl assignee={assignee} canTriage={canTriage} onAssign={onAssign} />
-      {canTriage && (
-        <div className="relative" ref={ref}>
-          <button
-            type="button"
-            className="btn-quiet size-7 p-0"
-            aria-label="More actions"
-            aria-expanded={open}
-            aria-haspopup="menu"
-            onClick={() => setOpen((value) => !value)}
-          >
-            <More />
-          </button>
-          {open && (
-            <div
-              role="menu"
-              className="absolute right-0 z-30 mt-2 w-52 origin-top-right animate-rise overflow-hidden rounded-xl bg-raised shadow-[var(--shadow-pop)]"
-            >
-              <div className="px-2.5 pt-2.5 pb-1.5">
-                <p className="px-2 pb-1.5 text-[10px] font-medium tracking-wide text-faint uppercase">
-                  Status
-                </p>
-                <div className="flex flex-col gap-0.5">
-                  {statuses.map((entry) => {
-                    const item = entry.id;
-                    const selected = item === status;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        role="menuitem"
-                        className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors ${
-                          selected
-                            ? "bg-fg/[0.06] text-fg"
-                            : "text-fg/75 hover:bg-fg/[0.06] hover:text-fg"
-                        }`}
-                        onClick={() => {
-                          onStatus(item);
-                          setOpen(false);
-                        }}
-                      >
-                        <StatusIcon status={item} />
-                        <span className="flex-1 text-left">
-                          <StatusName status={item} />
-                        </span>
-                        {selected && <Check width={12} height={12} className="text-fg" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {boards.length > 1 && (
-                <div className="border-t border-[var(--line)] px-2.5 pt-2.5 pb-1.5">
-                  <p className="px-2 pb-1.5 text-[10px] font-medium tracking-wide text-faint uppercase">
-                    Move to board
-                  </p>
-                  <div className="flex max-h-44 flex-col gap-0.5 overflow-y-auto">
-                    {boards.map((item) => {
-                      const selected = item.slug === board;
-                      return (
-                        <button
-                          key={item.slug}
-                          type="button"
-                          role="menuitem"
-                          className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors ${
-                            selected
-                              ? "bg-fg/[0.06] text-fg"
-                              : "text-fg/75 hover:bg-fg/[0.06] hover:text-fg"
-                          }`}
-                          onClick={() => {
-                            setOpen(false);
-                            if (!selected) onBoard(item.slug);
-                          }}
-                        >
-                          <span className="min-w-0 flex-1 truncate text-left">{item.name}</span>
-                          {selected && <Check width={12} height={12} className="text-fg" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              <div className="flex flex-col gap-0.5 border-t border-[var(--line)] px-2.5 py-2">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
-                  onClick={() => {
-                    setOpen(false);
-                    onMerge();
-                  }}
-                >
-                  Merge into…
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-[13px] text-rose-400 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
-                  onClick={() => {
-                    setOpen(false);
-                    onDelete();
-                  }}
-                >
-                  <Trash width={14} height={14} />
-                  Delete
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function byTime(a: Comment, b: Comment) {
   return Number(a.createdAt) - Number(b.createdAt) || a.id - b.id;
 }
 
-function CommentThread({ postId, comments }: { postId: number; comments: Comment[] }) {
+type FeedItem =
+  | { kind: "event"; at: number; key: string; stop: StatusStop }
+  | { kind: "comment"; at: number; key: string; comment: Comment };
+
+function Discussion({
+  postId,
+  comments,
+  history,
+}: {
+  postId: number;
+  comments: Comment[];
+  history: StatusStop[];
+}) {
   const [reply, setReply] = useState<{ id: number; name: string } | null>(null);
-  const roots = comments.filter((comment) => comment.parentId == null).sort(byTime);
+
+  const feed: FeedItem[] = [
+    ...history
+      .filter((item, i) => !(i === 0 && item.status === "open"))
+      .map((stop) => ({
+        kind: "event" as const,
+        at: Number(stop.createdAt),
+        key: `event-${stop.id}`,
+        stop,
+      })),
+    ...comments
+      .filter((comment) => comment.parentId == null)
+      .sort(byTime)
+      .map((comment) => ({
+        kind: "comment" as const,
+        at: Number(comment.createdAt),
+        key: `comment-${comment.id}`,
+        comment,
+      })),
+  ].sort((a, b) => a.at - b.at);
 
   return (
-    <>
-      {comments.length === 0 && (
-        <p className="text-xs text-faint">No comments yet. Start the thread.</p>
+    <section className="flex flex-col gap-5">
+      <SectionTitle title="Activity" count={comments.length > 0 ? comments.length : undefined} />
+
+      {feed.length === 0 && (
+        <p className="text-[13px] text-faint">No comments yet. Start the thread.</p>
       )}
 
       <ul className="flex flex-col gap-5">
-        {roots.map((comment) => (
-          <CommentNode
-            key={comment.id}
-            comment={comment}
-            depth={0}
-            comments={comments}
-            postId={postId}
-            reply={reply}
-            onReply={setReply}
-          />
-        ))}
+        {feed.map((item) =>
+          item.kind === "event" ? (
+            <StatusEvent key={item.key} stop={item.stop} />
+          ) : (
+            <CommentNode
+              key={item.key}
+              comment={item.comment}
+              depth={0}
+              comments={comments}
+              postId={postId}
+              reply={reply}
+              onReply={setReply}
+            />
+          ),
+        )}
       </ul>
 
       <CommentForm postId={postId} />
-    </>
+    </section>
+  );
+}
+
+function StatusEvent({ stop }: { stop: StatusStop }) {
+  return (
+    <li className="flex items-center gap-3 text-[13px] text-muted">
+      <span className="flex size-6 shrink-0 items-center justify-center">
+        <StatusIcon status={stop.status} />
+      </span>
+      <p className="min-w-0 leading-5">
+        <span className="font-medium text-fg">{stop.actorName}</span>
+        {" moved this to "}
+        <span className="font-medium text-fg">
+          <StatusName status={stop.status} />
+        </span>
+        <span className="ml-2 text-faint">{timeAgo(stop.createdAt)}</span>
+      </p>
+    </li>
   );
 }
 
@@ -560,7 +464,7 @@ function CommentNode({
   const open = reply?.id === comment.id;
 
   return (
-    <li className="flex flex-col gap-3">
+    <li className="flex flex-col gap-4">
       <CommentItem
         postId={postId}
         comment={comment}
@@ -569,19 +473,19 @@ function CommentNode({
         onReply={() => onReply(open ? null : { id: comment.id, name: comment.authorName })}
       />
       {open && reply && (
-        <CommentForm
-          postId={postId}
-          parentId={comment.id}
-          placeholder={`Reply to ${reply.name}`}
-          submitLabel="Reply"
-          autoFocus
-          onCancel={() => onReply(null)}
-        />
+        <div className={depth < 3 ? "pl-9" : ""}>
+          <CommentForm
+            postId={postId}
+            parentId={comment.id}
+            placeholder={`Reply to ${reply.name}`}
+            submitLabel="Reply"
+            autoFocus
+            onCancel={() => onReply(null)}
+          />
+        </div>
       )}
       {replies.length > 0 && (
-        <ul
-          className={`flex flex-col gap-3 border-l border-line pl-3 ${depth < 4 ? "ml-5 sm:ml-8" : ""}`}
-        >
+        <ul className={`flex flex-col gap-4 ${depth < 3 ? "pl-9" : ""}`}>
           {replies.map((item) => (
             <CommentNode
               key={item.id}
@@ -617,52 +521,73 @@ function CommentItem({
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
 
   return (
-    <div id={`comment-${comment.id}`} className="flex scroll-mt-24 gap-3 rounded-xl">
+    <div id={`comment-${comment.id}`} className="group flex scroll-mt-24 gap-3 rounded-xl">
       <Avatar
         name={comment.authorName}
         src={comment.authorAvatar}
         team={comment.isTeam}
         size="md"
       />
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-6">
           <span className="text-[13px] font-medium">{comment.authorName}</span>
-          {comment.authorRole && (
-            <RoleBadge name={comment.authorRole.name} iconUrl={comment.authorRole.iconUrl} />
-          )}
+          <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
-          <button
-            type="button"
-            aria-expanded={active}
-            className={`rounded-full px-2 py-0.5 text-[12px] font-medium transition-colors ${
-              active ? "bg-accent-soft text-accent-text" : "bg-hover text-fg hover:bg-line"
-            }`}
-            onClick={onReply}
-          >
-            Reply
-          </button>
+        </p>
+        <div className="text-[14px] leading-6">
+          <RichText html={comment.body} />
+        </div>
+        <div className="mt-1 flex items-center gap-1 text-[12px]">
+          <CommentAction active={active} onClick={onReply} label="Reply" />
           {staff && (
-            <button
-              type="button"
-              className="rounded-full bg-hover px-2 py-0.5 text-[12px] font-medium text-fg transition-colors hover:bg-line"
+            <CommentAction
+              danger
               disabled={remove.isPending}
+              label="Delete"
               onClick={() => {
                 const message = hasReplies
                   ? "Delete this comment and its replies?"
                   : "Delete this comment?";
                 if (confirm(message)) remove.mutate(comment.id);
               }}
-            >
-              Delete
-            </button>
+            />
           )}
-        </p>
-        <div className="mt-1">
-          <RichText html={comment.body} />
         </div>
         <ErrorText error={remove.error} />
       </div>
     </div>
+  );
+}
+
+function CommentAction({
+  label,
+  active = false,
+  danger = false,
+  disabled = false,
+  onClick,
+}: {
+  label: string;
+  active?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={label === "Reply" ? active : undefined}
+      disabled={disabled}
+      className={`-mx-0.5 rounded-full px-2 py-0.5 font-medium transition-colors ${
+        active
+          ? "bg-accent-soft text-accent-text"
+          : danger
+            ? "text-faint hover:bg-rose-500/10 hover:text-rose-500"
+            : "text-faint hover:bg-hover hover:text-fg"
+      }`}
+      onClick={onClick}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -696,7 +621,7 @@ function PostTags({
   }
 
   return (
-    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {tags.map((tag) => (
         <TagChip key={tag.id} name={tag.name} color={tag.color} />
       ))}
@@ -704,13 +629,13 @@ function PostTags({
         <div className="relative" ref={ref}>
           <button
             type="button"
-            className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+            className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-faint transition-colors hover:bg-hover hover:text-fg"
             aria-expanded={open}
             aria-haspopup="menu"
             onClick={() => setOpen((value) => !value)}
           >
             <Plus width={11} height={11} />
-            Tag
+            {tags.length === 0 ? "Add tag" : "Tag"}
           </button>
           {open && (
             <div role="menu" className="menu absolute top-full left-0 z-30 mt-1.5 w-52">
@@ -813,7 +738,11 @@ function CommentForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="card px-3 pt-2.5 pb-2">
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      className="rounded-2xl bg-hover/60 px-3 pt-2.5 pb-2 transition-colors focus-within:bg-hover"
+    >
       <Editor
         value={body}
         onChange={setBody}

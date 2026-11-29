@@ -173,7 +173,10 @@ function DashboardHome() {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-medium">{person.name}</p>
                             <p className="truncate text-[11px] text-faint">
-                              {person.roleName ?? "Member"} · {timeAgo(person.createdAt)}
+                              {person.roles.length
+                                ? person.roles.map((role) => role.name).join(", ")
+                                : "Member"}{" "}
+                              · {timeAgo(person.createdAt)}
                             </p>
                           </div>
                         </Link>

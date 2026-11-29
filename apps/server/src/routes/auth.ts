@@ -16,6 +16,7 @@ import {
 } from "../middleware";
 import { ownerRoleId, staffRoleId } from "../roles";
 import {
+  analyticsMeasurementId,
   assignmentMode,
   changelogFlags,
   customerTagMode,
@@ -40,7 +41,12 @@ const setupSchema = v.object({
 
 const userCount = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users");
 const insertUser = db.query<{ id: number }>(
-  "INSERT INTO users (email, name, password_hash, role_id) VALUES (?, ?, ?, ?) RETURNING id",
+  `WITH created AS (
+     INSERT INTO users (email, name, password_hash, role_id) VALUES (?, ?, ?, ?) RETURNING id, role_id
+   ), granted AS (
+     INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM created WHERE role_id IS NOT NULL
+   )
+   SELECT id FROM created`,
 );
 const updateProfile = db.query(
   `UPDATE users SET
@@ -99,6 +105,7 @@ export const auth = new Hono<AppEnv>()
       aiEnabled: user?.staff ? await aiAvailable() : false,
       triageBoards: user?.staff ? await triageBoardSlugs() : [],
       captcha: await captchaSettings(),
+      analyticsId: await analyticsMeasurementId(),
       accent: await workspaceAccent(),
       logoUrl: logos.light,
       logoDarkUrl: logos.dark,

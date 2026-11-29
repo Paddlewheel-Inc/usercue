@@ -154,6 +154,7 @@ export function useCreatePost() {
       name?: string;
       tagIds?: number[];
       captchaToken?: string;
+      acceptedRuleIds?: number[];
     }) => unwrap(api.posts.$post({ json: body })),
     onSuccess: invalidate,
   });
@@ -365,13 +366,13 @@ export function useFinishImport() {
   });
 }
 
-export const useAudit = () =>
+export const useAudit = (kind?: "content" | "people" | "settings" | "developer") =>
   useInfiniteQuery({
-    queryKey: ["audit"],
+    queryKey: ["audit", kind ?? "all"],
     queryFn: ({ pageParam }) =>
       unwrap(
         api.integrations.audit.$get({
-          query: { before: pageParam ? String(pageParam) : undefined },
+          query: { before: pageParam ? String(pageParam) : undefined, kind },
         }),
       ),
     initialPageParam: 0,
@@ -654,6 +655,46 @@ export function useDeleteTag() {
   });
 }
 
+export const useRules = () =>
+  useQuery({
+    queryKey: ["rules"],
+    queryFn: () => unwrap(api.rules.$get()),
+    staleTime: 60_000,
+  });
+
+export function useCreateRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { title: string; body: string; tagId: number | null }) =>
+      unwrap(api.rules.$post({ json })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
+  });
+}
+
+export function useUpdateRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...json
+    }: {
+      id: number;
+      title?: string;
+      body?: string;
+      tagId?: number | null;
+    }) => unwrap(api.rules[":id"].$patch({ param: { id: String(id) }, json })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
+  });
+}
+
+export function useDeleteRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.rules[":id"].$delete({ param: { id: String(id) } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
+  });
+}
+
 export const useAuthMethods = () =>
   useQuery({
     queryKey: ["auth-methods"],
@@ -763,6 +804,8 @@ export function useSaveSettings() {
       captchaComments?: boolean;
       captchaLogin?: boolean;
       captchaSetup?: boolean;
+      analyticsEnabled?: boolean;
+      analyticsId?: string;
     }) => unwrap(api.settings.$patch({ json })),
     onSuccess: (data) => {
       qc.setQueryData(["settings"], data);
@@ -838,6 +881,30 @@ export const useInvite = (token: string | undefined) =>
     retry: false,
   });
 
+export const useUnsubscribe = (token: string) =>
+  useQuery({
+    queryKey: ["unsubscribe", token],
+    queryFn: () => unwrap(api.unsubscribe[":token"].$get({ param: { token } })),
+    retry: false,
+  });
+
+export function useSetUnsubscribed(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (subscribe: boolean) =>
+      unwrap(
+        api.unsubscribe[":token"].$post({
+          param: { token },
+          query: subscribe ? { subscribe: "1" } : {},
+        }),
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(["unsubscribe", token], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
 export const useWorkspaceUsers = (enabled = true) =>
   useQuery({
     queryKey: ["settings-users"],
@@ -848,7 +915,7 @@ export const useWorkspaceUsers = (enabled = true) =>
 export function useUpdateWorkspaceUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...json }: { id: number; suspended?: boolean; roleId?: number }) =>
+    mutationFn: ({ id, ...json }: { id: number; suspended?: boolean; roleIds?: number[] }) =>
       unwrap(api.settings.users[":id"].$patch({ param: { id: String(id) }, json })),
     onSuccess: () =>
       Promise.all([

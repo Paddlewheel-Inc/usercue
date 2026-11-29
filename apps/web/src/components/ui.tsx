@@ -288,6 +288,93 @@ export function RoleBadge({
   );
 }
 
+const ROLE_STACK_SIZES = {
+  xs: { px: 14, overlap: 3 },
+  sm: { px: 16, overlap: 3 },
+  md: { px: 16, overlap: 3 },
+  lg: { px: 20, overlap: 4 },
+} as const;
+
+function RoleStackIcon({
+  role,
+  px,
+  mask,
+}: {
+  role: { name: string; iconUrl: string | null };
+  px: number;
+  mask?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [role.iconUrl]);
+  if (!role.iconUrl || failed) return null;
+  return (
+    <span
+      className="flex shrink-0 rounded-full"
+      style={{
+        width: px,
+        height: px,
+        ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : null),
+      }}
+    >
+      <img
+        src={role.iconUrl}
+        alt=""
+        title={role.name}
+        width={px}
+        height={px}
+        onError={() => setFailed(true)}
+        className="size-full rounded-full object-cover"
+      />
+    </span>
+  );
+}
+
+export function RoleStack({
+  roles,
+  size = "md",
+  max = 3,
+}: {
+  roles: { id: number; name: string; iconUrl: string | null }[];
+  size?: keyof typeof ROLE_STACK_SIZES;
+  max?: number;
+}) {
+  const { px, overlap } = ROLE_STACK_SIZES[size];
+  const icons = roles.filter((role) => role.iconUrl);
+  if (icons.length === 0) return null;
+  const shown = icons.slice(0, max);
+  const more = icons.length - shown.length;
+  const mask = `radial-gradient(circle at calc(100% + ${px / 2 - overlap}px) 50%, transparent ${
+    px / 2 + 1
+  }px, #000 ${px / 2 + 1.75}px)`;
+
+  return (
+    <span
+      className="inline-flex shrink-0 items-center"
+      title={roles.map((role) => role.name).join(", ")}
+    >
+      {shown.map((role, index) => (
+        <span key={role.id} className="flex" style={{ marginLeft: index === 0 ? 0 : -overlap }}>
+          <RoleStackIcon
+            role={role}
+            px={px}
+            mask={index < shown.length - 1 || more > 0 ? mask : undefined}
+          />
+        </span>
+      ))}
+      {more > 0 && (
+        <span
+          className="flex items-center justify-center rounded-full bg-fg/[0.12] text-[8px] text-muted"
+          style={{ width: px, height: px, marginLeft: -overlap }}
+        >
+          +{more}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-1 px-6 py-20 text-center">
@@ -346,18 +433,20 @@ export function Checkbox({
   checked,
   onChange,
   disabled,
+  className = "",
   children,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <label
       className={`relative flex items-start gap-2.5 text-[13px] select-none ${
         disabled ? "pointer-events-none opacity-40" : "cursor-pointer"
-      }`}
+      } ${className}`}
     >
       <input
         type="checkbox"

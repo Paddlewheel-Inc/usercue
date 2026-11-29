@@ -13,7 +13,7 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
-import { captchaSettings } from "../captcha";
+import { activeProvider, captchaSettings } from "../captcha";
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
@@ -41,13 +41,19 @@ import { publicOrigin } from "../oauth";
 import { jobOrigin } from "../origin";
 import {
   countOwners,
+  countRoleUsers,
   countWithPermission,
   encodePermissions,
+  hasOwnerRole,
   hasPermission,
-  isOwnerRole,
   memberRoleId,
   parsePermissions,
+  readRoles,
+  setUserRoles,
   staffRoleId,
+  userPermissionsSql,
+  userRoleIds,
+  userRolesSql,
 } from "../roles";
 import { hashSecret } from "../secret";
 import { smtpConfigured } from "../smtp";
@@ -71,7 +77,6 @@ interface ApiKeyRow {
   id: number;
   user_id: number;
   name: string;
-  prefix: string;
   permissions: string;
   created_at: number;
   last_modified_at: number;
@@ -84,7 +89,7 @@ interface ApiKeyListRow extends ApiKeyRow {
 }
 
 const listApiKeys = db.query<ApiKeyListRow>(
-  `SELECT k.id, k.user_id, k.name, k.prefix, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
+  `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
           u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
@@ -92,7 +97,7 @@ const listApiKeys = db.query<ApiKeyListRow>(
    ORDER BY k.created_at DESC, k.id DESC`,
 );
 const listAllApiKeys = db.query<ApiKeyListRow>(
-  `SELECT k.id, k.user_id, k.name, k.prefix, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
+  `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
           u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
@@ -100,14 +105,14 @@ const listAllApiKeys = db.query<ApiKeyListRow>(
 );
 const insertApiKey = db.query<ApiKeyRow>(
   `INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions)
-   VALUES (?, ?, ?, ?, ?)
-   RETURNING id, user_id, name, prefix, permissions, created_at, last_modified_at, last_used_at`,
+   VALUES (?, ?, ?, '', ?)
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at`,
 );
 const updateApiKeyPermissions = db.query<ApiKeyRow>(
   `UPDATE api_keys
    SET permissions = ?, last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ? AND user_id = ?
-   RETURNING id, user_id, name, prefix, permissions, created_at, last_modified_at, last_used_at`,
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at`,
 );
 const deleteApiKey = db.query<{ id: number }>(
   "DELETE FROM api_keys WHERE id = ? AND user_id = ? RETURNING id",
@@ -124,7 +129,6 @@ function serializeApiKey(
     ownerId: row.user_id,
     canRevoke,
     name: row.name,
-    prefix: row.prefix,
     permissions: parsePermissions(row.permissions),
     createdAt: row.created_at,
     lastModifiedAt: row.last_modified_at,
@@ -142,6 +146,7 @@ interface StaffRow {
   role_id: number | null;
   role_name: string | null;
   permissions: string | null;
+  roles: unknown;
 }
 
 interface InviteRow {
@@ -164,6 +169,7 @@ interface UserListRow {
   role_id: number | null;
   role_name: string | null;
   permissions: string | null;
+  roles: unknown;
 }
 
 interface RoleRow {
@@ -175,19 +181,22 @@ interface RoleRow {
 }
 
 const listPeople = db.query<StaffRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.role_id, r.name AS role_name, r.permissions
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.role_id, r.name AS role_name,
+          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name, r.permissions
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name,
+          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
    ORDER BY u.created_at DESC, u.id DESC`,
 );
 const findPerson = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name, r.permissions
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name,
+          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
    WHERE u.id = ?`,
@@ -195,7 +204,6 @@ const findPerson = db.query<UserListRow>(
 const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
 const deleteUser = db.query("DELETE FROM users WHERE id = ?");
 const setSuspended = db.query("UPDATE users SET suspended = ? WHERE id = ?");
-const setUserRole = db.query("UPDATE users SET role_id = ? WHERE id = ?");
 
 const listRoles = db.query<RoleRow>(
   "SELECT id, name, locked, permissions, icon_url FROM roles ORDER BY position, id",
@@ -216,9 +224,6 @@ const updateRole = db.query<RoleRow>(
 );
 const deleteRole = db.query("DELETE FROM roles WHERE id = ? AND locked = 0");
 const setRolePosition = db.query("UPDATE roles SET position = ? WHERE id = ?");
-const countRoleUsers = db.query<{ n: number }>(
-  "SELECT COUNT(*)::int AS n FROM users WHERE role_id = ?",
-);
 
 const listInvites = db.query<InviteRow>(
   `SELECT id, token, email, created_at, expires_at, accepted_at, email_sent
@@ -272,6 +277,7 @@ function serializeUser(row: UserListRow) {
     suspended: row.suspended === 1,
     roleId: row.role_id,
     roleName: row.role_name,
+    roles: readRoles(row.roles),
     staff: isStaffRow(row),
   };
 }
@@ -369,6 +375,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       keyHash: workspace.ai_key_hash ? workspace.ai_key_hash.slice(0, 12) : null,
     },
     captcha: await captchaSettings(),
+    analytics: { enabled: workspace.analytics_enabled === 1, id: workspace.analytics_id || null },
     oauthOnly: workspace.oauth_only === 1,
     customerTags: workspace.customer_tags === 1,
     customerTagsRequired: workspace.customer_tags === 1 && workspace.customer_tags_required === 1,
@@ -380,6 +387,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
           avatarUrl: row.avatar_url || null,
           createdAt: row.created_at,
           roleName: row.role_name,
+          roles: readRoles(row.roles),
         }))
       : [],
     invites: includeStaff
@@ -391,12 +399,14 @@ async function snapshot(origin: string, includeStaff: boolean) {
 
 async function rolesPayload() {
   const roles = await listRoles.all();
-  const counts = await Promise.all(roles.map((role) => countRoleUsers.get(role.id)));
+  const counts = await Promise.all(roles.map((role) => countRoleUsers(role.id)));
   return {
-    roles: roles.map((role, i) => serializeRole(role, counts[i]?.n ?? 0)),
+    roles: roles.map((role, i) => serializeRole(role, counts[i] ?? 0)),
     catalog: PERMISSIONS.map((id) => ({ id, ...PERMISSION_META[id] })),
   };
 }
+
+const MEASUREMENT_ID = /^(G-[A-Z0-9]{4,20})?$/i;
 
 const permissionList = v.pipe(
   v.array(v.picklist(PERMISSIONS)),
@@ -459,8 +469,9 @@ export const settings = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-    const owner = await isOwnerRole(user.roleId);
-    const rows = owner ? await listAllApiKeys.all() : await listApiKeys.all(user.id);
+    const owner = await hasOwnerRole(user.roles);
+    const seeAll = owner || user.permissions.includes("manage_settings");
+    const rows = seeAll ? await listAllApiKeys.all() : await listApiKeys.all(user.id);
     return c.json(
       rows.map((row) =>
         serializeApiKey(
@@ -502,7 +513,6 @@ export const settings = new Hono<AppEnv>()
         user.id,
         name,
         hashSecret(key),
-        key.slice(0, 12),
         JSON.stringify(permissions),
       );
       if (!row) throw new Error("API key insert did not return a row");
@@ -572,7 +582,7 @@ export const settings = new Hono<AppEnv>()
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
       const { id } = c.req.valid("param");
-      const owner = await isOwnerRole(user.roleId);
+      const owner = await hasOwnerRole(user.roles);
       const deleted = owner ? await deleteAnyApiKey.get(id) : await deleteApiKey.get(id, user.id);
       if (!deleted) {
         return c.json({ error: "API key not found" }, 404);
@@ -631,6 +641,8 @@ export const settings = new Hono<AppEnv>()
         captchaComments: v.optional(v.boolean()),
         captchaLogin: v.optional(v.boolean()),
         captchaSetup: v.optional(v.boolean()),
+        analyticsEnabled: v.optional(v.boolean()),
+        analyticsId: v.optional(v.pipe(v.string(), v.trim(), v.regex(MEASUREMENT_ID))),
       }),
     ),
     async (c) => {
@@ -720,12 +732,18 @@ export const settings = new Hono<AppEnv>()
         [body.captchaPosts, body.captchaComments, body.captchaLogin, body.captchaSetup].some(
           Boolean,
         ) &&
-        !(env.recaptchaSiteKey && env.recaptchaSecretKey)
+        !activeProvider()
       ) {
         return c.json(
-          { error: "Set RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY before turning on captchas." },
+          {
+            error:
+              "Set the site and secret keys for reCAPTCHA or hCaptcha before turning on captchas.",
+          },
           400,
         );
+      }
+      if (body.analyticsEnabled && !(body.analyticsId || current.analytics_id)) {
+        return c.json({ error: "Add a Google Analytics measurement ID first." }, 400);
       }
       if (body.oauthOnly) {
         const enabled = await countEnabledProviders.get();
@@ -795,7 +813,9 @@ export const settings = new Hono<AppEnv>()
       "json",
       v.object({
         suspended: v.optional(v.boolean()),
-        roleId: v.optional(v.pipe(v.number(), v.integer())),
+        roleIds: v.optional(
+          v.pipe(v.array(v.pipe(v.number(), v.integer())), v.minLength(1), v.maxLength(50)),
+        ),
       }),
     ),
     async (c) => {
@@ -808,52 +828,66 @@ export const settings = new Hono<AppEnv>()
         return c.json({ error: "You cannot change your own account here." }, 400);
 
       const body = c.req.valid("json");
-      let targetRole: RoleRow | undefined;
-      if (body.roleId !== undefined) {
+      const personIsOwner = await hasOwnerRole(readRoles(person.roles));
+      let targetRoles: RoleRow[] | undefined;
+      if (body.roleIds !== undefined) {
         if (!actor || !hasPermission(actor.permissions, "manage_roles")) {
-          return c.json({ error: "Manage roles permission is required to change a role." }, 403);
+          return c.json({ error: "Manage roles permission is required to change roles." }, 403);
         }
-        targetRole = await findRole.get(body.roleId);
-        if (!targetRole) return c.json({ error: "Role not found" }, 404);
-        const rolePermissions = parsePermissions(targetRole.permissions);
-        if (rolePermissions.some((permission) => !actor.permissions.includes(permission))) {
-          return c.json(
-            { error: "You can only assign roles with permissions available to your account." },
-            403,
-          );
+        const found = await Promise.all([...new Set(body.roleIds)].map((rid) => findRole.get(rid)));
+        if (found.some((role) => !role)) return c.json({ error: "Role not found" }, 404);
+        targetRoles = found.filter((role): role is RoleRow => Boolean(role));
+
+        const current = new Set(await userRoleIds(id));
+        const added = targetRoles.filter((role) => !current.has(role.id));
+        const touchesOwner =
+          (await hasOwnerRole(added)) || (personIsOwner && !(await hasOwnerRole(targetRoles)));
+
+        for (const role of added) {
+          const rolePermissions = parsePermissions(role.permissions);
+          if (rolePermissions.some((permission) => !actor.permissions.includes(permission))) {
+            return c.json(
+              { error: "You can only assign roles with permissions available to your account." },
+              403,
+            );
+          }
         }
         if (
-          (await isOwnerRole(targetRole.id)) &&
-          (!(await isOwnerRole(actor.roleId)) ||
+          touchesOwner &&
+          (!(await hasOwnerRole(actor.roles)) ||
             !PERMISSIONS.every((permission) => actor.permissions.includes(permission)))
         ) {
-          return c.json({ error: "Only an owner can assign the Owner role." }, 403);
+          return c.json({ error: "Only an owner can assign or remove the Owner role." }, 403);
         }
-        if ((await isOwnerRole(person.role_id)) && (await countOwners()) <= 1) {
+        if (personIsOwner && !(await hasOwnerRole(targetRoles)) && (await countOwners()) <= 1) {
           return c.json({ error: "The workspace needs at least one owner." }, 400);
         }
       }
 
       if (body.suspended !== undefined) {
-        if ((await isOwnerRole(person.role_id)) && (await countOwners()) <= 1 && body.suspended) {
+        if (personIsOwner && (await countOwners()) <= 1 && body.suspended) {
           return c.json({ error: "The workspace needs at least one owner." }, 400);
         }
         await setSuspended.run(body.suspended ? 1 : 0, id);
       }
 
-      if (targetRole) {
-        const role = targetRole;
+      if (targetRoles) {
+        const roles = targetRoles;
         const grantsStaff =
-          parsePermissions(role.permissions).includes("dashboard") && !isStaffRow(person);
+          roles.some((role) => parsePermissions(role.permissions).includes("dashboard")) &&
+          !isStaffRow(person);
         const outcome = await withinPlanLimit("staffSeats", grantsStaff ? 1 : 0, () =>
-          setUserRole.run(role.id, id),
+          setUserRoles(
+            id,
+            roles.map((role) => role.id),
+          ),
         );
         if ("blocked" in outcome) return c.json(outcome.blocked, 403);
       }
 
       const changes = [
         body.suspended === undefined ? null : body.suspended ? "suspended" : "unsuspended",
-        targetRole ? `role set to ${targetRole.name}` : null,
+        targetRoles ? `roles set to ${targetRoles.map((role) => role.name).join(", ")}` : null,
       ].filter(Boolean);
       await recordAudit(c, "user.updated", `Updated ${person.name}: ${changes.join(", ")}`);
       return c.json({ user: serializeUser((await findPerson.get(id)) ?? person) });
@@ -870,7 +904,7 @@ export const settings = new Hono<AppEnv>()
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "User not found" }, 404);
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
-      if ((await isOwnerRole(person.role_id)) && (await countOwners()) <= 1) {
+      if ((await hasOwnerRole(readRoles(person.roles))) && (await countOwners()) <= 1) {
         return c.json({ error: "The workspace needs at least one owner." }, 400);
       }
       await deleteUser.run(id);
@@ -977,7 +1011,7 @@ export const settings = new Hono<AppEnv>()
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
-      const adding = grantsStaff ? ((await countRoleUsers.get(id))?.n ?? 0) : 0;
+      const adding = grantsStaff ? await countRoleUsers(id) : 0;
       const outcome = await withinPlanLimit("staffSeats", adding, () =>
         updateRole.run(name, encodePermissions(permissions), iconUrl, id),
       );
@@ -997,7 +1031,7 @@ export const settings = new Hono<AppEnv>()
       const role = await findRole.get(id);
       if (!role) return c.json({ error: "Role not found" }, 404);
       if (role.locked === 1) return c.json({ error: "This role cannot be deleted." }, 400);
-      if (((await countRoleUsers.get(id))?.n ?? 0) > 0) {
+      if ((await countRoleUsers(id)) > 0) {
         return c.json({ error: "Reassign users before deleting this role." }, 400);
       }
       await deleteRole.run(id);
@@ -1023,9 +1057,11 @@ export const settings = new Hono<AppEnv>()
         if (person && isStaffRow(person)) {
           return c.json({ error: "That email already has a staff account." }, 409);
         }
-        const roleId = await staffRoleId();
+        const staffId = await staffRoleId();
+        const memberId = await memberRoleId();
+        const kept = (await userRoleIds(existing.id)).filter((roleId) => roleId !== memberId);
         const promotion = await withinPlanLimit("staffSeats", 1, () =>
-          setUserRole.run(roleId, existing.id),
+          setUserRoles(existing.id, [...kept, staffId]),
         );
         if ("blocked" in promotion) return c.json(promotion.blocked, 403);
         const fresh = await findPerson.get(existing.id);
@@ -1096,13 +1132,13 @@ export const settings = new Hono<AppEnv>()
       if (c.get("user")?.id === id) return c.json({ error: "You cannot remove yourself." }, 400);
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "Staff member not found" }, 404);
-      if ((await isOwnerRole(person.role_id)) && (await countOwners()) <= 1) {
+      if ((await hasOwnerRole(readRoles(person.roles))) && (await countOwners()) <= 1) {
         return c.json({ error: "The workspace needs at least one owner." }, 400);
       }
       if ((await countWithPermission("dashboard")) <= 1) {
         return c.json({ error: "The workspace needs at least one staff member." }, 400);
       }
-      await setUserRole.run(await memberRoleId(), id);
+      await setUserRoles(id, [await memberRoleId()]);
       await recordAudit(c, "staff.removed", `Removed ${person.name} from staff`);
       return c.json(await snapshot(publicOrigin(c), true));
     },

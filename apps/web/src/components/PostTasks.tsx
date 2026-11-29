@@ -1,0 +1,48 @@
+import { useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
+import { QuickAdd } from "./QuickAdd";
+import { useToast } from "./ui";
+import { SectionTitle, TaskRow } from "./work";
+
+export function PostTasks({ postId, title }: { postId: number; title: string }) {
+  const { data: tasks = [] } = usePostTasks(postId);
+  const create = useCreateTask();
+  const link = useLinkTaskPost();
+  const toast = useToast();
+  const pending = create.isPending || link.isPending;
+
+  function add(taskTitle: string, done?: () => void) {
+    create.mutate(
+      { title: taskTitle },
+      {
+        onSuccess: (task) => link.mutate({ id: task.id, postId }, { onSuccess: done }),
+        onError: (e) => toast({ message: e.message, tone: "error" }),
+      },
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <SectionTitle title="Tasks" count={tasks.length > 0 ? tasks.length : undefined}>
+        <button
+          type="button"
+          className="rounded-full px-2.5 py-1 text-[12px] text-faint transition-colors hover:bg-hover hover:text-fg disabled:opacity-50"
+          disabled={pending}
+          onClick={() => add(title)}
+        >
+          Create from this request
+        </button>
+      </SectionTitle>
+      <div className="-mx-1.5 flex flex-col">
+        {tasks.map((task) => (
+          <TaskRow key={task.id} task={task} compact />
+        ))}
+        <QuickAdd
+          placeholder="Add a task for this request"
+          pending={pending}
+          error={create.error ?? link.error}
+          onSubmit={(text, done) => add(text, done)}
+        />
+      </div>
+    </section>
+  );
+}

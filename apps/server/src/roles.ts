@@ -14,20 +14,72 @@ const insertRole = db.query<{ id: number }>(
 );
 const findRoleByKey = db.query<{ id: number }>("SELECT id FROM roles WHERE key = ?");
 
-interface UserRoleRow {
+export interface RoleRef {
   id: number;
-  role_id: number | null;
-  permissions: string | null;
+  name: string;
+  iconUrl: string | null;
+}
+
+export const userRolesSql = (userId: string) => `COALESCE((
+  SELECT jsonb_agg(
+    jsonb_build_object('id', ur_r.id, 'name', ur_r.name, 'iconUrl', NULLIF(ur_r.icon_url, ''))
+    ORDER BY ur_r.position, ur_r.id
+  )
+  FROM user_roles ur
+  JOIN roles ur_r ON ur_r.id = ur.role_id
+  WHERE ur.user_id = ${userId}
+), '[]'::jsonb)`;
+
+export const userPermissionsSql = (userId: string) => `COALESCE((
+  SELECT jsonb_agg(DISTINCT perm)
+  FROM user_roles up
+  JOIN roles up_r ON up_r.id = up.role_id
+  CROSS JOIN LATERAL jsonb_array_elements_text(up_r.permissions::jsonb) AS perm
+  WHERE up.user_id = ${userId}
+), '[]'::jsonb)::text`;
+
+export function readRoles(value: unknown): RoleRef[] {
+  let raw = value;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const role = item as Partial<RoleRef> | null;
+    if (!role || typeof role.id !== "number" || typeof role.name !== "string") return [];
+    return [{ id: role.id, name: role.name, iconUrl: role.iconUrl || null }];
+  });
 }
 
 const unassigned = db.query<{ id: number }>(
   "SELECT id FROM users WHERE role_id IS NULL ORDER BY id",
 );
-const setRole = db.query("UPDATE users SET role_id = ? WHERE id = ?");
-const usersWithRoles = db.query<UserRoleRow>(
-  `SELECT u.id, u.role_id, r.permissions
-   FROM users u
-   LEFT JOIN roles r ON r.id = u.role_id`,
+const clearUserRoles = db.query("DELETE FROM user_roles WHERE user_id = ?");
+const insertUserRole = db.query(
+  "INSERT INTO user_roles (user_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+);
+const syncPrimary = db.query(
+  `UPDATE users
+   SET role_id = (
+     SELECT ur.role_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+     WHERE ur.user_id = users.id ORDER BY r.position, r.id LIMIT 1
+   )
+   WHERE id = ?`,
+);
+const listUserRoleIds = db.query<{ role_id: number }>(
+  "SELECT role_id FROM user_roles WHERE user_id = ? ORDER BY role_id",
+);
+const countWithPerm = db.query<{ n: number }>(
+  `SELECT COUNT(DISTINCT ur.user_id)::int AS n
+   FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+   WHERE r.permissions::jsonb @> ?::jsonb`,
+);
+const countRoleHolders = db.query<{ n: number }>(
+  "SELECT COUNT(DISTINCT user_id)::int AS n FROM user_roles WHERE role_id = ?",
 );
 
 interface IdentityRow {
@@ -42,6 +94,9 @@ const listIdentities = db.query<IdentityRow>(
   "SELECT visitor_id, provider, subject, name, email FROM identities",
 );
 const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
+const findLinkedUser = db.query<{ user_id: number }>(
+  "SELECT user_id FROM oauth_accounts WHERE provider = ? AND subject = ?",
+);
 const insertMember = db.query<{ id: number }>(
   "INSERT INTO users (email, name, password_hash, role_id) VALUES (?, ?, '', ?) RETURNING id",
 );
@@ -100,14 +155,40 @@ export async function isOwnerRole(roleId: number | null | undefined): Promise<bo
   return roleId === (await ownerRoleId());
 }
 
+export async function hasOwnerRole(roles: { id: number }[]): Promise<boolean> {
+  const owner = await ownerRoleId();
+  return roles.some((role) => role.id === owner);
+}
+
 export async function countWithPermission(permission: Permission): Promise<number> {
-  const rows = await usersWithRoles.all();
-  return rows.filter((row) => parsePermissions(row.permissions).includes(permission)).length;
+  return (await countWithPerm.get(JSON.stringify([permission])))?.n ?? 0;
 }
 
 export async function countOwners(): Promise<number> {
-  const owner = await ownerRoleId();
-  return (await usersWithRoles.all()).filter((row) => row.role_id === owner).length;
+  return (await countRoleHolders.get(await ownerRoleId()))?.n ?? 0;
+}
+
+export async function countRoleUsers(roleId: number): Promise<number> {
+  return (await countRoleHolders.get(roleId))?.n ?? 0;
+}
+
+export async function userRoleIds(userId: number): Promise<number[]> {
+  return (await listUserRoleIds.all(userId)).map((row) => row.role_id);
+}
+
+export async function setUserRoles(userId: number, roleIds: number[]): Promise<void> {
+  const ids = [...new Set(roleIds)];
+  if (!ids.length) ids.push(await memberRoleId());
+  await db.transaction(async () => {
+    await clearUserRoles.run(userId);
+    for (const id of ids) await insertUserRole.run(userId, id);
+    await syncPrimary.run(userId);
+  });
+}
+
+export async function addUserRole(userId: number, roleId: number): Promise<void> {
+  await insertUserRole.run(userId, roleId);
+  await syncPrimary.run(userId);
 }
 
 async function hasAnyOwner(): Promise<boolean> {
@@ -119,11 +200,15 @@ async function migrateIdentities() {
   for (const row of await listIdentities.all()) {
     const email = row.email?.trim().toLowerCase();
     if (!email) continue;
+    if (await findLinkedUser.get(row.provider, row.subject)) continue;
     let user = await findUserByEmail.get(email);
     if (!user) {
       user = await insertMember.get(email, row.name || email, member);
     }
-    if (user) await insertOAuthAccount.run(row.provider, row.subject, user.id);
+    if (user) {
+      await addUserRole(user.id, member);
+      await insertOAuthAccount.run(row.provider, row.subject, user.id);
+    }
   }
 }
 
@@ -136,7 +221,7 @@ export async function initRoles() {
   if (pending.length) {
     const ownerExists = await hasAnyOwner();
     for (const [i, row] of pending.entries()) {
-      await setRole.run(i === 0 && !ownerExists ? owner : staff, row.id);
+      await addUserRole(row.id, i === 0 && !ownerExists ? owner : staff);
     }
   }
 

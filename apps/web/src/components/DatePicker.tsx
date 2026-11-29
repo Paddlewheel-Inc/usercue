@@ -108,7 +108,7 @@ export function DatePicker({
         className={`${
           quiet
             ? "inline-flex h-8 w-full items-center gap-2 rounded-xl px-2 text-left text-[13px] transition-colors hover:bg-hover"
-            : "input inline-flex items-center gap-2 text-left"
+            : `input inline-flex items-center gap-2 text-left focus:bg-hover! focus:shadow-none! focus:ring-0! focus-visible:ring-4! ${open ? "bg-surface! shadow-[var(--shadow)]!" : ""}`
         } ${value ? tone : "text-faint"}`}
       >
         <Calendar className="shrink-0 opacity-70" />

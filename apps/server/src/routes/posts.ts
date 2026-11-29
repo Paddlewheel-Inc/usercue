@@ -22,7 +22,14 @@ import { redirectTarget } from "../merge";
 import { type AppEnv, authenticateApiKey, rateLimit, requirePermission } from "../middleware";
 import { notifyComment, notifyNewPost, notifyStatusChange } from "../notify";
 import { publicOrigin } from "../oauth";
-import { hasPermission, parsePermissions } from "../roles";
+import {
+  hasPermission,
+  parsePermissions,
+  type RoleRef,
+  readRoles,
+  userPermissionsSql,
+  userRolesSql,
+} from "../roles";
 import { announceShipped } from "../shipping";
 import { hasVotesLeft } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
@@ -36,6 +43,7 @@ import {
   pickNextAssignee,
   triageEnabledFor,
 } from "../workspace";
+import { requiredRuleIds } from "./rules";
 
 const text = (max: number) => v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(max));
 const numberParam = (min: number, max: number) =>
@@ -77,6 +85,7 @@ const createPost = v.object({
   name: v.optional(text(LIMITS.name)),
   tagIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))),
   captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
+  acceptedRuleIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), []),
 });
 
 const updatePost = v.object({
@@ -109,9 +118,8 @@ const POST_COLUMNS = `
   p.assignee_id,
   b.slug AS board, b.name AS board_name,
   author.avatar_url AS author_avatar,
-  author_role.name AS author_role_name,
-  author_role.icon_url AS author_role_icon,
-  author_role.permissions AS author_role_perms,
+  ${userRolesSql("author.id")} AS author_roles,
+  ${userPermissionsSql("author.id")} AS author_role_perms,
   assignee.name AS assignee_name,
   assignee.avatar_url AS assignee_avatar,
   COALESCE((
@@ -126,8 +134,7 @@ type PostListRow = PostRow & {
   board: string;
   board_name: string;
   author_avatar: string | null;
-  author_role_name: string | null;
-  author_role_icon: string | null;
+  author_roles: unknown;
   author_role_perms: string | null;
   assignee_name: string | null;
   assignee_avatar: string | null;
@@ -135,7 +142,7 @@ type PostListRow = PostRow & {
   voted: 0 | 1 | boolean;
 };
 
-const POST_FROM = `posts p JOIN boards b ON b.id = p.board_id LEFT JOIN users author ON author.id = p.author_id LEFT JOIN roles author_role ON author_role.id = author.role_id LEFT JOIN users assignee ON assignee.id = p.assignee_id`;
+const POST_FROM = `posts p JOIN boards b ON b.id = p.board_id LEFT JOIN users author ON author.id = p.author_id LEFT JOIN users assignee ON assignee.id = p.assignee_id`;
 
 const listPosts = db.query<PostListRow>(`
   SELECT ${POST_COLUMNS}
@@ -192,20 +199,17 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
 
 type CommentListRow = CommentRow & {
   author_avatar: string | null;
-  author_role_name: string | null;
-  author_role_icon: string | null;
+  author_roles: unknown;
   author_role_perms: string | null;
 };
 
 const listComments = db.query<CommentListRow>(
   `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at,
           u.avatar_url AS author_avatar,
-          r.name AS author_role_name,
-          r.icon_url AS author_role_icon,
-          r.permissions AS author_role_perms
+          ${userRolesSql("u.id")} AS author_roles,
+          ${userPermissionsSql("u.id")} AS author_role_perms
    FROM comments c
    LEFT JOIN users u ON u.id = c.author_id
-   LEFT JOIN roles r ON r.id = u.role_id
    WHERE c.post_id = ?
    ORDER BY c.created_at, c.id`,
 );
@@ -252,8 +256,7 @@ const insertComment = db.query<CommentListRow>(
    VALUES (?, ?, ?, ?, ?, ?)
    RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at,
      CAST(NULL AS TEXT) AS author_avatar,
-     CAST(NULL AS TEXT) AS author_role_name,
-     CAST(NULL AS TEXT) AS author_role_icon,
+     CAST(NULL AS TEXT) AS author_roles,
      CAST(NULL AS TEXT) AS author_role_perms`,
 );
 const bumpComments = db.query("UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?");
@@ -285,8 +288,7 @@ const addComment = (
   isTeam: boolean,
   authorId: number | null,
   avatarUrl: string | null,
-  roleName: string | null,
-  roleIcon: string | null,
+  roles: RoleRef[],
 ) =>
   db.transaction(async () => {
     const comment = await insertComment.get(
@@ -302,8 +304,7 @@ const addComment = (
       ? {
           ...comment,
           author_avatar: avatarUrl,
-          author_role_name: roleName,
-          author_role_icon: roleIcon,
+          author_roles: roles,
           author_role_perms: isTeam ? '["dashboard"]' : null,
         }
       : comment;
@@ -315,9 +316,9 @@ const removeComment = (postId: number, commentId: number) =>
     await recountComments.run(postId, postId);
   });
 
-function roleBadge(name: string | null, icon: string | null, permissions: string | null) {
-  if (!name || !hasPermission(parsePermissions(permissions), "dashboard")) return null;
-  return { name, iconUrl: icon || null };
+function roleBadges(roles: unknown, permissions: string | null) {
+  if (!hasPermission(parsePermissions(permissions), "dashboard")) return [];
+  return readRoles(roles);
 }
 
 const serialize = (row: PostListRow) => ({
@@ -327,7 +328,7 @@ const serialize = (row: PostListRow) => ({
   status: row.status,
   authorName: row.author_name,
   authorAvatar: row.author_avatar || null,
-  authorRole: roleBadge(row.author_role_name, row.author_role_icon, row.author_role_perms),
+  authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   voteCount: row.vote_count,
   commentCount: row.comment_count,
   createdAt: row.created_at,
@@ -349,7 +350,7 @@ const serializeComment = (row: CommentListRow) => ({
   parentId: row.parent_id,
   authorName: row.author_name,
   authorAvatar: row.author_avatar || null,
-  authorRole: roleBadge(row.author_role_name, row.author_role_icon, row.author_role_perms),
+  authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   body: row.body,
   isTeam: row.is_team === 1,
   createdAt: row.created_at,
@@ -528,7 +529,15 @@ export const posts = new Hono<AppEnv>()
   })
 
   .post("/", authenticateApiKey, rateLimit(10, 60), vValidator("json", createPost), async (c) => {
-    const { board, title, body, name, tagIds: rawTagIds, captchaToken } = c.req.valid("json");
+    const {
+      board,
+      title,
+      body,
+      name,
+      tagIds: rawTagIds,
+      captchaToken,
+      acceptedRuleIds,
+    } = c.req.valid("json");
     const team = c.get("user");
     const identity = c.get("identity");
     const captchaFailure = await checkCaptcha(c, "posts", captchaToken);
@@ -549,6 +558,12 @@ export const posts = new Hono<AppEnv>()
       if (tagIds.some((tagId) => !known.has(tagId))) {
         return c.json({ error: "Unknown tag." }, 400);
       }
+    }
+
+    if (!c.get("apiKeyId") && !team?.staff) {
+      const accepted = new Set(acceptedRuleIds);
+      const missing = (await requiredRuleIds(tagIds)).some((ruleId) => !accepted.has(ruleId));
+      if (missing) return c.json({ error: "Agree to the suggestion rules before posting." }, 400);
     }
 
     const boardRow = await boardBySlug.get(board);
@@ -670,8 +685,7 @@ export const posts = new Hono<AppEnv>()
         Boolean(team?.staff),
         team?.id ?? null,
         team?.avatarUrl ?? null,
-        team?.staff ? (team.roleName ?? null) : null,
-        team?.staff ? team.roleIcon : null,
+        team?.staff ? team.roles : [],
       );
       if (!row) return c.json({ error: "Could not create comment" }, 500);
       const origin = publicOrigin(c);

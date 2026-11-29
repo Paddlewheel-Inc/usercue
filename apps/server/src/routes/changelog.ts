@@ -20,7 +20,13 @@ import { db } from "../db";
 import { notifyMentions } from "../mentions";
 import { type AppEnv, rateLimit, requireTeam, requireUser } from "../middleware";
 import { publicOrigin } from "../oauth";
-import { hasPermission, parsePermissions } from "../roles";
+import {
+  hasPermission,
+  parsePermissions,
+  readRoles,
+  userPermissionsSql,
+  userRolesSql,
+} from "../roles";
 import { changelogFlags } from "../workspace";
 
 const idParam = v.object({
@@ -92,8 +98,7 @@ interface EntryRow {
   author_id: number | null;
   author_name: string;
   author_avatar: string | null;
-  author_role_name: string | null;
-  author_role_icon: string | null;
+  author_roles: unknown;
   author_role_perms: string | null;
   comment_count: number;
   post_id: number | null;
@@ -113,8 +118,7 @@ interface CommentRow {
   is_team: number;
   created_at: number;
   author_avatar: string | null;
-  author_role_name: string | null;
-  author_role_icon: string | null;
+  author_roles: unknown;
   author_role_perms: string | null;
 }
 
@@ -164,14 +168,12 @@ const ENTRY_SELECT = `
   SELECT e.id, e.title, e.body, e.body_markdown, e.author_id, e.author_name, e.post_id, e.image_url,
          e.created_at, e.updated_at, e.published_at,
          u.avatar_url AS author_avatar,
-         r.name AS author_role_name,
-         r.icon_url AS author_role_icon,
-         r.permissions AS author_role_perms,
+         ${userRolesSql("u.id")} AS author_roles,
+         ${userPermissionsSql("u.id")} AS author_role_perms,
          lp.title AS linked_title,
          (SELECT COUNT(*)::int FROM changelog_comments c WHERE c.entry_id = e.id) AS comment_count
   FROM changelog_entries e
   LEFT JOIN users u ON u.id = e.author_id
-  LEFT JOIN roles r ON r.id = u.role_id
   LEFT JOIN posts lp ON lp.id = e.post_id
 `;
 
@@ -200,25 +202,21 @@ const deleteEntry = db.query("DELETE FROM changelog_entries WHERE id = ?");
 const listComments = db.query<CommentRow>(
   `SELECT c.id, c.entry_id, c.author_id, c.author_name, c.body, c.is_team, c.created_at,
           u.avatar_url AS author_avatar,
-          r.name AS author_role_name,
-          r.icon_url AS author_role_icon,
-          r.permissions AS author_role_perms
+          ${userRolesSql("u.id")} AS author_roles,
+          ${userPermissionsSql("u.id")} AS author_role_perms
    FROM changelog_comments c
    LEFT JOIN users u ON u.id = c.author_id
-   LEFT JOIN roles r ON r.id = u.role_id
-   WHERE c.entry_id = ?
+    WHERE c.entry_id = ?
    ORDER BY c.created_at, c.id`,
 );
 const findComment = db.query<CommentRow>(
   `SELECT c.id, c.entry_id, c.author_id, c.author_name, c.body, c.is_team, c.created_at,
           u.avatar_url AS author_avatar,
-          r.name AS author_role_name,
-          r.icon_url AS author_role_icon,
-          r.permissions AS author_role_perms
+          ${userRolesSql("u.id")} AS author_roles,
+          ${userPermissionsSql("u.id")} AS author_role_perms
    FROM changelog_comments c
    LEFT JOIN users u ON u.id = c.author_id
-   LEFT JOIN roles r ON r.id = u.role_id
-   WHERE c.id = ? AND c.entry_id = ?`,
+    WHERE c.id = ? AND c.entry_id = ?`,
 );
 const insertComment = db.query<{ id: number }>(
   `INSERT INTO changelog_comments (entry_id, author_id, author_name, body, is_team)
@@ -279,9 +277,9 @@ const listPeople = db.query<PersonRow>(
   "SELECT id, name, avatar_url FROM users WHERE suspended = 0 ORDER BY lower(name), id",
 );
 
-function roleBadge(name: string | null, icon: string | null, permissions: string | null) {
-  if (!name || !hasPermission(parsePermissions(permissions), "dashboard")) return null;
-  return { name, iconUrl: icon || null };
+function roleBadges(roles: unknown, permissions: string | null) {
+  if (!hasPermission(parsePermissions(permissions), "dashboard")) return [];
+  return readRoles(roles);
 }
 
 function cleanBody(html: string) {
@@ -375,7 +373,7 @@ function serializeEntry(
     markdown: row.body_markdown,
     authorName: row.author_name,
     authorAvatar: row.author_avatar || null,
-    authorRole: roleBadge(row.author_role_name, row.author_role_icon, row.author_role_perms),
+    authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     commentCount: commentsOn ? row.comment_count : 0,
     reactions,
     contributors: serializeContributors(contributors),
@@ -422,7 +420,7 @@ function serializeComment(row: CommentRow, viewer: { id: number; staff: boolean 
     id: row.id,
     authorName: row.author_name,
     authorAvatar: row.author_avatar || null,
-    authorRole: roleBadge(row.author_role_name, row.author_role_icon, row.author_role_perms),
+    authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     body: row.body,
     isTeam: row.is_team === 1,
     createdAt: row.created_at,

@@ -73,11 +73,21 @@ const findTask = db.query<TaskRow>(`${TASK_SELECT} WHERE t.id = ?`);
 const insertTask = db.query<{ id: number }>(
   `INSERT INTO tasks
      (title, description, status, priority, manager_id,
-      creator_id, creator_name, due_date, completed_at)
+      creator_id, creator_name, due_date, parent_id, completed_at)
    VALUES ($title, $description, $status, $priority, $manager,
-           $creator, $creatorName, $due,
+           $creator, $creatorName, $due, $parent,
            CASE WHEN $status::text = 'done' THEN EXTRACT(EPOCH FROM NOW())::BIGINT END)
    RETURNING id`,
+);
+const setParent = db.query("UPDATE tasks SET parent_id = ? WHERE id = ?");
+const listSubtasks = db.query<TaskRow>(`${TASK_SELECT} WHERE t.parent_id = ? ORDER BY t.id`);
+const listPostTasks = db.query<TaskRow>(
+  `${TASK_SELECT}
+   WHERE EXISTS (SELECT 1 FROM task_posts tp WHERE tp.task_id = t.id AND tp.post_id = ?)
+   ${TASK_ORDER}`,
+);
+const countSubtasks = db.query<{ n: number }>(
+  "SELECT COUNT(*)::int AS n FROM tasks WHERE parent_id = ?",
 );
 const updateTask = db.query(
   `UPDATE tasks
@@ -196,6 +206,7 @@ const createBody = v.object({
   title,
   description: v.optional(description, ""),
   managerId: optionalId,
+  parentId: optionalId,
   memberIds: v.optional(v.pipe(v.array(idNumber), v.maxLength(50)), []),
   status: v.optional(v.picklist(TASK_STATUSES), "todo"),
   priority: v.optional(v.picklist(TASK_PRIORITIES), "none"),
@@ -205,6 +216,7 @@ const patchBody = v.object({
   title: v.optional(title),
   description: v.optional(description),
   managerId: optionalId,
+  parentId: optionalId,
   status: v.optional(v.picklist(TASK_STATUSES)),
   priority: v.optional(v.picklist(TASK_PRIORITIES)),
   dueDate: optionalDate,
@@ -243,6 +255,17 @@ const serializeActivity = (row: ActivityRow, viewer: { id: number; canManage: bo
 
 const taskPath = (id: number) => `/admin/tasks/${id}`;
 
+async function parentError(taskId: number | null, parentId: number): Promise<string | null> {
+  if (taskId === parentId) return "A task can't be its own sub-task.";
+  const parent = await findTask.get(parentId);
+  if (!parent) return "Parent task not found.";
+  if (parent.parent_id !== null) return "Sub-tasks can't have sub-tasks of their own.";
+  if (taskId !== null && ((await countSubtasks.get(taskId))?.n ?? 0) > 0) {
+    return "This task has sub-tasks, so it can't become one itself.";
+  }
+  return null;
+}
+
 async function notifyDependents(taskId: number, user: SessionUser) {
   for (const dependent of await listDependents.all(taskId)) {
     const team = (await listMembers.all(dependent.id)).map((member) => member.id);
@@ -259,6 +282,12 @@ export const tasks = new Hono<AppEnv>()
   .use(requireTeam)
 
   .get("/staff", async (c) => c.json(await listAssignableStaff()))
+
+  .get("/by-post/:id", vValidator("param", taskParam), async (c) => {
+    const { id } = c.req.valid("param");
+    const today = todayDateOnly();
+    return c.json((await listPostTasks.all(id)).map((row) => serializeTask(row, today)));
+  })
 
   .get("/", vValidator("query", listQuery), async (c) => {
     const user = c.get("user");
@@ -281,9 +310,11 @@ export const tasks = new Hono<AppEnv>()
     const row = await findTask.get(id);
     if (!row) return c.json({ error: "Task not found" }, 404);
     const canManage = hasPermission(user.permissions, "manage_tasks");
+    const today = todayDateOnly();
     return c.json({
-      ...serializeTask(row, todayDateOnly()),
+      ...serializeTask(row, today),
       canDelete: canManage || row.creator_id === user.id,
+      subtaskList: (await listSubtasks.all(id)).map((item) => serializeTask(item, today)),
       blockedBy: (await listBlockedBy.all(id)).map(serializeRelated),
       blocking: (await listBlocking.all(id)).map(serializeRelated),
       posts: (await listTaskPosts.all(id)).map(serializeLinkedPost),
@@ -305,7 +336,12 @@ export const tasks = new Hono<AppEnv>()
     if (input.managerId && !(await isAssignableStaff(input.managerId))) {
       return c.json({ error: "Pick a staff member to manage this." }, 400);
     }
+    if (input.parentId) {
+      const problem = await parentError(null, input.parentId);
+      if (problem) return c.json({ error: problem }, 400);
+    }
     const created = await insertTask.get({
+      parent: input.parentId ?? null,
       title: input.title,
       description: input.description,
       status: input.status,
@@ -350,6 +386,10 @@ export const tasks = new Hono<AppEnv>()
       if (patch.managerId && !(await isAssignableStaff(patch.managerId))) {
         return c.json({ error: "Pick a staff member to manage this." }, 400);
       }
+      if (patch.parentId) {
+        const problem = await parentError(id, patch.parentId);
+        if (problem) return c.json({ error: problem }, 400);
+      }
 
       const next = {
         title: patch.title ?? current.title,
@@ -376,6 +416,7 @@ export const tasks = new Hono<AppEnv>()
           manager: next.managerId,
           due: next.dueDate,
         });
+        if (patch.parentId !== undefined) await setParent.run(patch.parentId, id);
         if (statusChanged) {
           await insertActivity.run(id, user.id, user.name, "status", "", next.status, "");
           if (current.status === "blocked") await clearBlockers.run(id);

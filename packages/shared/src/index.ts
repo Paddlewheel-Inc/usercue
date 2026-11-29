@@ -27,6 +27,14 @@ export const STAFF_SORTS: readonly Sort[] = ["priority"];
 export const VOTE_LIMIT_MAX = 100;
 export const VOTE_LIMIT_CODE = "vote_limit";
 
+export const CAPTCHA_PROVIDERS = ["recaptcha", "hcaptcha"] as const;
+export type CaptchaProvider = (typeof CAPTCHA_PROVIDERS)[number];
+
+export const CAPTCHA_PROVIDER_LABELS: Record<CaptchaProvider, string> = {
+  recaptcha: "reCAPTCHA",
+  hcaptcha: "hCaptcha",
+};
+
 export const CAPTCHA_ACTIONS = ["posts", "comments", "login", "setup"] as const;
 export type CaptchaAction = (typeof CAPTCHA_ACTIONS)[number];
 
@@ -120,6 +128,8 @@ export const CHANGELOG_LIMITS = {
 export function isHexColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value.trim());
 }
+
+export const RULE_LIMITS = { title: 80, body: 600, count: 30 } as const;
 
 export const LIMITS = {
   title: 140,

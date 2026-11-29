@@ -4,7 +4,14 @@ import { getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { db } from "./db";
 import { env } from "./env";
-import { hasPermission, parsePermissions } from "./roles";
+import {
+  hasPermission,
+  parsePermissions,
+  type RoleRef,
+  readRoles,
+  userPermissionsSql,
+  userRolesSql,
+} from "./roles";
 import { hashSecret } from "./secret";
 
 export interface SessionUser {
@@ -15,6 +22,7 @@ export interface SessionUser {
   roleId: number | null;
   roleName: string | null;
   roleIcon: string | null;
+  roles: RoleRef[];
   permissions: Permission[];
   staff: boolean;
   suspended: boolean;
@@ -66,6 +74,7 @@ interface SessionRow {
   email_updates: number;
   email_digest: number;
   permissions: string | null;
+  roles: unknown;
   role_name: string | null;
   role_icon: string | null;
 }
@@ -74,7 +83,8 @@ const findSession = db.query<SessionRow, [string, number]>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.role_id, u.suspended,
           u.email_updates, u.email_digest,
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
-          r.permissions, r.name AS role_name, r.icon_url AS role_icon
+          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
+          r.name AS role_name, r.icon_url AS role_icon
    FROM sessions s
    JOIN users u ON u.id = s.user_id
    LEFT JOIN roles r ON r.id = u.role_id
@@ -95,7 +105,8 @@ const findApiKeySession = db.query<ApiKeySessionRow>(
   `SELECT k.id AS api_key_id, u.id, u.email, u.name, u.avatar_url, u.role_id, u.suspended,
           u.email_updates, u.email_digest,
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
-          r.permissions, r.name AS role_name, r.icon_url AS role_icon,
+          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
+          r.name AS role_name, r.icon_url AS role_icon,
           k.permissions AS api_key_permissions
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
@@ -115,6 +126,7 @@ export function toPublicUser(user: SessionUser) {
     roleId: user.roleId,
     roleName: user.roleName,
     roleIcon: user.roleIcon,
+    roles: user.roles,
     permissions: user.permissions,
     staff: user.staff,
     suspended: user.suspended,
@@ -134,6 +146,7 @@ function toSessionUser(row: SessionRow): SessionUser {
     roleId: row.role_id,
     roleName: row.role_name,
     roleIcon: row.role_icon || null,
+    roles: readRoles(row.roles),
     permissions,
     staff: hasPermission(permissions, "dashboard"),
     suspended: row.suspended === 1,

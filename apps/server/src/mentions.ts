@@ -3,13 +3,14 @@ import { db } from "./db";
 import { addNotification } from "./inbox";
 import { sendMentionEmail } from "./mail";
 import { emailOrigin } from "./origin";
+import { unsubscribeLinks } from "./unsubscribe";
 
 const findUser = db.query<{ id: number; email: string | null }>(
   "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id = ? AND suspended = 0",
 );
 const findRole = db.query<{ id: number; name: string }>("SELECT id, name FROM roles WHERE id = ?");
 const listRoleMembers = db.query<{ id: number; email: string | null }>(
-  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE role_id = ? AND suspended = 0 ORDER BY id LIMIT 200",
+  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id IN (SELECT user_id FROM user_roles WHERE role_id = ?) AND suspended = 0 ORDER BY id LIMIT 200",
 );
 const findAvatar = db.query<{ avatar_url: string | null }>(
   "SELECT avatar_url FROM users WHERE id = ?",
@@ -125,6 +126,8 @@ async function deliver(options: MentionOptions): Promise<void> {
       authorName: options.authorName,
       title: options.title,
       url,
+      accountUrl: `${origin}/account`,
+      unsubscribe: unsubscribeLinks(origin, userId, "updates"),
     });
   }
 }

@@ -1,13 +1,13 @@
 import { LIMITS, tagColorHex } from "@usercue/shared";
 import { type FormEvent, useRef, useState } from "react";
 import { getSavedName, saveName } from "../lib/format";
-import { useAuthMethods, useCreatePost, useMe, useTags } from "../lib/queries";
+import { useAuthMethods, useCreatePost, useMe, useRules, useTags } from "../lib/queries";
 import { isEmbedded } from "../lib/visitor";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
 import { OAuthButtons } from "./OAuthButtons";
 import { SimilarPosts } from "./SimilarPosts";
-import { ErrorText } from "./ui";
+import { Checkbox, ErrorText } from "./ui";
 
 export function PostForm({ board, defaultOpen = false }: { board: string; defaultOpen?: boolean }) {
   const { data: me } = useMe();
@@ -16,11 +16,13 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   const allowTags = Boolean(me?.customerTags);
   const requireTags = Boolean(me?.customerTagsRequired);
   const { data: tags = [] } = useTags(allowTags);
+  const { data: rules = [] } = useRules();
   const [open, setOpen] = useState(defaultOpen);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [name, setName] = useState(getSavedName);
   const [tagIds, setTagIds] = useState<number[]>([]);
+  const [agreedTo, setAgreedTo] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const { enabled: captchaEnabled } = useCaptcha("posts");
@@ -33,8 +35,13 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   const canSignInHere = Boolean(methods?.providers.length) && !isEmbedded();
   const suspended = Boolean(user?.suspended);
   const needsTag = requireTags && tagIds.length === 0;
+  const applicableRules = user?.staff
+    ? []
+    : rules.filter((rule) => rule.tagId === null || (allowTags && tagIds.includes(rule.tagId)));
+  const rulesKey = applicableRules.map((rule) => rule.id).join(",");
+  const agreed = applicableRules.length === 0 || agreedTo === rulesKey;
   const canPost =
-    !mustSignIn && !suspended && !needsTag && (!captchaEnabled || Boolean(captchaToken));
+    !mustSignIn && !suspended && !needsTag && agreed && (!captchaEnabled || Boolean(captchaToken));
 
   function resetCaptcha() {
     captchaRef.current?.reset();
@@ -61,6 +68,9 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
         body,
         name: author,
         tagIds: allowTags ? tagIds : undefined,
+        acceptedRuleIds: applicableRules.length
+          ? applicableRules.map((rule) => rule.id)
+          : undefined,
         captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
       },
       {
@@ -68,6 +78,7 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
           setTitle("");
           setBody("");
           setTagIds([]);
+          setAgreedTo("");
           resetCaptcha();
           setOpen(false);
         },
@@ -136,6 +147,43 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
               {isEmbedded() && " Open the full board to sign in."}
             </p>
           )}
+          {applicableRules.length > 0 && (
+            <div className="flex flex-col gap-3 border-t pt-3">
+              <p className="text-[12px] text-muted">Before you post</p>
+              <ol className="flex flex-col gap-2.5">
+                {applicableRules.map((rule, index) => {
+                  const scope = tags.find((tag) => tag.id === rule.tagId);
+                  return (
+                    <li key={rule.id} className="flex gap-2.5 text-[12.5px] leading-5">
+                      <span className="w-4 shrink-0 text-right text-faint tabular-nums">
+                        {index + 1}.
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="font-medium">{rule.title}</span>
+                        {scope && <span className="text-faint"> · {scope.name}</span>}
+                        {rule.body && (
+                          <span className="block whitespace-pre-line text-muted">{rule.body}</span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              <Checkbox
+                checked={agreed}
+                onChange={(checked) => setAgreedTo(checked ? rulesKey : "")}
+              >
+                I have read and agree to{" "}
+                {applicableRules.length === 1 ? "this rule" : "these rules"}
+              </Checkbox>
+            </div>
+          )}
+          {captchaEnabled && (
+            <div className="flex flex-col gap-2 border-t pt-3">
+              <p className="text-[12px] text-muted">Quick check before you post</p>
+              <Captcha ref={captchaRef} action="posts" onVerify={setCaptchaToken} />
+            </div>
+          )}
           <div className="flex items-center gap-2 border-t pt-3">
             {guest && allowGuest && (
               <input
@@ -153,9 +201,6 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
             {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
             <ErrorText error={create.error} />
             <div className="flex-1" />
-            {captchaEnabled && (
-              <Captcha ref={captchaRef} action="posts" onVerify={setCaptchaToken} />
-            )}
             <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>
               Cancel
             </button>

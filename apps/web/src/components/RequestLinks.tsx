@@ -49,12 +49,12 @@ export function RequestLinks({
             />
           </div>
           {matches.length > 0 && (
-            <ul className="card flex flex-col p-1.5">
+            <ul className="-mx-1.5 flex flex-col">
               {matches.map((post) => (
                 <li key={post.id}>
                   <button
                     type="button"
-                    className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-hover"
+                    className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-hover/60"
                     disabled={pending}
                     onClick={() => onLink(post.id, () => setQuery(""))}
                   >
@@ -70,12 +70,12 @@ export function RequestLinks({
         </div>
       )}
       {posts.length > 0 && (
-        <ul className="card flex flex-col p-1.5">
+        <ul className="-mx-1.5 flex flex-col">
           {posts.map((post) => (
             <li key={post.id} className="group flex items-center">
               <Link
                 href={`/admin/requests/${post.id}`}
-                className="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-hover"
+                className="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-hover/60"
               >
                 <StatusIcon status={post.status} size={14} />
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium">

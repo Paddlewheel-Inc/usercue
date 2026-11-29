@@ -10,6 +10,7 @@ export function Select<T extends string>({
   options,
   disabled = false,
   quiet = false,
+  bare = false,
   onChange,
 }: {
   label: string;
@@ -17,6 +18,7 @@ export function Select<T extends string>({
   options: readonly { value: T; label: string; icon?: ReactNode }[];
   disabled?: boolean;
   quiet?: boolean;
+  bare?: boolean;
   onChange: (value: T) => void;
 }) {
   const id = useId();
@@ -108,10 +110,13 @@ export function Select<T extends string>({
       <button
         ref={trigger}
         type="button"
+        title={bare ? `${label}: ${options[selected]?.label ?? ""}` : undefined}
         className={`${
-          quiet
-            ? `group inline-flex h-8 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[13px] transition-colors hover:bg-fg/[0.06] ${open ? "bg-fg/[0.06]" : ""}`
-            : "input inline-flex items-center justify-between gap-2 text-left"
+          bare
+            ? `inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-fg/[0.08] ${open ? "bg-fg/[0.08]" : ""}`
+            : quiet
+              ? `group inline-flex h-8 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[13px] transition-colors hover:bg-fg/[0.06] ${open ? "bg-fg/[0.06]" : ""}`
+              : `input inline-flex items-center justify-between gap-2 text-left focus:bg-hover! focus:shadow-none! focus:ring-0! focus-visible:ring-4! ${open ? "bg-surface! shadow-[var(--shadow)]!" : ""}`
         } disabled:cursor-default disabled:opacity-50`}
         aria-label={label}
         aria-haspopup="listbox"
@@ -126,15 +131,21 @@ export function Select<T extends string>({
           }
         }}
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {options[selected]?.icon}
-          <span className="min-w-0 truncate">{options[selected]?.label}</span>
-        </span>
-        <ChevronDown
-          className={`shrink-0 text-faint transition-transform ${quiet && !open ? "opacity-0 group-hover:opacity-100" : ""} ${open ? "rotate-180" : ""}`}
-          width={12}
-          height={12}
-        />
+        {bare ? (
+          options[selected]?.icon
+        ) : (
+          <>
+            <span className="flex min-w-0 items-center gap-2">
+              {options[selected]?.icon}
+              <span className="min-w-0 truncate">{options[selected]?.label}</span>
+            </span>
+            <ChevronDown
+              className={`shrink-0 text-faint transition-transform ${quiet && !open ? "opacity-0 group-hover:opacity-100" : ""} ${open ? "rotate-180" : ""}`}
+              width={12}
+              height={12}
+            />
+          </>
+        )}
       </button>
       {open &&
         position &&

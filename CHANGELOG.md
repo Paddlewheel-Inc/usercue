@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 - Add configurable reCAPTCHA v2 protection for new posts, comments and replies, sign-in, and workspace setup or invites. Keys are read from `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY`; admins enable each action under Settings → Captchas, and `RECAPTCHA_ACTIONS` can force actions on from the environment. Tokens are verified on the server before an action goes through.
+- Add hCaptcha as an alternative to reCAPTCHA. Set `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SECRET_KEY`, and use `CAPTCHA_PROVIDER` to choose one when both are configured. `CAPTCHA_ACTIONS` replaces `RECAPTCHA_ACTIONS`, which still works. The captcha now sits in its own fixed-size section of the post form.
+- Add suggestion rules. Owners write rules people must agree to before posting, either for every suggestion or only when a particular tag is chosen. Manage them under Settings → Rules. Team members and API keys skip them, and the server rejects a post that is missing an agreement.
+- Add multiple roles per person. Permissions from every role combine, and several role icons stack together the way overlapping profile pictures do.
+- Add one-click unsubscribe links to email footers for updates and the weekly digest, with `List-Unsubscribe` headers on SMTP. People can resubscribe from the same page.
+- Add a Google Analytics 4 integration under Settings → Analytics. The script only loads after a visitor accepts the cookie banner, and team members, the admin area, and embedded widgets are not tracked.
+- Add a cookie banner that lists the cookies in use, asks visitors to accept or decline when Google Analytics is on, and can be reopened from the footer's Cookie settings link.
+- Redesign the sign-in and setup pages with a borderless layout, field icons, and a show or hide password toggle.
+- Rework the Tasks area, the request detail page, the requests filters, API keys, and the audit log, which now shows each person's profile picture. API key lists show every workspace key, and no part of a key is shown after it is created.
+- Group settings tabs with icons and even spacing.
+- Fix a duplicate account being created at startup for a connected login that was already linked to a user.
+- Fix the select focus glow staying on after a click, the gap on role chips without an icon, and the uneven cut on overlapping avatars.
 
 ## [1.3.1]
 

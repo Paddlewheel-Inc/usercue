@@ -58,7 +58,12 @@ const findUserByOAuth = db.query<{ user_id: number }>(
   "SELECT user_id FROM oauth_accounts WHERE provider = ? AND subject = ?",
 );
 const insertUser = db.query<{ id: number }>(
-  "INSERT INTO users (email, name, password_hash, role_id, avatar_url) VALUES (?, ?, '', ?, ?) RETURNING id",
+  `WITH created AS (
+     INSERT INTO users (email, name, password_hash, role_id, avatar_url) VALUES (?, ?, '', ?, ?) RETURNING id, role_id
+   ), granted AS (
+     INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM created WHERE role_id IS NOT NULL
+   )
+   SELECT id FROM created`,
 );
 const applyProfile = db.query(
   "UPDATE users SET name = ?, avatar_url = CASE WHEN avatar_url = '' AND ? <> '' THEN ? ELSE avatar_url END WHERE id = ?",

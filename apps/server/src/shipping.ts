@@ -2,6 +2,7 @@ import { db } from "./db";
 import { addNotification } from "./inbox";
 import { sendShippedEmail } from "./mail";
 import { emailOrigin } from "./origin";
+import { unsubscribeLinks } from "./unsubscribe";
 import { findWorkflowStatus } from "./workflow";
 import { notifyVotersEnabled } from "./workspace";
 
@@ -64,6 +65,7 @@ export async function announceShipped(postId: number, requestOrigin = ""): Promi
       statusName,
       url: `${origin}${path}`,
       accountUrl: `${origin}/account`,
+      unsubscribe: unsubscribeLinks(origin, voter.id, "updates"),
     }).catch(() => undefined);
   }
 }

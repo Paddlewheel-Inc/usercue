@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Health, TaskPriority, TaskStatus } from "@usercue/shared";
-import { api, unwrap } from "./api";
+import { api, type Task, unwrap } from "./api";
 
 export interface TaskFilters {
   person?: string;
@@ -11,6 +11,7 @@ export interface TaskInput {
   title: string;
   description?: string;
   managerId?: number | null;
+  parentId?: number | null;
   health?: Health | "";
   memberIds?: number[];
   status?: TaskStatus;
@@ -38,6 +39,13 @@ export const useTasks = (filters: TaskFilters, enabled = true) =>
     enabled,
   });
 
+export const usePostTasks = (postId: number, enabled = true) =>
+  useQuery({
+    queryKey: ["tasks", "by-post", postId],
+    queryFn: () => unwrap(api.tasks["by-post"][":id"].$get({ param: strId(postId) })),
+    enabled,
+  });
+
 export const useTask = (id: number | undefined) =>
   useQuery({
     queryKey: ["task", id],
@@ -61,11 +69,27 @@ export function useCreateTask() {
 }
 
 export function useUpdateTask() {
+  const qc = useQueryClient();
   const refresh = useRefreshWork();
   return useMutation({
     mutationFn: ({ id, ...json }: Partial<TaskInput> & { id: number }) =>
       unwrap(api.tasks[":id"].$patch({ param: strId(id), json })),
-    onSuccess: refresh,
+    onMutate: async ({ id, status, priority }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const previous = qc.getQueriesData<Task[]>({ queryKey: ["tasks"] });
+      qc.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (tasks) =>
+        tasks?.map((task) =>
+          task.id === id
+            ? { ...task, status: status ?? task.status, priority: priority ?? task.priority }
+            : task,
+        ),
+      );
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      for (const [key, data] of context?.previous ?? []) qc.setQueryData(key, data);
+    },
+    onSettled: refresh,
   });
 }
 
