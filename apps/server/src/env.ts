@@ -15,8 +15,8 @@ export const env = {
   smtpFrom: process.env.SMTP_FROM ?? process.env.POSTBOUND_FROM ?? "",
   smtpSecure: process.env.SMTP_SECURE === "true",
   captchaType: process.env.CAPTCHA_TYPE ?? "none",
-  recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY ?? "",
-  recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY ?? "",
+  captchaSiteKey: process.env.CAPTCHA_SITE_KEY ?? "",
+  captchaSecretKey: process.env.CAPTCHA_SECRET_KEY ?? "",
   captchaActions: (process.env.CAPTCHA_ACTIONS ?? "")
     .split(",")
     .map((action) => action.trim())

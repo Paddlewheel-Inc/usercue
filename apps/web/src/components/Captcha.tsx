@@ -35,6 +35,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
   useImperativeHandle(ref, () => ({ reset: () => widget.current?.reset() }), []);
   if (!siteKey) return null;
   if (!enabled) return null;
+
   if (captchaType === "hcaptcha") {
     return (
       <div className={className}>
