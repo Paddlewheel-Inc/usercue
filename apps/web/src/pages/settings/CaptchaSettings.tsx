@@ -23,6 +23,14 @@ export function CaptchaSettings() {
   if (isLoading || !data) return null;
   const captcha = data.captcha;
 
+  function getCaptchaTypeString() {
+    const type = captcha.captchaType?.toLowerCase();
+    if (type === "turnstile") return "Cloudflare Turnstile";
+    if (type === "recaptcha") return "Google reCAPTCHA";
+    if (type === "hcaptcha") return "hCaptcha";
+    return "Unknown captcha type";
+  }
+
   return (
     <div className="flex flex-col gap-9">
       <section className="flex flex-col gap-2">
@@ -41,7 +49,7 @@ export function CaptchaSettings() {
           <p className="text-[12px] text-muted">Keys detected. Protection is ready to turn on.</p>
         )}
         {captcha.configured && (
-          <p className="text-[12px] text-muted">You are using {captcha.captchaType}.</p>
+          <p className="text-[12px] text-muted">You are using {getCaptchaTypeString()}.</p>
         )}
         <ErrorText error={save.error} />
       </section>
