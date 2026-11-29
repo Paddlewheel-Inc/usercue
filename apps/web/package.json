@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@hcaptcha/react-hcaptcha": "^2.2.0",
+    "@marsidev/react-turnstile": "^1.6.3",
     "@tailwindcss/vite": "^4.1.0",
     "@types/bun": "latest",
     "@types/react": "^19.1.0",
