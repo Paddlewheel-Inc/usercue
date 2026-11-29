@@ -62,7 +62,7 @@ export function CaptchaSettings() {
             </Checkbox>
             <p className="pl-7 text-[11px] text-faint">
               {captcha.fromEnv[action]
-                ? "Turned on by RECAPTCHA_ACTIONS on the server and cannot be changed here."
+                ? "Turned on by CAPTCHA_ACTIONS on the server and cannot be changed here."
                 : HINTS[action]}
             </p>
           </div>

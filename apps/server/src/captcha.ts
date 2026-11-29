@@ -24,7 +24,7 @@ export interface CaptchaSettings {
 }
 
 function forced(action: CaptchaAction): boolean {
-  return env.recaptchaActions.includes("all") || env.recaptchaActions.includes(action);
+  return env.captchaActions.includes("all") || env.captchaActions.includes(action);
 }
 
 export async function captchaSettings(): Promise<CaptchaSettings> {

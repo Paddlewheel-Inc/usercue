@@ -16,7 +16,7 @@ export const env = {
   smtpSecure: process.env.SMTP_SECURE === "true",
   recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY ?? process.env.VITE_RECAPTCHA_SITE_KEY ?? "",
   recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY ?? "",
-  recaptchaActions: (process.env.RECAPTCHA_ACTIONS ?? "")
+  captchaActions: (process.env.CAPTCHA_ACTIONS ?? "")
     .split(",")
     .map((action) => action.trim())
     .filter(Boolean),

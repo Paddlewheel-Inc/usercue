@@ -148,7 +148,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured |
 | `USERCUE_PLAN_FILE` | empty | Path to a JSON plan file that limits staff seats |
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | empty | Public and server-side reCAPTCHA v2 keys. Both are needed before captchas can be turned on |
-| `RECAPTCHA_ACTIONS` | empty | Comma-separated actions (`posts`, `comments`, `login`, `setup`, or `all`) to require a captcha for regardless of the settings toggles. Useful for protecting initial setup |
+| `CAPTCHA_ACTIONS` | empty | Comma-separated actions (`posts`, `comments`, `login`, `setup`, or `all`) to require a captcha for regardless of the settings toggles. Useful for protecting initial setup |
 
 > [!TIP]
 > The settings page is the better place for email credentials. Keys saved there are hashed and encrypted.
