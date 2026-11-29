@@ -59,7 +59,7 @@ The product stays out of the way. You can run it yourself or let us host it.
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
 | **Optional AI** | Bring any OpenAI-compatible key to summarize long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
 | **Control** | Limit votes per person, manage API keys, and review an audit log of who changed what |
-| **Captchas** | Require reCAPTCHA v2 before posting, commenting, signing in, or setting up a workspace. Keys live in `.env`; admins turn each action on in Settings → Captchas |
+| **Captchas** | Require any supported CAPTCHA before posting, commenting, signing in, or setting up a workspace. Supported CAPTCHAS have their keys live in `.env`; admins turn each action on in Settings → Captchas |
 
 > [!CAUTION]
 > Wiping a board in **Settings, Danger zone** permanently deletes every request on it, along with its votes, comments, notes, and tags. There is no undo.
