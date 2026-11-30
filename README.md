@@ -59,7 +59,7 @@ The product stays out of the way. You can run it yourself or let us host it.
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
 | **Optional AI** | Bring any OpenAI-compatible key to summarize long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
 | **Control** | Limit votes per person, manage API keys, and review an audit log of who changed what |
-| **Captchas** | Require reCAPTCHA v2 or hCaptcha before posting, commenting, signing in, or setting up a workspace. Keys live in `.env`; admins turn each action on in Settings → Captchas |
+| **Captchas** | Require reCAPTCHA v2 or hCaptcha before posting, commenting, signing in, or setting up a workspace. Keys can be entered in Settings → Captchas or set in `.env`; admins turn each action on there too |
 | **Suggestion rules** | Owners write rules people must agree to before posting, either for every suggestion or only when a specific tag is chosen. Team members and API keys skip them. Manage them in Settings → Rules |
 | **Google Analytics** | Add a GA4 measurement ID in Settings → Analytics. The script only loads after a visitor accepts the cookie banner. Team members, the admin area and embedded widgets are not tracked |
 
@@ -149,9 +149,9 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `POSTBOUND_API_KEY`, `POSTBOUND_FROM` | empty | Email for staff invites, used when settings have no key |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured |
 | `USERCUE_PLAN_FILE` | empty | Path to a JSON plan file that limits staff seats |
-| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | empty | Public and server-side reCAPTCHA v2 keys. Both are needed before captchas can be turned on |
-| `HCAPTCHA_SITE_KEY`, `HCAPTCHA_SECRET_KEY` | empty | Public and server-side hCaptcha keys. Both are needed before captchas can be turned on |
-| `CAPTCHA_PROVIDER` | empty | `recaptcha` or `hcaptcha`. Picks the provider when both are set up; otherwise reCAPTCHA is used if its keys are set, then hCaptcha |
+| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | empty | Public and server-side reCAPTCHA v2 keys. Both are needed before captchas can be turned on. Keys saved in Settings → Captchas take priority |
+| `HCAPTCHA_SITE_KEY`, `HCAPTCHA_SECRET_KEY` | empty | Public and server-side hCaptcha keys. Both are needed before captchas can be turned on. Keys saved in Settings → Captchas take priority |
+| `CAPTCHA_PROVIDER` | empty | `recaptcha` or `hcaptcha`. Pins the provider and overrides the choice made in Settings; when empty, the provider chosen in Settings is used when both are set up, otherwise reCAPTCHA is used if its keys are set, then hCaptcha |
 | `CAPTCHA_ACTIONS` (or `RECAPTCHA_ACTIONS`) | empty | Comma-separated actions (`posts`, `comments`, `login`, `setup`, or `all`) to require a captcha for regardless of the settings toggles. Useful for protecting initial setup |
 
 > [!TIP]

@@ -6,7 +6,8 @@ import {
   type CaptchaAction,
   type CaptchaProvider,
 } from "@usercue/shared";
-import { Checkbox, ErrorText } from "../../components/ui";
+import { type FormEvent, useEffect, useState } from "react";
+import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 const HINTS: Record<CaptchaAction, string> = {
@@ -23,35 +24,123 @@ function patchFor(action: CaptchaAction, value: boolean) {
   return { captchaSetup: value };
 }
 
-const KEYS: Record<CaptchaProvider, [string, string]> = {
-  recaptcha: ["RECAPTCHA_SITE_KEY", "RECAPTCHA_SECRET_KEY"],
-  hcaptcha: ["HCAPTCHA_SITE_KEY", "HCAPTCHA_SECRET_KEY"],
-};
+function patchKeys(provider: CaptchaProvider, siteKey: string, secret: string | undefined) {
+  return provider === "hcaptcha"
+    ? { hcaptchaSiteKey: siteKey, hcaptchaSecret: secret }
+    : { recaptchaSiteKey: siteKey, recaptchaSecret: secret };
+}
 
-function ProviderRow({
-  provider,
-  ready,
-  active,
-}: {
-  provider: CaptchaProvider;
-  ready: boolean;
-  active: boolean;
-}) {
-  const [site, secret] = KEYS[provider];
+function ProviderForm({ provider }: { provider: CaptchaProvider }) {
+  const { data } = useSettings();
+  const save = useSaveSettings();
+  const toast = useToast();
+  const details = data?.captcha.providers[provider];
+  const [siteKey, setSiteKey] = useState(details?.siteKey ?? "");
+  const [secret, setSecret] = useState("");
+
+  useEffect(() => {
+    setSiteKey(details?.siteKey ?? "");
+    setSecret("");
+  }, [details?.siteKey, details?.secretHash]);
+
+  if (!data || !details) return null;
+  const captcha = data.captcha;
+  const active = captcha.provider === provider;
+  const ready = captcha.available[provider];
+  const saved = Boolean(details.secretHash);
+  const canChoose =
+    ready &&
+    !active &&
+    !captcha.providerFromEnv &&
+    captcha.available.recaptcha &&
+    captcha.available.hcaptcha;
+  const status = active ? "In use" : ready ? "Keys set" : "Not set up";
+  const origin =
+    details.source === "workspace"
+      ? "Saved here"
+      : details.source === "env"
+        ? "From the server environment"
+        : null;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate(patchKeys(provider, siteKey.trim(), secret.trim() || undefined), {
+      onSuccess: () => toast({ message: `${CAPTCHA_PROVIDER_LABELS[provider]} keys saved.` }),
+      onError: (error) => toast({ message: error.message, tone: "error" }),
+    });
+  }
+
+  function remove() {
+    save.mutate(
+      { captchaClear: provider },
+      {
+        onSuccess: () => toast({ message: `${CAPTCHA_PROVIDER_LABELS[provider]} keys removed.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
+    );
+  }
+
+  function choose() {
+    save.mutate(
+      { captchaProvider: provider },
+      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+    );
+  }
+
   return (
-    <li className="flex items-baseline justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS[provider]}</p>
-        <p className="text-[11px] text-faint">
-          <code>{site}</code> and <code>{secret}</code>
-        </p>
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS[provider]}</p>
+          {origin && <p className="text-[11px] text-faint">{origin}</p>}
+        </div>
+        <span
+          className={`shrink-0 text-[11px] ${active ? "text-fg" : ready ? "text-muted" : "text-faint"}`}
+        >
+          {status}
+        </span>
       </div>
-      <span
-        className={`shrink-0 text-[11px] ${active ? "text-fg" : ready ? "text-muted" : "text-faint"}`}
-      >
-        {active ? "In use" : ready ? "Keys set" : "Not set up"}
-      </span>
-    </li>
+      <label className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] text-muted">Site key</span>
+        <input
+          className="input"
+          type="text"
+          value={siteKey}
+          onChange={(e) => setSiteKey(e.target.value)}
+          placeholder={details.source === "env" ? "Using the environment key" : "Site key"}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] text-muted">Secret key</span>
+        <input
+          className="input"
+          type="password"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+          autoComplete="new-password"
+          spellCheck={false}
+          placeholder={saved ? "Leave blank to keep the current key" : "Secret key"}
+        />
+      </label>
+      <div className="flex items-center gap-2">
+        {canChoose && (
+          <button type="button" className="btn-quiet" onClick={choose} disabled={save.isPending}>
+            Use {CAPTCHA_PROVIDER_LABELS[provider]}
+          </button>
+        )}
+        <div className="flex-1" />
+        {details.source === "workspace" && (
+          <button type="button" className="btn-quiet" onClick={remove} disabled={save.isPending}>
+            Remove
+          </button>
+        )}
+        <button type="submit" className="btn-primary" disabled={save.isPending || !siteKey.trim()}>
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -68,30 +157,24 @@ export function CaptchaSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Provider</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Use reCAPTCHA v2 or hCaptcha. Add a provider's site and secret keys to your server
-            environment and restart. The site key is public; the secret key stays on the server and
-            verifies every challenge.
+            Use reCAPTCHA v2 or hCaptcha. Add a provider's site and secret keys here, or set them in
+            the server environment. Keys saved here take priority. The secret key is encrypted and
+            hashed, and we never show it again.
           </p>
         </div>
-        <ul className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-7">
           {CAPTCHA_PROVIDERS.map((provider) => (
-            <ProviderRow
-              key={provider}
-              provider={provider}
-              ready={captcha.available[provider]}
-              active={captcha.provider === provider}
-            />
+            <ProviderForm key={provider} provider={provider} />
           ))}
-        </ul>
+        </div>
         {!captcha.configured && (
           <p className="text-[12px] text-amber-500">
-            Captchas are off until a provider has both keys set on the server.
+            Captchas are off until a provider has both keys set.
           </p>
         )}
-        {captcha.configured && captcha.available.recaptcha && captcha.available.hcaptcha && (
+        {captcha.providerFromEnv && (
           <p className="text-[12px] text-muted">
-            Both providers are set up. Set <code>CAPTCHA_PROVIDER</code> to <code>recaptcha</code>{" "}
-            or <code>hcaptcha</code> to choose which one is used.
+            The provider is pinned by <code>CAPTCHA_PROVIDER</code> on the server.
           </p>
         )}
         <ErrorText error={save.error} />

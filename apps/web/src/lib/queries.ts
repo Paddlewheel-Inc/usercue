@@ -804,6 +804,12 @@ export function useSaveSettings() {
       captchaComments?: boolean;
       captchaLogin?: boolean;
       captchaSetup?: boolean;
+      captchaProvider?: "" | "recaptcha" | "hcaptcha";
+      recaptchaSiteKey?: string;
+      recaptchaSecret?: string;
+      hcaptchaSiteKey?: string;
+      hcaptchaSecret?: string;
+      captchaClear?: "recaptcha" | "hcaptcha";
       analyticsEnabled?: boolean;
       analyticsId?: string;
     }) => unwrap(api.settings.$patch({ json })),

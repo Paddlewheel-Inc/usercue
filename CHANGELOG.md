@@ -5,7 +5,7 @@
 ## [1.3.2]
 
 - Add configurable reCAPTCHA v2 protection for new posts, comments and replies, sign-in, and workspace setup or invites. Keys are read from `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY`; admins enable each action under Settings → Captchas, and `RECAPTCHA_ACTIONS` can force actions on from the environment. Tokens are verified on the server before an action goes through.
-- Add hCaptcha as an alternative to reCAPTCHA. Set `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SECRET_KEY`, and use `CAPTCHA_PROVIDER` to choose one when both are configured. `CAPTCHA_ACTIONS` replaces `RECAPTCHA_ACTIONS`, which still works. The captcha now sits in its own fixed-size section of the post form.
+- Add hCaptcha as an alternative to reCAPTCHA. Set `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SECRET_KEY`, and use `CAPTCHA_PROVIDER` to choose one when both are configured. `CAPTCHA_ACTIONS` replaces `RECAPTCHA_ACTIONS`, which still works. The captcha now sits in its own fixed-size section of the post form. Site and secret keys can also be entered under Settings → Captchas for hosted workspaces; the secret is encrypted and hashed, never shown again, and takes priority over the environment.
 - Add suggestion rules. Owners write rules people must agree to before posting, either for every suggestion or only when a particular tag is chosen. Manage them under Settings → Rules. Team members and API keys skip them, and the server rejects a post that is missing an agreement.
 - Add multiple roles per person. Permissions from every role combine, and several role icons stack together the way overlapping profile pictures do.
 - Add one-click unsubscribe links to email footers for updates and the weekly digest, with `List-Unsubscribe` headers on SMTP. People can resubscribe from the same page.

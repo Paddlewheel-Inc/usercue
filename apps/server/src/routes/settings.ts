@@ -2,6 +2,7 @@ import { vValidator } from "@hono/valibot-validator";
 import {
   ACCENT_IDS,
   ASSIGNMENT_MODES,
+  CAPTCHA_PROVIDERS,
   isHexColor,
   LIMITS,
   PERMISSION_META,
@@ -13,7 +14,7 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
-import { activeProvider, captchaSettings } from "../captcha";
+import { activeProvider, captchaProviderDetails, captchaSettings } from "../captcha";
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
@@ -374,7 +375,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       model: workspace.ai_model || null,
       keyHash: workspace.ai_key_hash ? workspace.ai_key_hash.slice(0, 12) : null,
     },
-    captcha: await captchaSettings(),
+    captcha: { ...(await captchaSettings()), providers: captchaProviderDetails(workspace) },
     analytics: { enabled: workspace.analytics_enabled === 1, id: workspace.analytics_id || null },
     oauthOnly: workspace.oauth_only === 1,
     customerTags: workspace.customer_tags === 1,
@@ -641,6 +642,12 @@ export const settings = new Hono<AppEnv>()
         captchaComments: v.optional(v.boolean()),
         captchaLogin: v.optional(v.boolean()),
         captchaSetup: v.optional(v.boolean()),
+        captchaProvider: v.optional(v.picklist(["", ...CAPTCHA_PROVIDERS])),
+        recaptchaSiteKey: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+        recaptchaSecret: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(400))),
+        hcaptchaSiteKey: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+        hcaptchaSecret: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(400))),
+        captchaClear: v.optional(v.picklist(CAPTCHA_PROVIDERS)),
         analyticsEnabled: v.optional(v.boolean()),
         analyticsId: v.optional(v.pipe(v.string(), v.trim(), v.regex(MEASUREMENT_ID))),
       }),
@@ -732,7 +739,7 @@ export const settings = new Hono<AppEnv>()
         [body.captchaPosts, body.captchaComments, body.captchaLogin, body.captchaSetup].some(
           Boolean,
         ) &&
-        !activeProvider()
+        !activeProvider(current)
       ) {
         return c.json(
           {
@@ -741,6 +748,23 @@ export const settings = new Hono<AppEnv>()
           },
           400,
         );
+      }
+      const missingPair = [
+        {
+          label: "reCAPTCHA",
+          site: body.recaptchaSiteKey ?? current.recaptcha_site_key,
+          secret: body.recaptchaSecret || current.recaptcha_secret_cipher,
+          touched: body.recaptchaSiteKey !== undefined || Boolean(body.recaptchaSecret),
+        },
+        {
+          label: "hCaptcha",
+          site: body.hcaptchaSiteKey ?? current.hcaptcha_site_key,
+          secret: body.hcaptchaSecret || current.hcaptcha_secret_cipher,
+          touched: body.hcaptchaSiteKey !== undefined || Boolean(body.hcaptchaSecret),
+        },
+      ].find((pair) => pair.touched && Boolean(pair.site) !== Boolean(pair.secret));
+      if (missingPair) {
+        return c.json({ error: `Add both the ${missingPair.label} site key and secret key.` }, 400);
       }
       if (body.analyticsEnabled && !(body.analyticsId || current.analytics_id)) {
         return c.json({ error: "Add a Google Analytics measurement ID first." }, 400);

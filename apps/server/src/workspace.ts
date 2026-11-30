@@ -63,6 +63,13 @@ export interface WorkspaceRow {
   captcha_setup: number;
   analytics_enabled: number;
   analytics_id: string;
+  captcha_provider: string;
+  recaptcha_site_key: string;
+  recaptcha_secret_cipher: string;
+  recaptcha_secret_hash: string;
+  hcaptcha_site_key: string;
+  hcaptcha_secret_cipher: string;
+  hcaptcha_secret_hash: string;
 }
 
 export interface WorkspaceExtras {
@@ -87,6 +94,12 @@ export interface WorkspaceExtras {
   captchaSetup?: boolean;
   analyticsEnabled?: boolean;
   analyticsId?: string;
+  captchaProvider?: string;
+  recaptchaSiteKey?: string;
+  recaptchaSecret?: string;
+  hcaptchaSiteKey?: string;
+  hcaptchaSecret?: string;
+  captchaClear?: "recaptcha" | "hcaptcha";
 }
 
 export interface Branding {
@@ -210,6 +223,13 @@ const empty: WorkspaceRow = {
   captcha_setup: 0,
   analytics_enabled: 0,
   analytics_id: "",
+  captcha_provider: "",
+  recaptcha_site_key: "",
+  recaptcha_secret_cipher: "",
+  recaptcha_secret_hash: "",
+  hcaptcha_site_key: "",
+  hcaptcha_secret_cipher: "",
+  hcaptcha_secret_hash: "",
 };
 
 export function parseAssignmentMode(value: string | null | undefined): AssignmentMode {
@@ -272,6 +292,18 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   if (patch.captchaComments !== undefined) columns.captcha_comments = flag(patch.captchaComments);
   if (patch.captchaLogin !== undefined) columns.captcha_login = flag(patch.captchaLogin);
   if (patch.captchaSetup !== undefined) columns.captcha_setup = flag(patch.captchaSetup);
+  if (patch.captchaProvider !== undefined) columns.captcha_provider = patch.captchaProvider;
+  if (patch.recaptchaSiteKey !== undefined) {
+    columns.recaptcha_site_key = patch.recaptchaSiteKey.trim();
+  }
+  secret(patch.recaptchaSecret, "recaptcha_secret_cipher", "recaptcha_secret_hash");
+  if (patch.hcaptchaSiteKey !== undefined) columns.hcaptcha_site_key = patch.hcaptchaSiteKey.trim();
+  secret(patch.hcaptchaSecret, "hcaptcha_secret_cipher", "hcaptcha_secret_hash");
+  if (patch.captchaClear) {
+    columns[`${patch.captchaClear}_site_key`] = "";
+    columns[`${patch.captchaClear}_secret_cipher`] = "";
+    columns[`${patch.captchaClear}_secret_hash`] = "";
+  }
   if (patch.analyticsEnabled !== undefined)
     columns.analytics_enabled = flag(patch.analyticsEnabled);
   if (patch.analyticsId !== undefined)
