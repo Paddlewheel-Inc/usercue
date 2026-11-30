@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.3.4]
+
+- Count staff seats from role permissions correctly.
+
 ## [1.3.3]
 
 - Add captcha key entry under Settings → Captchas so hosted workspaces no longer need environment variables. Site and secret keys for reCAPTCHA and hCaptcha can be saved there, the secret is encrypted and hashed and never shown again, and saved keys take priority over the environment. Admins can choose the provider when both are set up, or remove saved keys to fall back to the environment.
