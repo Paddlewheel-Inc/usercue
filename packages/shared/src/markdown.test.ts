@@ -44,3 +44,11 @@ describe("changelog markdown", () => {
     expect(html).not.toContain("<a");
   });
 });
+
+describe("strikethrough markdown", () => {
+  test("double tildes strike the text through", () => {
+    const html = markdownToHtml("- ~~Old~~ and **new**", options);
+    expect(html).toContain("<s>Old</s>");
+    expect(html).toContain("<b>new</b>");
+  });
+});

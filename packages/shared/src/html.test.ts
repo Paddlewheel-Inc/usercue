@@ -31,3 +31,15 @@ describe("video html", () => {
     expect(isEmptyHtml("<p><br></p>")).toBe(true);
   });
 });
+
+describe("strikethrough html", () => {
+  test("keeps struck text and normalizes strike and del", () => {
+    expect(sanitizeHtml("<s>old</s>")).toBe("<s>old</s>");
+    expect(sanitizeHtml("<strike>old</strike>")).toBe("<s>old</s>");
+    expect(sanitizeHtml("<del>old</del> new")).toBe("<s>old</s> new");
+  });
+
+  test("drops attributes from struck text", () => {
+    expect(sanitizeHtml('<s onclick="x()" style="color:red">old</s>')).toBe("<s>old</s>");
+  });
+});

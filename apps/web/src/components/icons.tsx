@@ -251,6 +251,11 @@ export const Underline = (p: P) => (
     <path d="M4.5 3.5v5a3.5 3.5 0 0 0 7 0v-5M3.5 13.5h9" />
   </Icon>
 );
+export const Strikethrough = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 8h10M10.5 5.2C10.2 4.2 9.2 3.5 8 3.5c-1.5 0-2.6.8-2.6 2 0 1 .7 1.6 2.6 2.1M5.5 10.8c.3 1 1.3 1.7 2.5 1.7 1.5 0 2.6-.8 2.6-2" />
+  </Icon>
+);
 export const Highlight = (p: P) => (
   <Icon {...p}>
     <path d="M4 13.5h8M5.5 10.5 9 3.5h1.5L7 10.5zM5.5 10.5 4 13.5" />

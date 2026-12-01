@@ -37,6 +37,7 @@ import {
   Italic,
   LinkIcon,
   NumberedList,
+  Strikethrough,
   Underline,
 } from "./icons";
 import { enhanceVideos, plainVideoHtml } from "./player";
@@ -128,7 +129,7 @@ function readShortcode(root: HTMLElement | null) {
 }
 
 const TYPED = INLINE_RULES.map((rule) => ({ ...rule, pattern: new RegExp(`(?:${rule.source})$`) }));
-const TRIGGERS = new Set(["*", "_", "=", ")"]);
+const TRIGGERS = new Set(["*", "_", "=", "~", ")"]);
 
 const EMOJI_MENU_WIDTH = 224;
 const CARET_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
@@ -391,7 +392,7 @@ export function Editor({
       if (!html) continue;
       selectText(node, end - match[0].length, end);
       exec("insertHTML", html);
-      const tag = /^<(b|i|u|mark|a)[\s>]/.exec(html)?.[1];
+      const tag = /^<(b|i|u|s|mark|a)[\s>]/.exec(html)?.[1];
       const at = window.getSelection()?.anchorNode?.parentElement;
       formatted.current = (tag && at?.closest(tag)) || null;
       return;
@@ -595,6 +596,9 @@ export function Editor({
         </Tool>
         <Tool label="Underline" keys="⌘U" onClick={() => run("underline")}>
           <Underline />
+        </Tool>
+        <Tool label="Strikethrough" keys="⌘⇧X" onClick={() => run("strikeThrough")}>
+          <Strikethrough />
         </Tool>
         <Tool
           label="Highlight"
@@ -873,6 +877,9 @@ export function Editor({
           if (e.shiftKey && (e.code === "Digit8" || e.code === "Digit7")) {
             e.preventDefault();
             run(e.code === "Digit8" ? "insertUnorderedList" : "insertOrderedList");
+          } else if (e.shiftKey && key === "x") {
+            e.preventDefault();
+            run("strikeThrough");
           } else if (key === "b") {
             e.preventDefault();
             run("bold");

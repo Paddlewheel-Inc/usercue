@@ -47,6 +47,7 @@ export const INLINE_RULES: InlineRule[] = [
   { source: wrapped(String.raw`\*\*`, "*"), render: (m) => `<b>${m[1]}</b>` },
   { source: wrapped("__", "_"), render: (m) => `<u>${m[1]}</u>` },
   { source: wrapped("==", "="), render: (m) => `<mark>${m[1]}</mark>` },
+  { source: wrapped("~~", "~"), render: (m) => `<s>${m[1]}</s>` },
   {
     source: String.raw`(?<![\w*])${wrapped(String.raw`\*`, "*")}(?!\*)`,
     render: (m) => `<i>${m[1]}</i>`,

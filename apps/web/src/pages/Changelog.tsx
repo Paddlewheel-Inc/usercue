@@ -620,7 +620,7 @@ function MarkdownField({
         Use <code>## New</code>, <code>## Changed</code>, <code>## Fixed</code>, or{" "}
         <code>## Removed</code> to tag the bullets beneath, or start a line with{" "}
         <code>[Fixed]</code>. <code>**bold**</code>, <code>*italic*</code>,{" "}
-        <code>[links](https://…)</code>, and lists work too.
+        <code>~~strikethrough~~</code>, <code>[links](https://…)</code>, and lists work too.
       </p>
       {html && (
         <div className="flex flex-col gap-2 rounded-2xl bg-bg p-4">

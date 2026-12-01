@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add strikethrough formatting to the editor, with a toolbar button, the `⌘⇧X` shortcut, and `~~text~~` in Markdown and while typing.
 - Open the new suggestion right after it is posted instead of staying on the feedback list.
 - Add ALTCHA as a third captcha provider. It is built in and needs no keys: the browser solves a small proof-of-work challenge served by UserCue and the server verifies it, so nothing goes to a third party and no cookies are set. Choose it under Settings → Captchas or with `CAPTCHA_PROVIDER=altcha`. It is used automatically when no reCAPTCHA or hCaptcha keys are set, so captcha actions can now be turned on without any setup.
 - Add multiple linked suggestions on changelog updates, up to 10 per update. Link or remove each one from the editor, every linked suggestion shows on the update, and the AI draft uses all of them. The API accepts `postIds` and returns `linkedPosts`, and the `changelog.published` webhook now includes `postIds`.

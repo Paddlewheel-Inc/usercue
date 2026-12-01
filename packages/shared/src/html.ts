@@ -9,6 +9,7 @@ const ALLOWED = new Set([
   "em",
   "i",
   "u",
+  "s",
   "mark",
   "a",
   "img",
@@ -235,7 +236,8 @@ export function sanitizeHtml(input: string): string {
     const match = /^([a-zA-Z][a-zA-Z0-9]*)/.exec(body);
     const tagName = match?.[1];
     if (!tagName) continue;
-    const name = tagName.toLowerCase();
+    const lower = tagName.toLowerCase();
+    const name = lower === "strike" || lower === "del" ? "s" : lower;
     const attrStr = body.slice(match[0].length);
 
     if (SKIP.has(name)) {
