@@ -76,7 +76,7 @@ const listUserRoleIds = db.query<{ role_id: number }>(
 const countWithPerm = db.query<{ n: number }>(
   `SELECT COUNT(DISTINCT ur.user_id)::int AS n
    FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-   WHERE r.permissions::jsonb @> ?::jsonb`,
+   WHERE r.permissions::jsonb @> ?::text::jsonb`,
 );
 const countRoleHolders = db.query<{ n: number }>(
   "SELECT COUNT(DISTINCT user_id)::int AS n FROM user_roles WHERE role_id = ?",
