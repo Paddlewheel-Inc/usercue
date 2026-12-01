@@ -123,6 +123,7 @@ export const CHANGELOG_REACTIONS: { id: ChangelogReaction; label: string; emoji:
 export const CHANGELOG_LIMITS = {
   sectionLabel: 40,
   contributors: 20,
+  suggestions: 10,
 } as const;
 
 export function isHexColor(value: string): boolean {

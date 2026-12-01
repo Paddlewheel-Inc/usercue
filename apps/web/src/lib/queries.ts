@@ -465,7 +465,7 @@ export interface ChangelogDraft {
   title: string;
   body?: string;
   markdown?: string;
-  postId?: number | null;
+  postIds?: number[];
   imageUrl?: string;
   contributorIds: number[];
 }

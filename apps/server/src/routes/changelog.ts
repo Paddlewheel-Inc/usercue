@@ -40,6 +40,11 @@ const commentParam = v.object({
 
 const postId = v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)));
 
+const postIds = v.pipe(
+  v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  v.maxLength(CHANGELOG_LIMITS.suggestions),
+);
+
 const contributorIds = v.pipe(
   v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
   v.maxLength(CHANGELOG_LIMITS.contributors),
@@ -68,6 +73,7 @@ const entryBody = v.object({
   body: v.optional(v.pipe(v.string(), v.maxLength(LIMITS.body)), ""),
   markdown: v.optional(v.pipe(v.string(), v.maxLength(LIMITS.body))),
   postId: v.optional(postId),
+  postIds: v.optional(postIds),
   imageUrl: v.optional(imageUrl, ""),
   contributorIds: v.optional(contributorIds, []),
 });
@@ -78,6 +84,7 @@ const entryPatch = v.object({
   body: v.optional(v.pipe(v.string(), v.maxLength(LIMITS.body))),
   markdown: v.optional(v.pipe(v.string(), v.maxLength(LIMITS.body))),
   postId: v.optional(postId),
+  postIds: v.optional(postIds),
   imageUrl: v.optional(imageUrl),
   contributorIds: v.optional(contributorIds),
 });
@@ -101,9 +108,7 @@ interface EntryRow {
   author_roles: unknown;
   author_role_perms: string | null;
   comment_count: number;
-  post_id: number | null;
   image_url: string;
-  linked_title: string | null;
   created_at: number;
   updated_at: number;
   published_at: number | null;
@@ -158,6 +163,12 @@ interface ContributorRow {
   position: number;
 }
 
+interface PostLinkRow {
+  entry_id: number;
+  post_id: number;
+  title: string;
+}
+
 interface PersonRow {
   id: number;
   name: string;
@@ -165,16 +176,14 @@ interface PersonRow {
 }
 
 const ENTRY_SELECT = `
-  SELECT e.id, e.title, e.body, e.body_markdown, e.author_id, e.author_name, e.post_id, e.image_url,
+  SELECT e.id, e.title, e.body, e.body_markdown, e.author_id, e.author_name, e.image_url,
          e.created_at, e.updated_at, e.published_at,
          u.avatar_url AS author_avatar,
          ${userRolesSql("u.id")} AS author_roles,
          ${userPermissionsSql("u.id")} AS author_role_perms,
-         lp.title AS linked_title,
          (SELECT COUNT(*)::int FROM changelog_comments c WHERE c.entry_id = e.id) AS comment_count
   FROM changelog_entries e
   LEFT JOIN users u ON u.id = e.author_id
-  LEFT JOIN posts lp ON lp.id = e.post_id
 `;
 
 const PUBLIC_ENTRY =
@@ -187,12 +196,12 @@ const listStaffEntries = db.query<EntryRow>(
 );
 const findEntry = db.query<EntryRow>(`${ENTRY_SELECT} WHERE e.id = ?`);
 const insertEntry = db.query<{ id: number }>(
-  `INSERT INTO changelog_entries (title, body, body_markdown, author_id, author_name, post_id, image_url, published_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+  `INSERT INTO changelog_entries (title, body, body_markdown, author_id, author_name, image_url, published_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 );
 const updateEntry = db.query(
   `UPDATE changelog_entries
-   SET title = ?, body = ?, body_markdown = ?, post_id = ?, image_url = ?, published_at = ?,
+   SET title = ?, body = ?, body_markdown = ?, image_url = ?, published_at = ?,
        updated_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ?`,
 );
@@ -267,6 +276,23 @@ const contributorsFor = db.query<ContributorRow>(
    JOIN users u ON u.id = c.user_id
    WHERE c.entry_id = ?
    ORDER BY c.position, u.id`,
+);
+const listAllPostLinks = db.query<PostLinkRow>(
+  `SELECT l.entry_id, l.post_id, p.title
+   FROM changelog_posts l
+   JOIN posts p ON p.id = l.post_id
+   ORDER BY l.entry_id, l.position, l.post_id`,
+);
+const postLinksFor = db.query<PostLinkRow>(
+  `SELECT l.entry_id, l.post_id, p.title
+   FROM changelog_posts l
+   JOIN posts p ON p.id = l.post_id
+   WHERE l.entry_id = ?
+   ORDER BY l.position, l.post_id`,
+);
+const clearPostLinks = db.query("DELETE FROM changelog_posts WHERE entry_id = ?");
+const insertPostLink = db.query(
+  "INSERT INTO changelog_posts (entry_id, post_id, position) VALUES (?, ?, ?)",
 );
 const clearContributors = db.query("DELETE FROM changelog_contributors WHERE entry_id = ?");
 const insertContributor = db.query(
@@ -365,7 +391,9 @@ function serializeEntry(
   commentsOn: boolean,
   sections: SectionRow[],
   contributors: ContributorRow[],
+  posts: PostLinkRow[],
 ) {
+  const linkedPosts = posts.map((post) => ({ id: post.post_id, title: post.title }));
   return {
     id: row.id,
     title: row.title,
@@ -377,8 +405,8 @@ function serializeEntry(
     commentCount: commentsOn ? row.comment_count : 0,
     reactions,
     contributors: serializeContributors(contributors),
-    linkedPost:
-      row.post_id && row.linked_title ? { id: row.post_id, title: row.linked_title } : null,
+    linkedPosts,
+    linkedPost: linkedPosts[0] ?? null,
     imageUrl: row.image_url.trim() || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -398,8 +426,18 @@ async function resolveContributors(ids: number[]) {
   return unique;
 }
 
-async function writeExtras(entryId: number, contributorIds: number[] | undefined) {
+async function writeExtras(
+  entryId: number,
+  contributorIds: number[] | undefined,
+  linkedIds: number[] | undefined,
+) {
   await clearSections.run(entryId);
+  if (linkedIds) {
+    await clearPostLinks.run(entryId);
+    for (const [i, id] of linkedIds.entries()) {
+      await insertPostLink.run(entryId, id, i);
+    }
+  }
   if (contributorIds) {
     await clearContributors.run(entryId);
     for (const [i, userId] of contributorIds.entries()) {
@@ -408,10 +446,20 @@ async function writeExtras(entryId: number, contributorIds: number[] | undefined
   }
 }
 
-async function linkedPostId(postId: number | null | undefined) {
-  if (postId == null) return null;
-  if (!(await findFeedback.get(postId))) return undefined;
-  return postId;
+async function resolveLinkedPosts(input: {
+  postIds?: number[];
+  postId?: number | null;
+}): Promise<number[] | undefined | null> {
+  const requested = input.postIds ?? (input.postId === undefined ? undefined : [input.postId ?? 0]);
+  if (requested === undefined) return null;
+  const unique: number[] = [];
+  for (const id of requested) {
+    if (id > 0 && !unique.includes(id)) unique.push(id);
+  }
+  for (const id of unique) {
+    if (!(await findFeedback.get(id))) return undefined;
+  }
+  return unique;
 }
 
 function serializeComment(row: CommentRow, viewer: { id: number; staff: boolean } | null) {
@@ -492,6 +540,7 @@ async function loadEntry(
     commentsOn,
     await sectionsFor.all(id),
     await contributorsFor.all(id),
+    await postLinksFor.all(id),
   );
 }
 
@@ -537,6 +586,7 @@ export const changelog = new Hono<AppEnv>()
     const byEntry = groupByEntry(reactions);
     const sections = groupByEntry(await listAllSections.all());
     const contributors = groupByEntry(await listAllContributors.all());
+    const postLinks = groupByEntry(await listAllPostLinks.all());
     return c.json({
       ...meta,
       entries: rows.map((row) =>
@@ -546,6 +596,7 @@ export const changelog = new Hono<AppEnv>()
           flags.comments,
           sections.get(row.id) ?? [],
           contributors.get(row.id) ?? [],
+          postLinks.get(row.id) ?? [],
         ),
       ),
     });
@@ -566,7 +617,7 @@ export const changelog = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     const input = c.req.valid("json");
-    const { title, postId, imageUrl: banner, contributorIds: credits } = input;
+    const { title, imageUrl: banner, contributorIds: credits } = input;
     const content = entryContent(input) ?? { html: "", markdown: "" };
     const now = Math.floor(Date.now() / 1000);
     let publishedAt: number | null;
@@ -579,7 +630,7 @@ export const changelog = new Hono<AppEnv>()
     } catch (error) {
       return c.json({ error: (error as Error).message }, 400);
     }
-    const linked = await linkedPostId(postId);
+    const linked = await resolveLinkedPosts(input);
     if (linked === undefined) return c.json({ error: "That suggestion was not found." }, 400);
     const people = await resolveContributors(credits);
     if (!people) return c.json({ error: "One of those people is no longer here." }, 400);
@@ -590,12 +641,11 @@ export const changelog = new Hono<AppEnv>()
         content.markdown,
         user.id,
         user.name,
-        linked,
         banner,
         publishedAt,
       );
       if (!row) return undefined;
-      await writeExtras(row.id, people);
+      await writeExtras(row.id, people, linked ?? undefined);
       return row;
     });
     if (!created) return c.json({ error: "Could not save that update." }, 500);
@@ -645,6 +695,7 @@ export const changelog = new Hono<AppEnv>()
         patch.body === undefined &&
         patch.markdown === undefined &&
         patch.postId === undefined &&
+        patch.postIds === undefined &&
         patch.imageUrl === undefined &&
         patch.contributorIds === undefined &&
         patch.publicationStatus === undefined &&
@@ -652,8 +703,7 @@ export const changelog = new Hono<AppEnv>()
       ) {
         return c.json({ error: "Nothing to update." }, 400);
       }
-      const linked =
-        patch.postId === undefined ? current.post_id : await linkedPostId(patch.postId);
+      const linked = await resolveLinkedPosts(patch);
       if (linked === undefined) return c.json({ error: "That suggestion was not found." }, 400);
       const people =
         patch.contributorIds === undefined
@@ -680,16 +730,8 @@ export const changelog = new Hono<AppEnv>()
         markdown: current.body_markdown,
       };
       await db.transaction(async () => {
-        await updateEntry.run(
-          title,
-          content.html,
-          content.markdown,
-          linked,
-          banner,
-          publishedAt,
-          id,
-        );
-        await writeExtras(id, people);
+        await updateEntry.run(title, content.html, content.markdown, banner, publishedAt, id);
+        await writeExtras(id, people, linked ?? undefined);
       });
       const flags = await changelogFlags();
       const entry = await loadEntry(id, c.get("user")?.id ?? null, flags.reactions, flags.comments);

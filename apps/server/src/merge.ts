@@ -12,7 +12,11 @@ const copyTags = db.query(
 );
 const moveComments = db.query("UPDATE comments SET post_id = ? WHERE post_id = ?");
 const moveNotes = db.query("UPDATE post_notes SET post_id = ? WHERE post_id = ?");
-const moveEntries = db.query("UPDATE changelog_entries SET post_id = ? WHERE post_id = ?");
+const moveEntries = db.query(
+  `INSERT INTO changelog_posts (entry_id, post_id, position)
+   SELECT entry_id, ?::int, position FROM changelog_posts WHERE post_id = ?
+   ON CONFLICT DO NOTHING`,
+);
 const moveRedirects = db.query("UPDATE post_redirects SET to_id = ? WHERE to_id = ?");
 const addRedirect = db.query(
   `INSERT INTO post_redirects (from_id, to_id) VALUES (?, ?)

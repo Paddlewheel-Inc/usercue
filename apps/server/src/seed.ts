@@ -723,9 +723,9 @@ const ENTRIES = [
 ];
 
 const insertEntry = db.query<{ id: number }>(
-  `INSERT INTO changelog_entries (title, body, body_markdown, author_id, author_name, post_id,
+  `INSERT INTO changelog_entries (title, body, body_markdown, author_id, author_name,
                                   published_at, announced_at, created_at, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 );
 const entryIds: number[] = [];
 
@@ -739,13 +739,15 @@ for (const e of ENTRIES) {
     e.markdown,
     uid[e.author],
     e.author,
-    postId(e.post),
     published,
     announced,
     e.draft ? at : Math.min(at, now),
     Math.min(at, now),
   );
   entryIds.push(row!.id);
+  await db
+    .query("INSERT INTO changelog_posts (entry_id, post_id, position) VALUES (?, ?, 0)")
+    .run(row!.id, postId(e.post));
   for (const [i, [label, body]] of e.sections.entries()) {
     await db
       .query("INSERT INTO changelog_sections (entry_id, label, body, position) VALUES (?, ?, ?, ?)")

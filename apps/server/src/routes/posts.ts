@@ -220,12 +220,13 @@ const findComment = db.query<{
 }>("SELECT id, post_id, parent_id FROM comments WHERE id = ?");
 
 const findShippedEntry = db.query<{ id: number; title: string; published_at: number }>(
-  `SELECT id, title, published_at
-   FROM changelog_entries
-   WHERE post_id = ?
-     AND published_at IS NOT NULL
-     AND published_at <= EXTRACT(EPOCH FROM NOW())::BIGINT
-   ORDER BY published_at DESC, id DESC
+  `SELECT e.id, e.title, e.published_at
+   FROM changelog_entries e
+   JOIN changelog_posts cp ON cp.entry_id = e.id
+   WHERE cp.post_id = ?
+     AND e.published_at IS NOT NULL
+     AND e.published_at <= EXTRACT(EPOCH FROM NOW())::BIGINT
+   ORDER BY e.published_at DESC, e.id DESC
    LIMIT 1`,
 );
 

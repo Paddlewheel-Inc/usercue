@@ -601,6 +601,18 @@ const MIGRATE = `
   );
   CREATE INDEX IF NOT EXISTS post_notes_post ON post_notes(post_id, created_at, id);
 
+  CREATE TABLE IF NOT EXISTS changelog_posts (
+    entry_id INTEGER NOT NULL REFERENCES changelog_entries(id) ON DELETE CASCADE,
+    post_id  INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (entry_id, post_id)
+  );
+  CREATE INDEX IF NOT EXISTS changelog_posts_post ON changelog_posts(post_id);
+  INSERT INTO changelog_posts (entry_id, post_id, position)
+  SELECT id, post_id, 0 FROM changelog_entries WHERE post_id IS NOT NULL
+  ON CONFLICT DO NOTHING;
+  UPDATE changelog_entries SET post_id = NULL WHERE post_id IS NOT NULL;
+
   CREATE TABLE IF NOT EXISTS post_notices (
     post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
     kind       TEXT NOT NULL,

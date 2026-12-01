@@ -1070,12 +1070,14 @@ export function PeoplePicker({
 export function SuggestionPicker({
   query,
   excludeId,
+  excludeIds,
   focusSearch = false,
   onPick,
   onClose,
 }: {
   query: string;
   excludeId?: number;
+  excludeIds?: readonly number[];
   focusSearch?: boolean;
   onPick: (id: number, title: string) => void;
   onClose: () => void;
@@ -1083,7 +1085,9 @@ export function SuggestionPicker({
   const [q, setQ] = useState(query);
   useEffect(() => setQ(query), [query]);
   const { data: posts } = usePosts({ q: q.trim() || undefined, sort: "top" });
-  const list = (posts ?? []).filter((post) => post.id !== excludeId).slice(0, 7);
+  const list = (posts ?? [])
+    .filter((post) => post.id !== excludeId && !excludeIds?.includes(post.id))
+    .slice(0, 7);
 
   return (
     <div className="card overflow-hidden p-1.5">

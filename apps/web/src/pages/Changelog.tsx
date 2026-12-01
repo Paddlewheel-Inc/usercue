@@ -318,9 +318,11 @@ function PublishedEntry({
             </div>
           )}
         </div>
-        {entry.linkedPost && (
-          <p className="mt-3">
-            <PostLink id={entry.linkedPost.id} title={entry.linkedPost.title} />
+        {entry.linkedPosts.length > 0 && (
+          <p className="mt-3 flex flex-wrap gap-1.5">
+            {entry.linkedPosts.map((post) => (
+              <PostLink key={post.id} id={post.id} title={post.title} />
+            ))}
           </p>
         )}
         {entry.body && (
@@ -426,32 +428,57 @@ function FeedbackLink({
   linked,
   picking,
   onPick,
-  onClear,
+  onRemove,
   onToggle,
   onClose,
 }: {
-  linked: { id: number; title: string } | null;
+  linked: { id: number; title: string }[];
   picking: boolean;
   onPick: (id: number, title: string) => void;
-  onClear: () => void;
+  onRemove: (id: number) => void;
   onToggle: () => void;
   onClose: () => void;
 }) {
+  const full = linked.length >= CHANGELOG_LIMITS.suggestions;
   return (
     <div className="flex flex-col gap-2">
-      {linked ? (
-        <div className="flex min-w-0 items-center gap-2">
-          <PostLink id={linked.id} title={linked.title} />
-          <button type="button" className="btn-quiet h-7 px-2" onClick={onClear}>
-            Remove
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="btn-quiet h-7 w-fit px-2.5" onClick={onToggle}>
-          <Hash /> Link feedback
-        </button>
+      {linked.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {linked.map((post) => (
+            <li key={post.id} className="flex min-w-0 items-center gap-2">
+              <PostLink id={post.id} title={post.title} />
+              <button
+                type="button"
+                className="btn-quiet h-7 px-2"
+                onClick={() => onRemove(post.id)}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-      {picking && <SuggestionPicker query="" onPick={onPick} onClose={onClose} />}
+      <button
+        type="button"
+        className="btn-quiet h-7 w-fit px-2.5"
+        disabled={full}
+        onClick={onToggle}
+      >
+        <Hash /> {linked.length > 0 ? "Link another suggestion" : "Link feedback"}
+      </button>
+      {full && (
+        <p className="text-[11px] text-faint">
+          Up to {CHANGELOG_LIMITS.suggestions} suggestions per update.
+        </p>
+      )}
+      {picking && !full && (
+        <SuggestionPicker
+          query=""
+          excludeIds={linked.map((post) => post.id)}
+          onPick={onPick}
+          onClose={onClose}
+        />
+      )}
     </div>
   );
 }
@@ -635,7 +662,7 @@ function EntryForm({
   const [markdown, setMarkdown] = useState(entry?.markdown ?? "");
   const [mode, setMode] = useState<"rich" | "markdown">(entry?.markdown ? "markdown" : "rich");
   const [contributors, setContributors] = useState(entry?.contributors ?? []);
-  const [linked, setLinked] = useState(entry?.linkedPost ?? null);
+  const [linked, setLinked] = useState(entry?.linkedPosts ?? []);
   const [imageUrl, setImageUrl] = useState(entry?.imageUrl ?? "");
   const [picking, setPicking] = useState(false);
   const [publicationStatus, setPublicationStatus] = useState<ChangelogPublicationStatus>(
@@ -663,8 +690,8 @@ function EntryForm({
   }
   const failure = error === undefined ? create.error : error;
 
-  function writeDraft(postId: number) {
-    draft.mutate([postId], {
+  function writeDraft(postIds: number[]) {
+    draft.mutate(postIds, {
       onSuccess: (result) => {
         setTitle(result.title);
         setBody(result.body);
@@ -689,7 +716,7 @@ function EntryForm({
         : {}),
       title: title.trim(),
       ...(mode === "markdown" ? { markdown } : { body }),
-      postId: linked?.id ?? null,
+      postIds: linked.map((post) => post.id),
       imageUrl,
       contributorIds: contributors.map((person) => person.id),
     };
@@ -726,7 +753,13 @@ function EntryForm({
           <div className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
             <span className="text-[11px] font-medium text-muted">Preview · not published</span>
             <h2 className="text-lg font-semibold tracking-tight">{title || "Untitled update"}</h2>
-            {linked && <PostLink id={linked.id} title={linked.title} />}
+            {linked.length > 0 && (
+              <p className="flex flex-wrap gap-1.5">
+                {linked.map((post) => (
+                  <PostLink key={post.id} id={post.id} title={post.title} />
+                ))}
+              </p>
+            )}
             <div className="changelog-body">
               <RichText html={rendered} />
             </div>
@@ -761,20 +794,24 @@ function EntryForm({
           linked={linked}
           picking={picking}
           onPick={(id, picked) => {
-            setLinked({ id, title: picked });
+            setLinked((current) =>
+              current.some((post) => post.id === id)
+                ? current
+                : [...current, { id, title: picked }],
+            );
             setPicking(false);
           }}
-          onClear={() => setLinked(null)}
+          onRemove={(id) => setLinked((current) => current.filter((post) => post.id !== id))}
           onToggle={() => setPicking((open) => !open)}
           onClose={() => setPicking(false)}
         />
-        {me?.aiEnabled && linked && (
+        {me?.aiEnabled && linked.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <button
               type="button"
               className="btn-ghost h-8 w-fit"
               disabled={draft.isPending}
-              onClick={() => writeDraft(linked.id)}
+              onClick={() => writeDraft(linked.map((post) => post.id))}
             >
               {draft.isPending ? "Drafting…" : "Draft from linked feedback with AI"}
             </button>

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add multiple linked suggestions on changelog updates, up to 10 per update. Link or remove each one from the editor, every linked suggestion shows on the update, and the AI draft uses all of them. The API accepts `postIds` and returns `linkedPosts`, and the `changelog.published` webhook now includes `postIds`.
+
 - Add API key expiration. Choose 7 days, 30 days, 90 days, a year, or never when creating a key, and change it later from Edit. Expired keys stop working with an `API key expired` error, and the list marks keys that are expired or expiring soon.
 
 ## [1.3.3]
