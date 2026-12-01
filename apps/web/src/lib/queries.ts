@@ -164,7 +164,7 @@ export function useCreatePost() {
       tagIds?: number[];
       captchaToken?: string;
       acceptedRuleIds?: number[];
-    }) => unwrap(api.posts.$post({ json: body })),
+    }) => unwrap(api.posts.$post({ json: body })) as Promise<Pick<Post, "id">>,
     onSuccess: invalidate,
   });
 }

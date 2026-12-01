@@ -1,5 +1,6 @@
 import { LIMITS, tagColorHex } from "@usercue/shared";
 import { type FormEvent, useRef, useState } from "react";
+import { useLocation } from "wouter";
 import { getSavedName, saveName } from "../lib/format";
 import { useAuthMethods, useCreatePost, useMe, useRules, useTags } from "../lib/queries";
 import { isEmbedded } from "../lib/visitor";
@@ -13,6 +14,7 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   const { data: me } = useMe();
   const { data: methods } = useAuthMethods();
   const create = useCreatePost();
+  const [, navigate] = useLocation();
   const allowTags = Boolean(me?.customerTags);
   const requireTags = Boolean(me?.customerTagsRequired);
   const { data: tags = [] } = useTags(allowTags);
@@ -74,13 +76,14 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
         captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
       },
       {
-        onSuccess: () => {
+        onSuccess: (post) => {
           setTitle("");
           setBody("");
           setTagIds([]);
           setAgreedTo("");
           resetCaptcha();
           setOpen(false);
+          navigate(`/post/${post.id}`);
         },
         onError: resetCaptcha,
       },
