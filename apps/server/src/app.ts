@@ -6,6 +6,7 @@ import { type AppEnv, identify, requireApiKey, toPublicUser } from "./middleware
 import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
 import { boards } from "./routes/boards";
+import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
@@ -47,6 +48,7 @@ const api = new Hono<AppEnv>()
   .route("/v1", publicApi)
   .route("/auth", auth)
   .route("/auth", oauth)
+  .route("/captcha", captcha)
   .route("/workflow", workflow)
   .route("/boards", boards)
   .route("/posts", triage)

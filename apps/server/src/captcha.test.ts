@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { CaptchaError, verifyCaptcha } from "./captcha";
+import { CappedMap, solveChallenge } from "altcha-lib";
+import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
+import { CaptchaError, createAltchaChallenge, verifyAltcha, verifyCaptcha } from "./captcha";
 
 const SECRET = "test-secret";
 const TOKEN = "test-token";
@@ -104,5 +106,70 @@ describe("verifyCaptcha", () => {
     await expect(
       verifyCaptcha({ provider: "hcaptcha", secret: SECRET, token: TOKEN }),
     ).rejects.toBeInstanceOf(CaptchaError);
+  });
+});
+
+async function solvedPayload() {
+  const challenge = await createAltchaChallenge();
+  const solution = await solveChallenge({ challenge, deriveKey });
+  expect(solution).not.toBeNull();
+  return {
+    challenge,
+    solution,
+    token: Buffer.from(JSON.stringify({ challenge, solution })).toString("base64"),
+  };
+}
+
+describe("verifyAltcha", () => {
+  test("accepts a solved challenge once", async () => {
+    const { token } = await solvedPayload();
+    const used = new CappedMap({ maxSize: 10 });
+    await verifyAltcha(token, used);
+    await expect(verifyAltcha(token, used)).rejects.toBeInstanceOf(CaptchaError);
+  });
+
+  test("rejects a missing or malformed payload", async () => {
+    await expect(verifyAltcha(undefined)).rejects.toThrow("Complete the captcha");
+    await expect(verifyAltcha("not-a-payload")).rejects.toBeInstanceOf(CaptchaError);
+    const junk = Buffer.from(JSON.stringify({ hello: "world" })).toString("base64");
+    await expect(verifyAltcha(junk)).rejects.toBeInstanceOf(CaptchaError);
+  });
+
+  test("rejects a wrong solution", async () => {
+    const { challenge, solution } = await solvedPayload();
+    const forged = Buffer.from(
+      JSON.stringify({
+        challenge,
+        solution: { ...solution, derivedKey: "00".repeat(32) },
+      }),
+    ).toString("base64");
+    await expect(verifyAltcha(forged, new CappedMap({ maxSize: 10 }))).rejects.toBeInstanceOf(
+      CaptchaError,
+    );
+  });
+
+  test("rejects a tampered challenge", async () => {
+    const { challenge, solution } = await solvedPayload();
+    const forged = Buffer.from(
+      JSON.stringify({
+        challenge: { ...challenge, parameters: { ...challenge.parameters, keyPrefix: "00" } },
+        solution,
+      }),
+    ).toString("base64");
+    await expect(verifyAltcha(forged, new CappedMap({ maxSize: 10 }))).rejects.toBeInstanceOf(
+      CaptchaError,
+    );
+  });
+
+  test("rejects an expired challenge", async () => {
+    const { challenge, solution } = await solvedPayload();
+    const expired = {
+      challenge: { ...challenge, parameters: { ...challenge.parameters, expiresAt: 1 } },
+      solution,
+    };
+    const token = Buffer.from(JSON.stringify(expired)).toString("base64");
+    await expect(verifyAltcha(token, new CappedMap({ maxSize: 10 }))).rejects.toBeInstanceOf(
+      CaptchaError,
+    );
   });
 });

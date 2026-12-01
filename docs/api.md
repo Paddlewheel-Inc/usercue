@@ -25,7 +25,7 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 
 ## Captchas
 
-When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2 or hCaptcha). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/auth/login`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token with the provider before running the action. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
+When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2, hCaptcha, or ALTCHA). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/auth/login`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token before running the action. With ALTCHA, the token is the base64 payload the widget produces after solving a challenge from `GET /api/captcha/altcha`, and each one can only be used once. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
 
 ## Webhooks
 

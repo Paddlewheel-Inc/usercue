@@ -4,6 +4,7 @@ import {
   API_KEY_EXPIRIES,
   API_KEY_EXPIRY_LABELS,
   ASSIGNMENT_MODES,
+  CAPTCHA_KEYED_PROVIDERS,
   CAPTCHA_PROVIDERS,
   isHexColor,
   LIMITS,
@@ -677,7 +678,7 @@ export const settings = new Hono<AppEnv>()
         recaptchaSecret: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(400))),
         hcaptchaSiteKey: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
         hcaptchaSecret: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(400))),
-        captchaClear: v.optional(v.picklist(CAPTCHA_PROVIDERS)),
+        captchaClear: v.optional(v.picklist(CAPTCHA_KEYED_PROVIDERS)),
         analyticsEnabled: v.optional(v.boolean()),
         analyticsId: v.optional(v.pipe(v.string(), v.trim(), v.regex(MEASUREMENT_ID))),
       }),
@@ -774,7 +775,7 @@ export const settings = new Hono<AppEnv>()
         return c.json(
           {
             error:
-              "Set the site and secret keys for reCAPTCHA or hCaptcha before turning on captchas.",
+              "Set the site and secret keys for the selected captcha provider before turning on captchas.",
           },
           400,
         );

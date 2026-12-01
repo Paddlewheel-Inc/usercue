@@ -9,6 +9,7 @@ import type {
   ApiKeyExpiry,
   AssignmentMode,
   AuthProviderId,
+  CaptchaProvider,
   ChangelogPublicationStatus,
   ChangelogReaction,
   Permission,
@@ -812,7 +813,7 @@ export function useSaveSettings() {
       captchaComments?: boolean;
       captchaLogin?: boolean;
       captchaSetup?: boolean;
-      captchaProvider?: "" | "recaptcha" | "hcaptcha";
+      captchaProvider?: "" | CaptchaProvider;
       recaptchaSiteKey?: string;
       recaptchaSecret?: string;
       hcaptchaSiteKey?: string;

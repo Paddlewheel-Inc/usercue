@@ -41,6 +41,10 @@ export function decryptSecret(payload: string): string {
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
 }
 
+export function deriveSecret(label: string): string {
+  return createHmac("sha256", key).update(`derive:${label}`).digest("hex");
+}
+
 export function signPayload(value: string): string {
   const sig = createHmac("sha256", key).update(value).digest("base64url");
   return `${value}.${sig}`;

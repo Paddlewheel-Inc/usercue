@@ -27,12 +27,16 @@ export const STAFF_SORTS: readonly Sort[] = ["priority"];
 export const VOTE_LIMIT_MAX = 100;
 export const VOTE_LIMIT_CODE = "vote_limit";
 
-export const CAPTCHA_PROVIDERS = ["recaptcha", "hcaptcha"] as const;
+export const CAPTCHA_PROVIDERS = ["recaptcha", "hcaptcha", "altcha"] as const;
 export type CaptchaProvider = (typeof CAPTCHA_PROVIDERS)[number];
+
+export const CAPTCHA_KEYED_PROVIDERS = ["recaptcha", "hcaptcha"] as const;
+export type CaptchaKeyedProvider = (typeof CAPTCHA_KEYED_PROVIDERS)[number];
 
 export const CAPTCHA_PROVIDER_LABELS: Record<CaptchaProvider, string> = {
   recaptcha: "reCAPTCHA",
   hcaptcha: "hCaptcha",
+  altcha: "ALTCHA",
 };
 
 export const CAPTCHA_ACTIONS = ["posts", "comments", "login", "setup"] as const;

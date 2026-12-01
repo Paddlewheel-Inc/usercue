@@ -15,6 +15,7 @@
     "@hono/valibot-validator": "^0.5.3",
     "@resvg/resvg-js": "^2.6.2",
     "@usercue/shared": "workspace:*",
+    "altcha-lib": "^2.10.0",
     "hono": "^4.9.0",
     "nodemailer": "^7.0.9",
     "satori": "^0.57.2",

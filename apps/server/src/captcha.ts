@@ -2,19 +2,29 @@ import {
   CAPTCHA_ACTIONS,
   CAPTCHA_PROVIDERS,
   type CaptchaAction,
+  type CaptchaKeyedProvider,
   type CaptchaProvider,
 } from "@usercue/shared";
+import { CappedMap, createChallenge, randomInt, verifySolution } from "altcha-lib";
+import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
+import type { Payload } from "altcha-lib/types";
 import type { Context } from "hono";
 import { env } from "./env";
 import type { AppEnv } from "./middleware";
-import { decryptSecret } from "./secret";
+import { decryptSecret, deriveSecret } from "./secret";
 import { getWorkspace, type WorkspaceRow } from "./workspace";
 
-const VERIFY_URLS: Record<CaptchaProvider, string> = {
+const VERIFY_URLS: Record<CaptchaKeyedProvider, string> = {
   recaptcha: "https://www.google.com/recaptcha/api/siteverify",
   hcaptcha: "https://api.hcaptcha.com/siteverify",
 };
 const TIMEOUT_MS = 8_000;
+const ALTCHA_ALGORITHM = "PBKDF2/SHA-256";
+const ALTCHA_COST = 5_000;
+const ALTCHA_COUNTER_RANGE = [1_000, 3_000] as const;
+const ALTCHA_TTL_SECONDS = 300;
+const ALTCHA_MAX_PAYLOAD = 8_000;
+const altchaUsed = new CappedMap({ maxSize: 20_000 });
 
 export class CaptchaError extends Error {
   constructor(
@@ -36,7 +46,7 @@ export interface CaptchaSettings {
   choice: CaptchaProvider | null;
 }
 
-export type KeySource = "workspace" | "env" | null;
+export type KeySource = "workspace" | "env" | "builtin" | null;
 
 interface Keys {
   siteKey: string;
@@ -57,6 +67,7 @@ function open(cipher: string): string {
 }
 
 function keysFor(provider: CaptchaProvider, workspace: WorkspaceRow): Keys {
+  if (provider === "altcha") return { siteKey: "", secretKey: "", source: "builtin" };
   const saved =
     provider === "hcaptcha"
       ? { siteKey: workspace.hcaptcha_site_key, cipher: workspace.hcaptcha_secret_cipher }
@@ -77,6 +88,7 @@ function availableProviders(workspace: WorkspaceRow): Record<CaptchaProvider, bo
   return {
     recaptcha: keysFor("recaptcha", workspace).source !== null,
     hcaptcha: keysFor("hcaptcha", workspace).source !== null,
+    altcha: true,
   };
 }
 
@@ -123,7 +135,7 @@ export async function captchaSettings(): Promise<CaptchaSettings> {
 }
 
 export function captchaProviderDetails(workspace: WorkspaceRow) {
-  const details = (provider: CaptchaProvider) => {
+  const details = (provider: CaptchaKeyedProvider) => {
     const keys = keysFor(provider, workspace);
     const saved =
       provider === "hcaptcha"
@@ -141,11 +153,15 @@ export function captchaProviderDetails(workspace: WorkspaceRow) {
       secretHash: saved.hash ? saved.hash.slice(0, 12) : null,
     };
   };
-  return { recaptcha: details("recaptcha"), hcaptcha: details("hcaptcha") };
+  return {
+    recaptcha: details("recaptcha"),
+    hcaptcha: details("hcaptcha"),
+    altcha: { source: "builtin" as KeySource, siteKey: "", secretHash: null as string | null },
+  };
 }
 
 interface VerifyOptions {
-  provider?: CaptchaProvider;
+  provider?: CaptchaKeyedProvider;
   secret: string;
   siteKey?: string;
   token: unknown;
@@ -189,6 +205,53 @@ export async function verifyCaptcha({
   }
 }
 
+function altchaSecrets() {
+  return {
+    hmacSignatureSecret: deriveSecret("altcha-signature"),
+    hmacKeySignatureSecret: deriveSecret("altcha-key"),
+  };
+}
+
+export async function createAltchaChallenge() {
+  return createChallenge({
+    algorithm: ALTCHA_ALGORITHM,
+    cost: ALTCHA_COST,
+    counter: randomInt(ALTCHA_COUNTER_RANGE[0], ALTCHA_COUNTER_RANGE[1]),
+    deriveKey,
+    expiresAt: Math.floor(Date.now() / 1000) + ALTCHA_TTL_SECONDS,
+    ...altchaSecrets(),
+  });
+}
+
+function decodeAltchaPayload(token: string): Payload | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(token, "base64").toString("utf8"));
+    if (parsed?.challenge?.parameters && parsed.solution) return parsed as Payload;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyAltcha(token: unknown, used = altchaUsed): Promise<void> {
+  if (typeof token !== "string" || !token.trim()) {
+    throw new CaptchaError("Complete the captcha to continue.");
+  }
+  const payload = token.length <= ALTCHA_MAX_PAYLOAD ? decodeAltchaPayload(token) : null;
+  if (!payload) throw new CaptchaError("Captcha check failed. Try again.");
+  const result = await verifySolution({
+    challenge: payload.challenge,
+    solution: payload.solution,
+    deriveKey,
+    ...altchaSecrets(),
+  }).catch(() => null);
+  const verified = result?.verified === true;
+  const id = String(payload.challenge.parameters.nonce ?? "");
+  if (!verified || !id || !used.setIfAbsent(id, true)) {
+    throw new CaptchaError("Captcha check failed. Try again.");
+  }
+}
+
 function clientIp(c: Context<AppEnv>): string | undefined {
   const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || c.req.header("cf-connecting-ip")?.trim() || undefined;
@@ -202,6 +265,7 @@ export async function enforceCaptcha(
   if (c.get("apiKeyId")) return;
   const settings = await captchaSettings();
   if (!settings.actions[action] || !settings.provider) return;
+  if (settings.provider === "altcha") return verifyAltcha(token);
   const keys = keysFor(settings.provider, await getWorkspace());
   await verifyCaptcha({
     provider: settings.provider,

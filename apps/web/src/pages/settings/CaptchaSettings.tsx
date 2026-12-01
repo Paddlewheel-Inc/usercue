@@ -4,6 +4,7 @@ import {
   CAPTCHA_PROVIDER_LABELS,
   CAPTCHA_PROVIDERS,
   type CaptchaAction,
+  type CaptchaKeyedProvider,
   type CaptchaProvider,
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
@@ -24,13 +25,55 @@ function patchFor(action: CaptchaAction, value: boolean) {
   return { captchaSetup: value };
 }
 
-function patchKeys(provider: CaptchaProvider, siteKey: string, secret: string | undefined) {
+function patchKeys(provider: CaptchaKeyedProvider, siteKey: string, secret: string | undefined) {
   return provider === "hcaptcha"
     ? { hcaptchaSiteKey: siteKey, hcaptchaSecret: secret }
     : { recaptchaSiteKey: siteKey, recaptchaSecret: secret };
 }
 
-function ProviderForm({ provider }: { provider: CaptchaProvider }) {
+function AltchaCard() {
+  const { data } = useSettings();
+  const save = useSaveSettings();
+  const toast = useToast();
+  if (!data) return null;
+  const captcha = data.captcha;
+  const active = captcha.provider === "altcha";
+  const canChoose = !active && !captcha.providerFromEnv;
+
+  function choose() {
+    save.mutate(
+      { captchaProvider: "altcha" },
+      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS.altcha}</p>
+          <p className="text-[11px] text-faint">Built in, no keys needed</p>
+        </div>
+        <span className={`shrink-0 text-[11px] ${active ? "text-fg" : "text-muted"}`}>
+          {active ? "In use" : "Ready"}
+        </span>
+      </div>
+      <p className="text-[12px] text-muted">
+        A privacy-friendly proof-of-work check. The browser solves a small puzzle and this server
+        verifies it, so nothing is sent to a third party and there are no cookies.
+      </p>
+      {canChoose && (
+        <div>
+          <button type="button" className="btn-quiet" onClick={choose} disabled={save.isPending}>
+            Use {CAPTCHA_PROVIDER_LABELS.altcha}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
   const { data } = useSettings();
   const save = useSaveSettings();
   const toast = useToast();
@@ -48,12 +91,7 @@ function ProviderForm({ provider }: { provider: CaptchaProvider }) {
   const active = captcha.provider === provider;
   const ready = captcha.available[provider];
   const saved = Boolean(details.secretHash);
-  const canChoose =
-    ready &&
-    !active &&
-    !captcha.providerFromEnv &&
-    captcha.available.recaptcha &&
-    captcha.available.hcaptcha;
+  const canChoose = ready && !active && !captcha.providerFromEnv;
   const status = active ? "In use" : ready ? "Keys set" : "Not set up";
   const origin =
     details.source === "workspace"
@@ -157,15 +195,19 @@ export function CaptchaSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Provider</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Use reCAPTCHA v2 or hCaptcha. Add a provider's site and secret keys here, or set them in
-            the server environment. Keys saved here take priority. The secret key is encrypted and
-            hashed, and we never show it again.
+            Use reCAPTCHA v2, hCaptcha, or the built-in ALTCHA. For reCAPTCHA and hCaptcha, add the
+            site and secret keys here or set them in the server environment. Keys saved here take
+            priority. The secret key is encrypted and hashed, and we never show it again.
           </p>
         </div>
         <div className="flex flex-col gap-7">
-          {CAPTCHA_PROVIDERS.map((provider) => (
-            <ProviderForm key={provider} provider={provider} />
-          ))}
+          {CAPTCHA_PROVIDERS.map((provider) =>
+            provider === "altcha" ? (
+              <AltchaCard key={provider} />
+            ) : (
+              <ProviderForm key={provider} provider={provider} />
+            ),
+          )}
         </div>
         {!captcha.configured && (
           <p className="text-[12px] text-amber-500">
