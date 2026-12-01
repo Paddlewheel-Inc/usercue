@@ -1,5 +1,8 @@
 import {
   ACCENTS,
+  API_KEY_EXPIRIES,
+  API_KEY_EXPIRY_LABELS,
+  type ApiKeyExpiry,
   isHexColor,
   PERMISSION_META,
   PERMISSIONS,
@@ -39,6 +42,7 @@ import {
 } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
 import { SectionHead } from "../components/SectionHead";
+import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
@@ -63,7 +67,7 @@ import {
   useSaveSettings,
   useSettings,
   useTags,
-  useUpdateApiKeyPermissions,
+  useUpdateApiKey,
   useUpdateRole,
   useUpdateTag,
   useUpdateWorkspaceUser,
@@ -383,16 +387,20 @@ function ApiKeyPermissionPicker({
   );
 }
 
+const EXPIRING_SOON = 3 * 24 * 60 * 60;
+
 function ApiKeysSettings() {
   const { data: keys, isLoading, error } = useApiKeys();
   const create = useCreateApiKey();
-  const updatePermissions = useUpdateApiKeyPermissions();
+  const updateKey = useUpdateApiKey();
   const revoke = useRevokeApiKey();
   const toast = useToast();
   const { data: me } = useMe();
   const [name, setName] = useState("");
   const [selectedPermissions, setSelectedPermissions] = useState<Permission[]>([]);
   const [creationStep, setCreationStep] = useState<"name" | "permissions">("name");
+  const [expiry, setExpiry] = useState<ApiKeyExpiry>("never");
+  const [editingExpiry, setEditingExpiry] = useState<"keep" | ApiKeyExpiry>("keep");
   const [editingKeyId, setEditingKeyId] = useState<number | null>(null);
   const [editingPermissions, setEditingPermissions] = useState<Permission[]>([]);
   const [createdKey, setCreatedKey] = useState<{ name: string; value: string } | null>(null);
@@ -407,11 +415,12 @@ function ApiKeysSettings() {
   function submit(e: FormEvent) {
     e.preventDefault();
     create.mutate(
-      { name: name.trim(), permissions: selectedPermissions },
+      { name: name.trim(), permissions: selectedPermissions, expiry },
       {
         onSuccess: (result) => {
           setName("");
           setSelectedPermissions([]);
+          setExpiry("never");
           setCreationStep("name");
           setCreatedKey({ name: result.name, value: result.key });
           create.reset();
@@ -423,18 +432,23 @@ function ApiKeysSettings() {
 
   function startEditingPermissions(key: ApiKey) {
     setEditingKeyId(key.id);
+    setEditingExpiry("keep");
     setEditingPermissions(
       key.permissions.filter((permission) => accountPermissions.includes(permission)),
     );
   }
 
-  function savePermissions(keyId: number) {
-    updatePermissions.mutate(
-      { id: keyId, permissions: editingPermissions },
+  function saveChanges(keyId: number) {
+    updateKey.mutate(
+      {
+        id: keyId,
+        permissions: editingPermissions,
+        expiry: editingExpiry === "keep" ? undefined : editingExpiry,
+      },
       {
         onSuccess: () => {
           setEditingKeyId(null);
-          toast({ message: "API key permissions updated." });
+          toast({ message: "API key updated." });
         },
         onError: (cause) => toast({ message: cause.message, tone: "error" }),
       },
@@ -495,6 +509,21 @@ function ApiKeysSettings() {
                   Public API actions are always included. Add staff permissions only if this key
                   needs them. You can only grant what your own account has.
                 </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="px-1 text-[11px] text-muted">Expiration</span>
+                <div className="sm:w-56">
+                  <Select
+                    label="Expiration"
+                    value={expiry}
+                    options={API_KEY_EXPIRIES.map((value) => ({
+                      value,
+                      label: API_KEY_EXPIRY_LABELS[value],
+                    }))}
+                    onChange={setExpiry}
+                    disabled={create.isPending}
+                  />
+                </div>
               </div>
               <ApiKeyPermissionPicker
                 selected={selectedPermissions}
@@ -586,6 +615,18 @@ function ApiKeysSettings() {
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate text-[13px] font-medium">{key.name}</span>
+                      {key.expired ? (
+                        <span className="chip h-5 bg-rose-500/10 px-2 text-[10px] text-rose-500">
+                          Expired
+                        </span>
+                      ) : (
+                        key.expiresAt !== null &&
+                        key.expiresAt - Date.now() / 1000 < EXPIRING_SOON && (
+                          <span className="chip h-5 bg-amber-500/10 px-2 text-[10px] text-amber-500">
+                            Expires soon
+                          </span>
+                        )
+                      )}
                     </p>
                     <p className="mt-0.5 text-[12px] text-muted">
                       {key.ownerId === me?.user?.id ? "You" : key.createdBy.name}
@@ -599,6 +640,15 @@ function ApiKeysSettings() {
                         ) : (
                           <span title={dateTimeLabel(key.lastUsedAt)}>
                             used {timeAgo(key.lastUsedAt)}
+                          </span>
+                        )}
+                        {" · "}
+                        {key.expiresAt === null ? (
+                          "never expires"
+                        ) : (
+                          <span title={dateTimeLabel(key.expiresAt)}>
+                            {key.expired ? "expired " : "expires "}
+                            {timeAgo(key.expiresAt)}
                           </span>
                         )}
                         {key.lastModifiedAt > key.createdAt && (
@@ -654,26 +704,47 @@ function ApiKeysSettings() {
                 {editingKeyId === key.id && (
                   <div className="flex flex-col gap-3 pl-11">
                     <div>
-                      <h3 className="text-[13px] font-medium">Edit permissions</h3>
+                      <h3 className="text-[13px] font-medium">Edit key</h3>
                       <p className="mt-1 text-[12px] text-muted">
                         Only permissions assigned to your account can be granted. Unavailable
                         permissions won&apos;t be retained when saved.
                       </p>
                     </div>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="px-1 text-[11px] text-muted">Expiration</span>
+                      <div className="sm:w-56">
+                        <Select
+                          label="Expiration"
+                          value={editingExpiry}
+                          options={[
+                            { value: "keep" as const, label: "Keep current" },
+                            ...API_KEY_EXPIRIES.map((value) => ({
+                              value,
+                              label:
+                                value === "never"
+                                  ? API_KEY_EXPIRY_LABELS[value]
+                                  : `Expire in ${API_KEY_EXPIRY_LABELS[value]}`,
+                            })),
+                          ]}
+                          onChange={setEditingExpiry}
+                          disabled={updateKey.isPending}
+                        />
+                      </div>
+                    </div>
                     <ApiKeyPermissionPicker
                       selected={editingPermissions}
                       accountPermissions={accountPermissions}
                       onChange={setEditingPermissions}
-                      disabled={updatePermissions.isPending}
+                      disabled={updateKey.isPending}
                     />
                     <div className="flex justify-end">
                       <button
                         type="button"
                         className="btn-primary h-8 px-3"
-                        disabled={updatePermissions.isPending}
-                        onClick={() => savePermissions(key.id)}
+                        disabled={updateKey.isPending}
+                        onClick={() => saveChanges(key.id)}
                       >
-                        {updatePermissions.isPending ? "Saving…" : "Save permissions"}
+                        {updateKey.isPending ? "Saving…" : "Save changes"}
                       </button>
                     </div>
                   </div>

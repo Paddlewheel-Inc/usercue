@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type {
+  ApiKeyExpiry,
   AssignmentMode,
   AuthProviderId,
   ChangelogPublicationStatus,
@@ -66,17 +67,24 @@ export const useApiKeys = () =>
 export function useCreateApiKey() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; permissions: Permission[] }) => apiKeys.create(body),
+    mutationFn: (body: { name: string; permissions: Permission[]; expiry: ApiKeyExpiry }) =>
+      apiKeys.create(body),
     gcTime: 0,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
 }
 
-export function useUpdateApiKeyPermissions() {
+export function useUpdateApiKey() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, permissions }: { id: number; permissions: Permission[] }) =>
-      apiKeys.updatePermissions(id, permissions),
+    mutationFn: ({
+      id,
+      ...body
+    }: {
+      id: number;
+      permissions?: Permission[];
+      expiry?: ApiKeyExpiry;
+    }) => apiKeys.update(id, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
 }

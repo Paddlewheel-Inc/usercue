@@ -1,6 +1,8 @@
 import { vValidator } from "@hono/valibot-validator";
 import {
   ACCENT_IDS,
+  API_KEY_EXPIRIES,
+  API_KEY_EXPIRY_LABELS,
   ASSIGNMENT_MODES,
   CAPTCHA_PROVIDERS,
   isHexColor,
@@ -13,6 +15,7 @@ import {
 } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
+import { expiryFrom, isExpired } from "../apikey-expiry";
 import { recordAudit } from "../audit";
 import { activeProvider, captchaProviderDetails, captchaSettings } from "../captcha";
 import { db } from "../db";
@@ -82,6 +85,7 @@ interface ApiKeyRow {
   created_at: number;
   last_modified_at: number;
   last_used_at: number | null;
+  expires_at: number | null;
 }
 
 interface ApiKeyListRow extends ApiKeyRow {
@@ -91,7 +95,7 @@ interface ApiKeyListRow extends ApiKeyRow {
 
 const listApiKeys = db.query<ApiKeyListRow>(
   `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
-          u.name AS created_by_name, u.avatar_url AS created_by_avatar
+          k.expires_at, u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    WHERE k.user_id = ?
@@ -99,21 +103,23 @@ const listApiKeys = db.query<ApiKeyListRow>(
 );
 const listAllApiKeys = db.query<ApiKeyListRow>(
   `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
-          u.name AS created_by_name, u.avatar_url AS created_by_avatar
+          k.expires_at, u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    ORDER BY k.created_at DESC, k.id DESC`,
 );
 const insertApiKey = db.query<ApiKeyRow>(
-  `INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions)
-   VALUES (?, ?, ?, '', ?)
-   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at`,
+  `INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions, expires_at)
+   VALUES (?, ?, ?, '', ?, ?::bigint)
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at`,
 );
-const updateApiKeyPermissions = db.query<ApiKeyRow>(
+const updateApiKey = db.query<ApiKeyRow>(
   `UPDATE api_keys
-   SET permissions = ?, last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   SET permissions = COALESCE(?::text, permissions),
+       expires_at = CASE WHEN ?::int = 1 THEN ?::bigint ELSE expires_at END,
+       last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ? AND user_id = ?
-   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at`,
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at`,
 );
 const deleteApiKey = db.query<{ id: number }>(
   "DELETE FROM api_keys WHERE id = ? AND user_id = ? RETURNING id",
@@ -134,6 +140,8 @@ function serializeApiKey(
     createdAt: row.created_at,
     lastModifiedAt: row.last_modified_at,
     lastUsedAt: row.last_used_at,
+    expiresAt: row.expires_at,
+    expired: isExpired(row.expires_at),
     createdBy,
   };
 }
@@ -495,13 +503,14 @@ export const settings = new Hono<AppEnv>()
       v.object({
         name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LIMITS.name)),
         permissions: v.optional(v.array(v.picklist(PERMISSIONS)), []),
+        expiry: v.optional(v.picklist(API_KEY_EXPIRIES), "never"),
       }),
     ),
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-      const { name, permissions: requestedPermissions } = c.req.valid("json");
+      const { name, permissions: requestedPermissions, expiry } = c.req.valid("json");
       const permissions = [...new Set(requestedPermissions)];
       if (permissions.some((permission) => !user.permissions.includes(permission))) {
         return c.json(
@@ -515,9 +524,14 @@ export const settings = new Hono<AppEnv>()
         name,
         hashSecret(key),
         JSON.stringify(permissions),
+        expiryFrom(expiry),
       );
       if (!row) throw new Error("API key insert did not return a row");
-      await recordAudit(c, "api_key.created", `Created API key “${name}”`);
+      await recordAudit(
+        c,
+        "api_key.created",
+        `Created API key “${name}” (${API_KEY_EXPIRY_LABELS[expiry].toLowerCase()})`,
+      );
       return c.json(
         {
           ...serializeApiKey(row, { name: user.name, avatarUrl: user.avatarUrl }, true),
@@ -543,22 +557,38 @@ export const settings = new Hono<AppEnv>()
         ),
       }),
     ),
-    vValidator("json", v.object({ permissions: v.array(v.picklist(PERMISSIONS)) })),
+    vValidator(
+      "json",
+      v.object({
+        permissions: v.optional(v.array(v.picklist(PERMISSIONS))),
+        expiry: v.optional(v.picklist(API_KEY_EXPIRIES)),
+      }),
+    ),
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
       const { id } = c.req.valid("param");
-      const requestedPermissions = c.req.valid("json").permissions;
-      const permissions = [...new Set(requestedPermissions)];
-      if (permissions.some((permission) => !user.permissions.includes(permission))) {
+      const body = c.req.valid("json");
+      if (body.permissions === undefined && body.expiry === undefined) {
+        return c.json({ error: "Nothing to update." }, 400);
+      }
+      const permissions = body.permissions ? [...new Set(body.permissions)] : null;
+      if (permissions?.some((permission) => !user.permissions.includes(permission))) {
         return c.json(
           { error: "API keys can only use permissions assigned to your account." },
           403,
         );
       }
-      const row = await updateApiKeyPermissions.get(JSON.stringify(permissions), id, user.id);
+      const row = await updateApiKey.get(
+        permissions ? JSON.stringify(permissions) : null,
+        body.expiry === undefined ? 0 : 1,
+        body.expiry === undefined ? null : expiryFrom(body.expiry),
+        id,
+        user.id,
+      );
       if (!row) return c.json({ error: "API key not found" }, 404);
+      await recordAudit(c, "api_key.updated", `Updated API key “${row.name}”`);
       return c.json(serializeApiKey(row, { name: user.name, avatarUrl: user.avatarUrl }, true));
     },
   )

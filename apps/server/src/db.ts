@@ -402,6 +402,7 @@ const MIGRATE = `
   WHERE k.user_id = u.id AND k.permissions IS NULL;
   ALTER TABLE api_keys ALTER COLUMN permissions SET DEFAULT '[]';
   ALTER TABLE api_keys ALTER COLUMN permissions SET NOT NULL;
+  ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS expires_at BIGINT;
   ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS last_modified_at BIGINT;
   UPDATE api_keys SET last_modified_at = created_at WHERE last_modified_at IS NULL;
   ALTER TABLE api_keys ALTER COLUMN last_modified_at SET DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT);

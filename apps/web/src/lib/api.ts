@@ -1,5 +1,5 @@
 import type { AppType } from "@usercue/server";
-import type { Permission } from "@usercue/shared";
+import type { ApiKeyExpiry, Permission } from "@usercue/shared";
 import type { InferResponseType } from "hono/client";
 import { hc } from "hono/client";
 import { visitorHeaders } from "./visitor";
@@ -37,13 +37,13 @@ export class ApiError extends Error {
 
 export const apiKeys = {
   list: () => unwrap(api.settings["api-keys"].$get()),
-  create: (body: { name: string; permissions: Permission[] }) =>
+  create: (body: { name: string; permissions: Permission[]; expiry: ApiKeyExpiry }) =>
     unwrap(api.settings["api-keys"].$post({ json: body })),
-  updatePermissions: (id: number, permissions: Permission[]) =>
+  update: (id: number, json: { permissions?: Permission[]; expiry?: ApiKeyExpiry }) =>
     unwrap(
       api.settings["api-keys"][":id"].$patch({
         param: { id: String(id) },
-        json: { permissions },
+        json,
       }),
     ),
   revoke: (id: number) =>

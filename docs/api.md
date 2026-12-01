@@ -6,7 +6,7 @@ Everything the app does goes through the same HTTP API. Create a key in **Settin
 curl -H "Authorization: Bearer uc_..." https://feedback.example.com/api/v1/posts
 ```
 
-A key can only do what its permissions allow. `GET /api/v1/me` returns the key's identity, which is handy for checking a connection.
+Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never expire. Once a key passes its expiry, requests with it return `401` with `API key expired`. Its owner can set a new expiry from **Edit** in Settings → API keys. A key can only do what its permissions allow. `GET /api/v1/me` returns the key's identity, which is handy for checking a connection.
 
 ## Useful endpoints
 

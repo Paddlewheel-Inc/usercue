@@ -131,6 +131,24 @@ export function isHexColor(value: string): boolean {
 
 export const RULE_LIMITS = { title: 80, body: 600, count: 30 } as const;
 
+export const API_KEY_EXPIRIES = ["never", "7d", "30d", "90d", "1y"] as const;
+export type ApiKeyExpiry = (typeof API_KEY_EXPIRIES)[number];
+
+export const API_KEY_EXPIRY_LABELS: Record<ApiKeyExpiry, string> = {
+  never: "Never expires",
+  "7d": "7 days",
+  "30d": "30 days",
+  "90d": "90 days",
+  "1y": "1 year",
+};
+
+export const API_KEY_EXPIRY_SECONDS: Record<Exclude<ApiKeyExpiry, "never">, number> = {
+  "7d": 7 * 86_400,
+  "30d": 30 * 86_400,
+  "90d": 90 * 86_400,
+  "1y": 365 * 86_400,
+};
+
 export const LIMITS = {
   title: 140,
   body: 8000,
