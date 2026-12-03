@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { aiAvailable } from "../ai";
 import { captchaSettings, checkCaptcha } from "../captcha";
 import { db } from "../db";
+import { setupKeyError, setupKeyRequired } from "../entitlements";
 import {
   type AppEnv,
   randomToken,
@@ -37,6 +38,11 @@ const credentials = v.object({
 const setupSchema = v.object({
   ...credentials.entries,
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(60)),
+});
+
+const firstSetupSchema = v.object({
+  ...setupSchema.entries,
+  setupKey: v.optional(v.pipe(v.string(), v.maxLength(200))),
 });
 
 const userCount = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users");
@@ -93,10 +99,12 @@ export const auth = new Hono<AppEnv>()
     const user = c.get("user");
     const logos = await workspaceLogos();
     const branding = await workspaceBranding();
+    const setupPending = await needsSetup();
     return c.json({
       user: user ? toPublicUser(user) : null,
       identity: c.get("identity"),
-      needsSetup: await needsSetup(),
+      needsSetup: setupPending,
+      setupKeyRequired: setupPending && setupKeyRequired(),
       allowGuestFeedback: await guestsAllowed(),
       customerTags: (await customerTagMode()).allowed,
       customerTagsRequired: (await customerTagMode()).required,
@@ -178,10 +186,12 @@ export const auth = new Hono<AppEnv>()
     },
   )
 
-  .post("/setup", rateLimit(10, 60), vValidator("json", setupSchema), async (c) => {
+  .post("/setup", rateLimit(10, 60), vValidator("json", firstSetupSchema), async (c) => {
     if (!(await needsSetup())) return c.json({ error: "Already set up" }, 403);
 
-    const { email, name, password, captchaToken } = c.req.valid("json");
+    const { email, name, password, captchaToken, setupKey } = c.req.valid("json");
+    const keyFailure = await setupKeyError(setupKey);
+    if (keyFailure) return c.json({ error: keyFailure }, 403);
     const captchaFailure = await checkCaptcha(c, "setup", captchaToken);
     if (captchaFailure) return captchaFailure;
     const hash = await Bun.password.hash(password);

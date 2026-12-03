@@ -1054,6 +1054,7 @@ export function useAuth() {
         password: string;
         name: string;
         captchaToken?: string;
+        setupKey?: string;
       }) => unwrap(api.auth.setup.$post({ json })),
       onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["boards"] })]),
     }),

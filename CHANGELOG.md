@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Require a setup key before the owner account can be created on workspaces hosted on usercue.app. The key is shown on the instance page in the usercue.app dashboard. Self-hosted installs are unchanged.
+
 ## [1.3.5]
 
 - Add strikethrough formatting to the editor, with a toolbar button, the `⌘⇧X` shortcut, and `~~text~~` in Markdown and while typing.

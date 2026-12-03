@@ -3,7 +3,13 @@ import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PLANS, UNRESTRICTED } from "@usercue/shared";
-import { checkPlanLimit, currentPlan, parsePlanFile, resetPlanCache } from "./entitlements";
+import {
+  checkPlanLimit,
+  currentPlan,
+  parsePlanFile,
+  resetPlanCache,
+  setupKeyError,
+} from "./entitlements";
 
 const original = process.env.USERCUE_PLAN_FILE;
 
@@ -70,5 +76,39 @@ test("adding nothing never trips a limit", async () => {
     process.env.USERCUE_PLAN_FILE = path;
     await writeFile(path, '{"plan":"free"}');
     expect(await checkPlanLimit("staffSeats", 0)).toBeNull();
+  });
+});
+
+test("plan files carry the setup key", () => {
+  expect(parsePlanFile('{"plan":"free","setupKey":"ABCD-EFGH"}').setupKey).toBe("ABCD-EFGH");
+  expect(parsePlanFile('{"plan":"paid"}').setupKey).toBeNull();
+  expect(parsePlanFile('{"plan":"free","setupKey":"--"}').setupKey).toBeNull();
+  expect(parsePlanFile("not json").setupKey).toBeNull();
+});
+
+test("self-hosted setup never asks for a setup key", async () => {
+  delete process.env.USERCUE_PLAN_FILE;
+  expect(await setupKeyError(undefined)).toBeNull();
+});
+
+test("hosted setup requires the matching setup key", async () => {
+  await withPlanDir(async (dir) => {
+    const file = join(dir, "plan.json");
+    process.env.USERCUE_PLAN_FILE = file;
+    resetPlanCache();
+    expect(await setupKeyError("ABCD-EFGH")).toContain("still being prepared");
+
+    await writeFile(file, '{"plan":"free"}\n');
+    resetPlanCache();
+    expect(await setupKeyError("ABCD-EFGH")).toContain("still being prepared");
+
+    await writeFile(file, '{"plan":"free","setupKey":"ABCD-EFGH-IJKL"}\n');
+    resetPlanCache();
+    expect(await setupKeyError(undefined)).toContain("Enter the setup key");
+    expect(await setupKeyError("  ")).toContain("Enter the setup key");
+    expect(await setupKeyError("ABCD-EFGH-IJKM")).toContain("not correct");
+    expect(await setupKeyError("ABCD-EFGH")).toContain("not correct");
+    expect(await setupKeyError("ABCD-EFGH-IJKL")).toBeNull();
+    expect(await setupKeyError(" abcd efgh ijkl ")).toBeNull();
   });
 });

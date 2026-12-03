@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import {
   isPlanId,
@@ -18,6 +19,7 @@ export interface InstancePlan {
   id: PlanId | null;
   managed: boolean;
   entitlements: PlanEntitlements;
+  setupKey: string | null;
 }
 
 export interface PlanLimitError {
@@ -53,18 +55,52 @@ export function resetPlanCache() {
   cached = undefined;
 }
 
-function managedPlan(id: PlanId): InstancePlan {
-  return { id, managed: true, entitlements: PLANS[id] };
+function managedPlan(id: PlanId, setupKey: string | null = null): InstancePlan {
+  return { id, managed: true, entitlements: PLANS[id], setupKey };
 }
 
-const unmanaged: InstancePlan = { id: null, managed: false, entitlements: UNRESTRICTED };
+const unmanaged: InstancePlan = {
+  id: null,
+  managed: false,
+  entitlements: UNRESTRICTED,
+  setupKey: null,
+};
 
 export function parsePlanFile(raw: string): InstancePlan {
   try {
-    const body = JSON.parse(raw) as { plan?: unknown };
-    if (isPlanId(body?.plan)) return managedPlan(body.plan);
+    const body = JSON.parse(raw) as { plan?: unknown; setupKey?: unknown };
+    const setupKey =
+      typeof body?.setupKey === "string" && normalizeSetupKey(body.setupKey) ? body.setupKey : null;
+    return managedPlan(isPlanId(body?.plan) ? body.plan : "free", setupKey);
   } catch {}
   return managedPlan("free");
+}
+
+export function normalizeSetupKey(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+export function setupKeyRequired(): boolean {
+  return planFilePath() !== "";
+}
+
+function sameSetupKey(expected: string, given: string): boolean {
+  const a = createHash("sha256").update(normalizeSetupKey(expected)).digest();
+  const b = createHash("sha256").update(normalizeSetupKey(given)).digest();
+  return timingSafeEqual(a, b);
+}
+
+export async function setupKeyError(given: string | undefined): Promise<string | null> {
+  if (!setupKeyRequired()) return null;
+  const expected = (await currentPlan()).setupKey;
+  if (!expected) return "This workspace is still being prepared. Try again in a minute.";
+  if (!given || !normalizeSetupKey(given)) {
+    return "Enter the setup key from your usercue.app dashboard.";
+  }
+  if (!sameSetupKey(expected, given)) {
+    return "That setup key is not correct. Copy it again from your usercue.app dashboard.";
+  }
+  return null;
 }
 
 export async function currentPlan(): Promise<InstancePlan> {

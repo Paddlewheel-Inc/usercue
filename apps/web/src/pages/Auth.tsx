@@ -1,7 +1,16 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Captcha, type CaptchaHandle, useCaptcha } from "../components/Captcha";
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Lock, Mail, UserIcon } from "../components/icons";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Key,
+  Lock,
+  Mail,
+  UserIcon,
+} from "../components/icons";
 import { OAuthButtons } from "../components/OAuthButtons";
 import { Logo } from "../components/PublicLayout";
 import { ThemeToggle } from "../components/ThemeToggle";
@@ -39,11 +48,13 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [setupKey, setSetupKey] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
 
   const isSetup = mode === "setup";
+  const askSetupKey = isSetup && Boolean(me?.setupKeyRequired);
   const isSignin = mode === "signin";
   const captchaAction = isSetup ? "setup" : "login";
   const { enabled: captchaEnabled } = useCaptcha(captchaAction);
@@ -62,7 +73,16 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
     e.preventDefault();
     const token = captchaEnabled ? (captchaToken ?? undefined) : undefined;
     if (isSetup) {
-      setup.mutate({ name, email, password, captchaToken: token }, { onError: resetCaptcha });
+      setup.mutate(
+        {
+          name,
+          email,
+          password,
+          captchaToken: token,
+          setupKey: askSetupKey ? setupKey : undefined,
+        },
+        { onError: resetCaptcha },
+      );
     } else {
       login.mutate(
         { email, password, captchaToken: token },
@@ -148,6 +168,26 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
 
           {showPassword && (
             <>
+              {askSetupKey && (
+                <div className="space-y-1.5">
+                  <Field icon={<Key width={15} height={15} />}>
+                    <input
+                      className={`${FIELD} font-mono`}
+                      placeholder="Setup key"
+                      value={setupKey}
+                      onChange={(e) => setSetupKey(e.target.value)}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={200}
+                      required
+                    />
+                  </Field>
+                  <p className="px-1 text-[12px] text-muted">
+                    Find it on your instance page in the usercue.app dashboard.
+                  </p>
+                </div>
+              )}
               {isSetup && (
                 <Field icon={<UserIcon width={15} height={15} />}>
                   <input
