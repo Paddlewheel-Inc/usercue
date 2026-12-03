@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.6]
+
 - Require a setup key before the owner account can be created on workspaces hosted on usercue.app. The key is shown on the instance page in the usercue.app dashboard. Self-hosted installs are unchanged.
 
 ## [1.3.5]
