@@ -17,7 +17,7 @@
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
     "hono": "^4.9.0",
-    "nodemailer": "^7.0.9",
+    "nodemailer": "^10.6.1",
     "satori": "^0.57.2",
     "valibot": "^1.1.0"
   },
