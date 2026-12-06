@@ -116,16 +116,21 @@ export const integrations = new Hono<AppEnv>()
     vValidator(
       "json",
       v.object({
+        importId: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(100))),
+        offset: v.optional(
+          v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2147480000)),
+          0,
+        ),
         rows: v.pipe(v.array(postRow), v.minLength(1), v.maxLength(IMPORT_LIMITS.batch)),
       }),
     ),
     async (c) => {
-      const { rows } = c.req.valid("json");
+      const { rows, importId, offset } = c.req.valid("json");
       const votes = rows.reduce((sum, row) => sum + row.votes, 0);
       if (votes > IMPORT_LIMITS.votes) {
         return c.json({ error: "That batch has too many votes. Send fewer rows at a time." }, 400);
       }
-      return c.json(await importPosts(rows));
+      return c.json(await importPosts(rows, importId, offset));
     },
   )
 

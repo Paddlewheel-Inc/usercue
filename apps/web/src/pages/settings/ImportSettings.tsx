@@ -55,8 +55,8 @@ export function ImportSettings() {
               .map((tag) => tag.slice(0, 80)),
           };
         }}
-        send={async (rows) => {
-          const result = await importPosts.mutateAsync(rows);
+        send={async (rows, importId, offset) => {
+          const result = await importPosts.mutateAsync({ rows, importId, offset });
           return { imported: result.created, skipped: result.skipped };
         }}
         onFinished={(count) => finish.mutate(count)}

@@ -23,6 +23,10 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
 
+## Importing feedback
+
+`POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts toward `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
+
 ## Staff page
 
 | Endpoint | Permission | What it does |

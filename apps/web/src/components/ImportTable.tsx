@@ -1,4 +1,5 @@
 import { guessMapping, IMPORT_LIMITS, type Mapping, readTable, type Table } from "@usercue/shared";
+import { sha256 } from "hash-wasm";
 import { useRef, useState } from "react";
 import { Select } from "./Select";
 import { ErrorText } from "./ui";
@@ -15,7 +16,7 @@ interface ImportTableProps<F extends string, R> {
   noun: string;
   toRow: (values: Record<F, string>) => R | null;
   weigh?: (row: R) => number;
-  send: (rows: R[]) => Promise<Outcome>;
+  send: (rows: R[], importId: string, offset: number) => Promise<Outcome>;
   onFinished: (imported: number) => void;
 }
 
@@ -95,8 +96,11 @@ export function ImportTable<F extends string, R>({
     setError(null);
     setProgress({ done: 0, total: rows.length });
     try {
+      const importId = await sha256(JSON.stringify([table, mapping]));
+      let offset = 0;
       for (const batch of batches(rows, weigh)) {
-        const result = await send(batch);
+        const result = await send(batch, importId, offset);
+        offset += batch.length;
         total.imported += result.imported;
         total.skipped += result.skipped;
         setProgress((current) => current && { ...current, done: current.done + batch.length });

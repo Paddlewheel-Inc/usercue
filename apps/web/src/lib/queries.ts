@@ -357,8 +357,8 @@ export type ImportPostRow = {
 
 export function useImportPosts() {
   return useMutation({
-    mutationFn: (rows: ImportPostRow[]) =>
-      unwrap(api.integrations.import.posts.$post({ json: { rows } })),
+    mutationFn: (json: { rows: ImportPostRow[]; importId: string; offset: number }) =>
+      unwrap(api.integrations.import.posts.$post({ json })),
   });
 }
 

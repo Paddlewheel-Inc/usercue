@@ -599,6 +599,12 @@ const MIGRATE = `
   ON CONFLICT DO NOTHING;
   UPDATE changelog_entries SET post_id = NULL WHERE post_id IS NOT NULL;
 
+  CREATE TABLE IF NOT EXISTS feedback_import_rows (
+    import_id TEXT NOT NULL,
+    row_number INTEGER NOT NULL,
+    PRIMARY KEY (import_id, row_number)
+  );
+
   CREATE TABLE IF NOT EXISTS post_notices (
     post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
     kind       TEXT NOT NULL,

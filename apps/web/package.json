@@ -15,6 +15,7 @@
     "@usercue/shared": "workspace:*",
     "altcha": "^3.7.0",
     "gemoji": "^8.1.0",
+    "hash-wasm": "^4.13.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-google-recaptcha": "^3.1.0",
