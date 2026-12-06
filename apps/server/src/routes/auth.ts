@@ -88,7 +88,10 @@ const findInvite = db.query<{
   expires_at: number;
   accepted_at: number | null;
 }>("SELECT id, email, expires_at, accepted_at FROM invites WHERE token = ?");
-const acceptInvite = db.query("UPDATE invites SET accepted_at = ? WHERE id = ?");
+const acceptInvite = db.query<{ id: number }>(
+  `UPDATE invites SET accepted_at = EXTRACT(EPOCH FROM NOW())::bigint
+   WHERE token = ? AND email = ? AND accepted_at IS NULL AND expires_at > EXTRACT(EPOCH FROM NOW())::bigint RETURNING id`,
+);
 
 async function startSession(c: Context<AppEnv>, userId: number) {
   const id = randomToken();
@@ -203,10 +206,15 @@ export const auth = new Hono<AppEnv>()
     const captchaFailure = await checkCaptcha(c, "setup", captchaToken);
     if (captchaFailure) return captchaFailure;
     const hash = await Bun.password.hash(password);
-    const row = await insertUser.get(email, name, hash, await ownerRoleId());
-    if (!row) return c.json({ error: "Could not create user" }, 500);
-
-    await insertBoard.run("feature-requests", "Feature requests");
+    const row = await db.transaction(async () => {
+      await db.exec("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
+      if (!(await needsSetup())) return undefined;
+      const owner = await insertUser.get(email, name, hash, await ownerRoleId());
+      if (!owner) throw new Error("Could not create the owner");
+      await insertBoard.run("feature-requests", "Feature requests");
+      return owner;
+    });
+    if (!row) return c.json({ error: "Already set up" }, 403);
     await startSession(c, row.id);
     return c.json({ ok: true });
   })
@@ -265,9 +273,13 @@ export const auth = new Hono<AppEnv>()
       return c.json({ error: "That email already has an account." }, 409);
 
     const hash = await Bun.password.hash(password);
-    const created = await insertUser.get(email, name, hash, await staffRoleId());
-    if (!created) return c.json({ error: "Could not create your account." }, 500);
-    await acceptInvite.run(Math.floor(Date.now() / 1000), row.id);
+    const created = await db.transaction(async () => {
+      if (!(await acceptInvite.get(token, email))) return undefined;
+      const user = await insertUser.get(email, name, hash, await staffRoleId());
+      if (!user) throw new Error("Could not create the invited account");
+      return user;
+    });
+    if (!created) return c.json({ error: "This invite is invalid or has expired." }, 410);
     await startSession(c, created.id);
     return c.json({ ok: true });
   });

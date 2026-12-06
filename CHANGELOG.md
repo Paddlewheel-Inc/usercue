@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Workspace setup now creates a single owner when two setup requests arrive together. Accepting an invitation and creating its account also commit together.
+
 - Connected sign-in matches existing accounts only through a linked provider ID or a verified address the provider can vouch for. Microsoft and Roblox accounts can be linked from Account after signing in.
 
 - Update the HTTP server, mail sender, and build dependencies to patched versions. SMTP messages use only the content supplied by UserCue.
