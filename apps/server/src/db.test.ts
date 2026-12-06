@@ -2,8 +2,32 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { SQL } from "bun";
+import { withDatabase } from "../test/database";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test.skipIf(!databaseUrl)(
+  "nested writes follow the outer transaction and can roll back independently",
+  () =>
+    withDatabase(`
+    await db.exec("CREATE TABLE marks (label TEXT)");
+    const mark = db.query("INSERT INTO marks VALUES (?)");
+    await db.transaction(async () => {
+      await mark.run("outer");
+      await assert.rejects(db.transaction(async () => {
+        await mark.run("inner");
+        throw new Error("discard inner");
+      }));
+      await db.transaction(() => mark.run("kept"));
+    });
+    await assert.rejects(db.transaction(async () => {
+      await db.transaction(() => mark.run("discard with outer"));
+      throw new Error("discard outer");
+    }));
+    assert.deepEqual(await db.query("SELECT label FROM marks ORDER BY label").all(),
+      [{label: "kept"}, {label: "outer"}]);
+  `),
+);
 
 test.skipIf(!databaseUrl)(
   "fresh database initializes twice without losing existing data",

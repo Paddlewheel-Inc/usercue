@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Status } from "@usercue/shared";
-import { SQL } from "bun";
+import { SQL, type TransactionSQL } from "bun";
 import { env } from "./env";
 
-const tx = new AsyncLocalStorage<SQL>();
+const tx = new AsyncLocalStorage<TransactionSQL>();
 // Without `bigint`, Bun returns BIGINT and COUNT(*) as strings. mapRow turns BigInt into numbers.
 const SQL_OPTIONS = { bigint: true };
 let pool = new SQL(env.databaseUrl, SQL_OPTIONS);
@@ -76,6 +76,8 @@ export const db = {
     await client().unsafe(text).simple();
   },
   transaction<T>(fn: () => Promise<T>): Promise<T> {
+    const active = tx.getStore();
+    if (active) return active.savepoint(fn);
     return pool.begin((sql) => tx.run(sql, fn));
   },
 };
