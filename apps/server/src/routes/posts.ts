@@ -75,7 +75,7 @@ const listQuery = v.object({
   createdBefore: v.optional(dateParam),
   minVotes: v.optional(numberParam(0, 1_000_000), "0"),
   limit: v.optional(numberParam(1, 100), "50"),
-  offset: v.optional(numberParam(0, 100_000), "0"),
+  offset: v.optional(numberParam(0, 2_147_483_647), "0"),
 });
 
 const createPost = v.object({

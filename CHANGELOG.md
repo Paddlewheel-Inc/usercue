@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Load more suggestions on feedback boards, in staff requests, and in each roadmap lane. Roadmap counts include the whole lane.
 - Retry a CSV or JSON import with the same file and column mapping after a connection drops. Rows already imported, including rows without a date, are skipped.
 - Imports now treat “Unresolved”, “Incomplete”, and “Not started” as open when the workspace has no matching status.
 - Enforce the active vote limit across simultaneous requests. People who have used their last vote can still suggest an idea. Their suggestion starts without an automatic vote.

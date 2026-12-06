@@ -1,11 +1,12 @@
 import { type Status } from "@usercue/shared";
 import { Link } from "wouter";
 import { Plus } from "../components/icons";
+import { LoadMore } from "../components/LoadMore";
 import { Avatar, TagChip, VoteButton } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
-import { usePosts, useVote } from "../lib/queries";
+import { useCounts, usePostPages, useVote } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
 
 function hueFor(name: string): number {
@@ -19,7 +20,7 @@ function Card({ post, index }: { post: Post; index: number }) {
   return (
     <Link
       href={`/post/${post.id}`}
-      style={{ animationDelay: `${index * 40}ms` }}
+      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
       className="flex min-w-0 animate-in flex-col gap-2.5 rounded-2xl bg-surface/70 p-4 transition-colors hover:bg-surface"
     >
       <div className="flex items-center justify-between gap-2">
@@ -56,7 +57,9 @@ function Card({ post, index }: { post: Post; index: number }) {
 }
 
 function Lane({ status, hint }: { status: Status; hint: string }) {
-  const { data: posts = [] } = usePosts({ status });
+  const page = usePostPages({ status });
+  const { data: counts } = useCounts();
+  const posts = page.data ?? [];
 
   return (
     <section className="flex min-w-0 flex-col rounded-3xl bg-hover/55 p-3">
@@ -65,7 +68,9 @@ function Lane({ status, hint }: { status: Status; hint: string }) {
           <h2 className="flex items-center gap-2 text-[13px] font-medium">
             <StatusIcon status={status} />
             <StatusName status={status} />
-            <span className="text-faint tabular-nums">{posts.length}</span>
+            <span className="text-faint tabular-nums">
+              {counts?.[status] ?? (page.isSuccess ? posts.length : "")}
+            </span>
           </h2>
           <p className="mt-1 text-xs text-muted">{hint}</p>
         </div>
@@ -74,7 +79,8 @@ function Lane({ status, hint }: { status: Status; hint: string }) {
         {posts.map((post, i) => (
           <Card key={post.id} post={post} index={i} />
         ))}
-        {posts.length === 0 && (
+        <LoadMore page={page} />
+        {page.isSuccess && posts.length === 0 && (
           <p className="px-2 py-10 text-center text-xs text-faint">Nothing in this lane yet</p>
         )}
       </div>

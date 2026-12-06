@@ -12,11 +12,11 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/v1/posts` | none | List posts. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee`, `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, plus `priority` for staff keys). |
+| `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee`, `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, plus `priority` for staff keys). |
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
 | `POST /api/v1/posts` | none | Create a post. |
 | `PATCH /api/v1/posts/:id` | `manage_posts` | Change status, board, assignee, tags, `impact`, and `effort` (1 to 5). |
-| `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes and comments move over. |
+| `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
 | `GET /api/v1/changelog` | none | Published changelog entries. |
 | `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`). |

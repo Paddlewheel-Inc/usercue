@@ -31,6 +31,7 @@ import {
   type PostDetail,
   unwrap,
 } from "./api";
+import { type CachedRows, mapRows, usePagedList } from "./pagination";
 
 export type { AuthProvider };
 
@@ -123,6 +124,11 @@ export const usePosts = (filters: PostFilters) =>
     placeholderData: keepPreviousData,
   });
 
+export const usePostPages = (filters: PostFilters) =>
+  usePagedList(["posts", "pages", filters], (page) =>
+    unwrap(api.posts.$get({ query: { ...filters, ...page } })),
+  );
+
 export const useCounts = (board?: string) =>
   useQuery({
     queryKey: ["counts", board],
@@ -182,7 +188,9 @@ export function useVote() {
   return useMutation({
     mutationFn: (id: number) => unwrap(api.posts[":id"].vote.$post({ param: { id: String(id) } })),
     onMutate: (id) => {
-      qc.setQueriesData<Post[]>({ queryKey: ["posts"] }, (old) => old?.map((p) => toggle(id, p)));
+      qc.setQueriesData<CachedRows<Post>>({ queryKey: ["posts"] }, (old) =>
+        mapRows(old, (p) => toggle(id, p)),
+      );
       qc.setQueryData<PostDetail>(["post", id], (old) => old && toggle(id, old));
     },
     onError: (error) => {
