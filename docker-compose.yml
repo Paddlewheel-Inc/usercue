@@ -26,6 +26,7 @@ services:
       PORT: ${PORT:-3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       LIVE_UPDATES: ${LIVE_UPDATES:-true}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
       SECRET_KEY: ${SECRET_KEY:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
       POSTBOUND_API_KEY: ${POSTBOUND_API_KEY:-}

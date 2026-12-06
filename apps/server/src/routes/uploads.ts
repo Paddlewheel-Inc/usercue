@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { db } from "../db";
 import { env } from "../env";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
+import { fixedWindow } from "../request-limit";
 import { guestsAllowed, uploadLimits } from "../workspace";
 
 // room for the multipart boundary and headers around the file
@@ -36,7 +37,7 @@ const VIDEO_FILE = /^[A-Za-z0-9_-]{16,}\.(mp4|webm|mov)$/;
 const VIDEO_PER_HOUR = 8;
 const ORPHAN_VIDEO_MS = 60 * 60 * 1000;
 
-const videoHits = new Map<string, { count: number; resetAt: number }>();
+const allowVideo = fixedWindow(VIDEO_PER_HOUR, 3600);
 
 const videoReferenced = db.query<{ ok: number }>(
   `SELECT 1 AS ok WHERE EXISTS (SELECT 1 FROM posts WHERE body LIKE ? ESCAPE '!')
@@ -80,17 +81,6 @@ export function videoHeaderMatches(ext: string, header: Uint8Array): boolean {
     header[11] ?? 0,
   );
   return /^[\x20-\x7e]{4}$/.test(brand);
-}
-
-function allowVideo(visitorId: string): boolean {
-  const now = Date.now();
-  const entry = videoHits.get(visitorId);
-  if (!entry || entry.resetAt <= now) {
-    videoHits.set(visitorId, { count: 1, resetAt: now + 60 * 60 * 1000 });
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= VIDEO_PER_HOUR;
 }
 
 function likeName(name: string): string {
@@ -196,7 +186,7 @@ export const uploads = new Hono<AppEnv>()
       if (!videoHeaderMatches(ext, header)) {
         return c.json({ error: "That file is not a valid MP4, WebM, or MOV video" }, 400);
       }
-      if (!allowVideo(c.get("visitorId"))) {
+      if (!allowVideo(user ? `user:${user.id}` : c.get("visitorId"))) {
         return c.json({ error: "Too many videos. Try again later." }, 429);
       }
     }

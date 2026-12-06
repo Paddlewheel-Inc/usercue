@@ -1,10 +1,12 @@
 import type { Permission } from "@usercue/shared";
+import type { Server } from "bun";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { isExpired } from "./apikey-expiry";
 import { db } from "./db";
 import { env } from "./env";
+import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
   hasPermission,
   parsePermissions,
@@ -38,6 +40,7 @@ export interface VisitorIdentity {
 }
 
 export type AppEnv = {
+  Bindings: Partial<Pick<Server<undefined>, "requestIP">>;
   Variables: {
     visitorId: string;
     user: SessionUser | null;
@@ -161,7 +164,7 @@ function toSessionUser(row: SessionRow): SessionUser {
 
 export const identify = createMiddleware<AppEnv>(async (c, next) => {
   let visitorId = getCookie(c, "vid");
-  if (!visitorId) {
+  if (!visitorId || !EMBED_VISITOR_ID.test(visitorId)) {
     const embedded = c.req.header("x-visitor-id");
     if (embedded && EMBED_VISITOR_ID.test(embedded)) {
       visitorId = embedded;
@@ -264,22 +267,19 @@ export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
 export const requireTeam = requirePermission("dashboard");
 
 export function rateLimit(limit: number, windowSeconds: number): MiddlewareHandler<AppEnv> {
-  const hits = new Map<string, { count: number; resetAt: number }>();
-
+  const byIdentity = fixedWindow(limit, windowSeconds);
+  const byAddress = fixedWindow(limit * 10, windowSeconds);
   return async (c, next) => {
-    const now = Date.now();
-    const key = `${c.get("visitorId")}:${c.req.method}:${c.req.routePath}`;
-    const entry = hits.get(key);
-
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
-      if (hits.size > 10_000) {
-        for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
-      }
-    } else if (++entry.count > limit) {
+    const user = c.get("user");
+    const key = user ? `user:${user.id}` : `guest:${c.get("visitorId")}`;
+    const peer = c.env?.requestIP?.(c.req.raw)?.address;
+    const ip = peer
+      ? clientAddress(peer, c.req.header("x-forwarded-for") ?? "", trustedProxies)
+      : undefined;
+    if ((!user && ip && !byAddress(ip)) || !byIdentity(key)) {
+      c.header("Retry-After", String(windowSeconds));
       return c.json({ error: "Too many requests" }, 429);
     }
-
     await next();
   };
 }

@@ -142,6 +142,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `PORT` | `3000` | Port the API listens on |
 | `DATABASE_URL` | local Postgres | Postgres connection string |
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
+| `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
 | `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |
 | `PUBLIC_URL` | empty | Used for OAuth redirects, shipped notices, the weekly digest, and email in |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
