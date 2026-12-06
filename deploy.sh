@@ -19,10 +19,10 @@
 set -euo pipefail
 
 REPO_URL="${USERCUE_REPO:-https://github.com/Paddlewheel-Inc/usercue.git}"
-BRANCH="${USERCUE_BRANCH:-main}"
+BRANCH="${USERCUE_BRANCH:-}"
 INSTALL_DIR="${USERCUE_DIR:-/opt/usercue}"
 DOMAIN="${USERCUE_DOMAIN:-}"
-PORT="${USERCUE_PORT:-3000}"
+PORT="${USERCUE_PORT:-}"
 ASSUME_YES=0
 FORCE=0
 
@@ -83,11 +83,38 @@ ask() {   # ask "question" "default"
   echo "${ans:-$def}"
 }
 
+read_setting() {
+  [ -f "$INSTALL_DIR/.env" ] || return 0
+  awk -v key="$1" 'index($0, key "=") == 1 {value=substr($0, length(key)+2)}
+    END {
+      quote=substr(value,1,1)
+      if ((quote=="\"" || quote=="\047") && substr(value,length(value),1)==quote) value=substr(value,2,length(value)-2)
+      print value
+    }' "$INSTALL_DIR/.env"
+}
+
+set_setting() {
+  local key="$1" value="$2" replacement
+  if grep -q "^${key}=" .env; then
+    replacement="$(printf '%s' "$value" | sed 's/[\\&|]/\\&/g')"
+    sed -i "s|^${key}=.*|${key}=${replacement}|" .env
+  else
+    printf '\n%s=%s\n' "$key" "$value" >> .env
+  fi
+}
+
+# A bare rerun keeps the ref chosen on the previous install.
+DEPLOY_REF="${BRANCH:-$(read_setting USERCUE_DEPLOY_REF)}"
+BRANCH="${DEPLOY_REF:-main}"
+requested_port="$PORT"
+PORT="${PORT:-$(read_setting PORT)}"
+PORT="${PORT:-3000}"
+
 # ---------- preflight ----------
 [ "$(id -u)" -eq 0 ] || die "Run as root, e.g.:  curl -fsSL <url> | sudo bash"
 [ "$(uname -s)" = "Linux" ] || die "This installer only supports Linux."
 case "$(uname -m)" in x86_64|aarch64|arm64) ;; *) warn "Untested CPU architecture: $(uname -m)" ;; esac
-case "$PORT" in ''|*[!0-9]*) die "--port must be a number" ;; esac
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || die "--port must be between 1 and 65535"
 
 pkg_install() {
   if   command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"
@@ -118,13 +145,8 @@ ok "Docker is ready (compose $COMPOSE_VER)"
 # ---------- domain / mode ----------
 SERVER_IP="$(curl -4 -fsS --max-time 5 https://ifconfig.me 2>/dev/null || curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 
-read_setting() {
-  [ -f "$INSTALL_DIR/.env" ] || return 0
-  awk -v key="$1" 'index($0, key "=") == 1 {value=substr($0, length(key)+2)} END {print value}' "$INSTALL_DIR/.env"
-}
-
+saved_url="$(read_setting PUBLIC_URL)"
 if [ -z "$DOMAIN" ] && [ -f "$INSTALL_DIR/Caddyfile" ]; then
-  saved_url="$(read_setting PUBLIC_URL)"
   case "$saved_url" in https://*) DOMAIN="${saved_url#https://}"; DOMAIN="${DOMAIN%%/*}" ;; esac
 fi
 
@@ -154,15 +176,21 @@ if [ -n "$DOMAIN" ]; then
   COOKIE_SECURE="true"
 else
   PUBLIC_URL="http://${SERVER_IP:-localhost}:$PORT"
+  if [ -z "$requested_port" ] && [ -n "$saved_url" ]; then PUBLIC_URL="$saved_url"; fi
   COOKIE_SECURE="false"
 fi
 
 # ---------- fetch code ----------
 step "Fetching UserCue into $INSTALL_DIR"
+git check-ref-format --branch "$BRANCH" >/dev/null || die "Invalid branch or tag: $BRANCH"
+release_tag='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 if [ -d "$INSTALL_DIR/.git" ]; then
-  git -C "$INSTALL_DIR" fetch --depth 1 origin "$BRANCH"
-  git -C "$INSTALL_DIR" checkout -q "$BRANCH" 2>/dev/null || true
-  git -C "$INSTALL_DIR" reset --hard "FETCH_HEAD" -q
+  refspec="$BRANCH"
+  if [[ "$BRANCH" =~ $release_tag ]] && git -C "$INSTALL_DIR" ls-remote --exit-code --refs origin "refs/tags/$BRANCH" >/dev/null; then
+    refspec="refs/tags/$BRANCH:refs/tags/$BRANCH"
+  fi
+  git -C "$INSTALL_DIR" fetch --depth 1 origin "$refspec"
+  git -C "$INSTALL_DIR" checkout -q --detach --force FETCH_HEAD
   ok "Updated existing install"
 else
   [ -e "$INSTALL_DIR" ] && [ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ] && die "$INSTALL_DIR exists and isn't a UserCue checkout. Use --dir to pick another location."
@@ -170,6 +198,8 @@ else
   ok "Cloned repository"
 fi
 cd "$INSTALL_DIR"
+INSTALL_DIR="$PWD"
+revision="$(git rev-parse HEAD)"
 
 # ---------- .env ----------
 rand() { if command -v openssl >/dev/null; then openssl rand -hex 32; else head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; fi; }
@@ -177,10 +207,11 @@ rand() { if command -v openssl >/dev/null; then openssl rand -hex 32; else head 
 step "Configuring"
 if [ -f .env ]; then
   info "Existing .env found, keeping your secrets and settings."
-  if [ -n "$DOMAIN" ]; then
-    sed -i -E "s|^PUBLIC_URL=.*|PUBLIC_URL=$PUBLIC_URL|; s|^COOKIE_SECURE=.*|COOKIE_SECURE=$COOKIE_SECURE|" .env
+  set_setting PORT "$PORT"
+  if [ -n "$DOMAIN" ] || [ -n "$requested_port" ]; then
+    set_setting PUBLIC_URL "$PUBLIC_URL"
+    set_setting COOKIE_SECURE "$COOKIE_SECURE"
   fi
-  PORT="$(grep -E '^PORT=' .env | tail -n1 | cut -d= -f2 || echo "$PORT")"; PORT="${PORT:-3000}"
 else
   # A leftover Postgres volume has the old password baked in and breaks a fresh .env
   if docker volume ls -q | grep -qx 'usercue_postgres'; then
@@ -198,7 +229,6 @@ else
 # if you lose it, those stored values become unreadable.
 PORT=$PORT
 PUBLIC_URL=$PUBLIC_URL
-USERCUE_IMAGE=${USERCUE_IMAGE:-ghcr.io/paddlewheel-inc/usercue:latest}
 COOKIE_SECURE=$COOKIE_SECURE
 POSTGRES_PASSWORD=$(rand)
 SECRET_KEY=$(rand)
@@ -210,6 +240,40 @@ EOF
   umask 022
   ok "Wrote .env with freshly generated secrets"
 fi
+
+registry=ghcr.io/paddlewheel-inc/usercue
+previous_image="$(read_setting USERCUE_IMAGE)"
+managed_image="$(read_setting USERCUE_MANAGED_IMAGE)"
+image="${USERCUE_IMAGE:-}"
+if [ -z "$image" ] && [ -n "$previous_image" ] && [ "$previous_image" != "$managed_image" ]; then
+  # Older installers wrote :latest even when a branch was requested.
+  if grep -q '^USERCUE_MANAGED_IMAGE=' .env || [ "$previous_image" != "$registry:latest" ]; then image="$previous_image"; fi
+fi
+
+pull_policy=always
+expected_revision=""
+managed_image=""
+if [ -z "$image" ]; then
+  image="$registry:latest"
+  if [ -n "$DEPLOY_REF" ]; then
+    expected_revision="$revision"
+    tag_commit="$(git rev-parse --verify --quiet "refs/tags/$BRANCH^{commit}" || true)"
+    if [[ "$BRANCH" =~ $release_tag ]] &&
+       [ "$tag_commit" = "$revision" ] && [ "$(git config --get remote.origin.url)" = "https://github.com/Paddlewheel-Inc/usercue.git" ]; then
+      image="$registry:$BRANCH"
+    else
+      image="usercue-local:$revision"
+      pull_policy=never
+    fi
+  fi
+  managed_image="$image"
+fi
+[[ "$image" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/@:-]*$ ]] || die "Invalid USERCUE_IMAGE"
+set_setting USERCUE_IMAGE "$image"
+set_setting USERCUE_MANAGED_IMAGE "$managed_image"
+set_setting USERCUE_DEPLOY_REF "$DEPLOY_REF"
+set_setting USERCUE_PULL_POLICY "$pull_policy"
+export USERCUE_IMAGE="$image" USERCUE_PULL_POLICY="$pull_policy"
 
 # ---------- HTTPS via Caddy ----------
 if [ -n "$DOMAIN" ]; then
@@ -256,9 +320,16 @@ if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: activ
 fi
 
 # ---------- build & start ----------
-step "Pulling UserCue and starting it"
-docker compose pull
-docker compose up -d --remove-orphans
+step "Starting UserCue with $image"
+services=(postgres)
+if [ -n "$DOMAIN" ]; then services+=(caddy); fi
+if [ "$pull_policy" = never ]; then
+  docker build --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
+else
+  services+=(app)
+fi
+docker compose pull "${services[@]}"
+docker compose up -d --pull never --remove-orphans
 
 step "Waiting for UserCue to come up"
 probe=("http://127.0.0.1:$PORT/api/version")
@@ -267,7 +338,13 @@ if [ -n "$DOMAIN" ]; then
 fi
 ready=0
 for _ in $(seq 1 90); do
-  if version_info="$(curl -fsS --max-time 3 "${probe[@]}" 2>/dev/null)" && [[ "$version_info" == *\"version\"* ]]; then ready=1; break; fi
+  if version_info="$(curl -fsS --max-time 3 "${probe[@]}" 2>/dev/null)" &&
+     [[ "$version_info" =~ \"version\"[[:space:]]*:[[:space:]]*\"[^\"]+\" ]]; then
+    if [ -z "$expected_revision" ] || [[ "$version_info" =~ \"revision\"[[:space:]]*:[[:space:]]*\"$expected_revision\" ]]; then
+      ready=1
+      break
+    fi
+  fi
   sleep 2
 done
 

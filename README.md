@@ -102,7 +102,7 @@ curl -fsSL https://usercue.app/install.sh | sudo bash
 | `--yes` | off | Never prompt |
 | `--force` | off | Continue even if the domain does not point at this server yet |
 
-Running it again on an existing install upgrades it and keeps your `.env`.
+A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
 
 > [!IMPORTANT]
 > The installer writes a `.env` with a generated `SECRET_KEY`. Back that file up. The key encrypts OAuth secrets and webhook URLs in your database, and if you lose it those stored values become unreadable.

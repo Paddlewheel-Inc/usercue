@@ -16,7 +16,7 @@ services:
 
   app:
     image: ${USERCUE_IMAGE:-ghcr.io/paddlewheel-inc/usercue:latest}
-    pull_policy: always
+    pull_policy: ${USERCUE_PULL_POLICY:-always}
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
