@@ -30,7 +30,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "../roles";
-import { announceShipped } from "../shipping";
+import { queueShipped } from "../shipping";
 import { changeVote, toggleVote, votedSql } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
 import { findWorkflowStatus, listWorkflow } from "../workflow";
@@ -379,7 +379,9 @@ const listStatusChanges = db.query<StatusChangeRow>(
 const insertStatusChange = db.query(
   "INSERT INTO status_changes (post_id, status, actor_id, actor_name) VALUES (?, ?, ?, ?)",
 );
-const findPostStatus = db.query<{ status: Status }>("SELECT status FROM posts WHERE id = ?");
+const findPostStatus = db.query<{ status: Status }>(
+  "SELECT status FROM posts WHERE id = ? FOR UPDATE",
+);
 const findPostMeta = db.query<{
   id: number;
   title: string;
@@ -785,10 +787,11 @@ export const posts = new Hono<AppEnv>()
         });
         if (patch.status && patch.status !== status.status) {
           await insertStatusChange.run(id, patch.status, actor?.id ?? null, actor?.name ?? "Team");
+          await queueShipped(id, publicOrigin(c));
           if (
             mode === "auto" &&
             (await findWorkflowStatus.get(patch.status))?.category === "planned" &&
-            (patch.assigneeId === undefined || null)
+            patch.assigneeId === undefined
           ) {
             const next = await pickNextAssignee();
             if (next) await setAssignee.run(next.id, id);
@@ -820,7 +823,6 @@ export const posts = new Hono<AppEnv>()
           previousStatus: previous.status,
           changedBy: actor?.name ?? "Team",
         });
-        void announceShipped(id, origin);
       }
       return c.json(serialize(post));
     },

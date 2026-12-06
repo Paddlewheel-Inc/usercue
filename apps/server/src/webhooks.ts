@@ -145,13 +145,11 @@ async function attempt(url: string, headers: Record<string, string>, body: strin
   }
 }
 
-async function deliver(row: WebhookRow, event: string, data: unknown) {
-  const body = JSON.stringify({
-    id: randomUUID(),
-    event,
-    createdAt: new Date().toISOString(),
-    data,
-  });
+function webhookBody(event: string, data: unknown) {
+  return JSON.stringify({ id: randomUUID(), event, createdAt: new Date().toISOString(), data });
+}
+
+async function deliver(row: WebhookRow, event: string, body: string) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const headers = {
     "Content-Type": "application/json",
@@ -174,13 +172,31 @@ export async function emitWebhook(event: WebhookEvent, data: unknown) {
   const targets = (await listAll.all()).filter(
     (row) => row.enabled === 1 && parseEvents(row.events).includes(event),
   );
-  await Promise.allSettled(targets.map((row) => deliver(row, event, data)));
+  await Promise.allSettled(targets.map((row) => deliver(row, event, webhookBody(event, data))));
+}
+
+const queueWebhook = db.query(
+  `INSERT INTO announcement_deliveries (webhook_id, body)
+   SELECT id, ?::text FROM webhooks WHERE enabled = 1 AND events::jsonb @> '["changelog.published"]'::jsonb`,
+);
+
+export async function queueChangelogWebhook(data: unknown) {
+  await queueWebhook.run(webhookBody("changelog.published", data));
+}
+
+export async function deliverChangelogWebhook(id: number, body: string) {
+  const hook = await findOne.get(id);
+  if (!hook || !hook.enabled || !parseEvents(hook.events).includes("changelog.published")) return;
+  const result = await deliver(hook, "changelog.published", body);
+  if (!result.status || result.status >= 500 || [408, 425, 429].includes(result.status)) {
+    throw new Error(result.error || "Webhook delivery failed");
+  }
 }
 
 export async function pingWebhook(id: number) {
   const row = await findOne.get(id);
   if (!row) return null;
-  return deliver(row, "ping", { message: "UserCue webhook test" });
+  return deliver(row, "ping", webhookBody("ping", { message: "UserCue webhook test" }));
 }
 
 export interface PostSummary {

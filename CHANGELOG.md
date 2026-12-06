@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Shipped suggestions notify all registered voters. Email and changelog webhook deliveries survive restarts and retry temporary failures. Each webhook retry carries the original event ID.
 - Search and filter the full task list by title, parent title, or priority. Load more tasks in list and board views. Counts include every matching task.
 - Load more suggestions on feedback boards, in staff requests, and in each roadmap lane. Roadmap counts include the whole lane.
 - Retry a CSV or JSON import with the same file and column mapping after a connection drops. Rows already imported, including rows without a date, are skipped.
