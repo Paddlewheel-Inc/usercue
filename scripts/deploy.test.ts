@@ -20,6 +20,7 @@ const env = {
   USERCUE_DOMAIN: "",
   USERCUE_TLS_KEY_EXCHANGE: "",
   USERCUE_PORT: "",
+  PUBLIC_URL: "",
 };
 
 function git(...args: string[]) {
@@ -159,4 +160,60 @@ test("a custom image remains selected when the installer runs again", () => {
   expect(next.code).toBe(0);
   expect(next.setting("USERCUE_IMAGE")).toBe(image);
   expect(next.log).toContain("docker compose pull postgres app");
+});
+
+function editEnv(name: string, edit: (env: string) => string) {
+  const path = join(root, name, ".env");
+  writeFileSync(path, edit(readFileSync(path, "utf8")));
+}
+
+test("an upgrade restores a missing public URL from the installed Caddy site", () => {
+  const name = "old-caddy";
+  const first = install(name, ["--domain", "feedback.example.test"]);
+  expect(first.code).toBe(0);
+  const secret = first.setting("SECRET_KEY");
+  const password = first.setting("POSTGRES_PASSWORD");
+  editEnv(name, (env) => env.replace(/^PUBLIC_URL=.*\n/m, ""));
+  const next = install(name);
+  expect(next.code).toBe(0);
+  expect(next.setting("PUBLIC_URL")).toBe("https://feedback.example.test");
+  expect(next.setting("SECRET_KEY")).toBe(secret);
+  expect(next.setting("POSTGRES_PASSWORD")).toBe(password);
+  expect(next.log).toContain("https://feedback.example.test/api/version");
+  expect(next.log).not.toContain("ifconfig.me");
+});
+
+test("changing the listening port keeps an external HTTPS address and its cookies", () => {
+  const name = "external-proxy";
+  expect(install(name).code).toBe(0);
+  editEnv(name, (env) =>
+    env
+      .replace(/^PUBLIC_URL=.*/m, "PUBLIC_URL=https://portal.example.test:8443")
+      .replace("COOKIE_SECURE=false", "COOKIE_SECURE=true"),
+  );
+  const caddyfile = join(root, name, "Caddyfile");
+  const config = "another.example.test {\n\trespond 200\n}\n";
+  writeFileSync(caddyfile, config);
+  const next = install(name, ["--port", "4200"]);
+  expect(next.code).toBe(0);
+  expect(next.setting("PUBLIC_URL")).toBe("https://portal.example.test:8443");
+  expect(next.setting("COOKIE_SECURE")).toBe("true");
+  expect(readFileSync(caddyfile, "utf8")).toBe(config);
+  expect(next.log).toContain("http://127.0.0.1:4200/api/version");
+  expect(next.log).not.toContain("ifconfig.me");
+});
+
+test("a direct HTTP address follows its port and a missing proxy address stays unset", () => {
+  const name = "direct-port";
+  expect(install(name, ["--port", "3100"]).code).toBe(0);
+  const next = install(name, ["--port", "3200"]);
+  expect(next.code).toBe(0);
+  expect(next.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3200");
+  editEnv(name, (env) => env.replace(/^PUBLIC_URL=.*/m, "PUBLIC_URL="));
+  const unconfigured = install(name);
+  expect(unconfigured.code).toBe(0);
+  expect(unconfigured.setting("PUBLIC_URL")).toBe("");
+  expect(unconfigured.log).not.toContain("ifconfig.me");
+  editEnv(name, (env) => env + "\nUSERCUE_DOMAIN=portal.example.test\n");
+  expect(install(name).setting("PUBLIC_URL")).toBe("https://portal.example.test");
 });
