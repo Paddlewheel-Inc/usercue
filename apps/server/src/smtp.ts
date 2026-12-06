@@ -50,6 +50,8 @@ export async function sendSmtpEmail(input: {
       host: credentials.host,
       port: credentials.port,
       secure: credentials.secure,
+      disableFileAccess: true,
+      disableUrlAccess: true,
       auth:
         credentials.user || credentials.pass
           ? { user: credentials.user, pass: credentials.pass }

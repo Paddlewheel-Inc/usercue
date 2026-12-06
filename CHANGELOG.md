@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Update the HTTP server, mail sender, and build dependencies to patched versions. SMTP messages use only the content supplied by UserCue.
+
 - Uploaded media now uses the same sandbox policy on both public URLs. Workspaces with guest posting turned off require sign-in for image uploads.
 
 - The installer now runs the requested release tag or builds the selected branch. Upgrades remember the ref and keep custom image overrides.

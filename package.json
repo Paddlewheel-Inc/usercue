@@ -21,6 +21,10 @@
     "version:prepare": "bun scripts/version.ts prepare",
     "test:release": "bun test scripts/version.test.ts scripts/promote-latest.test.ts apps/server/src/version.test.ts"
   },
+  "overrides": {
+    "fflate": "0.7.5",
+    "glob": "^14.0.8"
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",
     "@types/bun": "^1.4.3",
