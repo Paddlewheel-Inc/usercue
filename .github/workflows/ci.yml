@@ -34,11 +34,8 @@ jobs:
       - name: Validate application version
         run: bun run version:check
 
-      - name: Test release safeguards
-        run: bun run test:release
-
-      - name: Test the app
-        run: bun test apps packages
+      - name: Run tests
+        run: bun test
         env:
           TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
 

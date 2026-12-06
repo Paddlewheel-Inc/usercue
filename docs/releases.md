@@ -11,11 +11,11 @@
 1. Create a release branch from the latest `main`.
 2. Choose the next version: patch (`1.0.1`) for fixes, minor (`1.1.0`) for compatible features, or major (`2.0.0`) for breaking changes.
 3. Run `bun run version:prepare 1.0.1`, substituting your chosen version. This updates `package.json` and moves the unreleased changelog entries into that version.
-4. Run the checks below, then commit the version and changelog changes, open a pull request, and merge after CI passes.
+4. Use a PostgreSQL test database where the test user can create and drop schemas. Run the checks below, then commit the version and changelog changes, open a pull request, and merge after CI passes.
 
    ```sh
    bun run version:check
-   bun run test:release
+   TEST_DATABASE_URL=postgres://usercue:usercue@localhost:5432/usercue_test bun test
    bun run typecheck
    bun run lint
    bun run build
