@@ -17,8 +17,8 @@ import {
   useLinkTaskPost,
   usePostTaskActivity,
   useTask,
+  useTaskPages,
   useTaskStaff,
-  useTasks,
   useUnlinkTaskPost,
   useUpdateTask,
 } from "../lib/workQueries";
@@ -26,6 +26,7 @@ import { AutoTextarea } from "./AutoTextarea";
 import { BlockedSection } from "./BlockedSection";
 import { DatePicker } from "./DatePicker";
 import { ChevronDown, ChevronLeft, Trash } from "./icons";
+import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { RequestLinks } from "./RequestLinks";
 import { Select } from "./Select";
@@ -239,7 +240,8 @@ function ParentPicker({
   task: TaskDetailData;
   onPick: (parentId: number | null) => void;
 }) {
-  const { data: open = [] } = useTasks({ status: "open" });
+  const page = useTaskPages({ status: "open", subtasks: "false" });
+  const open = page.data ?? [];
   const candidates = open.filter(
     (item) => item.id !== task.id && !item.parentId && item.id !== task.parentId,
   );
@@ -251,13 +253,16 @@ function ParentPicker({
     ...candidates.map((item) => ({ value: String(item.id), label: item.title })),
   ];
   return (
-    <Select
-      quiet
-      label="Parent task"
-      value={String(task.parentId ?? 0)}
-      options={options}
-      onChange={(value) => onPick(Number(value) || null)}
-    />
+    <div>
+      <Select
+        quiet
+        label="Parent task"
+        value={String(task.parentId ?? 0)}
+        options={options}
+        onChange={(value) => onPick(Number(value) || null)}
+      />
+      <LoadMore page={page} />
+    </div>
   );
 }
 

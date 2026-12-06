@@ -104,7 +104,7 @@ function AddBlocker({ task }: { task: TaskDetail }) {
   const [query, setQuery] = useState("");
   const add = useAddBlocker();
   const create = useCreateTask();
-  const { data: open } = useTasks({ status: "open" }, adding);
+  const { data: open } = useTasks({ status: "open", q: query.trim() || undefined }, adding);
   const waiting = new Set(task.blockedBy.map((item) => item.id));
   const term = query.trim();
   const needle = term.toLowerCase();

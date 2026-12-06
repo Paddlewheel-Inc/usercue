@@ -9,7 +9,7 @@ import type { Post } from "../lib/api";
 import { excerpt, timeAgo } from "../lib/format";
 import { can, useCounts, useMe, usePosts, useWorkspaceUsers } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
-import { useTasks } from "../lib/workQueries";
+import { useTaskCounts, useTasks } from "../lib/workQueries";
 import { AdminShell } from "./Admin";
 
 const today = new Intl.DateTimeFormat("en", {
@@ -304,14 +304,15 @@ function Pipeline({ counts, total }: { counts: Record<Status, number>; total: nu
 }
 
 function YourTasks() {
-  const { data } = useTasks({ person: "me", status: "open" });
+  const { data } = useTasks({ person: "me", status: "open", limit: "5" });
+  const { data: counts } = useTaskCounts({ person: "me", status: "open" });
   const tasks = (data ?? []).slice(0, 5);
   if (tasks.length === 0) return null;
 
   return (
     <Panel
       title="Your tasks"
-      hint={`${data?.length ?? 0} open, soonest due first.`}
+      hint={counts ? `${counts.open} open, soonest due first.` : "Soonest due first."}
       href="/admin/tasks"
       action="See all"
     >

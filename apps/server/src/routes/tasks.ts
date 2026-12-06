@@ -56,9 +56,7 @@ interface RelatedTaskRow {
   members: string;
 }
 
-const listTasks = db.query<TaskRow>(
-  `${TASK_SELECT}
-   WHERE ($person::int IS NULL
+const taskFilter = `WHERE ($person::int IS NULL
           OR t.manager_id = $person::int
           OR EXISTS (SELECT 1 FROM task_members tm WHERE tm.task_id = t.id AND tm.user_id = $person::int))
      AND ($unowned::int = 0
@@ -66,8 +64,18 @@ const listTasks = db.query<TaskRow>(
               AND NOT EXISTS (SELECT 1 FROM task_members tm WHERE tm.task_id = t.id)))
      AND ($status::text IS NULL OR t.status = $status::text)
      AND ($open::int = 0 OR t.status IN ('todo', 'in_progress', 'blocked'))
-   ${TASK_ORDER}
-   LIMIT 200`,
+    AND ($priority::text IS NULL OR t.priority = $priority)
+    AND ($roots::boolean = false OR t.parent_id IS NULL)
+    AND ($q::text IS NULL OR strpos(lower(t.title), lower($q)) > 0 OR strpos(lower(pt.title), lower($q)) > 0)`;
+const listTasks = db.query<TaskRow>(
+  `${TASK_SELECT} ${taskFilter} ${TASK_ORDER} LIMIT $limit::int OFFSET $offset::int`,
+);
+const countTasks = db.query<{ total: number; open: number; overdue: number; blocked: number }>(
+  `SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE t.status IN ('todo','in_progress','blocked'))::int AS open,
+          count(*) FILTER (WHERE t.status IN ('todo','in_progress','blocked') AND t.due_date <> '' AND t.due_date < $today)::int AS overdue,
+          count(*) FILTER (WHERE t.status = 'blocked')::int AS blocked
+   FROM tasks t LEFT JOIN tasks pt ON pt.id = t.parent_id ${taskFilter}`,
 );
 const findTask = db.query<TaskRow>(`${TASK_SELECT} WHERE t.id = ?`);
 const lockTask = db.query<TaskRow>(`${TASK_SELECT} WHERE t.id = ? FOR UPDATE OF t`);
@@ -202,7 +210,35 @@ const description = v.pipe(v.string(), v.trim(), v.maxLength(WORK_LIMITS.taskDes
 const listQuery = v.object({
   person: v.optional(v.pipe(v.string(), v.regex(/^(me|none|\d+)$/))),
   status: v.optional(v.picklist([...TASK_STATUSES, "open"])),
+  priority: v.optional(v.picklist(TASK_PRIORITIES)),
+  q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300))),
+  subtasks: v.optional(v.picklist(["true", "false"])),
+  limit: v.optional(
+    v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(200)),
+    "200",
+  ),
+  offset: v.optional(
+    v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(0), v.maxValue(2147483647)),
+    "0",
+  ),
 });
+
+function listParams(
+  { person, status, priority, q, subtasks, limit, offset }: v.InferOutput<typeof listQuery>,
+  userId: number,
+) {
+  return {
+    person: person === "me" ? userId : person && person !== "none" ? Number(person) : null,
+    unowned: person === "none" ? 1 : 0,
+    status: status && status !== "open" ? status : null,
+    open: status === "open" ? 1 : 0,
+    priority: priority ?? null,
+    q: q || null,
+    roots: subtasks === "false",
+    limit,
+    offset,
+  };
+}
 const createBody = v.object({
   title,
   description: v.optional(description, ""),
@@ -293,15 +329,19 @@ export const tasks = new Hono<AppEnv>()
   .get("/", vValidator("query", listQuery), async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
-    const { person, status } = c.req.valid("query");
-    const rows = await listTasks.all({
-      person: person === "me" ? user.id : person && person !== "none" ? Number(person) : null,
-      unowned: person === "none" ? 1 : 0,
-      status: status && status !== "open" ? status : null,
-      open: status === "open" ? 1 : 0,
-    });
+    const rows = await listTasks.all(listParams(c.req.valid("query"), user.id));
     const today = todayDateOnly();
     return c.json(rows.map((row) => serializeTask(row, today)));
+  })
+
+  .get("/counts", vValidator("query", listQuery), async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    const counts = await countTasks.get({
+      ...listParams(c.req.valid("query"), user.id),
+      today: todayDateOnly(),
+    });
+    return c.json(counts!);
   })
 
   .get("/:id", vValidator("param", taskParam), async (c) => {

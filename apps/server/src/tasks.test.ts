@@ -36,3 +36,22 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("concurrent task edits keep both cha
   `,
   ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("task filters and counts apply before pagination", () =>
+  withDatabase(
+    staffSession +
+      `
+    await db.exec("INSERT INTO tasks (title,creator_name) SELECT 'Task ' || n, 'Staff' FROM generate_series(1,205) n");
+    const first = await db.query("UPDATE tasks SET title = 'Old 50%_ item' WHERE id = (SELECT min(id) FROM tasks) RETURNING id").get();
+    await db.query("INSERT INTO tasks (title,creator_name,parent_id,priority) VALUES ('Child','Staff',?,'low')").run(first.id);
+    const get = async (path) => {
+      const r = await app.request("/api/tasks" + path, { headers }); assert.equal(r.status, 200); return r.json();
+    };
+    assert.equal((await get("")).length, 200);
+    assert.equal((await get("?limit=10&offset=200")).length, 6);
+    assert.deepEqual((await get("?q=50%25_&subtasks=false")).map(t => t.id), [first.id]);
+    assert.deepEqual((await get("?q=old&priority=low")).map(t => t.title), ["Child"]);
+    assert.deepEqual(await get("/counts?q=old"), { total: 2, open: 2, overdue: 0, blocked: 0 });
+  `,
+  ),
+);

@@ -1,5 +1,4 @@
 import {
-  isOpenTask,
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -7,12 +6,19 @@ import {
   type TaskStatus,
   todayDateOnly,
 } from "@usercue/shared";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Task } from "../lib/api";
 import { useMe } from "../lib/queries";
 import type { TaskGroup, TaskPrefs, TaskScope, TaskView } from "../lib/taskPrefs";
-import { type TaskInput, useCreateTask, useTasks } from "../lib/workQueries";
+import {
+  type TaskFilters,
+  type TaskInput,
+  useCreateTask,
+  useTaskCounts,
+  useTaskPages,
+} from "../lib/workQueries";
 import { BoardView, ChevronDown, ListView, Plus, Search } from "./icons";
+import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { Select } from "./Select";
 import { TaskBoard } from "./TaskBoard";
@@ -132,14 +138,11 @@ function groupTasks(tasks: Task[], by: TaskGroup): Group[] {
   return buckets.filter((bucket) => bucket.items.length > 0);
 }
 
-function Summary({ tasks }: { tasks: Task[] }) {
-  const open = tasks.filter((task) => isOpenTask(task.status));
-  const overdue = open.filter((task) => task.overdue).length;
-  const blocked = open.filter((task) => task.status === "blocked").length;
-  if (open.length === 0) return null;
+function Summary({ open, overdue, blocked }: { open: number; overdue: number; blocked: number }) {
+  if (!open) return null;
   return (
     <p className="text-[12px] text-muted">
-      {open.length} open
+      {open} open
       {overdue > 0 && (
         <>
           {" · "}
@@ -170,23 +173,16 @@ export function TaskBrowser({
 
   const board = prefs.view === "board" && !compact;
   const allStatuses = board || prefs.finished;
-  const { data: fetched, isLoading } = useTasks({
+  const filters: TaskFilters = {
     person: prefs.scope === "mine" ? "me" : prefs.scope === "unowned" ? "none" : undefined,
     status: allStatuses ? undefined : "open",
-  });
-
-  const tasks = useMemo(() => {
-    const needle = prefs.q.trim().toLowerCase();
-    return (fetched ?? []).filter(
-      (task) =>
-        (!needle ||
-          task.title.toLowerCase().includes(needle) ||
-          task.parentTitle?.toLowerCase().includes(needle)) &&
-        (!prefs.priority || task.priority === prefs.priority) &&
-        (prefs.subtasks || !task.parentId) &&
-        (prefs.finished || !isFinished(task) || board),
-    );
-  }, [fetched, prefs.q, prefs.priority, prefs.subtasks, prefs.finished, board]);
+    priority: prefs.priority || undefined,
+    q: useDeferredValue(prefs.q.trim()) || undefined,
+    subtasks: prefs.subtasks ? "true" : "false",
+  };
+  const page = useTaskPages(filters);
+  const { data: totals } = useTaskCounts(filters);
+  const { data: tasks = [], isLoading } = page;
 
   const groups = useMemo(() => groupTasks(tasks, prefs.group), [tasks, prefs.group]);
   const filtering = Boolean(prefs.q.trim() || prefs.priority);
@@ -238,13 +234,13 @@ export function TaskBrowser({
                 }`}
               >
                 Tasks
-                {compact && fetched && (
+                {compact && totals && (
                   <span className="text-[13px] font-medium text-faint tabular-nums">
-                    {tasks.length}
+                    {totals.total}
                   </span>
                 )}
               </h1>
-              {!compact && fetched && <Summary tasks={fetched} />}
+              {!compact && totals && <Summary {...totals} />}
             </div>
             {!compact && (
               <div className="w-28">
@@ -275,6 +271,7 @@ export function TaskBrowser({
                 aria-label="Search tasks"
                 placeholder="Search tasks…"
                 value={prefs.q}
+                maxLength={300}
                 onChange={(e) => onChange({ q: e.target.value })}
               />
             </div>
@@ -410,7 +407,7 @@ export function TaskBrowser({
               );
             })}
 
-            {!isLoading && groups.length === 0 && (
+            {!isLoading && !page.isError && groups.length === 0 && (
               <div className="flex flex-col items-center gap-1.5 px-6 py-14 text-center">
                 <p className="text-[13px] font-medium">
                   {filtering
@@ -431,6 +428,7 @@ export function TaskBrowser({
           </div>
         </div>
       )}
+      <LoadMore page={page} />
     </div>
   );
 }

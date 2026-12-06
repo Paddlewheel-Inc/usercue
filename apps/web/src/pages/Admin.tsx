@@ -43,7 +43,7 @@ import {
   useSavedViews,
 } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
-import { useTasks } from "../lib/workQueries";
+import { useTaskCounts } from "../lib/workQueries";
 
 export type WorkArea = "tasks";
 
@@ -114,7 +114,7 @@ function Sidebar({
   onClose?: () => void;
 }) {
   const { data: me } = useMe();
-  const { data: mine } = useTasks({ person: "me", status: "open" });
+  const { data: mine } = useTaskCounts({ person: "me", status: "open" });
   const away = dashboard || settings || Boolean(work);
   const { data: boards = [] } = useBoards();
   const { statuses } = useWorkflow();
@@ -160,7 +160,7 @@ function Sidebar({
         </SidebarLink>
 
         <Section title="Work">
-          <SidebarLink to="/admin/tasks" active={work === "tasks"} count={mine?.length ?? 0}>
+          <SidebarLink to="/admin/tasks" active={work === "tasks"} count={mine?.open ?? 0}>
             <Tasks className={work === "tasks" ? "text-accent" : "text-faint"} /> My tasks
           </SidebarLink>
         </Section>
