@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Connected sign-in matches existing accounts only through a linked provider ID or a verified address the provider can vouch for. Microsoft and Roblox accounts can be linked from Account after signing in.
+
 - Update the HTTP server, mail sender, and build dependencies to patched versions. SMTP messages use only the content supplied by UserCue.
 
 - Uploaded media now uses the same sandbox policy on both public URLs. Workspaces with guest posting turned off require sign-in for image uploads.

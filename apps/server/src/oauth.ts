@@ -119,16 +119,6 @@ function publicAvatar(value: unknown): string | null {
   return url;
 }
 
-function jwtPayload(token: string | undefined): Record<string, unknown> | null {
-  const part = token?.split(".")[1];
-  if (!part) return null;
-  try {
-    return JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
 export async function exchangeCode(
   provider: AuthProviderId,
   code: string,
@@ -153,10 +143,11 @@ export async function exchangeCode(
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body,
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
   });
   const tokenBody = (await tokenRes.json()) as {
     access_token?: string;
-    id_token?: string;
     error?: string;
     error_description?: string;
   };
@@ -172,24 +163,26 @@ export async function exchangeCode(
     "User-Agent": "usercue",
   };
 
-  const userRes = await fetch(spec.user, { headers });
+  const readProfile = (url: string) =>
+    fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(10_000) });
+  const userRes = await readProfile(spec.user);
   if (!userRes.ok) throw new Error("Could not load the OAuth profile");
   const user = (await userRes.json()) as Record<string, unknown>;
 
   if (provider === "github") {
     const login = String(user.login ?? "github");
-    let email = typeof user.email === "string" ? user.email : null;
-    if (!email && spec.emails) {
-      const emailsRes = await fetch(spec.emails, { headers });
-      const emails = (await emailsRes.json()) as {
-        email: string;
-        primary: boolean;
-        verified: boolean;
-      }[];
-      email =
-        emails.find((e) => e.primary && e.verified)?.email ??
-        emails.find((e) => e.verified)?.email ??
-        null;
+    let email: string | null = null;
+    if (spec.emails) {
+      const response = await readProfile(spec.emails);
+      if (response.ok) {
+        const emails = (await response.json()) as {
+          email: string;
+          primary: boolean;
+          verified: boolean;
+        }[];
+        const verified = emails.filter((entry) => entry.verified === true);
+        email = emailish((verified.find((entry) => entry.primary) ?? verified[0])?.email);
+      }
     }
     return {
       subject: String(user.id),
@@ -201,7 +194,7 @@ export async function exchangeCode(
 
   if (provider === "discord") {
     const username = String(user.global_name || user.username || "discord");
-    const email = typeof user.email === "string" ? user.email : null;
+    const email = user.verified === true ? emailish(user.email) : null;
     return {
       subject: String(user.id),
       name: username,
@@ -220,21 +213,22 @@ export async function exchangeCode(
   }
 
   if (provider === "azure") {
-    const claims = jwtPayload(tokenBody.id_token);
-    const email =
-      emailish(user.email) ??
-      emailish(user.preferred_username) ??
-      emailish(claims?.email) ??
-      emailish(claims?.preferred_username);
     return {
-      subject: String(user.sub ?? claims?.sub),
-      name: String(user.name || claims?.name || email || "azure"),
-      email,
-      avatarUrl: publicAvatar(user.picture) ?? publicAvatar(claims?.picture),
+      subject: String(user.sub ?? ""),
+      name: String(user.name || "Microsoft user"),
+      email: null,
+      avatarUrl: publicAvatar(user.picture),
     };
   }
 
-  const email = typeof user.email === "string" ? user.email : null;
+  const address = emailish(user.email);
+  const googleDomain = textField(user.hd)?.toLowerCase();
+  const domain = address?.split("@").pop()?.toLowerCase();
+  const email =
+    user.email_verified === true &&
+    (domain === "gmail.com" || (googleDomain && domain === googleDomain))
+      ? address
+      : null;
   return {
     subject: String(user.sub ?? user.id),
     name: String(user.name || email || "google"),

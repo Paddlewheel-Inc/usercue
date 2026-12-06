@@ -380,9 +380,6 @@ export const oauth = new Hono<AppEnv>()
         if (next === "admin" && !row.allow_signup) {
           return fail(c, next, "No team account is linked to this login.");
         }
-        if (!email && provider !== "roblox") {
-          return fail(c, next, "This provider did not share an email.");
-        }
         const roleId = next === "admin" ? await staffRoleId() : await memberRoleId();
         const outcome = await withinPlanLimit("staffSeats", next === "admin" ? 1 : 0, () =>
           insertUser.get(email, profile.name, roleId, profile.avatarUrl ?? ""),
@@ -391,12 +388,13 @@ export const oauth = new Hono<AppEnv>()
         const created = outcome.result;
         if (!created) return fail(c, next, "Could not create your account.");
         userId = created.id;
-      } else {
-        const avatar = profile.avatarUrl ?? "";
-        await applyProfile.run(profile.name, avatar, avatar, userId);
       }
 
       await insertOAuthAccount.run(provider, profile.subject, userId);
+      const confirmed = await findUserByOAuth.get(provider, profile.subject);
+      if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
+      const avatar = profile.avatarUrl ?? "";
+      await applyProfile.run(profile.name, avatar, avatar, userId);
       await startSession(c, userId);
       await saveIdentity(
         c.get("visitorId"),

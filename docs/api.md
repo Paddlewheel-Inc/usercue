@@ -27,6 +27,10 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 
 `POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts toward `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
 
+## Connected sign-in
+
+UserCue recognizes a returning account by the provider and its account ID. A first sign-in can match an existing email when GitHub or Discord confirms it, or when Google verifies a Gmail or Workspace address it controls. Other provider profiles can create a member account without an email. To connect Microsoft, Roblox, or a Google account with a third-party address to an existing UserCue account, sign in to UserCue first and link the provider from **Account**. Connect the owner's sign-in method before enabling OAuth-only sign-in.
+
 ## Staff page
 
 | Endpoint | Permission | What it does |
