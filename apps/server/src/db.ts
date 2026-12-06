@@ -2,11 +2,21 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Status } from "@usercue/shared";
 import { SQL, type TransactionSQL } from "bun";
 import { env } from "./env";
+import { bunHybridTls, requireHybridExchange } from "./transport";
 
 const tx = new AsyncLocalStorage<TransactionSQL>();
 // Without `bigint`, Bun returns BIGINT and COUNT(*) as strings. mapRow turns BigInt into numbers.
-const SQL_OPTIONS = { bigint: true };
-let pool = new SQL(env.databaseUrl, SQL_OPTIONS);
+const hybridDatabase = requireHybridExchange("DATABASE_TLS_KEY_EXCHANGE");
+
+function connectDatabase(address: string) {
+  if (!hybridDatabase) return new SQL(address, { bigint: true });
+  const url = new URL(address);
+  url.searchParams.delete("ssl");
+  url.searchParams.set("sslmode", "verify-full");
+  return new SQL(url.toString(), { bigint: true, tls: bunHybridTls });
+}
+
+let pool = connectDatabase(env.databaseUrl);
 
 function client(): SQL {
   return tx.getStore() ?? pool;
@@ -919,7 +929,7 @@ async function ensureLocalDatabase() {
   adminUrl.password = "";
   adminUrl.pathname = "/postgres";
 
-  const admin = new SQL(adminUrl.toString());
+  const admin = connectDatabase(adminUrl.toString());
   try {
     await admin`SELECT 1`;
     const existingRole = await admin`SELECT 1 FROM pg_roles WHERE rolname = ${role}`;
@@ -958,7 +968,7 @@ export async function initDb() {
         try {
           await ensureLocalDatabase();
           await pool.end();
-          pool = new SQL(env.databaseUrl, SQL_OPTIONS);
+          pool = connectDatabase(env.databaseUrl);
           continue;
         } catch (provisionErr) {
           last = provisionErr;

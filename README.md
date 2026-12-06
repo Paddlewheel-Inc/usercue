@@ -107,6 +107,8 @@ Caddy negotiates hybrid post-quantum key exchange with compatible clients in `au
 
 This setting covers the connection to Caddy. A CDN or another proxy that terminates TLS needs its own policy. Certificate signatures are selected separately by the certificate authority and the client. Server-side integrations have their own `INTEGRATION_TLS_KEY_EXCHANGE` setting. Hybrid-only connections from the app require Bun 1.4.5 or later.
 
+The bundled PostgreSQL service and the Caddy-to-app hop use the private Docker network. To require hybrid TLS for a remote database, set `DATABASE_TLS_KEY_EXCHANGE=hybrid-only` and use its certificate hostname in the connection string. For a private CA, make its PEM file available to the app and set `NODE_EXTRA_CA_CERTS` to that path. Stored integration secrets use AES-256-GCM with a fresh nonce per write. Ordinary feedback, uploads, and database backups need storage-level encryption if you want those encrypted at rest.
+
 A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
 
 > [!IMPORTANT]
@@ -145,7 +147,8 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | Port the API listens on |
-| `DATABASE_URL` | local Postgres | Postgres connection string |
+| `DATABASE_URL` | local Postgres | Postgres connection string when running the app directly. Set `USERCUE_DATABASE_URL` to override the bundled database in Docker Compose |
+| `DATABASE_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires a TLS-enabled PostgreSQL endpoint with a trusted certificate and X25519MLKEM768. The client verifies the hostname and refuses plaintext |
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
 | `INTEGRATION_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires TLS 1.3 and X25519MLKEM768 for outgoing OAuth, CAPTCHA, AI, email, and webhook requests. SMTP must offer implicit TLS or STARTTLS. Endpoints with incompatible settings fail to connect |
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |

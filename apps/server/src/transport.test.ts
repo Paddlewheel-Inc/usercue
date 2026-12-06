@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { constants } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,5 +70,50 @@ test("strict integrations can reach a trusted hybrid peer and decline a classica
   } finally {
     await Promise.all(peers.map((peer) => peer.stop(true)));
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("strict PostgreSQL refuses a plaintext server even when the URL requests plaintext", async () => {
+  let sslRequests = 0;
+  let plaintext = false;
+  const server = createServer((socket) => {
+    socket.setTimeout(1500, () => socket.destroy());
+    socket.on("error", () => {});
+    socket.once("data", (first) => {
+      if (Buffer.isBuffer(first) && first.length === 8 && first.readUInt32BE(4) === 80877103) {
+        sslRequests++;
+        socket.write("N");
+        socket.once("data", () => {
+          plaintext = true;
+          socket.end();
+        });
+      } else {
+        plaintext = true;
+        socket.end();
+      }
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test port");
+    const dbFile = fileURLToPath(new URL("./db.ts", import.meta.url));
+    const script = `import assert from "node:assert/strict"; import {db} from ${JSON.stringify(dbFile)};
+      await assert.rejects(db.query("SELECT 1").get()); process.exit(0);`;
+    const child = Bun.spawn([process.execPath, "-e", script], {
+      env: {
+        ...process.env,
+        DATABASE_TLS_KEY_EXCHANGE: "hybrid-only",
+        DATABASE_URL: `postgres://test@127.0.0.1:${address.port}/db?sslmode=disable`,
+      },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    const error = await new Response(child.stderr).text();
+    expect(await child.exited, error).toBe(0);
+    expect(sslRequests).toBeGreaterThan(0);
+    expect(plaintext).toBe(false);
+  } finally {
+    server.close();
   }
 });

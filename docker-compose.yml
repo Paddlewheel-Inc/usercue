@@ -21,7 +21,9 @@ services:
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     environment:
-      DATABASE_URL: postgres://usercue:${POSTGRES_PASSWORD:-usercue}@postgres:5432/usercue
+      DATABASE_URL: ${USERCUE_DATABASE_URL:-postgres://usercue:${POSTGRES_PASSWORD:-usercue}@postgres:5432/usercue}
+      DATABASE_TLS_KEY_EXCHANGE: ${DATABASE_TLS_KEY_EXCHANGE:-auto}
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
       DATA_DIR: /data
       PORT: ${PORT:-3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
