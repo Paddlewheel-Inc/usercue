@@ -22,6 +22,7 @@ import {
   publicOrigin,
   redirectUrl,
 } from "../oauth";
+import { emailOrigin } from "../origin";
 import { memberRoleId, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
 import { startSession } from "../session";
@@ -250,7 +251,8 @@ export const oauth = new Hono<AppEnv>()
         throw error;
       }
     }
-    const origin = publicOrigin(c);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin) return fail(c, next, "Set PUBLIC_URL before using connected sign-in.");
     const callback = redirectUrl(origin, provider);
     const nonce = randomToken(16);
     const spec = PROVIDER_SPEC[provider];
@@ -291,7 +293,8 @@ export const oauth = new Hono<AppEnv>()
     deleteCookie(c, "oauth", { path: "/" });
     const raw = packed ? verifyPayload(packed) : null;
     let next: "admin" | "board" | "link" = "board";
-    let origin = publicOrigin(c);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin) return fail(c, next, "Set PUBLIC_URL before using connected sign-in.");
     let verifier: string | undefined;
     let linkUserId: number | undefined;
     if (raw) {
@@ -305,10 +308,9 @@ export const oauth = new Hono<AppEnv>()
           u?: number;
         };
         next = parsed.next === "link" ? "link" : parsed.next === "admin" ? "admin" : "board";
-        origin = parsed.o || origin;
         verifier = parsed.v;
         linkUserId = parsed.u;
-        if (parsed.p !== provider || parsed.n !== c.req.query("state")) {
+        if (parsed.o !== origin || parsed.p !== provider || parsed.n !== c.req.query("state")) {
           return fail(c, next, "Sign-in expired. Try again.");
         }
       } catch {

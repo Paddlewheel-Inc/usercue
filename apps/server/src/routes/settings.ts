@@ -51,7 +51,7 @@ import {
   teamsConfigured,
 } from "../notify";
 import { publicOrigin } from "../oauth";
-import { jobOrigin } from "../origin";
+import { emailOrigin, jobOrigin } from "../origin";
 import {
   countOwners,
   countRoleUsers,
@@ -1152,7 +1152,9 @@ export const settings = new Hono<AppEnv>()
         });
       }
 
-      const origin = publicOrigin(c);
+      const origin = emailOrigin(publicOrigin(c));
+      if (!origin)
+        return c.json({ error: "Set PUBLIC_URL before sending staff invitations." }, 503);
       const now = Math.floor(Date.now() / 1000);
       const token = randomToken(24);
       const invitedBy = c.get("user")?.id ?? null;

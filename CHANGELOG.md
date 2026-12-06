@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Set `PUBLIC_URL` to your workspace address for connected sign-in and staff invitation links in production.
+
 - Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.
 
 - Anonymous request limits now also use the client’s network address. Set `TRUSTED_PROXY_IPS` when UserCue sits behind a reverse proxy you control.

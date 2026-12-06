@@ -144,7 +144,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
 | `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |
-| `PUBLIC_URL` | empty | Used for OAuth redirects, shipped notices, the weekly digest, and email in |
+| `PUBLIC_URL` | empty | Required in production for connected sign-in and staff invitations. Also used for shipped notices, the weekly digest, and incoming email |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
 | `LIVE_UPDATES` | `true` | Pushes changes to open pages over a WebSocket. Set to `false` if your server or proxy cannot handle WebSockets |
 | `USERCUE_IMAGE` | published image | The image the production stack runs |

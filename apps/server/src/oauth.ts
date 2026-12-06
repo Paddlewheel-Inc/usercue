@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { AUTH_PROVIDERS, type AuthProviderId } from "@usercue/shared";
 import type { Context } from "hono";
-import { env } from "./env";
+import { jobOrigin } from "./origin";
 
 export const PROVIDER_IDS = AUTH_PROVIDERS;
 
@@ -58,24 +58,7 @@ export function codeChallenge(verifier: string): string {
 }
 
 export function publicOrigin(c: Context): string {
-  if (env.publicUrl) return env.publicUrl.replace(/\/$/, "");
-  const forwarded = c.req.header("x-forwarded-host");
-  if (forwarded) {
-    const proto = c.req.header("x-forwarded-proto") ?? "http";
-    return `${proto}://${forwarded.split(",")[0]!.trim()}`;
-  }
-  const origin = c.req.header("origin");
-  if (origin?.startsWith("http")) return origin.replace(/\/$/, "");
-  const referer = c.req.header("referer");
-  if (referer) {
-    try {
-      return new URL(referer).origin;
-    } catch {}
-  }
-  const url = new URL(c.req.url);
-  const proto = c.req.header("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  const host = c.req.header("host") ?? url.host;
-  return `${proto}://${host}`;
+  return jobOrigin() || new URL(c.req.url).origin;
 }
 
 export function redirectUrl(origin: string, provider: AuthProviderId): string {
