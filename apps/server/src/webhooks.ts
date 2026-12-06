@@ -4,6 +4,7 @@ import { db } from "./db";
 import { randomToken } from "./middleware";
 import { decryptSecret, encryptSecret } from "./secret";
 import { signWebhook } from "./signatures";
+import { fetchIntegration } from "./transport";
 
 const ATTEMPT_TIMEOUT_MS = 8000;
 const RETRY_DELAY_MS = 1500;
@@ -132,7 +133,7 @@ export async function deleteWebhook(id: number) {
 
 async function attempt(url: string, headers: Record<string, string>, body: string) {
   try {
-    const response = await fetch(url, {
+    const response = await fetchIntegration(url, {
       method: "POST",
       headers,
       body,

@@ -1,5 +1,6 @@
 import { sanitizeHtml, stripHtml } from "@usercue/shared";
 import { decryptSecret } from "./secret";
+import { fetchIntegration } from "./transport";
 import { getWorkspace } from "./workspace";
 
 const TIMEOUT_MS = 45_000;
@@ -54,7 +55,7 @@ async function complete(system: string, prompt: string): Promise<string> {
   const { baseUrl, model, key } = await config();
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
+    response = await fetchIntegration(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

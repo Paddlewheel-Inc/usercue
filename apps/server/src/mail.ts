@@ -1,6 +1,7 @@
 import { env } from "./env";
 import { decryptSecret } from "./secret";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
+import { fetchIntegration } from "./transport";
 import { EMAIL_KIND_LABELS, type UnsubscribeLinks } from "./unsubscribe";
 import { getWorkspace } from "./workspace";
 
@@ -63,7 +64,7 @@ export async function sendEmail(options: {
 }): Promise<{ sent: boolean; error?: string }> {
   const creds = await postboundCredentials();
   if (creds && (await getWorkspace()).postbound_enabled === 1) {
-    const res = await fetch("https://api.postbound.app/emails", {
+    const res = await fetchIntegration("https://api.postbound.app/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${creds.key}`,

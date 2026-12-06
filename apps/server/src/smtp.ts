@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { env } from "./env";
 import { decryptSecret } from "./secret";
+import { hybridIntegrations, nodeHybridTls } from "./transport";
 import { getWorkspace } from "./workspace";
 
 export interface SmtpCredentials {
@@ -50,6 +51,7 @@ export async function sendSmtpEmail(input: {
       host: credentials.host,
       port: credentials.port,
       secure: credentials.secure,
+      ...(hybridIntegrations && { requireTLS: true, tls: nodeHybridTls }),
       disableFileAccess: true,
       disableUrlAccess: true,
       auth:

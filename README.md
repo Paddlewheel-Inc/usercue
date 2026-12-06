@@ -105,7 +105,7 @@ curl -fsSL https://usercue.app/install.sh | sudo bash
 
 Caddy negotiates hybrid post-quantum key exchange with compatible clients in `auto` mode. For a workspace where every client supports it, pass `--domain feedback.example.com --tls-key-exchange hybrid-only`. Older clients will lose access. The installer remembers the choice, including on upgrades. Use `--tls-key-exchange auto` to restore compatibility. The strict health check needs curl with X25519MLKEM768 support, such as a build using OpenSSL 3.5 or later.
 
-This setting covers the connection to Caddy. A CDN or another proxy that terminates TLS needs its own policy. Certificate signatures are selected separately by the certificate authority and the client.
+This setting covers the connection to Caddy. A CDN or another proxy that terminates TLS needs its own policy. Certificate signatures are selected separately by the certificate authority and the client. Server-side integrations have their own `INTEGRATION_TLS_KEY_EXCHANGE` setting. Hybrid-only connections from the app require Bun 1.4.5 or later.
 
 A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
 
@@ -147,6 +147,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `PORT` | `3000` | Port the API listens on |
 | `DATABASE_URL` | local Postgres | Postgres connection string |
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
+| `INTEGRATION_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires TLS 1.3 and X25519MLKEM768 for outgoing OAuth, CAPTCHA, AI, email, and webhook requests. SMTP must offer implicit TLS or STARTTLS. Endpoints with incompatible settings fail to connect |
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
 | `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |
 | `PUBLIC_URL` | empty | Required in production for connected sign-in and staff invitations. Also used for shipped notices, the weekly digest, and incoming email |

@@ -7,6 +7,7 @@ import { notifyNewPost } from "./notify";
 import { jobOrigin } from "./origin";
 import { decryptSecret, hashSecret } from "./secret";
 import { clip, textToHtml } from "./text";
+import { fetchIntegration } from "./transport";
 import { emitWebhook, webhookPost } from "./webhooks";
 import { getWorkspace } from "./workspace";
 
@@ -107,7 +108,7 @@ async function fetchEmail(emailId: string): Promise<ReceivedEmail> {
   if (!credentials) throw new InboundError("Add a Postbound API key and from address first.");
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchIntegration(
       `https://api.postbound.app/emails/receiving/${encodeURIComponent(emailId)}`,
       {
         headers: { Authorization: `Bearer ${credentials.key}` },

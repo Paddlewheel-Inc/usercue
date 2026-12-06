@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { AUTH_PROVIDERS, type AuthProviderId } from "@usercue/shared";
 import type { Context } from "hono";
 import { jobOrigin } from "./origin";
+import { fetchIntegration } from "./transport";
 
 export const PROVIDER_IDS = AUTH_PROVIDERS;
 
@@ -119,7 +120,7 @@ export async function exchangeCode(
     redirect_uri: redirectUri,
   });
   if (codeVerifier) body.set("code_verifier", codeVerifier);
-  const tokenRes = await fetch(spec.token, {
+  const tokenRes = await fetchIntegration(spec.token, {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -147,7 +148,7 @@ export async function exchangeCode(
   };
 
   const readProfile = (url: string) =>
-    fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    fetchIntegration(url, { headers, redirect: "error", signal: AbortSignal.timeout(10_000) });
   const userRes = await readProfile(spec.user);
   if (!userRes.ok) throw new Error("Could not load the OAuth profile");
   const user = (await userRes.json()) as Record<string, unknown>;

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Set `INTEGRATION_TLS_KEY_EXCHANGE=hybrid-only` to require hybrid key exchange for server-side integrations and SMTP. Plain HTTP and incompatible providers are declined in this mode.
 - The HTTPS installer accepts `--tls-key-exchange hybrid-only` for workspaces that require post-quantum key agreement. The default still accepts older clients.
 - Servers sharing a new data directory now pick up the same encryption key on first start. Existing encrypted settings still open with the original key.
 - Only workspace owners can suspend, demote, or delete another owner. Concurrent account changes keep at least one active owner.
