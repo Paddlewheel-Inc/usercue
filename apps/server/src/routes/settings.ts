@@ -34,7 +34,14 @@ import {
   sendEmail,
   sendInviteEmail,
 } from "../mail";
-import { type AppEnv, randomToken, rateLimit, requirePermission, requireTeam } from "../middleware";
+import {
+  type AppEnv,
+  randomToken,
+  rateLimit,
+  requireKeyAdmin,
+  requirePermission,
+  requireTeam,
+} from "../middleware";
 import {
   discordConfigured,
   isDiscordWebhook,
@@ -503,6 +510,7 @@ export const settings = new Hono<AppEnv>()
   .post(
     "/api-keys",
     requireTeam,
+    requireKeyAdmin,
     vValidator(
       "json",
       v.object({
@@ -550,6 +558,7 @@ export const settings = new Hono<AppEnv>()
   .patch(
     "/api-keys/:id",
     requireTeam,
+    requireKeyAdmin,
     vValidator(
       "param",
       v.object({
@@ -601,6 +610,7 @@ export const settings = new Hono<AppEnv>()
   .delete(
     "/api-keys/:id",
     requireTeam,
+    requireKeyAdmin,
     vValidator(
       "param",
       v.object({

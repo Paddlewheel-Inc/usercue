@@ -8,6 +8,8 @@ curl -H "Authorization: Bearer uc_..." https://feedback.example.com/api/v1/posts
 
 Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never expire. Once a key passes its expiry, requests with it return `401` with `API key expired`. Its owner can set a new expiry from **Edit** in Settings → API keys. A key can only do what its permissions allow. `GET /api/v1/me` returns the key's identity, which is handy for checking a connection.
 
+Scoped and expiring keys can perform their assigned operations until expiry. Manage credentials from a staff session or with a non-expiring key that has all of its owner's permissions.
+
 ## Useful endpoints
 
 | Endpoint | Permission | What it does |

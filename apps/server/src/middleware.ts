@@ -43,6 +43,7 @@ export type AppEnv = {
     user: SessionUser | null;
     identity: VisitorIdentity | null;
     apiKeyId: number | null;
+    restrictedKey: boolean;
   };
 };
 
@@ -177,6 +178,7 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
     : undefined;
   c.set("user", row ? toSessionUser(row) : null);
   c.set("apiKeyId", null);
+  c.set("restrictedKey", false);
 
   const identity = (await findIdentity.get(visitorId)) ?? null;
   if (!row && identity) {
@@ -222,6 +224,10 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
     c.set("identity", null);
     c.set("visitorId", `api-key:${row.api_key_id}`);
     c.set("apiKeyId", row.api_key_id);
+    c.set(
+      "restrictedKey",
+      row.api_key_expires_at !== null || owner.permissions.some((p) => !permissions.includes(p)),
+    );
     await markApiKeyUsed.run(row.api_key_id);
     await next();
   });
@@ -248,6 +254,12 @@ export function requirePermission(...needed: Permission[]): MiddlewareHandler<Ap
     await next();
   });
 }
+
+export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.get("restrictedKey"))
+    return c.json({ error: "Sign in to manage API keys with this account." }, 403);
+  await next();
+});
 
 export const requireTeam = requirePermission("dashboard");
 
