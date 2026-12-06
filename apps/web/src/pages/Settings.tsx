@@ -26,6 +26,7 @@ import {
   Copy,
   Gear,
   History,
+  IdCard,
   Key,
   ListChecks,
   Lock,
@@ -82,6 +83,7 @@ import { GeneralSettings } from "./settings/GeneralSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
+import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
 
@@ -107,6 +109,13 @@ const TABS = [
     href: "/admin/settings/rules",
     label: "Rules",
     icon: ListChecks,
+    group: "workspace",
+  },
+  {
+    id: "staff-page",
+    href: "/admin/settings/staff-page",
+    label: "Staff page",
+    icon: IdCard,
     group: "workspace",
   },
   {
@@ -177,6 +186,7 @@ export function Settings() {
 
   const visible = TABS.filter((tab) => {
     if (tab.id === "team") return can(me, "manage_staff");
+    if (tab.id === "staff-page") return can(me, "manage_staff_page");
     if (tab.id === "branding") return can(me, "manage_branding");
     if (tab.id === "tags") return can(me, "manage_posts") || can(me, "manage_settings");
     if (
@@ -255,6 +265,8 @@ export function Settings() {
               <TagsSettings />
             ) : tab === "rules" ? (
               <RuleSettings />
+            ) : tab === "staff-page" ? (
+              <StaffPageSettings />
             ) : tab === "analytics" ? (
               <AnalyticsSettings />
             ) : tab === "users" ? (

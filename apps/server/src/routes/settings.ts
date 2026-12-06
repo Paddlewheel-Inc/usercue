@@ -12,6 +12,7 @@ import {
   PERMISSIONS,
   type Permission,
   SITE_LIMITS,
+  UPLOAD_LIMIT_MB,
   VOTE_LIMIT_MAX,
 } from "@usercue/shared";
 import { Hono } from "hono";
@@ -360,6 +361,9 @@ async function snapshot(origin: string, includeStaff: boolean) {
     },
     notifyVoters: workspace.notify_voters === 1,
     voteLimit: workspace.vote_limit,
+    uploadLimitEnabled: workspace.upload_limit_enabled === 1,
+    uploadLimitImageMb: workspace.upload_limit_image_mb,
+    uploadLimitVideoMb: workspace.upload_limit_video_mb,
     triage: { enabled: workspace.triage_enabled === 1, boards: await triageBoardChoices() },
     digest: {
       enabled: workspace.digest_enabled === 1,
@@ -657,6 +661,13 @@ export const settings = new Hono<AppEnv>()
         notifyVoters: v.optional(v.boolean()),
         voteLimit: v.optional(
           v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(VOTE_LIMIT_MAX)),
+        ),
+        uploadLimitEnabled: v.optional(v.boolean()),
+        uploadLimitImageMb: v.optional(
+          v.pipe(v.number(), v.minValue(0), v.maxValue(UPLOAD_LIMIT_MB.max)),
+        ),
+        uploadLimitVideoMb: v.optional(
+          v.pipe(v.number(), v.minValue(0), v.maxValue(UPLOAD_LIMIT_MB.max)),
         ),
         triageEnabled: v.optional(v.boolean()),
         triageBoards: v.optional(v.array(v.pipe(v.string(), v.maxLength(80)))),

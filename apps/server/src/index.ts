@@ -5,6 +5,7 @@ import { app } from "./app";
 import { initDb } from "./db";
 import { env } from "./env";
 import { startJobs } from "./jobs";
+import { liveSocket, serveLive } from "./live";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
 import { entryMeta, injectMeta, metaTags, ogEntry, ogPost, postMeta, siteMeta } from "./og";
@@ -76,5 +77,8 @@ if (env.production) {
 
 export default {
   port: env.port,
-  fetch: app.fetch,
+  // Bun refuses bodies over 128 MB unless this is raised
+  maxRequestBodySize: Number.MAX_SAFE_INTEGER,
+  fetch: serveLive(app.fetch),
+  websocket: liveSocket,
 };

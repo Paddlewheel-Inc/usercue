@@ -23,6 +23,23 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
 
+## Staff page
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `GET /api/v1/staff-page` | none | The page's groups and people. Returns `404` while the page is off, unless the key can edit it or its owner is listed. |
+| `GET /api/v1/staff-page/manage` | `dashboard` and `manage_staff_page` | Everything in settings, including hidden people and the team members who can be listed. |
+| `PUT /api/v1/staff-page/settings` | `dashboard` and `manage_staff_page` | Turn the page on or off with `{ "enabled": true }`. |
+| `POST /api/v1/staff-page/groups` | `dashboard` and `manage_staff_page` | Add a group with `{ "name": "Developers" }`. `PATCH` or `DELETE /api/v1/staff-page/groups/:id` renames or removes one. |
+| `PATCH /api/v1/staff-page/groups/order` | `dashboard` and `manage_staff_page` | Reorder groups with every group id in `ids`. |
+| `POST /api/v1/staff-page/entries` | `dashboard` and `manage_staff_page` | List a team member with `userId` and optional `groupId`, `title`, `bio`, and `photoUrl`. `PATCH` or `DELETE /api/v1/staff-page/entries/:id` edits or removes them. |
+| `PATCH /api/v1/staff-page/entries/order` | `dashboard` and `manage_staff_page` | Reorder one group with `groupId` (`null` for no group) and every entry id in `ids`. |
+| `PATCH /api/v1/staff-page/entries/:id/bio` | `dashboard` | Change the bio of the key owner's own entry with `{ "bio": "<p>Hello</p>" }`. |
+
+## Live updates
+
+`/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, and `staff-page`. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
+
 ## Captchas
 
 When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2, hCaptcha, or ALTCHA). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/auth/login`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token before running the action. With ALTCHA, the token is the base64 payload the widget produces after solving a challenge from `GET /api/captcha/altcha`, and each one can only be used once. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.

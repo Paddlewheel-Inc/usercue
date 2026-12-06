@@ -1,5 +1,12 @@
 import type { AssignmentMode } from "@usercue/shared";
-import { ACCENT_IDS, ASSIGNMENT_MODES, isHexColor, SITE_DEFAULTS } from "@usercue/shared";
+import {
+  ACCENT_IDS,
+  ASSIGNMENT_MODES,
+  isHexColor,
+  LIMITS,
+  SITE_DEFAULTS,
+  UPLOAD_LIMIT_MB,
+} from "@usercue/shared";
 import { db } from "./db";
 import { userPermissionsSql } from "./roles";
 import { encryptSecret, hashSecret } from "./secret";
@@ -70,6 +77,10 @@ export interface WorkspaceRow {
   hcaptcha_site_key: string;
   hcaptcha_secret_cipher: string;
   hcaptcha_secret_hash: string;
+  staff_page_enabled: number;
+  upload_limit_enabled: number;
+  upload_limit_image_mb: number;
+  upload_limit_video_mb: number;
 }
 
 export interface WorkspaceExtras {
@@ -100,6 +111,9 @@ export interface WorkspaceExtras {
   hcaptchaSiteKey?: string;
   hcaptchaSecret?: string;
   captchaClear?: "recaptcha" | "hcaptcha";
+  uploadLimitEnabled?: boolean;
+  uploadLimitImageMb?: number;
+  uploadLimitVideoMb?: number;
 }
 
 export interface Branding {
@@ -230,6 +244,10 @@ const empty: WorkspaceRow = {
   hcaptcha_site_key: "",
   hcaptcha_secret_cipher: "",
   hcaptcha_secret_hash: "",
+  staff_page_enabled: 0,
+  upload_limit_enabled: 0,
+  upload_limit_image_mb: UPLOAD_LIMIT_MB.image,
+  upload_limit_video_mb: UPLOAD_LIMIT_MB.video,
 };
 
 export function parseAssignmentMode(value: string | null | undefined): AssignmentMode {
@@ -271,6 +289,15 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   secret(patch.slackWebhookUrl, "slack_webhook_cipher", "slack_webhook_hash");
   if (patch.notifyVoters !== undefined) columns.notify_voters = flag(patch.notifyVoters);
   if (patch.voteLimit !== undefined) columns.vote_limit = patch.voteLimit;
+  if (patch.uploadLimitEnabled !== undefined) {
+    columns.upload_limit_enabled = flag(patch.uploadLimitEnabled);
+  }
+  if (patch.uploadLimitImageMb !== undefined) {
+    columns.upload_limit_image_mb = patch.uploadLimitImageMb;
+  }
+  if (patch.uploadLimitVideoMb !== undefined) {
+    columns.upload_limit_video_mb = patch.uploadLimitVideoMb;
+  }
   if (patch.triageEnabled !== undefined) columns.triage_enabled = flag(patch.triageEnabled);
   if (patch.triageBoards !== undefined) await setTriageBoards(patch.triageBoards);
   if (patch.digestEnabled !== undefined) {
@@ -490,6 +517,15 @@ export async function changelogFlags(): Promise<ChangelogFlags> {
   };
 }
 
+export async function staffPageEnabled(): Promise<boolean> {
+  return (await getWorkspace()).staff_page_enabled === 1;
+}
+
+export async function setStaffPageEnabled(enabled: boolean) {
+  await getWorkspace();
+  await updateColumns({ staff_page_enabled: enabled ? 1 : 0 });
+}
+
 export async function analyticsMeasurementId(): Promise<string | null> {
   const row = await getWorkspace();
   return row.analytics_enabled === 1 && row.analytics_id ? row.analytics_id : null;
@@ -531,6 +567,19 @@ export async function pickNextAssignee(): Promise<StaffAssignee | null> {
   const next = staff.find((person) => person.id > cursor) ?? first;
   await setCursor.run(next.id);
   return next;
+}
+
+const megabytes = (value: number) => (value === 0 ? null : Math.round(value * 1_000_000));
+
+export async function uploadLimits() {
+  const row = await getWorkspace();
+  if (row.upload_limit_enabled !== 1) {
+    return { imageBytes: LIMITS.imageBytes, videoBytes: LIMITS.videoBytes };
+  }
+  return {
+    imageBytes: megabytes(row.upload_limit_image_mb),
+    videoBytes: megabytes(row.upload_limit_video_mb),
+  };
 }
 
 export async function voteLimit(): Promise<number> {

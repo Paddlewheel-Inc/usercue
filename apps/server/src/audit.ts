@@ -8,7 +8,7 @@ const SUMMARY_LIMIT = 300;
 export const AUDIT_KINDS = {
   content: ["post", "board", "import"],
   people: ["user", "staff", "role"],
-  settings: ["settings", "branding", "email", "rule"],
+  settings: ["settings", "branding", "email", "rule", "staff_page"],
   developer: ["api_key", "webhook"],
 } as const;
 export type AuditKind = keyof typeof AUDIT_KINDS;

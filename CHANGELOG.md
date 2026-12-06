@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.3.7]
+
+- Show new suggestions, comments, votes, reactions, and other changes in real time, without reloading. This uses a WebSocket at `/api/live`. A reverse proxy in front of UserCue has to allow WebSocket upgrades on that path, or you can turn it off with `LIVE_UPDATES=false`.
+- Highlight the editor's toolbar buttons to show the formatting at the cursor or on the selected text. Pressing Highlight again now removes it.
+- Fix a signed-in person being able to upvote the same suggestion again from another device. Votes cast as a guest are now linked to the account on sign in. Duplicate votes saved before this stay until the person removes their vote.
+- Ask for confirmation before following a link to another site. The dialog shows the full address.
+- Add custom upload limits under Settings → General, with one for images and one for videos. Each accepts up to 100 MB, and 0 means no limit. While this is off, the limits stay at 1.5 MB for images and 32 MB for videos. If a reverse proxy sits in front of UserCue, its own body size limit still applies.
+- Add a public staff page. Under Settings → Staff page, list team members with a title, bio, and photo, arrange them into groups, and choose their order. Each person has a profile, and can edit their own bio there with the same editor and markdown as suggestions. The page is off until you turn it on, and editing it needs the new Staff page permission, which owners get automatically. It is also available in the API under `/api/v1/staff-page`.
+
 ## [1.3.6]
 
 - Require a setup key before the owner account can be created on workspaces hosted on usercue.app. The key is shown on the instance page in the usercue.app dashboard. Self-hosted installs are unchanged.

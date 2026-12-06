@@ -145,6 +145,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |
 | `PUBLIC_URL` | empty | Used for OAuth redirects, shipped notices, the weekly digest, and email in |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
+| `LIVE_UPDATES` | `true` | Pushes changes to open pages over a WebSocket. Set to `false` if your server or proxy cannot handle WebSockets |
 | `USERCUE_IMAGE` | published image | The image the production stack runs |
 | `POSTBOUND_API_KEY`, `POSTBOUND_FROM` | empty | Email for staff invites, used when settings have no key |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured |

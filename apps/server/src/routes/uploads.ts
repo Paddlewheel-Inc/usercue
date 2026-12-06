@@ -1,10 +1,10 @@
 import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import { db } from "../db";
 import { env } from "../env";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
+import { uploadLimits } from "../workspace";
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -38,7 +38,8 @@ const videoReferenced = db.query<{ ok: number }>(
     OR EXISTS (SELECT 1 FROM comments WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM post_notes WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM changelog_entries WHERE body LIKE ? ESCAPE '!')
-    OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')`,
+    OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')
+    OR EXISTS (SELECT 1 FROM staff_page_entries WHERE bio LIKE ? ESCAPE '!')`,
 );
 
 export function uploadsDir(): string {
@@ -110,7 +111,7 @@ async function sweepOrphanVideos(dir: string) {
     }
     if (now - mtime < ORPHAN_VIDEO_MS) continue;
     const pattern = likeName(name);
-    const used = await videoReferenced.get(pattern, pattern, pattern, pattern, pattern);
+    const used = await videoReferenced.get(pattern, pattern, pattern, pattern, pattern, pattern);
     if (used) continue;
     try {
       unlinkSync(path);
@@ -161,10 +162,11 @@ export const uploads = new Hono<AppEnv>()
       );
     }
     const video = VIDEO_EXT.has(ext);
-    const max = video ? LIMITS.videoBytes : LIMITS.imageBytes;
-    if (file.size > max) {
+    const limits = await uploadLimits();
+    const max = video ? limits.videoBytes : limits.imageBytes;
+    if (max !== null && file.size > max) {
       return c.json(
-        { error: video ? "Video is too large (max 32 MB)" : "Image is too large (max 1.5 MB)" },
+        { error: `${video ? "Video" : "Image"} is too large (max ${max / 1_000_000} MB)` },
         400,
       );
     }

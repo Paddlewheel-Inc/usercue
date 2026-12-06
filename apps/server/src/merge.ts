@@ -2,7 +2,9 @@ import { db } from "./db";
 
 const copyVotes = db.query(
   `INSERT INTO votes (post_id, voter_id, user_id, created_at)
-   SELECT ?::int, voter_id, user_id, created_at FROM votes WHERE post_id = ?
+   SELECT $target::int, voter_id, user_id, created_at FROM votes v
+   WHERE v.post_id = $source
+     AND NOT EXISTS (SELECT 1 FROM votes o WHERE o.post_id = $target::int AND o.user_id = v.user_id)
    ON CONFLICT (post_id, voter_id) DO NOTHING`,
 );
 const copyTags = db.query(
@@ -35,7 +37,7 @@ const findRedirect = db.query<{ to_id: number }>(
 
 export function mergePosts(sourceId: number, targetId: number) {
   return db.transaction(async () => {
-    await copyVotes.run(targetId, sourceId);
+    await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);
     await moveComments.run(targetId, sourceId);
     await moveNotes.run(targetId, sourceId);

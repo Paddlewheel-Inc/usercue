@@ -2,8 +2,10 @@ import { type ReactNode, useEffect } from "react";
 import { Redirect, Route, Switch } from "wouter";
 import { Analytics } from "./components/Analytics";
 import { CookieNotice } from "./components/CookieNotice";
+import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
 import { PublicLayout } from "./components/PublicLayout";
 import { applyAccent } from "./lib/accent";
+import { useLiveUpdates } from "./lib/live";
 import { useMe } from "./lib/queries";
 import { applySite } from "./lib/site";
 import { useOnline } from "./lib/useOnline";
@@ -18,6 +20,7 @@ import { JoinPage } from "./pages/Join";
 import { PostPage } from "./pages/Post";
 import { Roadmap } from "./pages/Roadmap";
 import { Settings } from "./pages/Settings";
+import { Staff } from "./pages/Staff";
 import { Tasks } from "./pages/Tasks";
 import { UnsubscribePage } from "./pages/Unsubscribe";
 
@@ -28,6 +31,7 @@ const Public = ({ children, wide }: { children: ReactNode; wide?: boolean }) => 
 export function App() {
   const { data: me, isLoading, isError, refetch } = useMe();
   const online = useOnline();
+  useLiveUpdates();
   useEffect(() => {
     if (me?.accent) applyAccent(me.accent);
   }, [me?.accent]);
@@ -134,6 +138,16 @@ export function App() {
             <Roadmap />
           </Public>
         </Route>
+        <Route path="/staff/:id">
+          <Public wide>
+            <Staff />
+          </Public>
+        </Route>
+        <Route path="/staff">
+          <Public wide>
+            <Staff />
+          </Public>
+        </Route>
         <Route path="/post/:id">
           <Public wide>
             <PostPage />
@@ -155,6 +169,7 @@ export function App() {
       </Switch>
       <Analytics />
       <CookieNotice />
+      <ExternalLinkNotice />
     </>
   );
 }

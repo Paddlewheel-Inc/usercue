@@ -23,7 +23,8 @@ if (existing?.n && !reset) {
 if (reset) {
   await db.exec(`
     TRUNCATE posts, boards, tags, tasks, changelog_entries, notifications, audit_log,
-      saved_views, sessions, identities, oauth_accounts RESTART IDENTITY CASCADE;
+      saved_views, sessions, identities, oauth_accounts, staff_page_entries, staff_page_groups
+      RESTART IDENTITY CASCADE;
     DELETE FROM users WHERE email LIKE '%@demo.usercue.test';
   `);
 }

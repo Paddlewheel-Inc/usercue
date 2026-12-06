@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT } from "./embed";
+import { announceChanges } from "./live";
 import { type AppEnv, identify, requireApiKey, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
@@ -17,6 +18,7 @@ import { people } from "./routes/people";
 import { posts } from "./routes/posts";
 import { rules } from "./routes/rules";
 import { settings } from "./routes/settings";
+import { staffPage } from "./routes/staffPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { triage } from "./routes/triage";
@@ -37,6 +39,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/integrations", integrations)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
+  .route("/staff-page", staffPage)
   .route("/auth", oauthProviders)
   .get("/me", (c) => {
     const user = c.get("user");
@@ -62,6 +65,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", settings)
   .route("/tags", tags)
   .route("/rules", rules)
+  .route("/staff-page", staffPage)
   .route("/uploads", uploads)
   .route("/views", views)
   .route("/ai", ai)
@@ -80,6 +84,7 @@ export const app = new Hono()
       "Access-Control-Allow-Origin": "*",
     }),
   )
+  .use("/api/*", announceChanges)
   .route("/api/inbound", inbound)
   .route("/api", versionRoutes)
   .route("/api", api)

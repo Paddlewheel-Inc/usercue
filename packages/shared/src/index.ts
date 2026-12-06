@@ -136,6 +136,20 @@ export function isHexColor(value: string): boolean {
 
 export const RULE_LIMITS = { title: 80, body: 600, count: 30 } as const;
 
+export const STAFF_PAGE_LIMITS = { title: 80, groupName: 60, groups: 20 } as const;
+
+export const LIVE_PATH = "/api/live";
+export const LIVE_AREAS = [
+  "posts",
+  "changelog",
+  "tags",
+  "boards",
+  "workflow",
+  "tasks",
+  "staff-page",
+] as const;
+export type LiveArea = (typeof LIVE_AREAS)[number];
+
 export const API_KEY_EXPIRIES = ["never", "7d", "30d", "90d", "1y"] as const;
 export type ApiKeyExpiry = (typeof API_KEY_EXPIRIES)[number];
 
@@ -187,6 +201,7 @@ export const PERMISSIONS = [
   "manage_users",
   "manage_roles",
   "manage_staff",
+  "manage_staff_page",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -227,7 +242,13 @@ export const PERMISSION_META: Record<Permission, { label: string; description: s
     label: "Manage staff",
     description: "Invite people to the workspace and remove staff.",
   },
+  manage_staff_page: {
+    label: "Staff page",
+    description: "Edit the public staff page. Also needs Dashboard.",
+  },
 };
+
+export const UPLOAD_LIMIT_MB = { max: 100, image: 1.5, video: 32 } as const;
 
 export const SITE_DEFAULTS = {
   name: "UserCue",

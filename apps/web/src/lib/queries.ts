@@ -704,6 +704,120 @@ export function useDeleteRule() {
   });
 }
 
+export const useStaffPage = () =>
+  useQuery({
+    queryKey: ["staff-page"],
+    queryFn: () => unwrap(api["staff-page"].$get()),
+  });
+
+export const useStaffPageManage = () =>
+  useQuery({
+    queryKey: ["staff-page", "manage"],
+    queryFn: () => unwrap(api["staff-page"].manage.$get()),
+  });
+
+function refreshStaffPage(qc: ReturnType<typeof useQueryClient>) {
+  return qc.invalidateQueries({ queryKey: ["staff-page"] });
+}
+
+export function useToggleStaffPage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      unwrap(api["staff-page"].settings.$put({ json: { enabled } })),
+    onSuccess: () =>
+      Promise.all([refreshStaffPage(qc), qc.invalidateQueries({ queryKey: ["me"] })]),
+  });
+}
+
+export function useCreateStaffGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => unwrap(api["staff-page"].groups.$post({ json: { name } })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useRenameStaffGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: number; name: string }) =>
+      unwrap(api["staff-page"].groups[":id"].$patch({ param: { id: String(id) }, json: { name } })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useDeleteStaffGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      unwrap(api["staff-page"].groups[":id"].$delete({ param: { id: String(id) } })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useReorderStaffGroups() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => unwrap(api["staff-page"].groups.order.$patch({ json: { ids } })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+interface StaffEntryFields {
+  groupId?: number | null;
+  title?: string;
+  bio?: string;
+  photoUrl?: string;
+}
+
+export function useCreateStaffEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: StaffEntryFields & { userId: number }) =>
+      unwrap(api["staff-page"].entries.$post({ json })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useUpdateStaffEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...json }: StaffEntryFields & { id: number }) =>
+      unwrap(api["staff-page"].entries[":id"].$patch({ param: { id: String(id) }, json })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useDeleteStaffEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      unwrap(api["staff-page"].entries[":id"].$delete({ param: { id: String(id) } })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useUpdateStaffBio() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, bio }: { id: number; bio: string }) =>
+      unwrap(
+        api["staff-page"].entries[":id"].bio.$patch({ param: { id: String(id) }, json: { bio } }),
+      ),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
+export function useReorderStaffEntries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { groupId: number | null; ids: number[] }) =>
+      unwrap(api["staff-page"].entries.order.$patch({ json })),
+    onSuccess: () => refreshStaffPage(qc),
+  });
+}
+
 export const useAuthMethods = () =>
   useQuery({
     queryKey: ["auth-methods"],
@@ -798,6 +912,9 @@ export function useSaveSettings() {
       slackWebhookUrl?: string;
       notifyVoters?: boolean;
       voteLimit?: number;
+      uploadLimitEnabled?: boolean;
+      uploadLimitImageMb?: number;
+      uploadLimitVideoMb?: number;
       triageEnabled?: boolean;
       triageBoards?: string[];
       digestEnabled?: boolean;

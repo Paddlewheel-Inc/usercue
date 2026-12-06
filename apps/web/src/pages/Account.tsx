@@ -224,7 +224,12 @@ function PhotoField() {
             </button>
           )}
         </div>
-        <p className="text-[11px] text-muted">JPEG, PNG, or SVG. Up to 1.5 MB.</p>
+        <p className="text-[11px] text-muted">
+          JPEG, PNG, or SVG.
+          {me?.uploadLimits.imageBytes
+            ? ` Up to ${me.uploadLimits.imageBytes / 1_000_000} MB.`
+            : ""}
+        </p>
         <ErrorText error={error ?? save.error} />
       </div>
     </div>

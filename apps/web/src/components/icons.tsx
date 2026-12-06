@@ -384,6 +384,13 @@ export const UserIcon = (p: P) => (
     <path d="M3 13.5c0-2.5 2.2-4.2 5-4.2s5 1.7 5 4.2" />
   </Icon>
 );
+export const IdCard = (p: P) => (
+  <Icon {...p}>
+    <rect x="2" y="3" width="12" height="10" rx="2.5" />
+    <circle cx="5.8" cy="7" r="1.4" />
+    <path d="M3.9 10.8c.3-1 1-1.5 1.9-1.5s1.6.5 1.9 1.5M9.5 6.8h2.3M9.5 9.2h2.3" />
+  </Icon>
+);
 export const History = (p: P) => (
   <Icon {...p}>
     <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1L2.5 5.5M2.5 2.5v3h3M8 5v3l2 1.2" />

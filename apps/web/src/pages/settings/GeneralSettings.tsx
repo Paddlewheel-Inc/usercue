@@ -2,6 +2,8 @@ import {
   ASSIGNMENT_LABELS,
   ASSIGNMENT_MODES,
   type AssignmentMode,
+  LIMITS,
+  UPLOAD_LIMIT_MB,
   VOTE_LIMIT_MAX,
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
@@ -105,6 +107,8 @@ export function GeneralSettings() {
       <TriageSettings />
 
       <VotingSettings />
+
+      <UploadSettings />
     </div>
   );
 }
@@ -203,5 +207,84 @@ function VotingSettings() {
       </form>
       <ErrorText error={save.error} />
     </section>
+  );
+}
+
+function UploadSettings() {
+  const { data } = useSettings();
+  const save = useSaveSettings();
+  const [image, setImage] = useState(String(UPLOAD_LIMIT_MB.image));
+  const [video, setVideo] = useState(String(UPLOAD_LIMIT_MB.video));
+
+  useEffect(() => {
+    if (!data) return;
+    setImage(String(data.uploadLimitImageMb));
+    setVideo(String(data.uploadLimitVideoMb));
+  }, [data]);
+
+  if (!data) return null;
+  const valid = [image, video].every(
+    (value) => value !== "" && Number(value) >= 0 && Number(value) <= UPLOAD_LIMIT_MB.max,
+  );
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate({ uploadLimitImageMb: Number(image), uploadLimitVideoMb: Number(video) });
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionHead title="Uploads">
+        Images can be up to {LIMITS.imageBytes / 1_000_000} MB and videos up to{" "}
+        {LIMITS.videoBytes / 1_000_000} MB unless you set your own limits.
+      </SectionHead>
+      <Checkbox
+        checked={data.uploadLimitEnabled}
+        disabled={save.isPending}
+        onChange={(uploadLimitEnabled) => save.mutate({ uploadLimitEnabled })}
+      >
+        Use custom upload limits
+      </Checkbox>
+      {data.uploadLimitEnabled && (
+        <form onSubmit={submit} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <LimitField label="Largest image in MB" value={image} onChange={setImage} />
+            <LimitField label="Largest video in MB" value={video} onChange={setVideo} />
+            <button type="submit" className="btn-primary" disabled={save.isPending || !valid}>
+              Save
+            </button>
+          </div>
+          <p className="px-1 text-[11px] text-muted">
+            Up to {UPLOAD_LIMIT_MB.max} MB. Use 0 for no limit.
+          </p>
+        </form>
+      )}
+      <ErrorText error={save.error} />
+    </section>
+  );
+}
+
+function LimitField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="px-1 text-[11px] text-muted">{label}</span>
+      <input
+        className="input w-40"
+        type="number"
+        min={0}
+        max={UPLOAD_LIMIT_MB.max}
+        step="any"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
   );
 }

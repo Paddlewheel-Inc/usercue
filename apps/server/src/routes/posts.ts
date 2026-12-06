@@ -31,7 +31,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { announceShipped } from "../shipping";
-import { hasVotesLeft } from "../voting";
+import { hasVoted, hasVotesLeft, toggleVote, votedSql } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
 import { findWorkflowStatus, listWorkflow } from "../workflow";
 import {
@@ -128,7 +128,7 @@ const POST_COLUMNS = `
     JOIN tags t ON t.id = pt.tag_id
     WHERE pt.post_id = p.id
   ), '[]'::jsonb) AS tags,
-  CASE WHEN EXISTS (SELECT 1 FROM votes WHERE post_id = p.id AND voter_id = $voter) THEN 1 ELSE 0 END AS voted`;
+  CASE WHEN ${votedSql("p.id")} THEN 1 ELSE 0 END AS voted`;
 
 type PostListRow = PostRow & {
   board: string;
@@ -236,9 +236,6 @@ const postExists = db.query<{ id: number }>("SELECT id FROM posts WHERE id = ?")
 const insertPost = db.query<{ id: number }>(
   "INSERT INTO posts (board_id, title, body, author_name, author_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
 );
-const insertVote = db.query(
-  "INSERT INTO votes (post_id, voter_id, user_id) VALUES (?, ?, ?) ON CONFLICT (post_id, voter_id) DO NOTHING",
-);
 const listVoters = db.query<{ name: string | null; avatar_url: string | null }>(
   `SELECT COALESCE(u.name, i.name) AS name, u.avatar_url
    FROM votes v
@@ -247,11 +244,6 @@ const listVoters = db.query<{ name: string | null; avatar_url: string | null }>(
    WHERE v.post_id = ?
    ORDER BY v.created_at DESC, v.voter_id`,
 );
-const deleteVote = db.query<{ post_id: number }>(
-  "DELETE FROM votes WHERE post_id = ? AND voter_id = ? RETURNING post_id",
-);
-const bumpVotes = db.query("UPDATE posts SET vote_count = vote_count + ? WHERE id = ?");
-const readVotes = db.query<{ vote_count: number }>("SELECT vote_count FROM posts WHERE id = ?");
 const insertComment = db.query<CommentListRow>(
   `INSERT INTO comments (post_id, parent_id, author_name, body, is_team, author_id)
    VALUES (?, ?, ?, ?, ?, ?)
@@ -266,20 +258,6 @@ const recountComments = db.query(
   "UPDATE posts SET comment_count = (SELECT COUNT(*)::int FROM comments WHERE post_id = ?) WHERE id = ?",
 );
 const removePost = db.query("DELETE FROM posts WHERE id = ?");
-const hasVote = db.query<{ n: number }>(
-  "SELECT COUNT(*)::int AS n FROM votes WHERE post_id = ? AND voter_id = ?",
-);
-
-const toggleVote = (postId: number, voterId: string, userId: number | null) =>
-  db.transaction(async () => {
-    const removed = await deleteVote.get(postId, voterId);
-    if (removed) await bumpVotes.run(-1, postId);
-    else {
-      await insertVote.run(postId, voterId, userId);
-      await bumpVotes.run(1, postId);
-    }
-    return { voteCount: (await readVotes.get(postId))?.vote_count ?? 0 };
-  });
 
 const addComment = (
   postId: number,
@@ -490,6 +468,7 @@ export const posts = new Hono<AppEnv>()
         : null;
     const rows = await listPosts.all({
       voter: c.get("visitorId"),
+      user: c.get("user")?.id ?? null,
       board: board ?? null,
       status: status ?? null,
       category: category ?? null,
@@ -586,6 +565,7 @@ export const posts = new Hono<AppEnv>()
     const post = await getPost.get({
       id: created.id,
       voter: c.get("visitorId"),
+      user: team?.id ?? null,
     });
     if (!post) return c.json({ error: "Could not create post" }, 500);
     const origin = publicOrigin(c);
@@ -597,7 +577,11 @@ export const posts = new Hono<AppEnv>()
   .get("/:id", vValidator("param", idParam), async (c) => {
     const requested = c.req.valid("param").id;
     const id = (await redirectTarget(requested)) ?? requested;
-    const post = await getPost.get({ id, voter: c.get("visitorId") });
+    const post = await getPost.get({
+      id,
+      voter: c.get("visitorId"),
+      user: c.get("user")?.id ?? null,
+    });
     if (!post) return c.json({ error: "Not found" }, 404);
 
     const comments = (await listComments.all(id)).map(serializeComment);
@@ -615,7 +599,7 @@ export const posts = new Hono<AppEnv>()
 
     const voterId = c.get("visitorId");
     const userId = c.get("user")?.id ?? null;
-    const alreadyVoted = ((await hasVote.get(id, voterId))?.n ?? 0) > 0;
+    const alreadyVoted = await hasVoted(id, voterId, userId);
     if (!alreadyVoted && !(await hasVotesLeft(voterId, userId))) {
       return c.json(
         {
@@ -627,8 +611,7 @@ export const posts = new Hono<AppEnv>()
     }
 
     const { voteCount } = await toggleVote(id, voterId, userId);
-    const voted = await hasVote.get(id, c.get("visitorId"));
-    return c.json({ voteCount, voted: (voted?.n ?? 0) > 0 });
+    return c.json({ voteCount, voted: await hasVoted(id, voterId, userId) });
   })
 
   .get("/:id/voters", rateLimit(120, 60), vValidator("param", idParam), async (c) => {
@@ -830,7 +813,11 @@ export const posts = new Hono<AppEnv>()
       });
       if (!previous) return c.json({ error: "Not found" }, 404);
 
-      const post = await getPost.get({ id, voter: c.get("visitorId") });
+      const post = await getPost.get({
+        id,
+        voter: c.get("visitorId"),
+        user: c.get("user")?.id ?? null,
+      });
       if (!post) return c.json({ error: "Not found" }, 404);
       if (patch.status && patch.status !== previous.status) {
         const origin = publicOrigin(c);
