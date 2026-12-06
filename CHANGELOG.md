@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.
+
 - Anonymous request limits now also use the client’s network address. Set `TRUSTED_PROXY_IPS` when UserCue sits behind a reverse proxy you control.
 
 - Scoped and expiring API keys can no longer create, extend, or revoke credentials. Staff can still manage their keys in Settings.

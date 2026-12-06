@@ -42,8 +42,8 @@ const claimEmail = db.query<{ email_id: string }>(
   "INSERT INTO inbound_emails (email_id) VALUES (?) ON CONFLICT DO NOTHING RETURNING email_id",
 );
 const releaseEmail = db.query("DELETE FROM inbound_emails WHERE email_id = ?");
-const findUser = db.query<{ id: number; name: string; suspended: number }>(
-  "SELECT id, name, suspended FROM users WHERE lower(email) = ?",
+const findUser = db.query<{ suspended: number }>(
+  "SELECT suspended FROM users WHERE lower(email) = ?",
 );
 const findBoardBySlug = db.query<{ id: number; name: string }>(
   "SELECT id, name FROM boards WHERE slug = ?",
@@ -159,14 +159,14 @@ async function ingest(email: ReceivedEmail): Promise<InboundActivity> {
   const text = email.text?.trim() ? email.text : stripHtml(email.html ?? "");
   const body = cleanBody(text);
   const title = cleanSubject(email.subject ?? "");
-  const authorName = clip(user?.name ?? sender.name, LIMITS.name);
+  const authorName = clip(sender.name, LIMITS.name);
 
   const id = await createIntakePost({
     boardId: board.id,
     title,
     body: textToHtml(body),
     authorName,
-    authorId: user?.id ?? null,
+    authorId: null,
     voterId: `email:${hashSecret(sender.email).slice(0, 32)}`,
   });
 

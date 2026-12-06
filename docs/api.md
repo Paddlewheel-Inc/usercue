@@ -128,6 +128,8 @@ Turn emails into posts with Postbound. Details live in **Settings → Integratio
 2. Add a webhook pointing at `https://feedback.example.com/api/inbound/postbound` for the `email.received` event.
 3. Paste the endpoint's signing secret into UserCue and switch the feature on.
 
+Email submissions appear under the sender’s display name as guest feedback. The Postbound signature authenticates the webhook delivery. A matching From address does not sign the sender in to a UserCue account.
+
 Mail to `board-slug@your-domain` goes to that board. Anything else goes to your first board. Your Postbound API key (under **Notifications**) is used to read the message body, so it needs full access.
 
 ## Embeds
