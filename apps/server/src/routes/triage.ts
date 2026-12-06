@@ -145,7 +145,7 @@ export const triage = new Hono<AppEnv>()
       const target = await findPost.get(targetId);
       if (!target) return c.json({ error: "The post to merge into was not found." }, 404);
 
-      await mergePosts(id, targetId);
+      if (!(await mergePosts(id, targetId))) return c.json({ error: "Post no longer exists" }, 404);
       await recordAudit(c, "post.merged", `Merged “${source.title}” into “${target.title}”`);
       const origin = publicOrigin(c);
       void emitWebhook("post.merged", {

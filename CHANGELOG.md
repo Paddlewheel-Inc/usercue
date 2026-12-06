@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Merging suggestions keeps their linked tasks, including tasks already linked to both suggestions.
 - Keep guest posts and comments under their original names when the server restarts. Existing account links are preserved.
 
 ## [1.3.7]

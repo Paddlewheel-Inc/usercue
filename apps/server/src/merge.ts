@@ -12,6 +12,14 @@ const copyTags = db.query(
    SELECT ?::int, tag_id FROM post_tags WHERE post_id = ?
    ON CONFLICT DO NOTHING`,
 );
+const lockPosts = db.query<{ id: number }>(
+  "SELECT id FROM posts WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
+);
+const copyTasks = db.query(
+  `INSERT INTO task_posts (task_id, post_id, created_at)
+   SELECT task_id, ?::int, created_at FROM task_posts WHERE post_id = ?
+   ON CONFLICT DO NOTHING`,
+);
 const moveComments = db.query("UPDATE comments SET post_id = ? WHERE post_id = ?");
 const moveNotes = db.query("UPDATE post_notes SET post_id = ? WHERE post_id = ?");
 const moveEntries = db.query(
@@ -37,6 +45,8 @@ const findRedirect = db.query<{ to_id: number }>(
 
 export function mergePosts(sourceId: number, targetId: number) {
   return db.transaction(async () => {
+    if ((await lockPosts.all(sourceId, targetId)).length !== 2) return false;
+    await copyTasks.run(targetId, sourceId);
     await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);
     await moveComments.run(targetId, sourceId);
@@ -46,6 +56,7 @@ export function mergePosts(sourceId: number, targetId: number) {
     await addRedirect.run(sourceId, targetId);
     await removePost.run(sourceId);
     await recount.run({ id: targetId });
+    return true;
   });
 }
 
