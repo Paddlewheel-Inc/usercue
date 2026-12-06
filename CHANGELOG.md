@@ -108,7 +108,7 @@
 
 ## [1.0.3]
 
-- Implemented app version label to Dockerfile for better version tracking on hosted versions of Usercue
+- Implemented app version label to Dockerfile for better version tracking on hosted versions of UserCue
 
 ## [1.0.2]
 
