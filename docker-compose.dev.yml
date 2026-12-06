@@ -31,6 +31,7 @@ services:
       DATA_DIR: /data
       PORT: "3000"
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      LIVE_UPDATES: ${LIVE_UPDATES:-true}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
       VITE_USE_POLLING: "true"
       RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-${VITE_RECAPTCHA_SITE_KEY:-}}

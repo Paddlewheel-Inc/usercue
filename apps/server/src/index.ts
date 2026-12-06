@@ -1,10 +1,12 @@
 import { relative } from "node:path";
+import { MAX_REQUEST_BYTES } from "@usercue/shared";
 import type { Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { app } from "./app";
 import { initDb } from "./db";
 import { env } from "./env";
 import { startJobs } from "./jobs";
+import { liveSocket, serveLive } from "./live";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
 import { entryMeta, injectMeta, metaTags, ogEntry, ogPost, postMeta, siteMeta } from "./og";
@@ -76,5 +78,8 @@ if (env.production) {
 
 export default {
   port: env.port,
-  fetch: app.fetch,
+  // bodies are read into memory, so keep a hard cap just above the largest upload
+  maxRequestBodySize: MAX_REQUEST_BYTES,
+  fetch: serveLive(app.fetch),
+  websocket: liveSocket,
 };

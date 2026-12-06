@@ -1,6 +1,6 @@
 import { vValidator } from "@hono/valibot-validator";
 import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { CaptchaError, enforceCaptcha } from "../captcha";
@@ -25,6 +25,7 @@ import {
 } from "../oauth";
 import { memberRoleId, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
+import { claimVotes } from "../voting";
 import { oauthOnly } from "../workspace";
 
 interface ProviderRow {
@@ -99,9 +100,10 @@ async function saveIdentity(
   });
 }
 
-async function startSession(c: Parameters<typeof setCookieSafe>[0], userId: number) {
+async function startSession(c: Context<AppEnv>, userId: number) {
   const id = randomToken();
   await insertSession.run(id, userId, Math.floor(Date.now() / 1000) + SESSION_TTL);
+  await claimVotes(c.get("visitorId"), userId);
   setCookieSafe(c, "sid", id, SESSION_TTL);
 }
 

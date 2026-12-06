@@ -81,7 +81,7 @@ export default defineConfig(({ mode }) => {
         usePolling: env.VITE_USE_POLLING === "true",
       },
       proxy: {
-        "/api": proxy,
+        "/api": { ...proxy, ws: true },
         "/uploads": proxy,
       },
     },

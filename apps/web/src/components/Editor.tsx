@@ -25,7 +25,7 @@ import {
 } from "react";
 import { uploadFile } from "../lib/api";
 import { type EmojiMatch, emojiFor, loadEmoji, searchEmoji } from "../lib/emoji";
-import { usePeople, usePosts } from "../lib/queries";
+import { useMe, usePeople, usePosts } from "../lib/queries";
 import {
   At,
   Bold,
@@ -73,6 +73,73 @@ interface ImageFrame {
 
 function exec(command: string, value?: string) {
   document.execCommand(command, false, value);
+}
+
+const STATES = [
+  "bold",
+  "italic",
+  "underline",
+  "strikeThrough",
+  "insertUnorderedList",
+  "insertOrderedList",
+];
+
+const HIGHLIGHT = 'mark, [style*="background"]';
+const HIGHLIGHT_COLOR = "rgb(255, 228, 240)";
+
+function readFormats(root: HTMLElement | null) {
+  const sel = window.getSelection();
+  const { anchorNode, focusNode } = sel ?? {};
+  if (!root || !anchorNode || !focusNode) return "";
+  if (!root.contains(anchorNode) || !root.contains(focusNode)) return "";
+  const inside = (selector: string) =>
+    [anchorNode, focusNode].every((node) => {
+      const element = node instanceof Element ? node : node.parentElement;
+      const match = element?.closest(selector);
+      return Boolean(match && match !== root && root.contains(match));
+    });
+  const link = inside("a");
+  // browsers report links as underlined
+  const on = STATES.filter(
+    (command) =>
+      document.queryCommandState(command) && !(command === "underline" && link && !inside("u")),
+  );
+  if (/^h[23]$/i.test(document.queryCommandValue("formatBlock"))) on.push("heading");
+  const pending = sel?.isCollapsed && document.queryCommandValue("backColor") === HIGHLIGHT_COLOR;
+  if (pending || inside(HIGHLIGHT)) on.push("highlight");
+  if (link) on.push("link");
+  return on.join(" ");
+}
+
+// images and videos have no text, so a range holding only them still has content
+const MEDIA = "img, video, audio, iframe, svg, picture, hr";
+const isEmptyRange = (range: Range) =>
+  !range.toString() && !range.cloneContents().querySelector(MEDIA);
+
+function unhighlight(element: Element, range: Range) {
+  const inner = document.createRange();
+  inner.selectNodeContents(element);
+  if (!range.collapsed) {
+    if (element.contains(range.startContainer)) {
+      inner.setStart(range.startContainer, range.startOffset);
+    }
+    if (element.contains(range.endContainer)) inner.setEnd(range.endContainer, range.endOffset);
+    if (isEmptyRange(inner)) return [];
+  }
+  const outside = (set: (part: Range) => void) => {
+    const part = document.createRange();
+    part.selectNodeContents(element);
+    set(part);
+    if (isEmptyRange(part)) return [];
+    const copy = element.cloneNode(false) as Element;
+    copy.append(part.cloneContents());
+    return [copy];
+  };
+  const before = outside((part) => part.setEnd(inner.startContainer, inner.startOffset));
+  const after = outside((part) => part.setStart(inner.endContainer, inner.endOffset));
+  const plain = [...inner.cloneContents().childNodes];
+  element.replaceWith(...before, ...plain, ...after);
+  return plain;
 }
 
 function caretText(root: HTMLElement | null) {
@@ -173,6 +240,7 @@ export function Editor({
   excludeId,
   autoFocus = false,
 }: EditorProps) {
+  const { data: me } = useMe();
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -192,6 +260,8 @@ export function Editor({
   const [slash, setSlash] = useState<{ query: string; index: number } | null>(null);
   const [emoji, setEmoji] = useState<EmojiMenu | null>(null);
   const [dropping, setDropping] = useState(false);
+  const [formats, setFormats] = useState("");
+  const active = new Set(formats.split(" "));
   const filled = useRef(false);
   const slashItems = slash ? sectionMatches(slash.query) : [];
 
@@ -214,6 +284,12 @@ export function Editor({
   useEffect(() => {
     if (autoFocus) root.current?.focus();
   }, [autoFocus]);
+
+  useEffect(() => {
+    const sync = () => setFormats(readFormats(root.current));
+    document.addEventListener("selectionchange", sync);
+    return () => document.removeEventListener("selectionchange", sync);
+  }, []);
 
   useEffect(() => {
     if (!ping && !mention && !slash) return;
@@ -327,6 +403,7 @@ export function Editor({
     const html = sanitizeHtml(el ? plainVideoHtml(el) : "");
     el?.classList.toggle("is-empty", isEmptyHtml(el.innerHTML));
     if (el) enhanceVideos(el);
+    setFormats(readFormats(el));
     if (html.length > maxLength) return;
     onChange(isEmptyHtml(html) ? "" : html);
   }
@@ -354,6 +431,47 @@ export function Editor({
   function run(command: string, arg?: string) {
     root.current?.focus();
     exec(command, arg);
+    emit();
+  }
+
+  function removeHighlight() {
+    const el = root.current;
+    const sel = window.getSelection();
+    if (!el || !sel?.rangeCount) return;
+    const range = sel.getRangeAt(0).cloneRange();
+    const found = [...el.querySelectorAll(HIGHLIGHT)].filter((item) => range.intersectsNode(item));
+    // the range collapses once its nodes are replaced
+    const { collapsed } = range;
+
+    if (collapsed) {
+      const element = found.at(-1);
+      if (!element) {
+        exec("hiliteColor", "transparent");
+        emit();
+        return;
+      }
+      const rest = document.createRange();
+      rest.selectNodeContents(element);
+      rest.setStart(range.startContainer, range.startOffset);
+      // at the end of a highlight only the text typed next should be plain
+      if (!rest.toString()) {
+        formatted.current = element;
+        setFormats((current) => current.replace("highlight", ""));
+        return;
+      }
+    }
+
+    const plain = found.flatMap((element) => unhighlight(element, range));
+    const first = plain[0];
+    const last = plain.at(-1);
+    if (first && last) {
+      const next = document.createRange();
+      next.setStartBefore(first);
+      next.setEndAfter(last);
+      if (collapsed) next.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(next);
+    }
     emit();
   }
 
@@ -506,8 +624,9 @@ export function Editor({
   async function insertFile(next: File, keepCaret = false) {
     const video = isVideo(next);
     setError(null);
-    if (video && next.size > LIMITS.videoBytes) {
-      setError("Video is too large (max 32 MB)");
+    const max = me?.uploadLimits.videoBytes;
+    if (video && max && next.size > max) {
+      setError(`Video is too large (max ${max / 1_000_000} MB)`);
       return;
     }
     setBusy(true);
@@ -578,6 +697,7 @@ export function Editor({
         {headings && (
           <Tool
             label="Heading"
+            active={active.has("heading")}
             onClick={() => {
               root.current?.focus();
               const current = document.queryCommandValue("formatBlock").toLowerCase();
@@ -588,23 +708,39 @@ export function Editor({
             <Heading />
           </Tool>
         )}
-        <Tool label="Bold" keys="⌘B" onClick={() => run("bold")}>
+        <Tool label="Bold" keys="⌘B" active={active.has("bold")} onClick={() => run("bold")}>
           <Bold />
         </Tool>
-        <Tool label="Italic" keys="⌘I" onClick={() => run("italic")}>
+        <Tool label="Italic" keys="⌘I" active={active.has("italic")} onClick={() => run("italic")}>
           <Italic />
         </Tool>
-        <Tool label="Underline" keys="⌘U" onClick={() => run("underline")}>
+        <Tool
+          label="Underline"
+          keys="⌘U"
+          active={active.has("underline")}
+          onClick={() => run("underline")}
+        >
           <Underline />
         </Tool>
-        <Tool label="Strikethrough" keys="⌘⇧X" onClick={() => run("strikeThrough")}>
+        <Tool
+          label="Strikethrough"
+          keys="⌘⇧X"
+          active={active.has("strikeThrough")}
+          onClick={() => run("strikeThrough")}
+        >
           <Strikethrough />
         </Tool>
         <Tool
           label="Highlight"
+          active={active.has("highlight")}
           onClick={() => {
             exec("styleWithCSS", "true");
             root.current?.focus();
+            if (active.has("highlight")) {
+              removeHighlight();
+              return;
+            }
+            formatted.current = null;
             exec("hiliteColor", "#ffe4f0");
             exec("backColor", "#ffe4f0");
             emit();
@@ -612,15 +748,26 @@ export function Editor({
         >
           <Highlight />
         </Tool>
-        <Tool label="Bulleted list" keys="⌘⇧8" onClick={() => run("insertUnorderedList")}>
+        <Tool
+          label="Bulleted list"
+          keys="⌘⇧8"
+          active={active.has("insertUnorderedList")}
+          onClick={() => run("insertUnorderedList")}
+        >
           <BulletList />
         </Tool>
-        <Tool label="Numbered list" keys="⌘⇧7" onClick={() => run("insertOrderedList")}>
+        <Tool
+          label="Numbered list"
+          keys="⌘⇧7"
+          active={active.has("insertOrderedList")}
+          onClick={() => run("insertOrderedList")}
+        >
           <NumberedList />
         </Tool>
         <Tool
           label="Link"
           keys="⌘K"
+          active={linking || active.has("link")}
           onClick={() => {
             remember();
             setMention(null);
@@ -632,6 +779,7 @@ export function Editor({
         {mentions && (
           <Tool
             label="Reference a suggestion"
+            active={Boolean(mention?.pinned)}
             onClick={() => {
               remember();
               setLinking(false);
@@ -645,6 +793,7 @@ export function Editor({
         {people && (
           <Tool
             label="Mention someone"
+            active={Boolean(ping?.pinned)}
             onClick={() => {
               remember();
               setLinking(false);
@@ -1147,12 +1296,14 @@ export function SuggestionPicker({
 function Tool({
   label,
   keys,
+  active,
   onClick,
   disabled,
   children,
 }: {
   label: string;
   keys?: string;
+  active?: boolean;
   onClick: () => void;
   disabled?: boolean;
   children: ReactNode;
@@ -1162,10 +1313,13 @@ function Tool({
       type="button"
       title={keys ? `${label} (${keys})` : label}
       aria-label={label}
+      aria-pressed={active}
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="inline-flex size-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40"
+      className={`inline-flex size-7 items-center justify-center rounded-lg transition-colors disabled:opacity-40 ${
+        active ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-hover hover:text-fg"
+      }`}
     >
       {children}
     </button>

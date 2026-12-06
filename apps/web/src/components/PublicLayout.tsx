@@ -27,7 +27,9 @@ function NavLink({
   const [location] = useLocation();
   const current =
     href === "/"
-      ? !location.startsWith("/roadmap") && !location.startsWith("/changelog")
+      ? !location.startsWith("/roadmap") &&
+        !location.startsWith("/changelog") &&
+        !location.startsWith("/staff")
       : location === href || location.startsWith(`${href}/`);
 
   return (
@@ -168,6 +170,11 @@ function Footer() {
           {me?.changelogEnabled && (
             <li>
               <FooterLink href="/changelog">Changelog</FooterLink>
+            </li>
+          )}
+          {me?.staffPageEnabled && (
+            <li>
+              <FooterLink href="/staff">Staff</FooterLink>
             </li>
           )}
         </FooterCol>
@@ -322,6 +329,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
             <NavLink href="/">Feedback</NavLink>
             <NavLink href="/roadmap">Roadmap</NavLink>
             {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
+            {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
           </nav>
           <div className="flex-1" />
           <ThemeToggle />
@@ -359,6 +367,11 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
             {showChangelog && (
               <NavLink href="/changelog" className="h-9 text-[14px]">
                 Changelog
+              </NavLink>
+            )}
+            {me?.staffPageEnabled && (
+              <NavLink href="/staff" className="h-9 text-[14px]">
+                Staff
               </NavLink>
             )}
             {!me?.user && (

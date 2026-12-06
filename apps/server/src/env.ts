@@ -3,6 +3,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL ?? "postgres://usercue:usercue@localhost:5432/usercue",
   dataDir: process.env.DATA_DIR ?? "data",
   cookieSecure: process.env.COOKIE_SECURE === "true",
+  liveUpdates: process.env.LIVE_UPDATES !== "false",
   production: process.env.NODE_ENV === "production",
   secretKey: process.env.SECRET_KEY ?? "",
   publicUrl: process.env.PUBLIC_URL ?? "",

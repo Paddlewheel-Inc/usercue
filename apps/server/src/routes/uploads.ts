@@ -1,10 +1,15 @@
 import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import { db } from "../db";
 import { env } from "../env";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
+import { uploadLimits } from "../workspace";
+
+// room for the multipart boundary and headers around the file
+const FORM_OVERHEAD = 64 * 1024;
+
+const tooLarge = (kind: string, max: number) => `${kind} is too large (max ${max / 1_000_000} MB)`;
 
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -38,7 +43,8 @@ const videoReferenced = db.query<{ ok: number }>(
     OR EXISTS (SELECT 1 FROM comments WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM post_notes WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM changelog_entries WHERE body LIKE ? ESCAPE '!')
-    OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')`,
+    OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')
+    OR EXISTS (SELECT 1 FROM staff_page_entries WHERE bio LIKE ? ESCAPE '!')`,
 );
 
 export function uploadsDir(): string {
@@ -110,7 +116,7 @@ async function sweepOrphanVideos(dir: string) {
     }
     if (now - mtime < ORPHAN_VIDEO_MS) continue;
     const pattern = likeName(name);
-    const used = await videoReferenced.get(pattern, pattern, pattern, pattern, pattern);
+    const used = await videoReferenced.get(pattern, pattern, pattern, pattern, pattern, pattern);
     if (used) continue;
     try {
       unlinkSync(path);
@@ -149,6 +155,12 @@ function fileResponse(file: Bun.BunFile, type: string, range: string | undefined
 
 export const uploads = new Hono<AppEnv>()
   .post("/", rateLimit(10, 60), async (c) => {
+    // refuse oversized uploads before reading them into memory
+    const limits = await uploadLimits();
+    const largest = Math.max(limits.imageBytes, limits.videoBytes);
+    if (Number(c.req.header("content-length")) > largest + FORM_OVERHEAD) {
+      return c.json({ error: tooLarge("File", largest) }, 413);
+    }
     const body = await c.req.parseBody();
     const file = body.file;
     if (!(file instanceof File)) return c.json({ error: "Choose a file to upload" }, 400);
@@ -161,13 +173,8 @@ export const uploads = new Hono<AppEnv>()
       );
     }
     const video = VIDEO_EXT.has(ext);
-    const max = video ? LIMITS.videoBytes : LIMITS.imageBytes;
-    if (file.size > max) {
-      return c.json(
-        { error: video ? "Video is too large (max 32 MB)" : "Image is too large (max 1.5 MB)" },
-        400,
-      );
-    }
+    const max = video ? limits.videoBytes : limits.imageBytes;
+    if (file.size > max) return c.json({ error: tooLarge(video ? "Video" : "Image", max) }, 400);
     if (video) {
       const user = c.get("user");
       if (user?.suspended) return c.json({ error: "Your account has been suspended." }, 403);

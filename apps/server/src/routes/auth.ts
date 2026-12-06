@@ -1,11 +1,12 @@
 import { vValidator } from "@hono/valibot-validator";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { aiAvailable } from "../ai";
 import { captchaSettings, checkCaptcha } from "../captcha";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
+import { env } from "../env";
 import {
   type AppEnv,
   randomToken,
@@ -16,6 +17,7 @@ import {
   toPublicUser,
 } from "../middleware";
 import { ownerRoleId, staffRoleId } from "../roles";
+import { claimVotes } from "../voting";
 import {
   analyticsMeasurementId,
   assignmentMode,
@@ -23,7 +25,9 @@ import {
   customerTagMode,
   guestsAllowed,
   oauthOnly,
+  staffPageEnabled,
   triageBoardSlugs,
+  uploadLimits,
   workspaceAccent,
   workspaceBranding,
   workspaceLogos,
@@ -86,9 +90,10 @@ const findInvite = db.query<{
 }>("SELECT id, email, expires_at, accepted_at FROM invites WHERE token = ?");
 const acceptInvite = db.query("UPDATE invites SET accepted_at = ? WHERE id = ?");
 
-async function startSession(c: Parameters<typeof setCookieSafe>[0], userId: number) {
+async function startSession(c: Context<AppEnv>, userId: number) {
   const id = randomToken();
   await insertSession.run(id, userId, Math.floor(Date.now() / 1000) + SESSION_TTL);
+  await claimVotes(c.get("visitorId"), userId);
   setCookieSafe(c, "sid", id, SESSION_TTL);
 }
 
@@ -109,6 +114,9 @@ export const auth = new Hono<AppEnv>()
       customerTags: (await customerTagMode()).allowed,
       customerTagsRequired: (await customerTagMode()).required,
       changelogEnabled: (await changelogFlags()).enabled,
+      staffPageEnabled: await staffPageEnabled(),
+      liveUpdates: env.liveUpdates,
+      uploadLimits: await uploadLimits(),
       assignmentMode: await assignmentMode(),
       aiEnabled: user?.staff ? await aiAvailable() : false,
       triageBoards: user?.staff ? await triageBoardSlugs() : [],
