@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Servers sharing a new data directory now pick up the same encryption key on first start. Existing encrypted settings still open with the original key.
 - Only workspace owners can suspend, demote, or delete another owner. Concurrent account changes keep at least one active owner.
 - Set `PUBLIC_URL` to your workspace address for connected sign-in and staff invitation links in production.
 - Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.

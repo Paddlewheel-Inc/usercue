@@ -126,7 +126,7 @@ The app listens on port `3000`. The first visit asks you to create the owner acc
 > | Variable | Why |
 > | --- | --- |
 > | `POSTGRES_PASSWORD` | The default password is `usercue` |
-> | `SECRET_KEY` | A long random value, so your encryption key survives a new disk |
+> | `SECRET_KEY` | Generate a new installation key with `openssl rand -hex 32`. Back up the original key with the deployment |
 > | `PUBLIC_URL` | The address people open, such as `https://feedback.example.com` |
 > | `COOKIE_SECURE` | Set to `true` once the site is served over HTTPS |
 
