@@ -509,20 +509,6 @@ const MIGRATE = `
     PRIMARY KEY (post_id, tag_id)
   );
 
-  UPDATE posts p
-  SET author_id = u.id
-  FROM users u
-  WHERE p.author_id IS NULL
-    AND p.author_name = u.name
-    AND NOT EXISTS (SELECT 1 FROM users other WHERE other.id <> u.id AND other.name = u.name);
-
-  UPDATE comments c
-  SET author_id = u.id
-  FROM users u
-  WHERE c.author_id IS NULL
-    AND c.author_name = u.name
-    AND NOT EXISTS (SELECT 1 FROM users other WHERE other.id <> u.id AND other.name = u.name);
-
   UPDATE comments c
   SET is_team = 0
   WHERE c.is_team = 1

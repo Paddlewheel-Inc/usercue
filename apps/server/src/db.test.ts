@@ -49,7 +49,18 @@ test.skipIf(!databaseUrl)(
       await admin.unsafe(
         `INSERT INTO ${schema}.api_keys (user_id,name,key_hash,prefix) SELECT id,'Preserved key','test-hash','test-prefix' FROM ${schema}.users`,
       );
+      await admin.unsafe(`
+        WITH board AS (INSERT INTO ${schema}.boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id),
+        post AS (INSERT INTO ${schema}.posts (board_id, title, author_name)
+                 SELECT id, 'A guest suggestion', 'Preserved user' FROM board RETURNING id)
+        INSERT INTO ${schema}.comments (post_id, body, author_name)
+        SELECT id, 'A guest comment', 'Preserved user' FROM post`);
       await start();
+      const [guest] =
+        await admin.unsafe(`SELECT p.author_id AS post_author, c.author_id AS comment_author
+        FROM ${schema}.posts p JOIN ${schema}.comments c ON c.post_id = p.id`);
+      expect(guest.post_author).toBeNull();
+      expect(guest.comment_author).toBeNull();
       const keys = await admin.unsafe(
         `SELECT permissions,last_modified_at,created_at FROM ${schema}.api_keys`,
       );
