@@ -144,7 +144,7 @@ function Sidebar({
         open ? "flex translate-x-0" : "hidden md:flex"
       } fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex-col bg-surface shadow-[var(--shadow-lg)] transition-transform md:static md:z-auto md:translate-x-0 md:shadow-none`}
     >
-      <Link href="/" aria-label="Usercue" className="flex h-14 shrink-0 items-center px-5">
+      <Link href="/" aria-label="UserCue" className="flex h-14 shrink-0 items-center px-5">
         <Logo wordmark={false} />
       </Link>
 
