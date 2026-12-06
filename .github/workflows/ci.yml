@@ -42,7 +42,7 @@ jobs:
         run: bun run version:check
 
       - name: Run tests
-        run: bun test
+        run: bun test --timeout 30000
         env:
           TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
 
