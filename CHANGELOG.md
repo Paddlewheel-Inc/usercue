@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The HTTPS installer publishes Caddy on ports 80 and 443 and checks the certificate and reverse proxy before reporting that the site is ready.
 - Public pages download less JavaScript. The browser loads staff screens when a team member opens them.
 - Shipped suggestions notify all registered voters. Email and changelog webhook deliveries survive restarts and retry temporary failures. Each webhook retry carries the original event ID.
 - Search and filter the full task list by title, parent title, or priority. Load more tasks in list and board views. Counts include every matching task.

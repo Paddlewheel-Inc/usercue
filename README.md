@@ -87,7 +87,7 @@ Custom domains are an add-on at 3.99 CAD$ per month and apply to any instance.
 
 ### Install on a server
 
-The installer sets up Docker, generates your secrets, and can put automatic HTTPS in front of the app with Caddy. Point your domain at the server first.
+The installer sets up Docker, generates your secrets, and can put automatic HTTPS in front of the app with Caddy. Point your domain at the server first. Allow inbound TCP on ports 80 and 443. UDP on port 443 enables HTTP/3. The installer checks the public hostname through Caddy before reporting success.
 
 ```sh
 curl -fsSL https://usercue.app/install.sh | sudo bash

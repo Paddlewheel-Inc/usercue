@@ -2,7 +2,7 @@
 #
 # UserCue VPS installer
 #
-#   curl -fsSL https://raw.githubusercontent.com/Paddlewheel-Inc/usercue/main/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/Paddlewheel-Inc/usercue/main/deploy.sh | sudo bash
 #   curl -fsSL .../install.sh | sudo bash -s -- --domain feedback.example.com
 #
 # Re-running on an existing install upgrades it and keeps your .env.
@@ -118,12 +118,23 @@ ok "Docker is ready (compose $COMPOSE_VER)"
 # ---------- domain / mode ----------
 SERVER_IP="$(curl -4 -fsS --max-time 5 https://ifconfig.me 2>/dev/null || curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 
+read_setting() {
+  [ -f "$INSTALL_DIR/.env" ] || return 0
+  awk -v key="$1" 'index($0, key "=") == 1 {value=substr($0, length(key)+2)} END {print value}' "$INSTALL_DIR/.env"
+}
+
+if [ -z "$DOMAIN" ] && [ -f "$INSTALL_DIR/Caddyfile" ]; then
+  saved_url="$(read_setting PUBLIC_URL)"
+  case "$saved_url" in https://*) DOMAIN="${saved_url#https://}"; DOMAIN="${DOMAIN%%/*}" ;; esac
+fi
+
 if [ -z "$DOMAIN" ]; then
   DOMAIN="$(ask $'\n'"Domain for UserCue (e.g. feedback.example.com), or press Enter to use http://${SERVER_IP:-<server-ip>}:${PORT} : " "")"
   DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
 fi
 
 if [ -n "$DOMAIN" ]; then
+  [[ "$DOMAIN" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Use a hostname for --domain."
   # !override in the compose file needs Compose >= 2.24.4
   if [ "$(printf '%s\n%s\n' "2.24.4" "$COMPOSE_VER" | sort -V | head -n1)" != "2.24.4" ]; then
     die "Docker Compose $COMPOSE_VER is too old for HTTPS mode (need >= 2.24.4). Update Docker and re-run."
@@ -222,9 +233,9 @@ services:
       - 1.1.1.1
       - 8.8.8.8
     ports:
-      - "81:81"
-      - "445:445"
-      - "445:445/udp"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -250,15 +261,20 @@ docker compose pull
 docker compose up -d --remove-orphans
 
 step "Waiting for UserCue to come up"
+probe=("http://127.0.0.1:$PORT/api/version")
+if [ -n "$DOMAIN" ]; then
+  probe=(--resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/version")
+fi
 ready=0
 for _ in $(seq 1 90); do
-  if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$PORT" 2>/dev/null; then ready=1; break; fi
+  if version_info="$(curl -fsS --max-time 3 "${probe[@]}" 2>/dev/null)" && [[ "$version_info" == *\"version\"* ]]; then ready=1; break; fi
   sleep 2
 done
 
 if [ "$ready" -ne 1 ]; then
-  warn "UserCue didn't respond within 3 minutes. Last app logs:"
+  warn "The version endpoint did not become ready. Last service logs:"
   docker compose logs --tail 60 app || true
+  if [ -n "$DOMAIN" ]; then docker compose logs --tail 60 caddy || true; fi
   die "Install did not finish cleanly. Fix the error above and re-run this script (it's safe to re-run)."
 fi
 
@@ -281,5 +297,5 @@ EOF
 if [ -z "$DOMAIN" ]; then
   warn "Running over plain HTTP. Re-run with --domain <your-domain> to enable HTTPS."
 else
-  info "The HTTPS cert is issued shortly after start. If the site doesn't load, check: docker compose logs caddy"
+  info "Caddy answered the HTTPS check for $DOMAIN."
 fi
