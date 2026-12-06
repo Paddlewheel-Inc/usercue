@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Changing a password signs out other devices. Suspending an account ends its sessions. The database now stores hashes of session tokens, including sessions carried over during an upgrade.
+
 - Workspace setup now creates a single owner when two setup requests arrive together. Accepting an invitation and creating its account also commit together.
 
 - Connected sign-in matches existing accounts only through a linked provider ID or a verified address the provider can vouch for. Microsoft and Roblox accounts can be linked from Account after signing in.

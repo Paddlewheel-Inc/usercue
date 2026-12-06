@@ -13,7 +13,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "./roles";
-import { hashSecret } from "./secret";
+import { hashSecret, sessionKey } from "./secret";
 
 export interface SessionUser {
   id: number;
@@ -172,7 +172,9 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   c.set("visitorId", visitorId);
 
   const sid = getCookie(c, "sid");
-  const row = sid ? await findSession.get(sid, Math.floor(Date.now() / 1000)) : undefined;
+  const row = sid
+    ? await findSession.get(sessionKey(sid), Math.floor(Date.now() / 1000))
+    : undefined;
   c.set("user", row ? toSessionUser(row) : null);
   c.set("apiKeyId", null);
 
@@ -229,7 +231,9 @@ export const authenticateApiKey = apiKeyMiddleware(false);
 export const requireApiKey = apiKeyMiddleware(true);
 
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.get("user")) return c.json({ error: "Unauthorized" }, 401);
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
   await next();
 });
 

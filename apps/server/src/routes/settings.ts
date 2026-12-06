@@ -934,7 +934,10 @@ export const settings = new Hono<AppEnv>()
         if (personIsOwner && (await countOwners()) <= 1 && body.suspended) {
           return c.json({ error: "The workspace needs at least one owner." }, 400);
         }
-        await setSuspended.run(body.suspended ? 1 : 0, id);
+        await db.transaction(async () => {
+          await setSuspended.run(body.suspended ? 1 : 0, id);
+          if (body.suspended) await db.query("DELETE FROM sessions WHERE user_id = ?").run(id);
+        });
       }
 
       if (targetRoles) {

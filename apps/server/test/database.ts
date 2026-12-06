@@ -6,9 +6,10 @@ export const staffSession = `
   import { app } from "./apps/server/src/app";
   import { initRoles } from "./apps/server/src/roles";
   await initRoles();
+  const password = crypto.randomUUID();
   const setup = await app.request("/api/auth/setup", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Staff", email: "staff@example.test", password: crypto.randomUUID() })
+    body: JSON.stringify({ name: "Staff", email: "staff@example.test", password })
   });
   assert.equal(setup.status, 200);
   const cookie = setup.headers.getSetCookie().map(value => value.split(";", 1)[0]).join("; ");

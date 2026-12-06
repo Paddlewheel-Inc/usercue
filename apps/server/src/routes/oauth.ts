@@ -1,6 +1,6 @@
 import { vValidator } from "@hono/valibot-validator";
 import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { CaptchaError, enforceCaptcha } from "../captcha";
@@ -12,7 +12,6 @@ import {
   rateLimit,
   requirePermission,
   requireUser,
-  SESSION_TTL,
   setCookieSafe,
 } from "../middleware";
 import {
@@ -25,7 +24,7 @@ import {
 } from "../oauth";
 import { memberRoleId, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
-import { claimVotes } from "../voting";
+import { startSession } from "../session";
 import { oauthOnly } from "../workspace";
 
 interface ProviderRow {
@@ -79,7 +78,6 @@ const deleteLink = db.query("DELETE FROM oauth_accounts WHERE user_id = ? AND pr
 const clearProviderForUser = db.query(
   "DELETE FROM oauth_accounts WHERE user_id = ? AND provider = ? AND subject <> ?",
 );
-const insertSession = db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)");
 const clearIdentity = db.query(
   "DELETE FROM identities WHERE visitor_id = ? OR (provider = ? AND subject = ?)",
 );
@@ -98,13 +96,6 @@ async function saveIdentity(
     await clearIdentity.run(visitorId, provider, subject);
     await insertIdentity.run(visitorId, provider, subject, name, email);
   });
-}
-
-async function startSession(c: Context<AppEnv>, userId: number) {
-  const id = randomToken();
-  await insertSession.run(id, userId, Math.floor(Date.now() / 1000) + SESSION_TTL);
-  await claimVotes(c.get("visitorId"), userId);
-  setCookieSafe(c, "sid", id, SESSION_TTL);
 }
 
 function fail(
@@ -395,7 +386,7 @@ export const oauth = new Hono<AppEnv>()
       if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
       const avatar = profile.avatarUrl ?? "";
       await applyProfile.run(profile.name, avatar, avatar, userId);
-      await startSession(c, userId);
+      if (!(await startSession(c, userId))) return fail(c, next, "Sign-in unavailable.");
       await saveIdentity(
         c.get("visitorId"),
         provider,

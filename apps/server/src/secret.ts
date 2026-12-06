@@ -23,6 +23,8 @@ export function hashSecret(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
+export const sessionKey = (token: string) => `sha256:${hashSecret(token)}`;
+
 export function encryptSecret(value: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv(ALGO, key, iv);

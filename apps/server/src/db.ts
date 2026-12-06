@@ -342,6 +342,8 @@ const SCHEMA = `
 `;
 
 const MIGRATE = `
+  UPDATE sessions SET id = 'sha256:' || encode(sha256(convert_to(id, 'UTF8')), 'hex') WHERE id NOT LIKE 'sha256:%';
+
   CREATE TABLE IF NOT EXISTS workflow_statuses (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
