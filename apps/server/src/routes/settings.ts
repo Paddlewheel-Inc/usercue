@@ -1188,7 +1188,13 @@ export const settings = new Hono<AppEnv>()
 
       const origin = emailOrigin(publicOrigin(c));
       if (!origin)
-        return c.json({ error: "Set PUBLIC_URL before sending staff invitations." }, 503);
+        return c.json(
+          {
+            error:
+              "Set the workspace address with PUBLIC_URL or USERCUE_DOMAIN before sending invitations.",
+          },
+          503,
+        );
       const now = Math.floor(Date.now() / 1000);
       const token = randomToken(24);
       const invitedBy = c.get("user")?.id ?? null;

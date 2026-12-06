@@ -252,7 +252,12 @@ export const oauth = new Hono<AppEnv>()
       }
     }
     const origin = emailOrigin(publicOrigin(c));
-    if (!origin) return fail(c, next, "Set PUBLIC_URL before using connected sign-in.");
+    if (!origin)
+      return fail(
+        c,
+        next,
+        "Ask your workspace administrator to set the public address for connected sign-in.",
+      );
     const callback = redirectUrl(origin, provider);
     const nonce = randomToken(16);
     const spec = PROVIDER_SPEC[provider];
@@ -294,7 +299,12 @@ export const oauth = new Hono<AppEnv>()
     const raw = packed ? verifyPayload(packed) : null;
     let next: "admin" | "board" | "link" = "board";
     const origin = emailOrigin(publicOrigin(c));
-    if (!origin) return fail(c, next, "Set PUBLIC_URL before using connected sign-in.");
+    if (!origin)
+      return fail(
+        c,
+        next,
+        "Ask your workspace administrator to set the public address for connected sign-in.",
+      );
     let verifier: string | undefined;
     let linkUserId: number | undefined;
     if (raw) {

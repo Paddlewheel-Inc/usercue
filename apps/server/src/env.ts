@@ -7,6 +7,7 @@ export const env = {
   production: process.env.NODE_ENV === "production",
   secretKey: process.env.SECRET_KEY ?? "",
   publicUrl: process.env.PUBLIC_URL ?? "",
+  publicDomain: process.env.USERCUE_DOMAIN ?? "",
   postboundApiKey: process.env.POSTBOUND_API_KEY ?? "",
   postboundFrom: process.env.POSTBOUND_FROM ?? "",
   smtpHost: process.env.SMTP_HOST ?? "",

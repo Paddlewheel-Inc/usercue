@@ -7,7 +7,7 @@
 - The HTTPS installer accepts `--tls-key-exchange hybrid-only` for workspaces that require post-quantum key agreement. The default still accepts older clients.
 - Servers sharing a new data directory now pick up the same encryption key on first start. Existing encrypted settings still open with the original key.
 - Only workspace owners can suspend, demote, or delete another owner. Concurrent account changes keep at least one active owner.
-- Set `PUBLIC_URL` to your workspace address for connected sign-in and staff invitation links in production.
+- Upgrades reuse the workspace address for connected sign-in and staff invitations. The installer can restore a missing `PUBLIC_URL` from its Caddy hostname. Manual deployments can use `PUBLIC_URL` or an existing `USERCUE_DOMAIN`.
 - Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.
 - Anonymous request limits now also use the client’s network address. Set `TRUSTED_PROXY_IPS` when UserCue sits behind a reverse proxy you control.
 - Scoped and expiring API keys can no longer create, extend, or revoke credentials. Staff can still manage their keys in Settings.
