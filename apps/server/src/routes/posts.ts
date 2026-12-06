@@ -31,7 +31,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { announceShipped } from "../shipping";
-import { hasVoted, hasVotesLeft, toggleVote, votedSql } from "../voting";
+import { changeVote, toggleVote, votedSql } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
 import { findWorkflowStatus, listWorkflow } from "../workflow";
 import {
@@ -412,13 +412,6 @@ const listTagIds = db.query<{ id: number }>("SELECT id FROM tags");
 const clearPostTags = db.query("DELETE FROM post_tags WHERE post_id = ?");
 const insertPostTag = db.query("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)");
 
-function replaceTags(postId: number, tagIds: number[]) {
-  return db.transaction(async () => {
-    await clearPostTags.run(postId);
-    for (const tagId of tagIds) await insertPostTag.run(postId, tagId);
-  });
-}
-
 const escapeLike = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 const dayStart = (date: string | undefined) =>
   date ? Math.floor(Date.parse(`${date}T00:00:00.000Z`) / 1000) : null;
@@ -549,18 +542,21 @@ export const posts = new Hono<AppEnv>()
     const boardRow = await boardBySlug.get(board);
     if (!boardRow) return c.json({ error: "Board not found" }, 404);
 
-    const created = await insertPost.get(
-      boardRow.id,
-      title,
-      sanitizeHtml(body ?? ""),
-      author,
-      team?.id ?? null,
-    );
+    const created = await db.transaction(async () => {
+      const post = await insertPost.get(
+        boardRow.id,
+        title,
+        sanitizeHtml(body ?? ""),
+        author,
+        team?.id ?? null,
+      );
+      if (!post) return undefined;
+      for (const tagId of tagIds) await insertPostTag.run(post.id, tagId);
+      await changeVote(post.id, c.get("visitorId"), team?.id ?? null);
+      await insertStatusChange.run(post.id, "open", team?.id ?? null, author);
+      return post;
+    });
     if (!created) return c.json({ error: "Could not create post" }, 500);
-    if (tagIds.length) await replaceTags(created.id, tagIds);
-
-    await toggleVote(created.id, c.get("visitorId"), team?.id ?? null);
-    await insertStatusChange.run(created.id, "open", team?.id ?? null, author);
 
     const post = await getPost.get({
       id: created.id,
@@ -595,12 +591,9 @@ export const posts = new Hono<AppEnv>()
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
     const { id } = c.req.valid("param");
-    if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
-
-    const voterId = c.get("visitorId");
-    const userId = c.get("user")?.id ?? null;
-    const alreadyVoted = await hasVoted(id, voterId, userId);
-    if (!alreadyVoted && !(await hasVotesLeft(voterId, userId))) {
+    const result = await toggleVote(id, c.get("visitorId"), c.get("user")?.id ?? null);
+    if (result.kind === "missing") return c.json({ error: "Not found" }, 404);
+    if (result.kind === "limit") {
       return c.json(
         {
           error: "You are out of votes. Remove one or wait for a suggestion to ship.",
@@ -610,8 +603,7 @@ export const posts = new Hono<AppEnv>()
       );
     }
 
-    const { voteCount } = await toggleVote(id, voterId, userId);
-    return c.json({ voteCount, voted: await hasVoted(id, voterId, userId) });
+    return c.json({ voteCount: result.voteCount, voted: result.voted });
   })
 
   .get("/:id/voters", rateLimit(120, 60), vValidator("param", idParam), async (c) => {

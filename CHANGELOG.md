@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Enforce the active vote limit across simultaneous requests. People who have used their last vote can still suggest an idea. Their suggestion starts without an automatic vote.
 - Two people can now edit different fields on the same task without overwriting each other’s work.
 - Merging suggestions keeps their linked tasks, including tasks already linked to both suggestions.
 - Keep guest posts and comments under their original names when the server restarts. Existing account links are preserved.

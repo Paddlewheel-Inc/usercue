@@ -22,6 +22,13 @@ await toggleVote(other.id, "tablet", null);
 await toggleVote(other.id, "watch", null);
 await Promise.all([claimVotes("tablet", user.id), claimVotes("watch", user.id)]);
 const claimed = await db.query("SELECT COUNT(*)::int AS n FROM votes WHERE post_id = ? AND user_id = ?").get(other.id, user.id);
+await db.exec("UPDATE workspace SET vote_limit = 1");
+for (const [visitor, account] of [["guest", null], ["registered", user.id]]) {
+  if (account) await db.query("DELETE FROM votes WHERE user_id = ?").run(account);
+  const race = await Promise.all([post.id, other.id].map(id => toggleVote(id, visitor, account)));
+  if (race.filter(result => result.kind === "saved").length !== 1 || !race.some(result => result.kind === "limit"))
+    throw new Error("Two concurrent votes must share one slot");
+}
 console.log(JSON.stringify({ seen, removed: removed.voteCount, added: added.voteCount, claimed: claimed.n }));
 process.exit(0);
 `;

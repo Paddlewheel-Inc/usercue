@@ -6,7 +6,11 @@ const sameVoter = "(voter_id = $voter OR ($user::int IS NOT NULL AND user_id = $
 export const votedSql = (postId: string) =>
   `EXISTS (SELECT 1 FROM votes WHERE post_id = ${postId} AND ${sameVoter})`;
 
-const lockPost = db.query("SELECT id FROM posts WHERE id = ? FOR UPDATE");
+const lockVisitor = db.query("SELECT pg_advisory_xact_lock(1, hashtext(?))");
+const lockPost = db.query<{ active: boolean }>(
+  `SELECT s.category IN ('open', 'planned', 'in_progress') AS active
+   FROM posts p JOIN workflow_statuses s ON s.id = p.status WHERE p.id = ? FOR UPDATE OF p`,
+);
 // NO KEY so it does not block foreign key checks, which a status edit makes after locking its post
 const lockUser = db.query("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE");
 const insertVote = db.query(
@@ -40,33 +44,41 @@ export async function voteBudget(voterId: string, userId: number | null) {
   return { limit, used: row?.n ?? 0 };
 }
 
-export async function hasVotesLeft(voterId: string, userId: number | null) {
-  const { limit, used } = await voteBudget(voterId, userId);
-  return limit === 0 || used < limit;
-}
-
 export async function hasVoted(postId: number, voterId: string, userId: number | null) {
   return Boolean((await findVote.get({ post: postId, voter: voterId, user: userId }))?.voted);
 }
 
-export function toggleVote(postId: number, voterId: string, userId: number | null) {
-  return db.transaction(async () => {
-    // two devices on one account can vote, or sign in, at the same moment
-    if (userId !== null) await lockUser.get(userId);
-    await lockPost.get(postId);
-    const removed = await deleteVotes.all({ post: postId, voter: voterId, user: userId });
-    if (removed.length) await bumpVotes.run(-removed.length, postId);
-    else {
-      await insertVote.run(postId, voterId, userId);
-      await bumpVotes.run(1, postId);
+// The caller owns the transaction so a new suggestion and its first vote can commit together.
+export async function changeVote(postId: number, voterId: string, userId: number | null) {
+  await lockVisitor.get(voterId);
+  if (userId !== null) await lockUser.get(userId);
+  const post = await lockPost.get(postId);
+  if (!post) return { kind: "missing" } as const;
+  const removed = await deleteVotes.all({ post: postId, voter: voterId, user: userId });
+  if (removed.length) {
+    await bumpVotes.run(-removed.length, postId);
+  } else {
+    if (post.active) {
+      const { limit, used } = await voteBudget(voterId, userId);
+      if (limit && used >= limit) return { kind: "limit" } as const;
     }
-    return { voteCount: (await readVotes.get(postId))?.vote_count ?? 0 };
-  });
+    const inserted = await insertVote.run(postId, voterId, userId);
+    if (inserted.changes) await bumpVotes.run(1, postId);
+  }
+  return {
+    kind: "saved",
+    voted: removed.length === 0,
+    voteCount: (await readVotes.get(postId))!.vote_count,
+  } as const;
+}
+
+export function toggleVote(postId: number, voterId: string, userId: number | null) {
+  return db.transaction(() => changeVote(postId, voterId, userId));
 }
 
 export function claimVotes(voterId: string, userId: number) {
   return db.transaction(async () => {
-    // without this, two devices signing in at once could each claim a vote on the same post
+    await lockVisitor.get(voterId);
     await lockUser.get(userId);
     await claimGuestVotes.run({ voter: voterId, user: userId });
   });
