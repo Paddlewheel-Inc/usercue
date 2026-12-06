@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { MAX_REQUEST_BYTES } from "@usercue/shared";
 import type { Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { app } from "./app";
@@ -77,8 +78,8 @@ if (env.production) {
 
 export default {
   port: env.port,
-  // Bun refuses bodies over 128 MB unless this is raised
-  maxRequestBodySize: Number.MAX_SAFE_INTEGER,
+  // bodies are read into memory, so keep a hard cap just above the largest upload
+  maxRequestBodySize: MAX_REQUEST_BYTES,
   fetch: serveLive(app.fetch),
   websocket: liveSocket,
 };

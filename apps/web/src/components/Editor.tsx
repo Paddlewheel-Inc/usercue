@@ -111,6 +111,11 @@ function readFormats(root: HTMLElement | null) {
   return on.join(" ");
 }
 
+// images and videos have no text, so a range holding only them still has content
+const MEDIA = "img, video, audio, iframe, svg, picture, hr";
+const isEmptyRange = (range: Range) =>
+  !range.toString() && !range.cloneContents().querySelector(MEDIA);
+
 function unhighlight(element: Element, range: Range) {
   const inner = document.createRange();
   inner.selectNodeContents(element);
@@ -119,13 +124,13 @@ function unhighlight(element: Element, range: Range) {
       inner.setStart(range.startContainer, range.startOffset);
     }
     if (element.contains(range.endContainer)) inner.setEnd(range.endContainer, range.endOffset);
-    if (!inner.toString()) return [];
+    if (isEmptyRange(inner)) return [];
   }
   const outside = (set: (part: Range) => void) => {
     const part = document.createRange();
     part.selectNodeContents(element);
     set(part);
-    if (!part.toString()) return [];
+    if (isEmptyRange(part)) return [];
     const copy = element.cloneNode(false) as Element;
     copy.append(part.cloneContents());
     return [copy];

@@ -250,6 +250,9 @@ export const PERMISSION_META: Record<Permission, { label: string; description: s
 
 export const UPLOAD_LIMIT_MB = { max: 100, image: 1.5, video: 32 } as const;
 
+// the server refuses any request body larger than this, whatever the upload limits say
+export const MAX_REQUEST_BYTES = (UPLOAD_LIMIT_MB.max + 1) * 1_000_000;
+
 export const SITE_DEFAULTS = {
   name: "UserCue",
   description:

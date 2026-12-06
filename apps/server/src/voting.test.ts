@@ -17,7 +17,12 @@ await claimVotes("phone", user.id);
 const seen = await hasVoted(post.id, "laptop", user.id);
 const removed = await toggleVote(post.id, "laptop", user.id);
 const added = await toggleVote(post.id, "laptop", user.id);
-console.log(JSON.stringify({ seen, removed: removed.voteCount, added: added.voteCount }));
+const other = await db.query("INSERT INTO posts (board_id, title, body, author_name) VALUES (?, 'Other', '', 'Voter') RETURNING id").get(board.id);
+await toggleVote(other.id, "tablet", null);
+await toggleVote(other.id, "watch", null);
+await Promise.all([claimVotes("tablet", user.id), claimVotes("watch", user.id)]);
+const claimed = await db.query("SELECT COUNT(*)::int AS n FROM votes WHERE post_id = ? AND user_id = ?").get(other.id, user.id);
+console.log(JSON.stringify({ seen, removed: removed.voteCount, added: added.voteCount, claimed: claimed.n }));
 process.exit(0);
 `;
 
@@ -37,7 +42,7 @@ test.skipIf(!databaseUrl)("counts one vote per account across devices", async ()
     const output = await new Response(child.stdout).text();
     const error = await new Response(child.stderr).text();
     if ((await child.exited) !== 0) throw new Error(`Voting failed: ${error}`);
-    expect(JSON.parse(output)).toEqual({ seen: true, removed: 0, added: 1 });
+    expect(JSON.parse(output)).toEqual({ seen: true, removed: 0, added: 1, claimed: 1 });
   } finally {
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
     await admin.end();

@@ -6,6 +6,11 @@ import { env } from "../env";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
 import { uploadLimits } from "../workspace";
 
+// room for the multipart boundary and headers around the file
+const FORM_OVERHEAD = 64 * 1024;
+
+const tooLarge = (kind: string, max: number) => `${kind} is too large (max ${max / 1_000_000} MB)`;
+
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -150,6 +155,12 @@ function fileResponse(file: Bun.BunFile, type: string, range: string | undefined
 
 export const uploads = new Hono<AppEnv>()
   .post("/", rateLimit(10, 60), async (c) => {
+    // refuse oversized uploads before reading them into memory
+    const limits = await uploadLimits();
+    const largest = Math.max(limits.imageBytes, limits.videoBytes);
+    if (Number(c.req.header("content-length")) > largest + FORM_OVERHEAD) {
+      return c.json({ error: tooLarge("File", largest) }, 413);
+    }
     const body = await c.req.parseBody();
     const file = body.file;
     if (!(file instanceof File)) return c.json({ error: "Choose a file to upload" }, 400);
@@ -162,14 +173,8 @@ export const uploads = new Hono<AppEnv>()
       );
     }
     const video = VIDEO_EXT.has(ext);
-    const limits = await uploadLimits();
     const max = video ? limits.videoBytes : limits.imageBytes;
-    if (max !== null && file.size > max) {
-      return c.json(
-        { error: `${video ? "Video" : "Image"} is too large (max ${max / 1_000_000} MB)` },
-        400,
-      );
-    }
+    if (file.size > max) return c.json({ error: tooLarge(video ? "Video" : "Image", max) }, 400);
     if (video) {
       const user = c.get("user");
       if (user?.suspended) return c.json({ error: "Your account has been suspended." }, 403);

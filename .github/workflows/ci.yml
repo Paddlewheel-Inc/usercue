@@ -8,6 +8,20 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: usercue
+          POSTGRES_PASSWORD: usercue
+          POSTGRES_DB: usercue_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U usercue"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +36,11 @@ jobs:
 
       - name: Test release safeguards
         run: bun run test:release
+
+      - name: Test the app
+        run: bun test apps packages
+        env:
+          TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
 
       - name: typecheck
         run: bun run typecheck

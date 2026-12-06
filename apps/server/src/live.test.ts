@@ -35,3 +35,25 @@ test("tells open sockets about successful changes only", async () => {
     server.stop(true);
   }
 });
+
+test("sends a burst of changes once, then once more after it", async () => {
+  const app = new Hono().use(announceChanges).post("/api/tasks", (c) => c.json({ ok: true }));
+  const server = Bun.serve({ port: 0, fetch: serveLive(app.fetch), websocket: liveSocket });
+  try {
+    const socket = new WebSocket(new URL(LIVE_PATH, server.url.href.replace("http", "ws")));
+    const messages: string[] = [];
+    socket.onmessage = (event) => messages.push(String(event.data));
+    await new Promise((resolve) => {
+      socket.onopen = resolve;
+    });
+    for (let i = 0; i < 5; i++) await fetch(new URL("/api/tasks", server.url), { method: "POST" });
+    await Bun.sleep(1300);
+    expect(messages).toEqual([
+      JSON.stringify({ area: "tasks" }),
+      JSON.stringify({ area: "tasks" }),
+    ]);
+    socket.close();
+  } finally {
+    server.stop(true);
+  }
+});

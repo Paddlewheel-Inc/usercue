@@ -255,7 +255,7 @@ function UploadSettings() {
             </button>
           </div>
           <p className="px-1 text-[11px] text-muted">
-            Up to {UPLOAD_LIMIT_MB.max} MB. Use 0 for no limit.
+            Up to {UPLOAD_LIMIT_MB.max} MB. Use 0 to allow the full {UPLOAD_LIMIT_MB.max} MB.
           </p>
         </form>
       )}
