@@ -7,7 +7,8 @@ export const votedSql = (postId: string) =>
   `EXISTS (SELECT 1 FROM votes WHERE post_id = ${postId} AND ${sameVoter})`;
 
 const lockPost = db.query("SELECT id FROM posts WHERE id = ? FOR UPDATE");
-const lockUser = db.query("SELECT id FROM users WHERE id = ? FOR UPDATE");
+// NO KEY so it does not block foreign key checks, which a status edit makes after locking its post
+const lockUser = db.query("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE");
 const insertVote = db.query(
   "INSERT INTO votes (post_id, voter_id, user_id) VALUES (?, ?, ?) ON CONFLICT (post_id, voter_id) DO NOTHING",
 );
