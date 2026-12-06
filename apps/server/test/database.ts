@@ -2,12 +2,26 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { SQL } from "bun";
 
+export const staffSession = `
+  import { app } from "./apps/server/src/app";
+  import { initRoles } from "./apps/server/src/roles";
+  await initRoles();
+  const setup = await app.request("/api/auth/setup", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Staff", email: "staff@example.test", password: crypto.randomUUID() })
+  });
+  assert.equal(setup.status, 200);
+  const cookie = setup.headers.getSetCookie().map(value => value.split(";", 1)[0]).join("; ");
+  const headers = { Cookie: cookie, "Content-Type": "application/json" };
+`;
+
 export async function withDatabase(script: string) {
   const admin = new SQL(process.env.TEST_DATABASE_URL!);
   const schema = `fixture_${randomUUID().replaceAll("-", "")}`;
   await admin.unsafe(`CREATE SCHEMA ${schema}`);
   try {
     const url = new URL(process.env.TEST_DATABASE_URL!);
+    url.searchParams.set("application_name", schema);
     url.searchParams.set("options", `-csearch_path=${schema}`);
     const child = Bun.spawn(
       [

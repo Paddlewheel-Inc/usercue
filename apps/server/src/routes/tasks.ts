@@ -70,6 +70,7 @@ const listTasks = db.query<TaskRow>(
    LIMIT 200`,
 );
 const findTask = db.query<TaskRow>(`${TASK_SELECT} WHERE t.id = ?`);
+const lockTask = db.query<TaskRow>(`${TASK_SELECT} WHERE t.id = ? FOR UPDATE OF t`);
 const insertTask = db.query<{ id: number }>(
   `INSERT INTO tasks
      (title, description, status, priority, manager_id,
@@ -380,9 +381,6 @@ export const tasks = new Hono<AppEnv>()
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       const { id } = c.req.valid("param");
       const patch = c.req.valid("json");
-      const current = await findTask.get(id);
-      if (!current) return c.json({ error: "Task not found" }, 404);
-
       if (patch.managerId && !(await isAssignableStaff(patch.managerId))) {
         return c.json({ error: "Pick a staff member to manage this." }, 400);
       }
@@ -391,20 +389,21 @@ export const tasks = new Hono<AppEnv>()
         if (problem) return c.json({ error: problem }, 400);
       }
 
-      const next = {
-        title: patch.title ?? current.title,
-        description: patch.description ?? current.description,
-        managerId: patch.managerId === undefined ? current.manager_id : patch.managerId,
-        status: patch.status ?? current.status,
-        priority: patch.priority ?? current.priority,
-        health: patch.health ?? current.health,
-        dueDate: patch.dueDate ?? current.due_date,
-        blockedReason: patch.blockedReason ?? current.blocked_reason,
-      };
-      const managerChanged = next.managerId !== current.manager_id;
-      const statusChanged = next.status !== current.status;
-
-      await db.transaction(async () => {
+      const change = await db.transaction(async () => {
+        const current = await lockTask.get(id);
+        if (!current) return null;
+        const next = {
+          title: patch.title ?? current.title,
+          description: patch.description ?? current.description,
+          managerId: patch.managerId === undefined ? current.manager_id : patch.managerId,
+          status: patch.status ?? current.status,
+          priority: patch.priority ?? current.priority,
+          health: patch.health ?? current.health,
+          dueDate: patch.dueDate ?? current.due_date,
+          blockedReason: patch.blockedReason ?? current.blocked_reason,
+        };
+        const managerChanged = next.managerId !== current.manager_id;
+        const statusChanged = next.status !== current.status;
         await updateTask.run({
           id,
           reason: next.blockedReason,
@@ -421,7 +420,10 @@ export const tasks = new Hono<AppEnv>()
           await insertActivity.run(id, user.id, user.name, "status", "", next.status, "");
           if (current.status === "blocked") await clearBlockers.run(id);
         }
+        return { next, managerChanged, statusChanged };
       });
+      if (!change) return c.json({ error: "Task not found" }, 404);
+      const { next, managerChanged, statusChanged } = change;
 
       if (managerChanged) {
         await notifyUsers([next.managerId], user, {
