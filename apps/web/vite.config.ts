@@ -98,7 +98,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: "es2022",
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           chunkFileNames: (chunk) =>
             ["Admin", "Dashboard", "Settings", "Tasks"].includes(chunk.name)
