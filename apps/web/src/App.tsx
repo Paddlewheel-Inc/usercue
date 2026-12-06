@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect } from "react";
-import { Redirect, Route, Switch } from "wouter";
+import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Analytics } from "./components/Analytics";
 import { CookieNotice } from "./components/CookieNotice";
 import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
@@ -10,19 +10,52 @@ import { useMe } from "./lib/queries";
 import { applySite } from "./lib/site";
 import { useOnline } from "./lib/useOnline";
 import { Account } from "./pages/Account";
-import { Admin } from "./pages/Admin";
 import { AuthPage } from "./pages/Auth";
-import { Changelog } from "./pages/Changelog";
-import { Dashboard } from "./pages/Dashboard";
-import { Embed } from "./pages/Embed";
 import { Feedback } from "./pages/Feedback";
 import { JoinPage } from "./pages/Join";
 import { PostPage } from "./pages/Post";
 import { Roadmap } from "./pages/Roadmap";
-import { Settings } from "./pages/Settings";
 import { Staff } from "./pages/Staff";
-import { Tasks } from "./pages/Tasks";
 import { UnsubscribePage } from "./pages/Unsubscribe";
+
+const Changelog = lazy(() =>
+  import("./pages/Changelog").then((module) => ({ default: module.Changelog })),
+);
+const Embed = lazy(() => import("./pages/Embed").then((module) => ({ default: module.Embed })));
+const Admin = lazy(() => import("./pages/Admin").then((module) => ({ default: module.Admin })));
+const Dashboard = lazy(() =>
+  import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })),
+);
+const Settings = lazy(() =>
+  import("./pages/Settings").then((module) => ({ default: module.Settings })),
+);
+const Tasks = lazy(() => import("./pages/Tasks").then((module) => ({ default: module.Tasks })));
+
+class PageBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidUpdate(previous: { path: string }) {
+    if (this.state.failed && previous.path !== this.props.path) this.setState({ failed: false });
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
+          <p>{navigator.onLine ? "Couldn’t load this page." : "Reconnect to open this page."}</p>
+          <button type="button" className="btn-ghost" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const Public = ({ children, wide }: { children: ReactNode; wide?: boolean }) => (
   <PublicLayout wide={wide}>{children}</PublicLayout>
@@ -31,6 +64,7 @@ const Public = ({ children, wide }: { children: ReactNode; wide?: boolean }) => 
 export function App() {
   const { data: me, isLoading, isError, refetch } = useMe();
   const online = useOnline();
+  const [path] = useLocation();
   useLiveUpdates();
   useEffect(() => {
     if (me?.accent) applyAccent(me.accent);
@@ -74,99 +108,131 @@ export function App() {
 
   return (
     <>
-      <Switch>
-        <Route path="/embed/:kind">{(params) => <Embed kind={params.kind} />}</Route>
-        <Route path="/unsubscribe/:token">
-          <UnsubscribePage />
-        </Route>
-        <Route path="/login">
-          {me.user?.staff ? (
-            <Redirect to="/admin" />
-          ) : me.user ? (
-            <Redirect to="/" />
-          ) : (
-            <AuthPage mode="login" />
-          )}
-        </Route>
-        <Route path="/signin">{me.user ? <Redirect to="/" /> : <AuthPage mode="signin" />}</Route>
-        <Route path="/setup">
-          <Redirect to={me.user?.staff ? "/admin" : "/login"} />
-        </Route>
-        <Route path="/join/:token">
-          {me.user?.staff ? <Redirect to="/admin" /> : me.user ? <Redirect to="/" /> : <JoinPage />}
-        </Route>
-        <Route path="/account">
-          {me.user ? (
-            <Public>
-              <Account />
-            </Public>
-          ) : (
-            <Redirect to="/signin" />
-          )}
-        </Route>
-        <Route path="/admin/settings/:tab?">
-          {me.user?.staff ? <Settings /> : me.user ? <Redirect to="/" /> : <Redirect to="/login" />}
-        </Route>
-        <Route path="/admin/tasks/:id?">
-          {me.user?.staff ? <Tasks /> : me.user ? <Redirect to="/" /> : <Redirect to="/login" />}
-        </Route>
-        <Route path="/admin/requests/:id?">
-          {me.user?.staff ? <Admin /> : me.user ? <Redirect to="/" /> : <Redirect to="/login" />}
-        </Route>
-        <Route path="/admin">
-          {me.user?.staff ? (
-            <Dashboard />
-          ) : me.user ? (
-            <Redirect to="/" />
-          ) : (
-            <Redirect to="/login" />
-          )}
-        </Route>
+      <PageBoundary path={path}>
+        <Suspense
+          fallback={<div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />}
+        >
+          <Switch>
+            <Route path="/embed/:kind">{(params) => <Embed kind={params.kind} />}</Route>
+            <Route path="/unsubscribe/:token">
+              <UnsubscribePage />
+            </Route>
+            <Route path="/login">
+              {me.user?.staff ? (
+                <Redirect to="/admin" />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <AuthPage mode="login" />
+              )}
+            </Route>
+            <Route path="/signin">
+              {me.user ? <Redirect to="/" /> : <AuthPage mode="signin" />}
+            </Route>
+            <Route path="/setup">
+              <Redirect to={me.user?.staff ? "/admin" : "/login"} />
+            </Route>
+            <Route path="/join/:token">
+              {me.user?.staff ? (
+                <Redirect to="/admin" />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <JoinPage />
+              )}
+            </Route>
+            <Route path="/account">
+              {me.user ? (
+                <Public>
+                  <Account />
+                </Public>
+              ) : (
+                <Redirect to="/signin" />
+              )}
+            </Route>
+            <Route path="/admin/settings/:tab?">
+              {me.user?.staff ? (
+                <Settings />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <Redirect to="/login" />
+              )}
+            </Route>
+            <Route path="/admin/tasks/:id?">
+              {me.user?.staff ? (
+                <Tasks />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <Redirect to="/login" />
+              )}
+            </Route>
+            <Route path="/admin/requests/:id?">
+              {me.user?.staff ? (
+                <Admin />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <Redirect to="/login" />
+              )}
+            </Route>
+            <Route path="/admin">
+              {me.user?.staff ? (
+                <Dashboard />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <Redirect to="/login" />
+              )}
+            </Route>
 
-        <Route path="/changelog/:id">
-          <Public wide>
-            <Changelog />
-          </Public>
-        </Route>
-        <Route path="/changelog">
-          <Public wide>
-            <Changelog />
-          </Public>
-        </Route>
-        <Route path="/roadmap">
-          <Public wide>
-            <Roadmap />
-          </Public>
-        </Route>
-        <Route path="/staff/:id">
-          <Public wide>
-            <Staff />
-          </Public>
-        </Route>
-        <Route path="/staff">
-          <Public wide>
-            <Staff />
-          </Public>
-        </Route>
-        <Route path="/post/:id">
-          <Public wide>
-            <PostPage />
-          </Public>
-        </Route>
-        <Route path="/board/:board">
-          <Public>
-            <Feedback />
-          </Public>
-        </Route>
-        <Route path="/">
-          <Public>
-            <Feedback />
-          </Public>
-        </Route>
-        <Route>
-          <Redirect to="/" />
-        </Route>
-      </Switch>
+            <Route path="/changelog/:id">
+              <Public wide>
+                <Changelog />
+              </Public>
+            </Route>
+            <Route path="/changelog">
+              <Public wide>
+                <Changelog />
+              </Public>
+            </Route>
+            <Route path="/roadmap">
+              <Public wide>
+                <Roadmap />
+              </Public>
+            </Route>
+            <Route path="/staff/:id">
+              <Public wide>
+                <Staff />
+              </Public>
+            </Route>
+            <Route path="/staff">
+              <Public wide>
+                <Staff />
+              </Public>
+            </Route>
+            <Route path="/post/:id">
+              <Public wide>
+                <PostPage />
+              </Public>
+            </Route>
+            <Route path="/board/:board">
+              <Public>
+                <Feedback />
+              </Public>
+            </Route>
+            <Route path="/">
+              <Public>
+                <Feedback />
+              </Public>
+            </Route>
+            <Route>
+              <Redirect to="/" />
+            </Route>
+          </Switch>
+        </Suspense>
+      </PageBoundary>
       <Analytics />
       <CookieNotice />
       <ExternalLinkNotice />
