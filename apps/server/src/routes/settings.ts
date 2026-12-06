@@ -15,7 +15,8 @@ import {
   UPLOAD_LIMIT_MB,
   VOTE_LIMIT_MAX,
 } from "@usercue/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 import { expiryFrom, isExpired } from "../apikey-expiry";
 import { recordAudit } from "../audit";
@@ -41,6 +42,7 @@ import {
   requireKeyAdmin,
   requirePermission,
   requireTeam,
+  type SessionUser,
 } from "../middleware";
 import {
   discordConfigured,
@@ -53,7 +55,6 @@ import {
 import { publicOrigin } from "../oauth";
 import { emailOrigin, jobOrigin } from "../origin";
 import {
-  countOwners,
   countRoleUsers,
   countWithPermission,
   encodePermissions,
@@ -220,6 +221,12 @@ const findPerson = db.query<UserListRow>(
    WHERE u.id = ?`,
 );
 const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
+const lockOwnerRole = db.query("SELECT id FROM roles WHERE key = 'owner' FOR NO KEY UPDATE");
+const activeOwners = db.query<{ n: number }>(
+  `SELECT COUNT(*)::int AS n FROM user_roles ur
+   JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id
+   WHERE r.key = 'owner' AND u.suspended = 0`,
+);
 const deleteUser = db.query("DELETE FROM users WHERE id = ?");
 const setSuspended = db.query("UPDATE users SET suspended = ? WHERE id = ?");
 
@@ -452,6 +459,43 @@ const uploadUrl = v.pipe(
     "Use an uploaded image.",
   ),
 );
+
+function manageAccounts(permission: Permission) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const actor = c.get("user");
+    if (!actor) return c.json({ error: "Unauthorized" }, 401);
+    if (!actor.permissions.includes(permission)) return c.json({ error: "Forbidden" }, 403);
+    return db.transaction(async () => {
+      await lockOwnerRole.get();
+      const current = await findPerson.get(actor.id);
+      if (!current || current.suspended) return c.json({ error: "Forbidden" }, 403);
+      const held = parsePermissions(current.permissions);
+      const permissions = actor.permissions.filter((p) => held.includes(p));
+      if (!permissions.includes(permission)) return c.json({ error: "Forbidden" }, 403);
+      c.set("user", { ...actor, roles: readRoles(current.roles), permissions });
+      await next();
+      if (c.error) throw c.error;
+    });
+  });
+}
+
+async function canManageOwners(actor: SessionUser | null): Promise<boolean> {
+  return Boolean(
+    actor &&
+      PERMISSIONS.every((p) => actor.permissions.includes(p)) &&
+      (await hasOwnerRole(actor.roles)),
+  );
+}
+
+async function protectOwner(c: Context<AppEnv>, person: UserListRow, removingAccess: boolean) {
+  if (!(await hasOwnerRole(readRoles(person.roles)))) return;
+  if (!(await canManageOwners(c.get("user")))) {
+    return c.json({ error: "Only an owner can change another owner's account." }, 403);
+  }
+  if (removingAccess && !person.suspended && ((await activeOwners.get())?.n ?? 0) <= 1) {
+    return c.json({ error: "The workspace needs at least one active owner." }, 400);
+  }
+}
 
 export const settings = new Hono<AppEnv>()
   .get("/", requireTeam, async (c) => {
@@ -894,6 +938,7 @@ export const settings = new Hono<AppEnv>()
         ),
       }),
     ),
+    manageAccounts("manage_users"),
     async (c) => {
       const id = Number(c.req.valid("param").id);
       if (!Number.isInteger(id)) return c.json({ error: "Invalid user" }, 400);
@@ -904,7 +949,6 @@ export const settings = new Hono<AppEnv>()
         return c.json({ error: "You cannot change your own account here." }, 400);
 
       const body = c.req.valid("json");
-      const personIsOwner = await hasOwnerRole(readRoles(person.roles));
       let targetRoles: RoleRow[] | undefined;
       if (body.roleIds !== undefined) {
         if (!actor || !hasPermission(actor.permissions, "manage_roles")) {
@@ -916,8 +960,6 @@ export const settings = new Hono<AppEnv>()
 
         const current = new Set(await userRoleIds(id));
         const added = targetRoles.filter((role) => !current.has(role.id));
-        const touchesOwner =
-          (await hasOwnerRole(added)) || (personIsOwner && !(await hasOwnerRole(targetRoles)));
 
         for (const role of added) {
           const rolePermissions = parsePermissions(role.permissions);
@@ -928,27 +970,15 @@ export const settings = new Hono<AppEnv>()
             );
           }
         }
-        if (
-          touchesOwner &&
-          (!(await hasOwnerRole(actor.roles)) ||
-            !PERMISSIONS.every((permission) => actor.permissions.includes(permission)))
-        ) {
+        if ((await hasOwnerRole(added)) && !(await canManageOwners(actor))) {
           return c.json({ error: "Only an owner can assign or remove the Owner role." }, 403);
         }
-        if (personIsOwner && !(await hasOwnerRole(targetRoles)) && (await countOwners()) <= 1) {
-          return c.json({ error: "The workspace needs at least one owner." }, 400);
-        }
       }
-
-      if (body.suspended !== undefined) {
-        if (personIsOwner && (await countOwners()) <= 1 && body.suspended) {
-          return c.json({ error: "The workspace needs at least one owner." }, 400);
-        }
-        await db.transaction(async () => {
-          await setSuspended.run(body.suspended ? 1 : 0, id);
-          if (body.suspended) await db.query("DELETE FROM sessions WHERE user_id = ?").run(id);
-        });
-      }
+      const removingAccess =
+        body.suspended === true ||
+        (targetRoles !== undefined && !(await hasOwnerRole(targetRoles)));
+      const denied = await protectOwner(c, person, removingAccess);
+      if (denied) return denied;
 
       if (targetRoles) {
         const roles = targetRoles;
@@ -964,6 +994,11 @@ export const settings = new Hono<AppEnv>()
         if ("blocked" in outcome) return c.json(outcome.blocked, 403);
       }
 
+      if (body.suspended !== undefined) {
+        await setSuspended.run(body.suspended ? 1 : 0, id);
+        if (body.suspended) await db.query("DELETE FROM sessions WHERE user_id = ?").run(id);
+      }
+
       const changes = [
         body.suspended === undefined ? null : body.suspended ? "suspended" : "unsuspended",
         targetRoles ? `roles set to ${targetRoles.map((role) => role.name).join(", ")}` : null,
@@ -975,7 +1010,7 @@ export const settings = new Hono<AppEnv>()
 
   .delete(
     "/users/:id",
-    requirePermission("manage_users"),
+    manageAccounts("manage_users"),
     vValidator("param", v.object({ id: v.string() })),
     async (c) => {
       const id = Number(c.req.valid("param").id);
@@ -983,9 +1018,8 @@ export const settings = new Hono<AppEnv>()
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "User not found" }, 404);
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
-      if ((await hasOwnerRole(readRoles(person.roles))) && (await countOwners()) <= 1) {
-        return c.json({ error: "The workspace needs at least one owner." }, 400);
-      }
+      const denied = await protectOwner(c, person, true);
+      if (denied) return denied;
       await deleteUser.run(id);
       await recordAudit(c, "user.deleted", `Deleted user ${person.name}`);
       return c.json({ ok: true });
@@ -1205,7 +1239,7 @@ export const settings = new Hono<AppEnv>()
 
   .delete(
     "/staff/:id",
-    requirePermission("manage_staff"),
+    manageAccounts("manage_staff"),
     vValidator("param", v.object({ id: v.string() })),
     async (c) => {
       const id = Number(c.req.valid("param").id);
@@ -1213,9 +1247,8 @@ export const settings = new Hono<AppEnv>()
       if (c.get("user")?.id === id) return c.json({ error: "You cannot remove yourself." }, 400);
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "Staff member not found" }, 404);
-      if ((await hasOwnerRole(readRoles(person.roles))) && (await countOwners()) <= 1) {
-        return c.json({ error: "The workspace needs at least one owner." }, 400);
-      }
+      const denied = await protectOwner(c, person, true);
+      if (denied) return denied;
       if ((await countWithPermission("dashboard")) <= 1) {
         return c.json({ error: "The workspace needs at least one staff member." }, 400);
       }

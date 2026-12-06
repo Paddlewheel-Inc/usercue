@@ -2,24 +2,16 @@
 
 ## [Unreleased]
 
+- Only workspace owners can suspend, demote, or delete another owner. Concurrent account changes keep at least one active owner.
 - Set `PUBLIC_URL` to your workspace address for connected sign-in and staff invitation links in production.
-
 - Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.
-
 - Anonymous request limits now also use the client’s network address. Set `TRUSTED_PROXY_IPS` when UserCue sits behind a reverse proxy you control.
-
 - Scoped and expiring API keys can no longer create, extend, or revoke credentials. Staff can still manage their keys in Settings.
-
 - Changing a password signs out other devices. Suspending an account ends its sessions. The database now stores hashes of session tokens, including sessions carried over during an upgrade.
-
 - Workspace setup now creates a single owner when two setup requests arrive together. Accepting an invitation and creating its account also commit together.
-
 - Connected sign-in matches existing accounts only through a linked provider ID or a verified address the provider can vouch for. Microsoft and Roblox accounts can be linked from Account after signing in.
-
 - Update the HTTP server, mail sender, and build dependencies to patched versions. SMTP messages use only the content supplied by UserCue.
-
 - Uploaded media now uses the same sandbox policy on both public URLs. Workspaces with guest posting turned off require sign-in for image uploads.
-
 - The installer now runs the requested release tag or builds the selected branch. Upgrades remember the ref and keep custom image overrides.
 - The HTTPS installer publishes Caddy on ports 80 and 443 and checks the certificate and reverse proxy before reporting that the site is ready.
 - Public pages download less JavaScript. The browser loads staff screens when a team member opens them.
