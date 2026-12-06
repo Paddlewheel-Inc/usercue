@@ -96,11 +96,16 @@ curl -fsSL https://usercue.app/install.sh | sudo bash
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `--domain` | none | Public domain. Turns on HTTPS |
+| `--tls-key-exchange` | `auto` | Pass `hybrid-only` to require TLS 1.3 and X25519MLKEM768 on the HTTPS domain |
 | `--port` | `3000` | Port for plain HTTP mode |
 | `--dir` | `/opt/usercue` | Install directory |
 | `--branch` | `main` | Git branch or tag to deploy |
 | `--yes` | off | Never prompt |
 | `--force` | off | Continue even if the domain does not point at this server yet |
+
+Caddy negotiates hybrid post-quantum key exchange with compatible clients in `auto` mode. For a workspace where every client supports it, pass `--domain feedback.example.com --tls-key-exchange hybrid-only`. Older clients will lose access. The installer remembers the choice, including on upgrades. Use `--tls-key-exchange auto` to restore compatibility. The strict health check needs curl with X25519MLKEM768 support, such as a build using OpenSSL 3.5 or later.
+
+This setting covers the connection to Caddy. A CDN or another proxy that terminates TLS needs its own policy. Certificate signatures are selected separately by the certificate authority and the client.
 
 A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
 

@@ -18,6 +18,7 @@ const env = {
   USERCUE_BRANCH: "",
   USERCUE_IMAGE: "",
   USERCUE_DOMAIN: "",
+  USERCUE_TLS_KEY_EXCHANGE: "",
   USERCUE_PORT: "",
 };
 
@@ -134,6 +135,21 @@ test("a release tag selects its image, verifies TLS, and rejects a different rev
   const stale = install("https", [], { FIXTURE_REVISION: "wrong" });
   expect(stale.code).not.toBe(0);
   expect(stale.log).toContain("logs --tail 60 caddy");
+});
+
+test("hybrid-only HTTPS persists across upgrades until the operator switches back", () => {
+  const flag = "--tls-key-exchange";
+  expect(install("bad-mode", [flag, "unknown"]).code).not.toBe(0);
+  expect(install("no-domain", [flag, "hybrid-only"]).code).not.toBe(0);
+  const result = install("hybrid", ["--domain", "feedback.example.test", flag, "hybrid-only"]);
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_TLS_KEY_EXCHANGE")).toBe("hybrid-only");
+  const config = () => readFileSync(join(root, "hybrid", "Caddyfile"), "utf8");
+  expect(config()).toContain("protocols tls1.3");
+  expect(config()).toContain("curves x25519mlkem768");
+  expect(install("hybrid").log).toContain("--tlsv1.3 --curves X25519MLKEM768");
+  expect(install("hybrid", [flag, "auto"]).code).toBe(0);
+  expect(config()).not.toContain("curves");
 });
 
 test("a custom image remains selected when the installer runs again", () => {
