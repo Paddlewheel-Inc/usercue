@@ -17,6 +17,7 @@ export async function startFakeImap(options: {
   user: string;
   pass: string;
   messages: FakeMessage[];
+  port?: number;
 }): Promise<FakeImap> {
   const commands: string[] = [];
   const server = net.createServer((socket) => {
@@ -112,7 +113,7 @@ export async function startFakeImap(options: {
     });
     socket.on("error", () => undefined);
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(options.port ?? 0, "127.0.0.1", resolve));
   const address = server.address() as net.AddressInfo;
   return {
     port: address.port,

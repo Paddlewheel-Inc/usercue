@@ -149,16 +149,19 @@ export function ImapSettings() {
           />
         </label>
       </div>
-      <Select
-        label="Encryption"
-        value={security}
-        options={SECURITY_OPTIONS}
-        onChange={(value) => {
-          setSecurity(value);
-          if (value === "tls" && port === "143") setPort("993");
-          if (value !== "tls" && port === "993") setPort("143");
-        }}
-      />
+      <div className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] text-muted">Encryption</span>
+        <Select
+          label="Encryption"
+          value={security}
+          options={SECURITY_OPTIONS}
+          onChange={(value) => {
+            setSecurity(value);
+            if (value === "tls" && port === "143") setPort("993");
+            if (value !== "tls" && port === "993") setPort("143");
+          }}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1.5">
           <span className="px-1 text-[11px] text-muted">User name</span>
