@@ -69,7 +69,7 @@ function ChangelogList() {
             <h1 className="text-lg font-semibold tracking-tight">Changelog</h1>
             <p className="mt-1 text-muted">What the team shipped.</p>
           </div>
-          {staff && !composing && (
+          {staff && can(me, "manage_posts") && !composing && (
             <button type="button" className="btn-primary" onClick={() => setComposing(true)}>
               <Plus /> New
             </button>
@@ -270,6 +270,8 @@ function PublishedEntry({
   children?: ReactNode;
 }) {
   const Title = heading;
+  const { data: me } = useMe();
+  const editor = staff && can(me, "manage_posts");
   return (
     <article className="grid grid-cols-1 gap-3 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-x-12">
       <div className="flex flex-col gap-1 text-[13px] leading-6 text-muted sm:pt-1">
@@ -301,7 +303,7 @@ function PublishedEntry({
               entry.title
             )}
           </Title>
-          {staff && (
+          {editor && (
             <div className="flex shrink-0 items-center gap-1">
               <button type="button" className="btn-quiet h-7 px-2.5" onClick={onEdit}>
                 <Pencil /> Edit

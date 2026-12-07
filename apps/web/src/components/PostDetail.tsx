@@ -518,7 +518,7 @@ function CommentItem({
 }) {
   const { data: me } = useMe();
   const remove = useDeleteComment(postId);
-  const staff = Boolean(me?.user?.staff && !me.user.suspended);
+  const canDelete = can(me, "manage_posts") && !me?.user?.suspended;
 
   return (
     <div id={`comment-${comment.id}`} className="group flex scroll-mt-24 gap-3 rounded-xl">
@@ -539,7 +539,7 @@ function CommentItem({
         </div>
         <div className="mt-1 flex items-center gap-1 text-[12px]">
           <CommentAction active={active} onClick={onReply} label="Reply" />
-          {staff && (
+          {canDelete && (
             <CommentAction
               danger
               disabled={remove.isPending}

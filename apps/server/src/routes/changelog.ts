@@ -10,6 +10,7 @@ import {
   isEmptyHtml,
   LIMITS,
   markdownToHtml,
+  type Permission,
   resolveChangelogPublication,
   sanitizeHtml,
 } from "@usercue/shared";
@@ -18,7 +19,7 @@ import * as v from "valibot";
 import { announceChangelog } from "../announce";
 import { db } from "../db";
 import { notifyMentions } from "../mentions";
-import { type AppEnv, rateLimit, requireTeam, requireUser } from "../middleware";
+import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
 import { publicOrigin } from "../oauth";
 import {
   hasPermission,
@@ -462,6 +463,10 @@ async function resolveLinkedPosts(input: {
   return unique;
 }
 
+function moderates(user: { permissions: Permission[]; suspended: boolean }) {
+  return !user.suspended && hasPermission(user.permissions, "manage_posts");
+}
+
 function serializeComment(row: CommentRow, viewer: { id: number; staff: boolean } | null) {
   const canDelete = Boolean(viewer && (viewer.staff || viewer.id === row.author_id));
   return {
@@ -613,50 +618,56 @@ export const changelog = new Hono<AppEnv>()
     });
   })
 
-  .post("/", requireTeam, rateLimit(20, 60), vValidator("json", entryBody), async (c) => {
-    const user = c.get("user");
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    const input = c.req.valid("json");
-    const { title, imageUrl: banner, contributorIds: credits } = input;
-    const content = entryContent(input) ?? { html: "", markdown: "" };
-    const now = Math.floor(Date.now() / 1000);
-    let publishedAt: number | null;
-    try {
-      publishedAt = resolveChangelogPublication(
-        { ...input, publicationStatus: input.publicationStatus ?? "published" },
-        null,
-        now,
+  .post(
+    "/",
+    requirePermission("manage_posts"),
+    rateLimit(20, 60),
+    vValidator("json", entryBody),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const input = c.req.valid("json");
+      const { title, imageUrl: banner, contributorIds: credits } = input;
+      const content = entryContent(input) ?? { html: "", markdown: "" };
+      const now = Math.floor(Date.now() / 1000);
+      let publishedAt: number | null;
+      try {
+        publishedAt = resolveChangelogPublication(
+          { ...input, publicationStatus: input.publicationStatus ?? "published" },
+          null,
+          now,
+        );
+      } catch (error) {
+        return c.json({ error: (error as Error).message }, 400);
+      }
+      const linked = await resolveLinkedPosts(input);
+      if (linked === undefined) return c.json({ error: "That suggestion was not found." }, 400);
+      const people = await resolveContributors(credits);
+      if (!people) return c.json({ error: "One of those people is no longer here." }, 400);
+      const created = await db.transaction(async () => {
+        const row = await insertEntry.get(
+          title,
+          content.html,
+          content.markdown,
+          user.id,
+          user.name,
+          banner,
+          publishedAt,
+        );
+        if (!row) return undefined;
+        await writeExtras(row.id, people, linked ?? undefined);
+        return row;
+      });
+      if (!created) return c.json({ error: "Could not save that update." }, 500);
+      const flags = await changelogFlags();
+      const entry = await loadEntry(created.id, user.id, flags.reactions, flags.comments);
+      if (!entry) return c.json({ error: "Could not save that update." }, 500);
+      void announceChangelog(publicOrigin(c)).catch((error) =>
+        console.error("Changelog announcements failed", error),
       );
-    } catch (error) {
-      return c.json({ error: (error as Error).message }, 400);
-    }
-    const linked = await resolveLinkedPosts(input);
-    if (linked === undefined) return c.json({ error: "That suggestion was not found." }, 400);
-    const people = await resolveContributors(credits);
-    if (!people) return c.json({ error: "One of those people is no longer here." }, 400);
-    const created = await db.transaction(async () => {
-      const row = await insertEntry.get(
-        title,
-        content.html,
-        content.markdown,
-        user.id,
-        user.name,
-        banner,
-        publishedAt,
-      );
-      if (!row) return undefined;
-      await writeExtras(row.id, people, linked ?? undefined);
-      return row;
-    });
-    if (!created) return c.json({ error: "Could not save that update." }, 500);
-    const flags = await changelogFlags();
-    const entry = await loadEntry(created.id, user.id, flags.reactions, flags.comments);
-    if (!entry) return c.json({ error: "Could not save that update." }, 500);
-    void announceChangelog(publicOrigin(c)).catch((error) =>
-      console.error("Changelog announcements failed", error),
-    );
-    return c.json(entry, 201);
-  })
+      return c.json(entry, 201);
+    },
+  )
 
   .get("/:id", vValidator("param", idParam), async (c) => {
     const flags = await changelogFlags();
@@ -669,7 +680,7 @@ export const changelog = new Hono<AppEnv>()
       return c.json({ error: "Not found" }, 404);
     const comments = flags.comments
       ? (await listComments.all(id)).map((row) =>
-          serializeComment(row, user ? { id: user.id, staff } : null),
+          serializeComment(row, user ? { id: user.id, staff: moderates(user) } : null),
         )
       : [];
     return c.json({
@@ -684,7 +695,7 @@ export const changelog = new Hono<AppEnv>()
 
   .patch(
     "/:id",
-    requireTeam,
+    requirePermission("manage_posts"),
     vValidator("param", idParam),
     vValidator("json", entryPatch),
     async (c) => {
@@ -745,7 +756,7 @@ export const changelog = new Hono<AppEnv>()
     },
   )
 
-  .delete("/:id", requireTeam, vValidator("param", idParam), async (c) => {
+  .delete("/:id", requirePermission("manage_posts"), vValidator("param", idParam), async (c) => {
     const { id } = c.req.valid("param");
     if (!(await findEntry.get(id))) return c.json({ error: "Not found" }, 404);
     await deleteEntry.run(id);
@@ -792,7 +803,7 @@ export const changelog = new Hono<AppEnv>()
           authorStaff: user.staff,
         });
       }
-      return c.json(serializeComment(row, { id: user.id, staff: user.staff }), 201);
+      return c.json(serializeComment(row, { id: user.id, staff: moderates(user) }), 201);
     },
   )
 
@@ -814,7 +825,7 @@ export const changelog = new Hono<AppEnv>()
       return c.json({ error: "Not found" }, 404);
     const row = await findComment.get(commentId, id);
     if (!row) return c.json({ error: "Not found" }, 404);
-    if (!user.staff && row.author_id !== user.id) return c.json({ error: "Forbidden" }, 403);
+    if (!moderates(user) && row.author_id !== user.id) return c.json({ error: "Forbidden" }, 403);
     await deleteComment.run(commentId, id);
     return c.json({ ok: true });
   })
