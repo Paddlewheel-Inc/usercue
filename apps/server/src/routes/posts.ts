@@ -5,6 +5,7 @@ import {
   isEmptyHtml,
   LIMITS,
   type Permission,
+  POST_VISIBILITIES,
   PRIORITY_LEVELS,
   requirementProblem,
   SORTS,
@@ -30,6 +31,7 @@ import {
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
 import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
+import { markPrivateChange } from "../live";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
 import {
@@ -51,9 +53,19 @@ import {
   userRolesSql,
 } from "../roles";
 import { queueShipped } from "../shipping";
+import {
+  canViewBoard,
+  isPostVisibility,
+  isPublicPost,
+  knownRoles,
+  postVisibleSql,
+  savePostVisibility,
+  viewerOf,
+  viewerParams,
+} from "../visibility";
 import { changeVote, toggleVote, votedSql } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
-import { findWorkflowStatus, listWorkflow } from "../workflow";
+import { findPrivateStatus, findPublicStatus, findWorkflowStatus, workflowFor } from "../workflow";
 import {
   assignmentMode,
   changelogFlags,
@@ -95,6 +107,8 @@ const listQuery = v.object({
   createdBefore: v.optional(dateParam),
   minVotes: v.optional(numberParam(0, 1_000_000), "0"),
   archived: v.optional(v.picklist(["include", "only"])),
+  privateStatus: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(80))),
+  visibility: v.optional(v.picklist(["public", "private"])),
   limit: v.optional(numberParam(1, 100), "50"),
   offset: v.optional(numberParam(0, 2_147_483_647), "0"),
 });
@@ -117,11 +131,16 @@ const createPost = v.object({
       v.check((value) => Object.keys(value).length <= FIELD_LIMITS.count, "Too many fields"),
     ),
   ),
+  visibility: v.optional(v.picklist(POST_VISIBILITIES)),
+  roleIds: v.optional(
+    v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.maxLength(50)),
+  ),
 });
 
 const updatePost = v.object({
   board: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80))),
   status: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(80))),
+  privateStatus: v.optional(v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(80)))),
   title: v.optional(text(LIMITS.title)),
   body: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(LIMITS.body))),
   assigneeId: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1)))),
@@ -134,9 +153,10 @@ export function postPatchDenied(
   permissions: Permission[],
   patch: v.InferOutput<typeof updatePost>,
 ): string | null {
-  const statusFields = patch.status !== undefined || patch.assigneeId !== undefined;
+  const statusKeys = ["status", "assigneeId", "privateStatus"];
+  const statusFields = statusKeys.some((key) => patch[key as keyof typeof patch] !== undefined);
   const editFields = (Object.keys(patch) as (keyof typeof patch)[]).some(
-    (key) => key !== "status" && key !== "assigneeId" && patch[key] !== undefined,
+    (key) => !statusKeys.includes(key) && patch[key] !== undefined,
   );
   if (statusFields && !hasPermission(permissions, "change_post_status")) {
     return "You need the Change post status permission.";
@@ -164,6 +184,12 @@ const POST_COLUMNS = `
   p.id, p.title, p.body, p.status,
   p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at,
   p.assignee_id, p.pinned_at, p.archived_at,
+  p.visibility, p.private_status, b.visibility AS board_visibility,
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('id', vr.id, 'name', vr.name) ORDER BY vr.position, vr.id)
+    FROM post_view_roles pvr JOIN roles vr ON vr.id = pvr.role_id
+    WHERE pvr.post_id = p.id
+  ), '[]'::jsonb) AS visible_roles,
   b.slug AS board, b.name AS board_name,
   author.avatar_url AS author_avatar,
   ${userRolesSql("author.id")} AS author_roles,
@@ -182,6 +208,10 @@ const POST_COLUMNS = `
 type PostListRow = PostRow & {
   pinned_at: number | null;
   archived_at: number | null;
+  visibility: string;
+  private_status: string | null;
+  board_visibility: string;
+  visible_roles: unknown;
   board: string;
   board_name: string;
   author_avatar: string | null;
@@ -199,8 +229,12 @@ const POST_FROM = `posts p JOIN boards b ON b.id = p.board_id LEFT JOIN users au
 const listPosts = db.query<PostListRow>(`
   SELECT ${POST_COLUMNS}
   FROM ${POST_FROM}
-  WHERE ($board::text IS NULL OR b.slug = $board)
+  WHERE ${postVisibleSql("p", "b")}
+    AND ($board::text IS NULL OR b.slug = $board)
     AND ($status::text IS NULL OR p.status = $status)
+    AND ($privateStatus::text IS NULL OR p.private_status = $privateStatus)
+    AND ($restricted::text IS NULL
+      OR ($restricted = 'private') = (p.visibility <> 'public' OR b.visibility <> 'public'))
     AND ($category::text IS NULL OR p.status IN (SELECT id FROM workflow_statuses WHERE category = $category))
     AND ($q::text IS NULL OR p.title LIKE $q ESCAPE '\\' OR p.body LIKE $q ESCAPE '\\'
       OR ($fieldSearch::int = 1 AND EXISTS (
@@ -246,13 +280,14 @@ const listPosts = db.query<PostListRow>(`
 const getPost = db.query<PostListRow>(`
   SELECT ${POST_COLUMNS}
   FROM ${POST_FROM}
-  WHERE p.id = $id`);
+  WHERE p.id = $id AND ${postVisibleSql("p", "b")}`);
 
 const statusCounts = db.query<{ status: Status; count: number }>(`
   SELECT p.status, COUNT(*)::int AS count
   FROM posts p JOIN boards b ON b.id = p.board_id
   WHERE ($board::text IS NULL OR b.slug = $board)
     AND p.archived_at IS NULL
+    AND ${postVisibleSql("p", "b")}
   GROUP BY p.status`);
 
 const authorOptions = db.query<{ id: number | null; name: string }>(`
@@ -260,7 +295,7 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
   FROM (
     SELECT DISTINCT p.author_id AS id, p.author_name AS name, (p.author_id IS NULL) AS guest
     FROM posts p JOIN boards b ON b.id = p.board_id
-    WHERE ($board::text IS NULL OR b.slug = $board)
+    WHERE ($board::text IS NULL OR b.slug = $board) AND ${postVisibleSql("p", "b")}
   ) AS authors
   ORDER BY guest, name
   LIMIT 100`);
@@ -368,11 +403,33 @@ function roleBadges(roles: unknown, permissions: string | null) {
   return readRoles(roles);
 }
 
-const serialize = (row: PostListRow) => ({
+function readRoleRefs(value: unknown): { id: number; name: string }[] {
+  let raw = value;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const role = item as { id?: unknown; name?: unknown } | null;
+    if (!role || typeof role.name !== "string") return [];
+    const id = Number(role.id);
+    return Number.isSafeInteger(id) ? [{ id, name: role.name }] : [];
+  });
+}
+
+const serialize = (row: PostListRow, staff = false) => ({
   id: row.id,
   title: row.title,
   body: row.body,
   status: row.status,
+  privateStatus: staff ? (row.private_status ?? null) : null,
+  visibility: isPostVisibility(row.visibility) ? row.visibility : "staff",
+  visibleRoles: staff ? readRoleRefs(row.visible_roles) : [],
+  boardVisibility: row.board_visibility,
   authorName: row.author_name,
   authorId: row.author_id,
   authorAvatar: row.author_avatar || null,
@@ -481,6 +538,7 @@ const serializeChange = (row: StatusChangeRow) => ({
   createdAt: row.created_at,
 });
 
+const setPrivateStatus = db.query("UPDATE posts SET private_status = ? WHERE id = ?");
 const setAssignee = db.query("UPDATE posts SET assignee_id = ? WHERE id = ?");
 const clearArchive = db.query("UPDATE posts SET archived_at = NULL WHERE id = ?");
 const setBoard = db.query("UPDATE posts SET board_id = ? WHERE id = ?");
@@ -527,13 +585,19 @@ export const posts = new Hono<AppEnv>()
       createdBefore,
       minVotes,
       archived,
+      privateStatus,
+      visibility,
       limit,
       offset,
     } = c.req.valid("query");
-    const staff = Boolean(c.get("user")?.staff);
+    const viewer = viewerOf(c);
+    const staff = viewer.staff;
     const archiveView = staff ? (archived ?? "exclude") : "exclude";
     const sort = STAFF_SORTS.includes(requestedSort) && !staff ? "top" : requestedSort;
-    if (status && !(await findWorkflowStatus.get(status))) {
+    if (status && !(await findPublicStatus(status))) {
+      return c.json({ error: "Unknown workflow status" }, 400);
+    }
+    if (privateStatus && (!staff || !(await findPrivateStatus(privateStatus)))) {
       return c.json({ error: "Unknown workflow status" }, 400);
     }
     const tagIds = tag ? tag.split(",").map(Number) : [];
@@ -542,10 +606,13 @@ export const posts = new Hono<AppEnv>()
         ? Number(author)
         : null;
     const rows = await listPosts.all({
+      ...viewerParams(viewer),
       voter: c.get("visitorId"),
       user: c.get("user")?.id ?? null,
       board: board ?? null,
       status: status ?? null,
+      privateStatus: privateStatus ?? null,
+      restricted: staff ? (visibility ?? null) : null,
       category: category ?? null,
       q: q ? escapeLike(q) : null,
       fieldSearch: staff ? 1 : 0,
@@ -567,23 +634,26 @@ export const posts = new Hono<AppEnv>()
       limit,
       offset,
     });
-    return c.json(rows.map(serialize));
+    return c.json(rows.map((row) => serialize(row, staff)));
   })
 
   .get("/counts", async (c) => {
+    const viewer = viewerOf(c);
     const rows = await statusCounts.all({
+      ...viewerParams(viewer),
       board: c.req.query("board") ?? null,
     });
-    const counts = Object.fromEntries((await listWorkflow.all()).map((s) => [s.id, 0])) as Record<
-      Status,
-      number
-    >;
+    const workflow = await workflowFor(false);
+    const counts = Object.fromEntries(workflow.map((s) => [s.id, 0])) as Record<Status, number>;
     for (const row of rows) counts[row.status] = row.count;
     return c.json(counts);
   })
 
   .get("/authors", async (c) => {
-    const rows = await authorOptions.all({ board: c.req.query("board") ?? null });
+    const rows = await authorOptions.all({
+      ...viewerParams(viewerOf(c)),
+      board: c.req.query("board") ?? null,
+    });
     return c.json(rows.map((row) => ({ id: row.id, name: row.name })));
   })
 
@@ -597,8 +667,11 @@ export const posts = new Hono<AppEnv>()
       captchaToken,
       acceptedRuleIds,
       fields,
+      visibility = "public",
+      roleIds = [],
     } = c.req.valid("json");
     const team = c.get("user");
+    const viewer = viewerOf(c);
     const identity = c.get("identity");
     const captchaFailure = await checkCaptcha(c, "posts", captchaToken);
     if (captchaFailure) return captchaFailure;
@@ -620,8 +693,17 @@ export const posts = new Hono<AppEnv>()
       }
     }
 
-    const form = await loadBoardForm(board);
+    const form = (await canViewBoard(viewer, board)) ? await loadBoardForm(board) : null;
     if (!form) return c.json({ error: "Board not found" }, 404);
+    if (visibility !== "public" && !hasPermission(team?.permissions, "manage_posts")) {
+      return c.json({ error: "You need the Edit posts permission to make a private post." }, 403);
+    }
+    if (visibility === "roles" && !roleIds.length) {
+      return c.json({ error: "Choose at least one role." }, 400);
+    }
+    if (visibility === "roles" && !(await knownRoles([...new Set(roleIds)]))) {
+      return c.json({ error: "Unknown role." }, 400);
+    }
 
     const exempt = Boolean(c.get("apiKeyId") || team?.staff);
     if (!exempt) {
@@ -657,6 +739,7 @@ export const posts = new Hono<AppEnv>()
         team?.id ?? null,
       );
       if (!post) return undefined;
+      if (visibility !== "public") await savePostVisibility(post.id, visibility, roleIds);
       await saveFieldValues(post.id, prepared.values);
       for (const tagId of tagIds) await insertPostTag.run(post.id, tagId);
       await changeVote(post.id, c.get("visitorId"), team?.id ?? null);
@@ -667,22 +750,26 @@ export const posts = new Hono<AppEnv>()
     if (!created) return c.json({ error: "Could not create post" }, 500);
 
     const post = await getPost.get({
+      ...viewerParams({ ...viewer, staff: true }),
       id: created.id,
       voter: c.get("visitorId"),
       user: team?.id ?? null,
     });
     if (!post) return c.json({ error: "Could not create post" }, 500);
+    if (!(await isPublicPost(post.id))) markPrivateChange(c.req.raw);
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post));
     void emitWebhook("post.created", webhookPost(origin, serialize(post)));
     if (tagIds.length) await runAutoReplies(created.id, origin);
-    return c.json(serialize(post), 201);
+    return c.json(serialize(post, viewer.staff), 201);
   })
 
   .get("/:id", vValidator("param", idParam), async (c) => {
     const requested = c.req.valid("param").id;
     const id = (await redirectTarget(requested)) ?? requested;
+    const viewer = viewerOf(c);
     const post = await getPost.get({
+      ...viewerParams(viewer),
       id,
       voter: c.get("visitorId"),
       user: c.get("user")?.id ?? null,
@@ -695,7 +782,7 @@ export const posts = new Hono<AppEnv>()
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }
       : null;
-    return c.json({ ...serialize(post), comments, history, shippedIn });
+    return c.json({ ...serialize(post, viewer.staff), comments, history, shippedIn });
   })
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
@@ -863,8 +950,11 @@ export const posts = new Hono<AppEnv>()
       if (denied) return c.json({ error: denied }, 403);
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
 
-      if (patch.status && !(await findWorkflowStatus.get(patch.status))) {
+      if (patch.status && !(await findPublicStatus(patch.status))) {
         return c.json({ error: "Unknown workflow status" }, 400);
+      }
+      if (patch.privateStatus && !(await findPrivateStatus(patch.privateStatus))) {
+        return c.json({ error: "Unknown private status" }, 400);
       }
       const mode = await assignmentMode();
       if (patch.assigneeId !== undefined && mode === "off") {
@@ -919,6 +1009,7 @@ export const posts = new Hono<AppEnv>()
           impact: patch.impact,
           effort: patch.effort,
         });
+        if (patch.privateStatus !== undefined) await setPrivateStatus.run(patch.privateStatus, id);
         if (patch.status && patch.status !== status.status) {
           await insertStatusChange.run(id, patch.status, actor?.id ?? null, actor?.name ?? "Team");
           await clearArchive.run(id);
@@ -951,6 +1042,7 @@ export const posts = new Hono<AppEnv>()
       if (tagIds?.length) await runAutoReplies(id, publicOrigin(c));
 
       const post = await getPost.get({
+        ...viewerParams({ ...viewerOf(c), staff: true }),
         id,
         voter: c.get("visitorId"),
         user: c.get("user")?.id ?? null,
@@ -966,7 +1058,7 @@ export const posts = new Hono<AppEnv>()
           changedBy: actor?.name ?? "Team",
         });
       }
-      return c.json(serialize(post));
+      return c.json(serialize(post, viewerOf(c).staff));
     },
   )
 

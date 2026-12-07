@@ -1,17 +1,30 @@
 import { vValidator } from "@hono/valibot-validator";
-import { GUIDELINES_LIMIT } from "@usercue/shared";
+import { BOARD_VISIBILITIES, BOARD_VISIBILITY_LABELS, GUIDELINES_LIMIT } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
-import { type AppEnv, requirePermission } from "../middleware";
+import { type AppEnv, requirePermission, requireTeam } from "../middleware";
 import { stepUpError } from "../two-factor";
+import {
+  boardRoleMap,
+  boardVisibleSql,
+  isBoardVisibility,
+  knownRoles,
+  saveBoardVisibility,
+  viewerOf,
+  viewerParams,
+} from "../visibility";
 
-const listBoards = db.query<BoardRow & { guidelines: string }>(
-  "SELECT id, slug, name, icon, guidelines FROM boards ORDER BY id",
+const listBoards = db.query<BoardRow & { guidelines: string; visibility: string }>(
+  `SELECT b.id, b.slug, b.name, b.icon, b.guidelines, b.visibility FROM boards b
+   WHERE ${boardVisibleSql("b")} ORDER BY b.id`,
 );
 const setGuidelines = db.query<BoardRow & { guidelines: string }>(
   "UPDATE boards SET guidelines = ? WHERE slug = ? RETURNING id, slug, name, icon, guidelines",
+);
+const listRoleChoices = db.query<{ id: number; name: string }>(
+  "SELECT id, name FROM roles ORDER BY position, id",
 );
 const insertBoard = db.query<BoardRow>(
   "INSERT INTO boards (slug, name) VALUES (?, ?) RETURNING id, slug, name, icon",
@@ -33,7 +46,56 @@ const slugify = (name: string) =>
     .replace(/^-+|-+$/g, "");
 
 export const boards = new Hono<AppEnv>()
-  .get("/", async (c) => c.json(await listBoards.all()))
+  .get("/", async (c) => {
+    const viewer = viewerOf(c);
+    const rows = await listBoards.all(viewerParams(viewer));
+    const roles = viewer.staff ? await boardRoleMap() : null;
+    return c.json(
+      rows.map((row) => ({
+        ...row,
+        visibility: isBoardVisibility(row.visibility) ? row.visibility : "roles",
+        roleIds: roles?.get(row.id) ?? [],
+      })),
+    );
+  })
+
+  .get("/roles", requireTeam, async (c) => c.json(await listRoleChoices.all()))
+
+  .put(
+    "/:slug/visibility",
+    requirePermission("manage_boards"),
+    vValidator("param", v.object({ slug: v.string() })),
+    vValidator(
+      "json",
+      v.object({
+        visibility: v.picklist(BOARD_VISIBILITIES),
+        roleIds: v.optional(
+          v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.maxLength(50)),
+          [],
+        ),
+      }),
+    ),
+    async (c) => {
+      const { slug } = c.req.valid("param");
+      const { visibility, roleIds } = c.req.valid("json");
+      const ids = [...new Set(roleIds)];
+      if (visibility === "roles" && !ids.length) {
+        return c.json({ error: "Choose at least one role." }, 400);
+      }
+      if (visibility === "roles" && !(await knownRoles(ids))) {
+        return c.json({ error: "Unknown role." }, 400);
+      }
+      const board = await findBoard.get(slug);
+      if (!board) return c.json({ error: "Board not found" }, 404);
+      await db.transaction(() => saveBoardVisibility(board.id, visibility, ids));
+      await recordAudit(
+        c,
+        "board.visibility",
+        `Set “${board.name}” to ${BOARD_VISIBILITY_LABELS[visibility].toLowerCase()}`,
+      );
+      return c.json({ ...board, visibility, roleIds: visibility === "roles" ? ids : [] });
+    },
+  )
 
   .post(
     "/",

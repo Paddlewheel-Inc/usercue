@@ -6,6 +6,7 @@ import { recordAudit } from "../audit";
 import { loadBoardForm } from "../boardForm";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { canViewBoard, viewerOf } from "../visibility";
 
 const limit = (max: number) => v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(max));
 
@@ -80,7 +81,8 @@ function problem(input: FormInput): string | null {
 
 export const boardForms = new Hono<AppEnv>()
   .get("/:slug/form", vValidator("param", slugParam), async (c) => {
-    const form = await loadBoardForm(c.req.valid("param").slug);
+    const { slug } = c.req.valid("param");
+    const form = (await canViewBoard(viewerOf(c), slug)) ? await loadBoardForm(slug) : null;
     if (!form) return c.json({ error: "Board not found" }, 404);
     return c.json(form);
   })

@@ -2,7 +2,7 @@ import { guessCategory, LIMITS } from "@usercue/shared";
 import { db } from "./db";
 import { createIntakePost } from "./intake";
 import { clip, textToHtml } from "./text";
-import { listWorkflow } from "./workflow";
+import { listPublicWorkflow } from "./workflow";
 
 const TAG_NAME_LIMIT = 24;
 const BOARD_NAME_LIMIT = 40;
@@ -44,7 +44,7 @@ const slugify = (name: string) =>
     .replace(/^-+|-+$/g, "");
 
 export async function importPosts(rows: ImportedPost[], importId?: string, offset = 0) {
-  const workflow = await listWorkflow.all();
+  const workflow = await listPublicWorkflow.all();
   const boardIds = new Map<string, number>();
   const tagIds = new Map<string, number>();
   const userIds = new Map<string, number | null>();

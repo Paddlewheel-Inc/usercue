@@ -1178,6 +1178,25 @@ const MIGRATE = `
     created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
   );
   CREATE INDEX IF NOT EXISTS post_test_invites_post ON post_test_invites(post_id, created_at DESC);
+
+  ALTER TABLE boards ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'public'
+    CHECK (visibility IN ('public', 'members', 'roles'));
+  CREATE TABLE IF NOT EXISTS board_view_roles (
+    board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    role_id  INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    PRIMARY KEY (board_id, role_id)
+  );
+  ALTER TABLE posts ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'public'
+    CHECK (visibility IN ('public', 'staff', 'roles'));
+  CREATE TABLE IF NOT EXISTS post_view_roles (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    PRIMARY KEY (post_id, role_id)
+  );
+  CREATE INDEX IF NOT EXISTS posts_restricted ON posts(id) WHERE visibility <> 'public';
+  ALTER TABLE workflow_statuses ADD COLUMN IF NOT EXISTS private INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE posts ADD COLUMN IF NOT EXISTS private_status TEXT REFERENCES workflow_statuses(id) ON DELETE SET NULL;
+  CREATE INDEX IF NOT EXISTS posts_private_status ON posts(private_status) WHERE private_status IS NOT NULL;
 `;
 
 function ident(name: string): string {

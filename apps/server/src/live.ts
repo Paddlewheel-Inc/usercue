@@ -5,6 +5,7 @@ import { parse } from "hono/utils/cookie";
 import { env } from "./env";
 import { sessionIsStaff } from "./middleware";
 import { clientAddress, trustedProxies } from "./request-limit";
+import { isPublicPost, postPathId } from "./visibility";
 
 const PUBLIC_TOPIC = "live";
 const STAFF_TOPIC = "live:staff";
@@ -68,12 +69,22 @@ function publish(area: LiveArea, staffOnly: boolean) {
   }, BATCH_MS);
 }
 
+const privateChanges = new WeakSet<Request>();
+
+export function markPrivateChange(request: Request) {
+  privateChanges.add(request);
+}
+
 // only the area is sent, so each client refetches with its own permissions
 export const announceChanges = createMiddleware(async (c, next) => {
+  if (READS.has(c.req.method)) return next();
+  const postId = postPathId(c.req.path);
+  const hidden = postId !== null && !(await isPublicPost(postId));
   await next();
-  if (READS.has(c.req.method) || !c.res.ok) return;
+  if (!c.res.ok) return;
   const area = liveArea(c.req.path);
-  if (area) publish(area, staffOnlyChange(c.req.path));
+  const restricted = hidden || privateChanges.has(c.req.raw);
+  if (area) publish(area, restricted || staffOnlyChange(c.req.path));
 });
 
 export function serveLive(fetch: (request: Request, env: object) => Response | Promise<Response>) {

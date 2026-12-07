@@ -95,6 +95,7 @@ export interface WorkflowStatus {
   icon: WorkflowIcon | `/api/uploads/${string}`;
   color: string;
   category: BuiltinStatus;
+  private?: boolean;
 }
 export const DEFAULT_WORKFLOW: WorkflowStatus[] = [
   { id: "open", name: "Open", icon: "default", color: "#a8a29e", category: "open" },

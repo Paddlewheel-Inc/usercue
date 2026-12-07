@@ -13,6 +13,7 @@ export * from "./priority";
 export * from "./similar";
 export * from "./tasks";
 export * from "./views";
+export * from "./visibility";
 export * from "./webhooks";
 export * from "./workflow";
 

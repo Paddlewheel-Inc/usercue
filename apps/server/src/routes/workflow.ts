@@ -5,28 +5,43 @@ import * as v from "valibot";
 import { db } from "../db";
 import { iconChoiceError } from "../icons";
 import { type AppEnv, requirePermission } from "../middleware";
-import { listWorkflow } from "../workflow";
+import { viewerOf } from "../visibility";
+import { findWorkflowStatus, workflowFor } from "../workflow";
 
 const fields = {
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
   icon: v.union([v.picklist(WORKFLOW_ICONS), v.pipe(v.string(), v.regex(CUSTOM_ICON_URL))]),
   color: v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/)),
 };
+const RETURNING = "RETURNING id, name, icon, color, category, private = 1 AS private";
 const update = db.query<WorkflowStatus>(
-  "UPDATE workflow_statuses SET name = ?, icon = ?, color = ? WHERE id = ? RETURNING id, name, icon, color, category",
+  `UPDATE workflow_statuses SET name = ?, icon = ?, color = ?, private = COALESCE(?::int, private)
+   WHERE id = ? ${RETURNING}`,
 );
 const insert = db.query<WorkflowStatus>(
-  `INSERT INTO workflow_statuses (id, name, icon, color, category, position)
-   VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM workflow_statuses))
-   RETURNING id, name, icon, color, category`,
+  `INSERT INTO workflow_statuses (id, name, icon, color, category, position, private)
+   VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM workflow_statuses), ?)
+   ${RETURNING}`,
+);
+const publicUse = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM posts WHERE status = ?");
+const privateUse = db.query<{ n: number }>(
+  "SELECT COUNT(*)::int AS n FROM posts WHERE private_status = ?",
+);
+const publicLeft = db.query<{ n: number }>(
+  "SELECT COUNT(*)::int AS n FROM workflow_statuses WHERE private = 0 AND id <> ?",
 );
 
+const plural = (n: number) => (n === 1 ? "1 post uses" : `${n} posts use`);
+
 export const workflow = new Hono<AppEnv>()
-  .get("/", async (c) => c.json(await listWorkflow.all()))
+  .get("/", async (c) => c.json(await workflowFor(viewerOf(c).staff)))
   .post(
     "/",
     requirePermission("manage_settings"),
-    vValidator("json", v.object({ ...fields, category: v.picklist(STATUSES) })),
+    vValidator(
+      "json",
+      v.object({ ...fields, category: v.picklist(STATUSES), private: v.optional(v.boolean()) }),
+    ),
     async (c) => {
       const { name, icon, color, category } = c.req.valid("json");
       const problem = await iconChoiceError(icon, false);
@@ -37,6 +52,7 @@ export const workflow = new Hono<AppEnv>()
         icon,
         color.toLowerCase(),
         category,
+        c.req.valid("json").private ? 1 : 0,
       );
       if (!status) return c.json({ error: "Could not create status" }, 500);
       return c.json(status, 201);
@@ -45,12 +61,43 @@ export const workflow = new Hono<AppEnv>()
   .patch(
     "/:id",
     requirePermission("manage_settings"),
-    vValidator("json", v.object(fields)),
+    vValidator("json", v.object({ ...fields, private: v.optional(v.boolean()) })),
     async (c) => {
       const { name, icon, color } = c.req.valid("json");
+      const wanted = c.req.valid("json").private;
+      const id = c.req.param("id");
+      const current = await findWorkflowStatus.get(id);
+      if (!current) return c.json({ error: "Status not found" }, 404);
       const problem = await iconChoiceError(icon, false);
       if (problem) return c.json({ error: problem }, 400);
-      const status = await update.get(name, icon, color.toLowerCase(), c.req.param("id"));
+      if (wanted === true && !current.private) {
+        if (id === "open") {
+          return c.json({ error: "New posts start in this status, so it stays public." }, 400);
+        }
+        const used = (await publicUse.get(id))?.n ?? 0;
+        if (used > 0) {
+          return c.json({ error: `${plural(used)} this as its status. Move them first.` }, 400);
+        }
+        if (((await publicLeft.get(id))?.n ?? 0) === 0) {
+          return c.json({ error: "Keep at least one public status." }, 400);
+        }
+      }
+      if (wanted === false && current.private) {
+        const used = (await privateUse.get(id))?.n ?? 0;
+        if (used > 0) {
+          return c.json(
+            { error: `${plural(used)} this as a private status. Clear it from them first.` },
+            400,
+          );
+        }
+      }
+      const status = await update.get(
+        name,
+        icon,
+        color.toLowerCase(),
+        wanted === undefined ? null : wanted ? 1 : 0,
+        id,
+      );
       if (!status) return c.json({ error: "Status not found" }, 404);
       return c.json(status);
     },

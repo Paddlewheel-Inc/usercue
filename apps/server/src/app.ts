@@ -31,6 +31,7 @@ import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { previews } from "./routes/previews";
+import { postVisibility } from "./routes/postVisibility";
 import { profiles } from "./routes/profiles";
 import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
@@ -46,9 +47,11 @@ import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
 import { versionRoutes } from "./version";
+import { guardPostPaths } from "./visibility";
 
 const publicApi = new Hono<AppEnv>()
   .use("*", requireApiKey)
+  .use("/posts/*", guardPostPaths)
   .route("/workflow", workflow)
   .route("/boards", boards)
   .route("/boards", boardForms)
@@ -58,6 +61,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)
+  .route("/posts", postVisibility)
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", settings)
@@ -75,6 +79,7 @@ const publicApi = new Hono<AppEnv>()
 
 const api = new Hono<AppEnv>()
   .use(identify)
+  .use("/posts/*", guardPostPaths)
   .route("/v1", publicApi)
   .route("/auth", auth)
   .route("/auth", oauth)
@@ -90,6 +95,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)
+  .route("/posts", postVisibility)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
