@@ -7,6 +7,7 @@ import {
 import { db } from "./db";
 import { addNotification } from "./inbox";
 import { clip, publicName } from "./text";
+import { userStaffSql } from "./visibility";
 
 export interface ReportTarget {
   postId: number;
@@ -54,6 +55,7 @@ const listModerators = db.query<{ id: number }>(
    JOIN user_roles ur ON ur.user_id = u.id
    JOIN roles r ON r.id = ur.role_id
    WHERE u.suspended = 0 AND r.permissions::jsonb @> '["manage_posts"]'::jsonb
+     AND ${userStaffSql("u.id")}
    ORDER BY u.id
    LIMIT 50`,
 );

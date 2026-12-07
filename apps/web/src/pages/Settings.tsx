@@ -2284,7 +2284,10 @@ function TagsSettings() {
             key={tag.id}
             tag={tag}
             pending={update.isPending || remove.isPending}
-            error={update.variables?.id === tag.id ? update.error : null}
+            error={
+              (update.variables?.id === tag.id ? update.error : null) ??
+              (remove.variables === tag.id ? remove.error : null)
+            }
             onRename={(next) => update.mutate({ id: tag.id, name: next })}
             onColor={(next) => update.mutate({ id: tag.id, color: next })}
             onDelete={() => {

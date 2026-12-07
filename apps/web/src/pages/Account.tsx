@@ -30,7 +30,7 @@ export function Account() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const next = password.trim();
+    const next = password.trim() ? password : "";
     save.mutate(
       {
         name,
@@ -152,7 +152,7 @@ function EmailPreferences() {
         disabled={save.isPending}
         onChange={(emailUpdates) => save.mutate({ emailUpdates })}
       >
-        Mentions, and updates when a request I voted on ships
+        Mentions, and updates on requests I follow, like status changes and team replies
       </Checkbox>
       {user.staff && (
         <Checkbox

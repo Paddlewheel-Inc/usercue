@@ -241,7 +241,7 @@ export async function confirmIdentity(
   return ok;
 }
 
-export async function stepUpError(c: Context<AppEnv>): Promise<Response | null> {
+export async function stepUpError(c: Context<AppEnv>) {
   if (c.get("apiKeyId") !== null) return null;
   const user = c.get("user");
   if (!user) return c.json({ error: "Unauthorized" }, 401);

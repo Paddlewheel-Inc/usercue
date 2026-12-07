@@ -158,7 +158,10 @@ export const backup = new Hono<AppEnv>()
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     const origin = emailOrigin(publicOrigin(c));
     if (!origin || !(await canEmailSetupLinks(origin))) {
-      return c.json({ error: "Email is not set up, so download the links instead." }, 400);
+      return c.json(
+        { error: "These links can’t be emailed right now, so download them instead." },
+        400,
+      );
     }
     const result = await emailSetupLinks(origin, user.id);
     await recordAudit(
@@ -175,7 +178,10 @@ export const backup = new Hono<AppEnv>()
     const origin = emailOrigin(publicOrigin(c));
     if (!origin) {
       return c.json(
-        { error: "Set the workspace address with PUBLIC_URL before creating reset links." },
+        {
+          error:
+            "Set the workspace address with PUBLIC_URL or USERCUE_DOMAIN before creating reset links.",
+        },
         503,
       );
     }

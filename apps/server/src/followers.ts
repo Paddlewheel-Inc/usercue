@@ -33,8 +33,8 @@ const addAutoFollow = db.query(
   `INSERT INTO post_followers (post_id, user_id, following, source) VALUES (?, ?, 1, ?)
    ON CONFLICT (post_id, user_id) DO NOTHING`,
 );
-const promoteAuthor = db.query(
-  `UPDATE post_followers SET source = 'author'
+const promoteVoteFollow = db.query(
+  `UPDATE post_followers SET source = ?
    WHERE post_id = ? AND user_id = ? AND following = 1 AND source = 'vote'`,
 );
 const dropVoteFollow = db.query(
@@ -54,7 +54,7 @@ export async function followPost(postId: number, userId: number, following: bool
 export async function autoFollow(postId: number, userId: number | null, source: FollowSource) {
   if (userId === null) return;
   await addAutoFollow.run(postId, userId, source);
-  if (source === "author") await promoteAuthor.run(postId, userId);
+  if (source !== "vote") await promoteVoteFollow.run(source, postId, userId);
 }
 
 export async function noteVoteChange(postId: number, userId: number | null, voted: boolean) {

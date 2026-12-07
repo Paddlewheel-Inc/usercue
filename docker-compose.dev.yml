@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-usercue}
       POSTGRES_DB: usercue
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_dev:/var/lib/postgresql/data
     healthcheck:

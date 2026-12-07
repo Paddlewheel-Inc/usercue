@@ -245,9 +245,9 @@ const listPosts = db.query<PostListRow>(`
     AND ($restricted::text IS NULL
       OR ($restricted = 'private') = (p.visibility <> 'public' OR b.visibility <> 'public'))
     AND ($category::text IS NULL OR p.status IN (SELECT id FROM workflow_statuses WHERE category = $category))
-    AND ($q::text IS NULL OR p.title LIKE $q ESCAPE '\\' OR p.body LIKE $q ESCAPE '\\'
+    AND ($q::text IS NULL OR p.title ILIKE $q ESCAPE '\\' OR p.body ILIKE $q ESCAPE '\\'
       OR ($fieldSearch::int = 1 AND EXISTS (
-        SELECT 1 FROM post_field_values fv WHERE fv.post_id = p.id AND fv.value LIKE $q ESCAPE '\\'
+        SELECT 1 FROM post_field_values fv WHERE fv.post_id = p.id AND fv.value ILIKE $q ESCAPE '\\'
       )))
     AND ($tags::text IS NULL OR EXISTS (
       SELECT 1 FROM post_tags pt
@@ -523,10 +523,12 @@ interface StatusChangeRow {
   created_at: number;
 }
 
-const listStatusChanges = db.query<StatusChangeRow>(
-  `SELECT s.id, s.status, s.actor_name, s.created_at, u.avatar_url AS actor_avatar
+const listStatusChanges = db.query<StatusChangeRow & { private: number }>(
+  `SELECT s.id, s.status, s.actor_name, s.created_at, u.avatar_url AS actor_avatar,
+     COALESCE(w.private, 0) AS private
    FROM status_changes s
    LEFT JOIN users u ON u.id = s.actor_id
+   LEFT JOIN workflow_statuses w ON w.id = s.status
    WHERE s.post_id = ?
    ORDER BY s.created_at, s.id`,
 );
@@ -801,7 +803,9 @@ export const posts = new Hono<AppEnv>()
     if (!post) return c.json({ error: "Not found" }, 404);
 
     const comments = (await listComments.all(id)).map(serializeComment);
-    const history = (await listStatusChanges.all(id)).map(serializeChange);
+    const history = (await listStatusChanges.all(id))
+      .filter((row) => viewer.staff || row.private !== 1)
+      .map(serializeChange);
     const entry = (await changelogFlags()).enabled ? await findShippedEntry.get(id) : undefined;
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }
@@ -982,15 +986,7 @@ export const posts = new Hono<AppEnv>()
       }
       const mode = await assignmentMode();
       if (patch.assigneeId !== undefined && mode === "off") {
-        return c.json(
-          {
-            error:
-              mode === "off"
-                ? "Assignment is turned off."
-                : "Assignment is automatic when a suggestion becomes Planned.",
-          },
-          400,
-        );
+        return c.json({ error: "Assignment is turned off." }, 400);
       }
       if (patch.assigneeId) {
         const staff = await listAssignableStaff();

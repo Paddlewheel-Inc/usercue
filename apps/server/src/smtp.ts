@@ -1,8 +1,9 @@
 import nodemailer from "nodemailer";
 import { env } from "./env";
+import { isLoopbackHost } from "./imap";
 import { decryptSecret } from "./secret";
 import { hybridIntegrations, nodeHybridTls } from "./transport";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, type WorkspaceRow } from "./workspace";
 
 // Well inside the five-minute lease on a queued delivery, so a claimed email has been sent or
 // cancelled before another worker can claim it again.
@@ -17,17 +18,31 @@ export interface SmtpCredentials {
   secure: boolean;
 }
 
+export function smtpPasswordSource(workspace: WorkspaceRow): "saved" | "env" | null {
+  if (workspace.smtp_pass_cipher) return "saved";
+  if (!env.smtpPass) return null;
+  if (!workspace.smtp_host) return "env";
+  const sameHost = workspace.smtp_host.trim().toLowerCase() === env.smtpHost.trim().toLowerCase();
+  return sameHost && workspace.smtp_user.trim() === env.smtpUser.trim() ? "env" : null;
+}
+
 export async function smtpCredentials(): Promise<SmtpCredentials | null> {
   const workspace = await getWorkspace();
   const host = (workspace.smtp_host || env.smtpHost).trim();
   const from = (workspace.smtp_from || env.smtpFrom).trim();
   if (!host || !from) return null;
 
+  const source = smtpPasswordSource(workspace);
   return {
     host,
     port: workspace.smtp_host ? workspace.smtp_port : env.smtpPort,
     user: workspace.smtp_host ? workspace.smtp_user : env.smtpUser,
-    pass: workspace.smtp_pass_cipher ? decryptSecret(workspace.smtp_pass_cipher) : env.smtpPass,
+    pass:
+      source === "saved"
+        ? decryptSecret(workspace.smtp_pass_cipher)
+        : source === "env"
+          ? env.smtpPass
+          : "",
     from,
     secure: workspace.smtp_host ? workspace.smtp_secure === 1 : env.smtpSecure,
   };
@@ -51,11 +66,13 @@ export async function sendSmtpEmail(input: {
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
 
   const deadline = AbortSignal.timeout(SEND_TIMEOUT_MS);
+  const signsIn = Boolean(credentials.user || credentials.pass);
   try {
     const transporter = nodemailer.createTransport({
       host: credentials.host,
       port: credentials.port,
       secure: credentials.secure,
+      requireTLS: signsIn && !credentials.secure && !isLoopbackHost(credentials.host),
       ...(hybridIntegrations && { requireTLS: true, tls: nodeHybridTls }),
       disableFileAccess: true,
       disableUrlAccess: true,

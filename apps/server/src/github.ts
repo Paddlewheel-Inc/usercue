@@ -67,6 +67,7 @@ export function parseGithubUrl(input: string): GithubTarget | null {
       return null;
     }
     if (!tag || tag.length > 200 || /[\s\p{Cc}]/u.test(tag)) return null;
+    if (tag.split("/").some((part) => part === "" || part === "." || part === "..")) return null;
     return { kind: "release", ...base, ref: tag };
   }
   return null;

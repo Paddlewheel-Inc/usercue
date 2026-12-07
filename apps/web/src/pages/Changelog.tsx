@@ -807,7 +807,7 @@ function EntryForm({
           onToggle={() => setPicking((open) => !open)}
           onClose={() => setPicking(false)}
         />
-        {me?.aiEnabled && linked.length > 0 && (
+        {me?.aiEnabled && can(me, "view_team_notes") && linked.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <button
               type="button"

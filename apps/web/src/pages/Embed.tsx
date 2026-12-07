@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { Redirect } from "wouter";
 import { Changelog } from "./Changelog";
 import { Feedback } from "./Feedback";
 import { Roadmap } from "./Roadmap";
@@ -46,7 +45,11 @@ function useExternalLinks() {
 export function Embed({ kind }: { kind: string }) {
   const root = useExternalLinks();
   useReportHeight();
-  if (!isPage(kind)) return <Redirect to="/" />;
+  if (!isPage(kind)) {
+    return (
+      <p className="px-4 py-6 text-center text-[13px] text-muted">This embed isn’t available.</p>
+    );
+  }
   const Page = PAGES[kind];
 
   return (

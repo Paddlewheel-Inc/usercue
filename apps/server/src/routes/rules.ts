@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { boardVisibleSql, viewerOf, viewerParams } from "../visibility";
 
 const title = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(RULE_LIMITS.title));
 const body = v.pipe(v.string(), v.trim(), v.maxLength(RULE_LIMITS.body));
@@ -23,7 +24,10 @@ interface RuleRow {
 }
 
 const listRules = db.query<RuleRow>(
-  "SELECT id, title, body, tag_id, board_id FROM suggestion_rules ORDER BY position, id",
+  `SELECT r.id, r.title, r.body, r.tag_id, r.board_id FROM suggestion_rules r
+   WHERE r.board_id IS NULL
+      OR EXISTS (SELECT 1 FROM boards b WHERE b.id = r.board_id AND ${boardVisibleSql("b")})
+   ORDER BY r.position, r.id`,
 );
 const findRule = db.query<RuleRow>(
   "SELECT id, title, body, tag_id, board_id FROM suggestion_rules WHERE id = ?",
@@ -64,7 +68,7 @@ export async function requiredRuleIds(tagIds: number[], board: number): Promise<
 const canManageRules = requirePermission("manage_settings");
 
 export const rules = new Hono<AppEnv>()
-  .get("/", async (c) => c.json((await listRules.all()).map(serialize)))
+  .get("/", async (c) => c.json((await listRules.all(viewerParams(viewerOf(c)))).map(serialize)))
 
   .post(
     "/",

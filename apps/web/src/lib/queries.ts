@@ -33,6 +33,7 @@ import {
   type PostDetail,
   unwrap,
 } from "./api";
+import { clearAllDrafts } from "./drafts";
 import { type CachedRows, mapRows, usePagedList } from "./pagination";
 import { withStepUp } from "./stepUp";
 
@@ -80,7 +81,7 @@ export function useCreateApiKey() {
       permissions: Permission[];
       expiry: ApiKeyExpiry;
       allowedIps: string[];
-    }) => apiKeys.create(body),
+    }) => withStepUp(() => apiKeys.create(body)),
     gcTime: 0,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
@@ -97,7 +98,7 @@ export function useUpdateApiKey() {
       permissions?: Permission[];
       expiry?: ApiKeyExpiry;
       allowedIps?: string[];
-    }) => apiKeys.update(id, body),
+    }) => withStepUp(() => apiKeys.update(id, body)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
 }
@@ -1038,7 +1039,8 @@ export function useSaveBranding() {
 export function useInviteStaff() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (email: string) => unwrap(api.settings.invites.$post({ json: { email } })),
+    mutationFn: (email: string) =>
+      withStepUp(() => unwrap(api.settings.invites.$post({ json: { email } }))),
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["settings"] }),
@@ -1060,7 +1062,7 @@ export function useRemoveStaff() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) =>
-      unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } })),
+      withStepUp(() => unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } }))),
     onSuccess: (data) => qc.setQueryData(["settings"], data),
   });
 }
@@ -1205,8 +1207,8 @@ export function useUpdateProfile() {
     }) => unwrap(api.auth.me.$patch({ json })),
     onSuccess: () =>
       Promise.all(
-        ["me", "posts", "post", "changelog", "settings", "settings-users"].map((key) =>
-          qc.invalidateQueries({ queryKey: [key] }),
+        ["me", "posts", "post", "changelog", "settings", "settings-users", "two-factor"].map(
+          (key) => qc.invalidateQueries({ queryKey: [key] }),
         ),
       ),
   });
@@ -1243,6 +1245,7 @@ export function useAuth() {
     logout: useMutation({
       mutationFn: () => unwrap(api.auth.logout.$post()),
       onSuccess: () => {
+        clearAllDrafts();
         qc.setQueryData(["me"], (current) =>
           current ? { ...current, user: null, identity: null } : current,
         );

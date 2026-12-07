@@ -52,3 +52,9 @@ describe("strikethrough markdown", () => {
     expect(html).toContain("<b>new</b>");
   });
 });
+
+test("links with & in the query are escaped once", () => {
+  expect(markdownToHtml("[x](https://a.example/?a=1&b=2)")).toContain(
+    'href="https://a.example/?a=1&amp;b=2"',
+  );
+});

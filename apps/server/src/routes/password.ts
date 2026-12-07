@@ -89,13 +89,13 @@ export const password = new Hono<AppEnv>()
     ),
     async (c) => {
       const { email, captchaToken } = c.req.valid("json");
+      const captchaFailure = await checkCaptcha(c, "login", captchaToken);
+      if (captchaFailure) return captchaFailure;
       const ip = clientIp(c);
       if ((ip && !perNetwork(ip)) || !perAddress(email)) {
         c.header("Retry-After", "3600");
         return c.json({ error: "Too many reset requests. Try again later." }, 429);
       }
-      const captchaFailure = await checkCaptcha(c, "login", captchaToken);
-      if (captchaFailure) return captchaFailure;
 
       const settings = await securitySettings();
       const canEmail = (await emailEnabled()) && !(await oauthOnly());

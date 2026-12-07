@@ -32,13 +32,20 @@ function ChangelogFields({
   target,
   configured,
   placeholder,
+  enabled,
 }: {
   target: ReturnType<typeof useChangelogTarget>;
   configured: boolean;
   placeholder: string;
+  enabled: boolean;
 }) {
   return (
     <>
+      {!enabled && (
+        <p className="px-1 text-[12px] text-faint">
+          Changelog updates are only sent while workspace activity is turned on above.
+        </p>
+      )}
       <Checkbox checked={target.split} onChange={target.setSplit}>
         Use a separate webhook for the changelog
       </Checkbox>
@@ -117,6 +124,7 @@ function SlackSettings() {
       </Checkbox>
       <ChangelogFields
         target={target}
+        enabled={enabled}
         configured={data.slack.changelogConfigured}
         placeholder="https://hooks.slack.com/services/…"
       />
@@ -184,6 +192,7 @@ function DiscordSettings() {
       </Checkbox>
       <ChangelogFields
         target={target}
+        enabled={enabled}
         configured={data.discord.changelogConfigured}
         placeholder="https://discord.com/api/webhooks/…"
       />
@@ -251,6 +260,7 @@ function TeamsSettings() {
       </Checkbox>
       <ChangelogFields
         target={target}
+        enabled={enabled}
         configured={data.teams.changelogConfigured}
         placeholder="https://….logic.azure.com/workflows/…"
       />

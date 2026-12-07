@@ -22,6 +22,12 @@ describe("github links", () => {
     expect(parseGithubUrl("https://github.com/acme/widgets")).toBeNull();
     expect(parseGithubUrl("https://github.com/acme/widgets/issues/abc")).toBeNull();
     expect(parseGithubUrl("not a url")).toBeNull();
+    expect(
+      parseGithubUrl("https://github.com/acme/widgets/releases/tag/x%2F..%2F..%2F..%2Fuser"),
+    ).toBeNull();
+    expect(parseGithubUrl("https://github.com/acme/widgets/releases/tag/release%2Fv2")?.ref).toBe(
+      "release/v2",
+    );
   });
 
   test("map states", () => {

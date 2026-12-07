@@ -80,15 +80,21 @@ export const ai = new Hono<AppEnv>()
     }
   })
 
-  .post("/changelog", vValidator("json", draftBody), async (c) => {
-    const rows = (
-      await Promise.all([...new Set(c.req.valid("json").postIds)].map((id) => findPost.get(id)))
-    ).filter((row): row is PostRow => row !== undefined);
-    if (rows.length === 0) return c.json({ error: "Not found" }, 404);
-    try {
-      return c.json(await draftChangelog(rows.map(toThreadPost)));
-    } catch (error) {
-      if (error instanceof AiError) return c.json({ error: error.message }, error.status);
-      throw error;
-    }
-  });
+  .post(
+    "/changelog",
+    requirePermission("manage_posts"),
+    requirePermission("view_team_notes"),
+    vValidator("json", draftBody),
+    async (c) => {
+      const rows = (
+        await Promise.all([...new Set(c.req.valid("json").postIds)].map((id) => findPost.get(id)))
+      ).filter((row): row is PostRow => row !== undefined);
+      if (rows.length === 0) return c.json({ error: "Not found" }, 404);
+      try {
+        return c.json(await draftChangelog(rows.map(toThreadPost)));
+      } catch (error) {
+        if (error instanceof AiError) return c.json({ error: error.message }, error.status);
+        throw error;
+      }
+    },
+  );

@@ -30,9 +30,11 @@ export function stripHtml(html: string): string {
   return html
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -151,13 +153,32 @@ function mentionId(attrs: string, attribute = "data-mention"): number | null {
   return null;
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: "\u00a0",
+};
+
+function decodeAttr(value: string): string {
+  return value.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,6});/gi, (match, ref: string) => {
+    if (ref[0] !== "#") return NAMED_ENTITIES[ref.toLowerCase()] ?? match;
+    const hex = ref[1] === "x" || ref[1] === "X";
+    const code = hex ? Number.parseInt(ref.slice(2), 16) : Number(ref.slice(1));
+    const valid = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+    return valid ? String.fromCodePoint(code) : match;
+  });
+}
+
 function rawAttrs(raw: string) {
   const out: { name: string; value: string }[] = [];
   ATTR.lastIndex = 0;
   for (const match of raw.matchAll(ATTR)) {
     const name = (match[1] ?? "").toLowerCase();
     if (!name) continue;
-    out.push({ name, value: match[2] ?? match[3] ?? match[4] ?? "" });
+    out.push({ name, value: decodeAttr(match[2] ?? match[3] ?? match[4] ?? "") });
   }
   return out;
 }
@@ -209,16 +230,7 @@ function videoTag(raw: string, lead: boolean): string | null {
 }
 
 function hasSrc(raw: string): boolean {
-  ATTR.lastIndex = 0;
-  for (const match of raw.matchAll(ATTR)) {
-    if (
-      (match[1] ?? "").toLowerCase() === "src" &&
-      safeSrc(match[2] ?? match[3] ?? match[4] ?? "")
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return rawAttrs(raw).some(({ name, value }) => name === "src" && safeSrc(value) !== null);
 }
 
 export function sanitizeHtml(input: string): string {

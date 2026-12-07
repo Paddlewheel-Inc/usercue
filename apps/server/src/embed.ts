@@ -14,7 +14,7 @@ export const EMBED_SCRIPT = `(function () {
   function createFrame(kind, board) {
     var frame = document.createElement("iframe");
     frame.src = frameUrl(kind, board);
-    frame.title = "Feedback";
+    frame.title = kind.charAt(0).toUpperCase() + kind.slice(1);
     frame.loading = "lazy";
     frame.style.cssText = "border:0;width:100%;height:100%;display:block;background:transparent;color-scheme:normal";
     frames.push(frame);

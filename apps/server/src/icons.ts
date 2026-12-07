@@ -98,6 +98,12 @@ export async function iconChoiceError(value: string, allowNone: boolean): Promis
   return "Pick a built-in icon or one from the icon library.";
 }
 
+export async function roleIconError(value: string): Promise<string | null> {
+  if (value === "") return null;
+  if (isCustomIconUrl(value) && (await findByUrl.get(value))) return null;
+  return "Pick an icon from the icon library.";
+}
+
 export async function setBoardIcon(slug: string, icon: string) {
   return (await setBoard.get(icon, slug)) ?? null;
 }

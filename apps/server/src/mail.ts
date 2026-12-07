@@ -244,7 +244,7 @@ export async function sendShippedEmail(options: {
     subject: `${plainSubject(options.statusName) || "Shipped"}: ${title}`,
     html: emailPage({
       heading: `${escapeHtml(options.statusName)}: ${escapeHtml(title)}`,
-      intro: `Something you voted for just moved to <strong>${escapeHtml(options.statusName)}</strong>.`,
+      intro: `A suggestion you follow just moved to <strong>${escapeHtml(options.statusName)}</strong>.`,
       action: { label: "See the update", url },
       footer: preferencesFooter(options.accountUrl, options.unsubscribe),
     }),

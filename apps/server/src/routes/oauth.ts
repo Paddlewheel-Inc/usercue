@@ -3,6 +3,7 @@ import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
+import { needsOwnerApproval } from "../approvals";
 import { CaptchaError, enforceCaptcha } from "../captcha";
 import { db } from "../db";
 import { withinPlanLimit } from "../entitlements";
@@ -23,7 +24,7 @@ import {
   redirectUrl,
 } from "../oauth";
 import { emailOrigin } from "../origin";
-import { memberRoleId, staffRoleId } from "../roles";
+import { hasPermission, memberRoleId, parsePermissions, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
 import { beginSignIn } from "../two-factor";
 import { oauthOnly } from "../workspace";
@@ -41,6 +42,9 @@ const NOW = "EXTRACT(EPOCH FROM NOW())::BIGINT";
 
 const listProviders = db.query<ProviderRow>("SELECT * FROM oauth_providers");
 const getProvider = db.query<ProviderRow>("SELECT * FROM oauth_providers WHERE provider = ?");
+const rolePermissions = db.query<{ permissions: string }>(
+  "SELECT permissions FROM roles WHERE id = ?",
+);
 const upsertProvider = db.query(
   `INSERT INTO oauth_providers (provider, client_id, secret_cipher, secret_hash, enabled, allow_signup, updated_at)
    VALUES (?, ?, ?, ?, ?, ?, ${NOW})
@@ -160,6 +164,29 @@ export const oauthProviders = new Hono<AppEnv>()
       const hash = secret ? hashSecret(secret) : existing!.secret_hash;
       const enabled = body.enabled ? 1 : 0;
       const allowSignup = body.allowSignup ? 1 : 0;
+      const signupWasOpen = existing?.enabled === 1 && existing.allow_signup === 1;
+      const signupOpens =
+        enabled === 1 && allowSignup === 1 && (!signupWasOpen || existing?.client_id !== clientId);
+      if (signupOpens || (allowSignup === 1 && existing?.allow_signup !== 1)) {
+        const actor = c.get("user");
+        const staff = parsePermissions(
+          (await rolePermissions.get(await staffRoleId()))?.permissions ?? null,
+        );
+        if (
+          !actor ||
+          !hasPermission(actor.permissions, "manage_staff") ||
+          staff.some((permission) => !actor.permissions.includes(permission)) ||
+          (await needsOwnerApproval(actor))
+        ) {
+          return c.json(
+            {
+              error:
+                "Only someone who can invite staff without owner approval can allow new team accounts.",
+            },
+            403,
+          );
+        }
+      }
       await upsertProvider.run(provider, clientId, cipher, hash, enabled, allowSignup);
       return c.json({ ok: true, secretHash: hash.slice(0, 12) });
     },

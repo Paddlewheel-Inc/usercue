@@ -107,7 +107,9 @@ export const boards = new Hono<AppEnv>()
     async (c) => {
       const { name } = c.req.valid("json");
       const slug = slugify(name);
-      if (!slug) return c.json({ error: "Invalid name" }, 400);
+      if (!slug) {
+        return c.json({ error: "Use at least one letter or number from a to z or 0 to 9." }, 400);
+      }
 
       try {
         const board = await insertBoard.get(slug, name);
@@ -157,6 +159,7 @@ export const boards = new Hono<AppEnv>()
   .post(
     "/:slug/wipe",
     requirePermission("manage_boards"),
+    requirePermission("delete_posts"),
     vValidator("param", v.object({ slug: v.string() })),
     vValidator("json", v.object({ confirm: v.string() })),
     async (c) => {

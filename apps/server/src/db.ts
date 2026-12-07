@@ -398,9 +398,12 @@ const MIGRATE = `
     AND (SELECT COUNT(DISTINCT position) FROM roles) <= 1;
   ALTER TABLE roles ADD COLUMN IF NOT EXISTS key TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS roles_key ON roles(key);
-  UPDATE roles SET key = 'owner' WHERE key IS NULL AND locked = 1;
-  UPDATE roles SET key = 'staff' WHERE key IS NULL AND name = 'Staff';
-  UPDATE roles SET key = 'member' WHERE key IS NULL AND name = 'Member';
+  UPDATE roles SET key = 'owner' WHERE key IS NULL AND locked = 1
+    AND NOT EXISTS (SELECT 1 FROM roles k WHERE k.key = 'owner');
+  UPDATE roles SET key = 'staff' WHERE key IS NULL AND name = 'Staff'
+    AND NOT EXISTS (SELECT 1 FROM roles k WHERE k.key = 'staff');
+  UPDATE roles SET key = 'member' WHERE key IS NULL AND name = 'Member'
+    AND NOT EXISTS (SELECT 1 FROM roles k WHERE k.key = 'member');
   ALTER TABLE users ADD COLUMN IF NOT EXISTS role_id INTEGER REFERENCES roles(id) ON DELETE SET NULL;
   CREATE TABLE IF NOT EXISTS user_roles (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -525,19 +528,6 @@ const MIGRATE = `
     tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
     PRIMARY KEY (post_id, tag_id)
   );
-
-  UPDATE comments c
-  SET is_team = 0
-  WHERE c.is_team = 1
-    AND (
-      c.author_id IS NULL
-      OR NOT EXISTS (
-        SELECT 1
-        FROM user_roles ur
-        JOIN roles r ON r.id = ur.role_id
-        WHERE ur.user_id = c.author_id AND r.permissions LIKE '%"dashboard"%'
-      )
-    );
 
   INSERT INTO status_changes (post_id, status, actor_id, actor_name, created_at)
   SELECT p.id, 'open', p.author_id, p.author_name, p.created_at
@@ -982,6 +972,24 @@ const MIGRATE = `
     key        TEXT PRIMARY KEY,
     applied_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
   );
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'team_reply_cleanup') THEN
+      UPDATE comments c
+      SET is_team = 0
+      WHERE c.is_team = 1
+        AND (
+          c.author_id IS NULL
+          OR NOT EXISTS (
+            SELECT 1
+            FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = c.author_id AND r.permissions LIKE '%"dashboard"%'
+          )
+        );
+      INSERT INTO schema_marks (key) VALUES ('team_reply_cleanup');
+    END IF;
+  END $$;
   DO $$
   BEGIN
     IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'split_post_permissions') THEN

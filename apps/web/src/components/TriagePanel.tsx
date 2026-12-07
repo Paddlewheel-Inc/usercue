@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PostDetail } from "../lib/api";
 import { timeAgo } from "../lib/format";
 import {
+  can,
   useAddNote,
   useAiSummary,
   useAiTags,
@@ -95,6 +96,8 @@ export function TeamNotes({ post }: { post: PostDetail }) {
 }
 
 function AiAssist({ post }: { post: PostDetail }) {
+  const { data: me } = useMe();
+  const canEdit = can(me, "manage_posts");
   const summary = useAiSummary();
   const suggest = useAiTags();
   const update = useUpdatePost(post.id);
@@ -140,7 +143,7 @@ function AiAssist({ post }: { post: PostDetail }) {
               </span>
             ))
           )}
-          {fresh.length > 0 && (
+          {fresh.length > 0 && canEdit && (
             <button
               type="button"
               className="btn-primary h-7 px-2.5"

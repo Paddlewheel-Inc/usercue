@@ -1,7 +1,7 @@
 {
   "name": "usercue",
   "private": true,
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -30,7 +30,7 @@
     "@types/react-google-recaptcha": "^2.1.9",
     "typescript": "^7.0.2"
   },
-  "version": "1.4.0",
+  "version": "1.3.9",
   "dependencies": {
     "react-google-recaptcha": "^3.1.0"
   }

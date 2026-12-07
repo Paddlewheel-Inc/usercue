@@ -60,6 +60,9 @@ const addRedirect = db.query(
   `INSERT INTO post_redirects (from_id, to_id) VALUES (?, ?)
    ON CONFLICT (from_id) DO UPDATE SET to_id = EXCLUDED.to_id`,
 );
+const moveCommentReports = db.query(
+  "UPDATE reports SET post_id = ? WHERE post_id = ? AND comment_id IS NOT NULL",
+);
 const removePost = db.query("DELETE FROM posts WHERE id = ?");
 const recount = db.query(
   `UPDATE posts
@@ -87,6 +90,7 @@ export function mergePosts(sourceId: number, targetId: number) {
     await moveEntries.run(targetId, sourceId);
     await moveRedirects.run(targetId, sourceId);
     await addRedirect.run(sourceId, targetId);
+    await moveCommentReports.run(targetId, sourceId);
     await removePost.run(sourceId);
     await recount.run({ id: targetId });
     return true;

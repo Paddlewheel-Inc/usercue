@@ -1,18 +1,25 @@
 import { type FormEvent, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { ErrorText, useToast } from "../../components/ui";
-import { useBoards, useCounts, useWipeBoard } from "../../lib/queries";
+import { can, useBoards, useCounts, useMe, useWipeBoard } from "../../lib/queries";
 
 export function DangerSettings() {
   const { data: boards = [], isLoading } = useBoards();
+  const { data: me } = useMe();
+  const canDelete = can(me, "delete_posts");
 
   return (
     <section className="flex flex-col gap-4">
       <SectionHead title="Wipe a board">
         Permanently delete every request on a board, along with its votes, comments, notes, and
-        tags. The board stays, so people can post again. Changelog updates are kept. This cannot be
-        undone.
+        tags. Archived requests are deleted too. The board stays, so people can post again.
+        Changelog updates are kept. This cannot be undone.
       </SectionHead>
+      {!canDelete && (
+        <p className="px-1 text-[12px] text-muted">
+          You need the Delete posts permission to wipe a board.
+        </p>
+      )}
       {!isLoading && boards.length === 0 && (
         <p className="rounded-2xl bg-hover/60 px-4 py-8 text-center text-[12px] text-muted">
           No boards yet.
@@ -20,14 +27,20 @@ export function DangerSettings() {
       )}
       <ul className="flex flex-col gap-2">
         {boards.map((board) => (
-          <WipeRow key={board.slug} board={board} />
+          <WipeRow key={board.slug} board={board} canDelete={canDelete} />
         ))}
       </ul>
     </section>
   );
 }
 
-function WipeRow({ board }: { board: { slug: string; name: string } }) {
+function WipeRow({
+  board,
+  canDelete,
+}: {
+  board: { slug: string; name: string };
+  canDelete: boolean;
+}) {
   const { data: counts } = useCounts(board.slug);
   const wipe = useWipeBoard();
   const toast = useToast();
@@ -69,7 +82,7 @@ function WipeRow({ board }: { board: { slug: string; name: string } }) {
           <button
             type="button"
             className="btn-quiet h-7 px-2.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
-            disabled={total === 0}
+            disabled={!canDelete}
             onClick={() => setOpen(true)}
           >
             Wipe board
@@ -80,8 +93,8 @@ function WipeRow({ board }: { board: { slug: string; name: string } }) {
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="px-1 text-[12px] text-muted">
-              Type <code className="font-medium text-fg">{board.slug}</code> to delete{" "}
-              {total ?? "all"} {total === 1 ? "request" : "requests"} for good.
+              Type <code className="font-medium text-fg">{board.slug}</code> to delete every request
+              on this board for good, archived ones included.
             </span>
             <input
               className="input"

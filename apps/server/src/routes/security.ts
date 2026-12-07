@@ -18,7 +18,7 @@ import { publicOrigin } from "../oauth";
 import { emailOrigin } from "../origin";
 import { createResetToken, RESET_TTL, resetUrl } from "../password-reset";
 import { isActiveOwner, listOwners, primaryOwnerId, setPrimaryOwner } from "../primary-owner";
-import { hasOwnerRole } from "../roles";
+import { hasOwnerRole, parsePermissions } from "../roles";
 import { isOwnerAccount, saveSecuritySettings, securitySettings } from "../security-settings";
 import { stepUpError } from "../two-factor";
 import { sendResetEmail } from "./password";
@@ -117,10 +117,20 @@ export const security = new Hono<AppEnv>()
       }
       const denied = await protectOwner(c, person, false);
       if (denied) return denied;
+      if (
+        parsePermissions(person.permissions).includes("dashboard") &&
+        (await securitySettings()).staffResetNeedsOwner &&
+        !(await isOwnerAccount(actor))
+      ) {
+        return c.json({ error: "Only an owner can create a reset link for a staff member." }, 403);
+      }
       const origin = emailOrigin(publicOrigin(c));
       if (!origin) {
         return c.json(
-          { error: "Set the workspace address with PUBLIC_URL before creating reset links." },
+          {
+            error:
+              "Set the workspace address with PUBLIC_URL or USERCUE_DOMAIN before creating reset links.",
+          },
           503,
         );
       }

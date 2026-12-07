@@ -211,6 +211,11 @@ function SmtpSettings() {
             Using SMTP credentials from the environment.
           </p>
         )}
+        {data.smtp?.passConfigured && (
+          <p className="px-1 text-[11px] text-faint">
+            Changing the server or username clears the saved password.
+          </p>
+        )}
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="px-1 text-[11px] text-muted">From email</span>

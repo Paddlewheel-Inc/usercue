@@ -20,7 +20,7 @@ import {
   saveGithubWebhookSecret,
   verifyGithubSignature,
 } from "../github";
-import { type AppEnv, randomToken, rateLimit, requirePermission } from "../middleware";
+import { type AppEnv, clientIp, randomToken, rateLimit, requirePermission } from "../middleware";
 import { fixedWindow } from "../request-limit";
 import { hasPermission } from "../roles";
 import { hasVoted } from "../voting";
@@ -180,6 +180,7 @@ export const githubPosts = new Hono<AppEnv>()
   .post(
     "/:id/github",
     requirePermission("manage_posts"),
+    requirePermission("view_development"),
     vValidator("param", idParam),
     vValidator(
       "json",
@@ -218,6 +219,7 @@ export const githubPosts = new Hono<AppEnv>()
   .patch(
     "/:id/github/:linkId",
     requirePermission("manage_posts"),
+    requirePermission("view_development"),
     vValidator("param", linkParam),
     vValidator("json", v.object({ public: v.boolean() })),
     async (c) => {
@@ -231,6 +233,7 @@ export const githubPosts = new Hono<AppEnv>()
   .delete(
     "/:id/github/:linkId",
     requirePermission("manage_posts"),
+    requirePermission("view_development"),
     vValidator("param", linkParam),
     async (c) => {
       const { id, linkId } = c.req.valid("param");
@@ -242,6 +245,7 @@ export const githubPosts = new Hono<AppEnv>()
   .post(
     "/:id/github/refresh",
     requirePermission("manage_posts"),
+    requirePermission("view_development"),
     rateLimit(10, 60),
     vValidator("param", idParam),
     async (c) => {
@@ -336,11 +340,11 @@ export const github = new Hono<AppEnv>()
 
 const allowWebhook = fixedWindow(300, 60);
 
-export const githubWebhook = new Hono().post(
+export const githubWebhook = new Hono<AppEnv>().post(
   "/webhook",
   bodyLimit({ maxSize: 1024 * 1024 }),
   async (c) => {
-    if (!allowWebhook("github")) return c.json({ error: "Too many requests" }, 429);
+    if (!allowWebhook(clientIp(c) ?? "github")) return c.json({ error: "Too many requests" }, 429);
     const secret = await githubWebhookSecret();
     if (!secret) return c.json({ error: "Not found" }, 404);
     const body = await c.req.text();

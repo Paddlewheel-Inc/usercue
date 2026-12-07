@@ -25,6 +25,7 @@ import { activeProvider, captchaProviderDetails, captchaSettings } from "../capt
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
+import { roleIconError } from "../icons";
 import { inboundActivity } from "../inbound";
 import { IP_RULE_LIMIT, parseIpRules, readIpRules } from "../ip-allow";
 import {
@@ -73,7 +74,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { hashSecret } from "../secret";
-import { smtpConfigured } from "../smtp";
+import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { stepUpError } from "../two-factor";
 import { parseWebhookUrl } from "../webhooks";
 import {
@@ -370,7 +371,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       user: workspace.smtp_host ? workspace.smtp_user : env.smtpUser,
       from: workspace.smtp_from || env.smtpFrom || null,
       secure: workspace.smtp_host ? workspace.smtp_secure === 1 : env.smtpSecure,
-      passConfigured: Boolean(workspace.smtp_pass_cipher || env.smtpPass),
+      passConfigured: smtpPasswordSource(workspace) !== null,
       fromEnv: !workspace.smtp_host && Boolean(env.smtpHost || env.smtpFrom),
     },
     discord: {
@@ -555,6 +556,8 @@ export async function inviteStaff(c: Context<AppEnv>, email: string) {
     if (person && isStaffRow(person)) {
       return c.json({ error: "That email already has a staff account." }, 409);
     }
+    const stale = await stepUpError(c);
+    if (stale) return stale;
     const staffId = await staffRoleId();
     const memberId = await memberRoleId();
     const kept = (await userRoleIds(existing.id)).filter((roleId) => roleId !== memberId);
@@ -686,6 +689,8 @@ export const settings = new Hono<AppEnv>()
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+      const stale = await stepUpError(c);
+      if (stale) return stale;
       const { name, permissions: requestedPermissions, expiry, allowedIps } = c.req.valid("json");
       const ipRules = parseIpRules(allowedIps);
       if (!ipRules.ok) return c.json({ error: ipRuleError(ipRules.invalid) }, 400);
@@ -749,6 +754,8 @@ export const settings = new Hono<AppEnv>()
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+      const stale = await stepUpError(c);
+      if (stale) return stale;
       const { id } = c.req.valid("param");
       const body = c.req.valid("json");
       if (
@@ -1228,6 +1235,8 @@ export const settings = new Hono<AppEnv>()
       if (await findRoleByName.get(name)) {
         return c.json({ error: "A role with that name already exists." }, 409);
       }
+      const iconProblem = await roleIconError(iconUrl ?? "");
+      if (iconProblem) return c.json({ error: iconProblem }, 400);
       const row = await insertRole.get(name, encodePermissions(permissions), iconUrl ?? "");
       if (!row) return c.json({ error: "Could not create the role." }, 500);
       await recordAudit(c, "role.created", `Created role “${name}”`);
@@ -1312,6 +1321,10 @@ export const settings = new Hono<AppEnv>()
       }
       const permissions = body.permissions ?? parsePermissions(role.permissions);
       const iconUrl = body.iconUrl !== undefined ? body.iconUrl : role.icon_url;
+      if (iconUrl !== role.icon_url) {
+        const iconProblem = await roleIconError(iconUrl);
+        if (iconProblem) return c.json({ error: iconProblem }, 400);
+      }
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
@@ -1406,6 +1419,8 @@ export const settings = new Hono<AppEnv>()
       if ((await countWithPermission("dashboard")) <= 1) {
         return c.json({ error: "The workspace needs at least one staff member." }, 400);
       }
+      const stale = await stepUpError(c);
+      if (stale) return stale;
       await setUserRoles(id, [await memberRoleId()]);
       await recordAudit(c, "staff.removed", `Removed ${person.name} from staff`);
       return c.json(await snapshot(publicOrigin(c), true));

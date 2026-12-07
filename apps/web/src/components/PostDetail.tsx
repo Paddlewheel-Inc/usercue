@@ -213,7 +213,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
           key={post.id}
           className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2"
         >
-          <div className={canTriage ? "flex flex-col gap-3" : "contents"}>
+          <div className={can(me, "dashboard") ? "flex flex-col gap-3" : "contents"}>
             <PostDevelopment
               postId={post.id}
               status={post.status}
@@ -222,10 +222,10 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
             />
             <PostPreviews postId={post.id} canTriage={canEdit && can(me, "view_previews")} />
             <PostProgress postId={post.id} />
-            {canTriage && can(me, "view_tasks") && (
+            {can(me, "dashboard") && can(me, "view_tasks") && (
               <PostTasks postId={post.id} title={post.title} />
             )}
-            {canTriage && can(me, "view_team_notes") && <TeamNotes post={post} />}
+            {can(me, "dashboard") && can(me, "view_team_notes") && <TeamNotes post={post} />}
           </div>
           <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
         </div>

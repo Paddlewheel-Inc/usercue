@@ -112,7 +112,7 @@ The bundled PostgreSQL service and the Caddy-to-app hop use the private Docker n
 A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
 
 > [!IMPORTANT]
-> The installer writes a `.env` with a generated `SECRET_KEY`. Back that file up. The key encrypts OAuth secrets and webhook URLs in your database, and if you lose it those stored values become unreadable.
+> The installer writes a `.env` with a generated `SECRET_KEY`. Back that file up. The key encrypts the secrets UserCue saves in your database, such as sign-in provider secrets, two-factor keys, email passwords, and webhook URLs. If you lose it, those values can no longer be read.
 
 ### Docker Compose
 
@@ -166,10 +166,10 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `DATABASE_URL` | local Postgres | Postgres connection string when running the app directly. Set `USERCUE_DATABASE_URL` to override the bundled database in Docker Compose |
 | `DATABASE_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires a TLS-enabled PostgreSQL endpoint with a trusted certificate and X25519MLKEM768. The client verifies the hostname and refuses plaintext |
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
-| `RESTORE_MAX_MB` | `2048` | Largest backup file an owner can restore, in MB. Restores are written to `DATA_DIR/tmp` while they load, so leave that much free space. Other requests keep their normal limit |
+| `RESTORE_MAX_MB` | `2048` | Largest backup file an owner can restore, in MB, up to `4000`. Restores are written to `DATA_DIR/tmp` while they load, so leave that much free space. Other requests keep their normal limit |
 | `INTEGRATION_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires TLS 1.3 and X25519MLKEM768 for outgoing OAuth, CAPTCHA, AI, email, and webhook requests. SMTP must offer implicit TLS or STARTTLS. Endpoints with incompatible settings fail to connect |
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
-| `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |
+| `SECRET_KEY` | empty | Encrypts saved secrets: sign-in provider secrets, two-factor keys, email and integration passwords and keys, and webhook URLs |
 | `PUBLIC_URL` | empty | Public address for connected sign-in, staff invitations, shipped notices, the weekly digest, and incoming email. Defaults to `https://` plus `USERCUE_DOMAIN` when that hostname is set |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
 | `LIVE_UPDATES` | `true` | Pushes changes to open pages over a WebSocket. Set to `false` if your server or proxy cannot handle WebSockets |
@@ -207,7 +207,7 @@ bun run docker:dev:down
 ```
 
 > [!NOTE]
-> Dev Postgres is published on port `5433`, so it does not collide with a Postgres you already run on `5432`. `docker-compose.yml` is the production stack and `docker-compose.dev.yml` is the one above.
+> Dev Postgres is published on port `5433` of this machine only, so it does not collide with a Postgres you already run on `5432`. `docker-compose.yml` is the production stack and `docker-compose.dev.yml` is the one above.
 
 > [!WARNING]
 > Never commit a real `.env`. Local development works without one.
@@ -273,4 +273,4 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.
 Copyright Paddlewheel Inc. UserCue is licensed under the [SLI-HR-1.0](LICENSE).
 
 > [!IMPORTANT]
-> Anyone who receives a copy has to keep that license and the `Required Notice` line in `LICENSE`. Commercial use is not allowed. The UserCue name and logo stay with Paddlewheel Inc and are not part of the license.
+> Anyone who receives a copy has to keep that licence and the `Required Notice` line in `LICENSE`. You can run UserCue for your own organisation, including a business, but not host it as a service for other organisations without written permission (sections 2.4 and 8). If you change it, you have to publish the complete source of the changed version (section 4). The UserCue name and logo stay with Paddlewheel Inc and are not part of the license. This is a summary; `LICENSE` is what applies.

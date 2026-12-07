@@ -25,7 +25,7 @@ function ReportList() {
   const { data: reports, isLoading } = useReports(allowed);
 
   if (!allowed) {
-    return <p className="text-muted">You need the Manage posts permission to review reports.</p>;
+    return <p className="text-muted">You need the Edit posts permission to review reports.</p>;
   }
 
   return (

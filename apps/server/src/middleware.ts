@@ -255,7 +255,9 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
     c.set("apiKeyId", row.api_key_id);
     c.set(
       "restrictedKey",
-      row.api_key_expires_at !== null || owner.permissions.some((p) => !permissions.includes(p)),
+      row.api_key_expires_at !== null ||
+        readIpRules(row.api_key_allowed_ips).length > 0 ||
+        owner.permissions.some((p) => !permissions.includes(p)),
     );
     await markApiKeyUsed.run(row.api_key_id);
     await next();

@@ -99,15 +99,20 @@ export interface MailboxPatch {
   interval?: number;
 }
 
+const movesMailbox = (patch: MailboxPatch, row: { imap_host: string; imap_user: string }) =>
+  (patch.host !== undefined && patch.host.trim() !== row.imap_host.trim()) ||
+  (patch.user !== undefined && patch.user !== row.imap_user);
+
 export async function saveMailbox(patch: MailboxPatch) {
   const row = await mailboxRow();
+  const moved = movesMailbox(patch, row);
   const next = {
     enabled: patch.enabled === undefined ? row.imap_enabled : patch.enabled ? 1 : 0,
     host: patch.host ?? row.imap_host,
     port: patch.port ?? row.imap_port,
     security: patch.security ?? security(row.imap_security),
     user: patch.user ?? row.imap_user,
-    pass: patch.pass ? encryptSecret(patch.pass) : row.imap_pass_cipher,
+    pass: patch.pass ? encryptSecret(patch.pass) : moved ? "" : row.imap_pass_cipher,
     folder: patch.folder ?? row.imap_folder,
     interval: patch.interval ?? row.imap_interval,
   };
@@ -124,7 +129,7 @@ export async function saveMailbox(patch: MailboxPatch) {
 export async function mailboxConfig(patch: MailboxPatch = {}): Promise<MailboxConfig> {
   const row = await mailboxRow();
   let pass = patch.pass ?? "";
-  if (!pass && row.imap_pass_cipher) {
+  if (!pass && row.imap_pass_cipher && !movesMailbox(patch, row)) {
     try {
       pass = decryptSecret(row.imap_pass_cipher);
     } catch {

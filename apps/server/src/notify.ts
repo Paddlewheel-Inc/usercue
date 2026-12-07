@@ -151,6 +151,7 @@ async function postMessage(url: string, payload: unknown): Promise<string | null
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return null;
     const message = (await response.json()) as { id?: string };
@@ -166,6 +167,7 @@ async function editMessage(url: string, messageId: string, payload: unknown): Pr
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
     return response.ok;
   } catch {
@@ -334,6 +336,11 @@ function changelogText(html: string, bold: (label: string) => string): string {
     .slice(0, 1500);
 }
 
+const DISCORD_FIELD_LIMIT = 1024;
+
+const clip = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+
 export interface ChangelogNotice {
   id: number;
   title: string;
@@ -364,7 +371,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
         description: description || undefined,
         color: Number.parseInt(accentHex((await getWorkspace()).accent).slice(1), 16),
         fields: entry.contributors
-          ? [{ name: "👥 Contributors", value: entry.contributors }]
+          ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
           : undefined,
         author: { name: `Posted by ${entry.author_name}`, ...(icon ? { icon_url: icon } : {}) },
         timestamp: new Date(entry.published_at * 1000).toISOString(),

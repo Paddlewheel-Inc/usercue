@@ -84,7 +84,7 @@ export const useTwoFactor = (enabled = true) =>
 
 export function useStartTwoFactor() {
   return useMutation({
-    mutationFn: () => unwrap(api.auth["two-factor"].setup.$post()),
+    mutationFn: () => withStepUp(() => unwrap(api.auth["two-factor"].setup.$post())),
   });
 }
 

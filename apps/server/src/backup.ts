@@ -323,6 +323,12 @@ export async function restoreBackup(
         )
         .run(JSON.stringify(doc.settings));
     }
+    await db
+      .query(
+        `UPDATE workspace SET oauth_only = 0
+         WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM oauth_providers WHERE enabled = 1)`,
+      )
+      .run();
 
     await ownerRoleId();
     await staffRoleId();

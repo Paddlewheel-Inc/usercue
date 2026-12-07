@@ -85,11 +85,11 @@ export function App() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-bg px-4 text-center">
         <p className="text-[13px] font-medium">
-          {online ? "Couldn&apos;t reach the server" : "You&apos;re offline"}
+          {online ? "Couldn’t reach the server" : "You’re offline"}
         </p>
         <p className="text-muted">
           {online
-            ? "Make sure the API is running, then try again."
+            ? "The site isn’t responding right now. Try again in a moment."
             : "Reconnect to the internet, then try again."}
         </p>
         <button type="button" className="btn-ghost mt-2" onClick={() => refetch()}>
@@ -118,7 +118,7 @@ export function App() {
 
   return (
     <>
-      <PageBoundary path={path}>
+      <PageBoundary key={me.user?.id ?? "signed-out"} path={path}>
         <Suspense
           fallback={<div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />}
         >
