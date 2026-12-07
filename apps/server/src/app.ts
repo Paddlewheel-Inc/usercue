@@ -23,6 +23,7 @@ import { og } from "./routes/og";
 import { people } from "./routes/people";
 import { posts } from "./routes/posts";
 import { rules } from "./routes/rules";
+import { security } from "./routes/security";
 import { settings } from "./routes/settings";
 import { staffPage } from "./routes/staffPage";
 import { tags } from "./routes/tags";
@@ -74,6 +75,7 @@ const api = new Hono<AppEnv>()
   .route("/people", people)
   .route("/og", og)
   .route("/settings", settings)
+  .route("/security", security)
   .route("/tags", tags)
   .route("/rules", rules)
   .route("/staff-page", staffPage)

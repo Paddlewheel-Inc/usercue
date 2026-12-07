@@ -95,6 +95,7 @@ import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
+import { SecuritySettings } from "./settings/SecuritySettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
@@ -196,6 +197,13 @@ const TABS = [
   { id: "team", href: "/admin/settings/team", label: "Team", icon: UsersIcon, group: "access" },
   { id: "users", href: "/admin/settings/users", label: "Users", icon: UserIcon, group: "access" },
   { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "access" },
+  {
+    id: "security",
+    href: "/admin/settings/security",
+    label: "Security",
+    icon: Lock,
+    group: "access",
+  },
   { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "admin" },
   {
     id: "backups",
@@ -252,6 +260,7 @@ export function Settings() {
     if (tab.id === "danger" || tab.id === "post-forms") return can(me, "manage_boards");
     if (tab.id === "users") return can(me, "manage_users");
     if (tab.id === "api-keys") return can(me, "dashboard");
+    if (tab.id === "security") return can(me, "dashboard");
     return can(me, "manage_roles");
   });
 
@@ -332,6 +341,8 @@ export function Settings() {
               <IntegrationSettings />
             ) : tab === "team" ? (
               <StaffSettings />
+            ) : tab === "security" ? (
+              <SecuritySettings />
             ) : tab === "audit" ? (
               <AuditSettings />
             ) : tab === "backups" ? (
@@ -1424,6 +1435,8 @@ function UsersSettings() {
         <ul className="card">
           {data.users.map((person) => {
             const self = person.id === me?.user?.id;
+            const primary = person.id === data.primaryOwnerId;
+            const locked = self || primary;
             return (
               <li
                 key={person.id}
@@ -1440,6 +1453,11 @@ function UsersSettings() {
                         You
                       </span>
                     )}
+                    {primary && (
+                      <span className="inline-flex h-4 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent-text">
+                        Primary owner
+                      </span>
+                    )}
                     {person.suspended && (
                       <span className="inline-flex h-4 items-center rounded-full bg-rose-500/10 px-1.5 text-[10px] font-medium text-rose-500">
                         Suspended
@@ -1454,10 +1472,10 @@ function UsersSettings() {
                     current={person.roles}
                     roles={roles?.roles ?? []}
                     busy={update.isPending}
-                    disabled={self || !can(me, "manage_roles")}
+                    disabled={locked || !can(me, "manage_roles")}
                     onChange={(roleIds) => update.mutate({ id: person.id, roleIds })}
                   />
-                  {!self && (
+                  {!locked && (
                     <UserMore
                       name={person.name}
                       suspended={person.suspended}

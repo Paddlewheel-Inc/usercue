@@ -995,6 +995,17 @@ const MIGRATE = `
   SET permissions = (permissions::jsonb || '["change_post_status","delete_posts"]'::jsonb)::text
   WHERE key = 'owner'
     AND NOT permissions::jsonb @> '["change_post_status","delete_posts"]'::jsonb;
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS primary_owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  UPDATE workspace SET primary_owner_id = (
+    SELECT u.id FROM users u
+    JOIN user_roles ur ON ur.user_id = u.id
+    JOIN roles r ON r.id = ur.role_id
+    WHERE r.key = 'owner'
+    ORDER BY u.created_at, u.id
+    LIMIT 1
+  )
+  WHERE id = 1 AND primary_owner_id IS NULL;
 `;
 
 function ident(name: string): string {

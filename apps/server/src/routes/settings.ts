@@ -55,6 +55,7 @@ import {
 } from "../notify";
 import { publicOrigin } from "../oauth";
 import { emailOrigin, jobOrigin } from "../origin";
+import { isPrimaryOwner, primaryOwnerId } from "../primary-owner";
 import {
   countRoleUsers,
   countWithPermission,
@@ -503,7 +504,14 @@ function beyondActor(actor: SessionUser | null, permissions: readonly Permission
   return !actor || permissions.some((permission) => !actor.permissions.includes(permission));
 }
 
-async function protectOwner(c: Context<AppEnv>, person: UserListRow, removingAccess: boolean) {
+export async function protectOwner(
+  c: Context<AppEnv>,
+  person: UserListRow,
+  removingAccess: boolean,
+) {
+  if (person.id !== c.get("user")?.id && (await isPrimaryOwner(person.id))) {
+    return c.json({ error: "Only the primary owner can change the primary owner's account." }, 403);
+  }
   if (beyondActor(c.get("user"), parsePermissions(person.permissions))) {
     return c.json({ error: "You can only manage accounts whose permissions you also have." }, 403);
   }
@@ -953,7 +961,10 @@ export const settings = new Hono<AppEnv>()
   )
 
   .get("/users", requirePermission("manage_users"), async (c) =>
-    c.json({ users: (await listUsers.all()).map(serializeUser) }),
+    c.json({
+      users: (await listUsers.all()).map(serializeUser),
+      primaryOwnerId: await primaryOwnerId(),
+    }),
   )
 
   .patch(

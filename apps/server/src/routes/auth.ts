@@ -9,6 +9,7 @@ import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { noteStaffOrigin } from "../origin";
+import { setPrimaryOwner } from "../primary-owner";
 import { ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -211,6 +212,7 @@ export const auth = new Hono<AppEnv>()
       if (!(await needsSetup())) return undefined;
       const owner = await insertUser.get(email, name, hash, await ownerRoleId());
       if (!owner) throw new Error("Could not create the owner");
+      await setPrimaryOwner(owner.id);
       await insertBoard.run("feature-requests", "Feature requests");
       return owner;
     });
