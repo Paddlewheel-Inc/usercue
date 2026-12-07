@@ -240,6 +240,14 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
                   required
                 />
               </Field>
+              {!isSetup && (
+                <Link
+                  href="/forgot-password"
+                  className="self-end px-1 text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              )}
               <ErrorText error={mutation.error} />
               <button
                 type="submit"

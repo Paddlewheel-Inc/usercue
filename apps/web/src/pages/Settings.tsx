@@ -80,6 +80,7 @@ import {
   useUpdateWorkspaceUser,
   useWorkspaceUsers,
 } from "../lib/queries";
+import { useResetLink } from "../lib/securityQueries";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
@@ -1415,6 +1416,8 @@ function UsersSettings() {
   const { data: roles } = useRoles();
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
+  const resetLink = useResetLink();
+  const [reset, setReset] = useState<{ name: string; url: string | null }>();
 
   if (isLoading || !data) return null;
 
@@ -1426,6 +1429,28 @@ function UsersSettings() {
           Suspend someone to stop posts and comments. Deleting an account signs them out.
         </p>
       </div>
+
+      {reset && (
+        <div className="flex flex-col gap-2 rounded-xl bg-hover/60 px-4 py-3">
+          {reset.url ? (
+            <>
+              <CopyField label={`One-time reset link for ${reset.name}`} value={reset.url} />
+              <p className="px-1 text-[11px] text-muted">
+                Send it to them privately. It works once, for one hour.
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px]">We emailed {reset.name} a link to reset their password.</p>
+          )}
+          <button
+            type="button"
+            className="btn-quiet h-7 self-start px-2.5"
+            onClick={() => setReset(undefined)}
+          >
+            Done
+          </button>
+        </div>
+      )}
 
       {data.users.length === 0 && (
         <p className="text-[13px] text-muted">No registered users yet.</p>
@@ -1479,7 +1504,12 @@ function UsersSettings() {
                     <UserMore
                       name={person.name}
                       suspended={person.suspended}
-                      busy={update.isPending || remove.isPending}
+                      busy={update.isPending || remove.isPending || resetLink.isPending}
+                      onResetLink={() =>
+                        resetLink.mutate(person.id, {
+                          onSuccess: (result) => setReset({ name: person.name, url: result.url }),
+                        })
+                      }
                       onSuspend={() =>
                         update.mutate({ id: person.id, suspended: !person.suspended })
                       }
@@ -1496,7 +1526,7 @@ function UsersSettings() {
           })}
         </ul>
       )}
-      <ErrorText error={update.error ?? remove.error} />
+      <ErrorText error={update.error ?? remove.error ?? resetLink.error} />
     </div>
   );
 }
@@ -1650,12 +1680,14 @@ function UserMore({
   name,
   suspended,
   busy,
+  onResetLink,
   onSuspend,
   onDelete,
 }: {
   name: string;
   suspended: boolean;
   busy?: boolean;
+  onResetLink: () => void;
   onSuspend: () => void;
   onDelete: () => void;
 }) {
@@ -1688,6 +1720,19 @@ function UserMore({
           >
             {suspended ? "Restore" : "Suspend"}
           </button>
+          {!suspended && (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-8 w-full items-center rounded-lg px-2.5 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+              onClick={() => {
+                close();
+                onResetLink();
+              }}
+            >
+              Reset password
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

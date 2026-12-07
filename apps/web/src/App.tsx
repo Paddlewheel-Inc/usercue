@@ -13,6 +13,7 @@ import { Account } from "./pages/Account";
 import { AuthPage } from "./pages/Auth";
 import { Feedback } from "./pages/Feedback";
 import { JoinPage } from "./pages/Join";
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
@@ -125,6 +126,12 @@ export function App() {
               ) : (
                 <AuthPage mode="login" />
               )}
+            </Route>
+            <Route path="/forgot-password">
+              {me.user ? <Redirect to="/account" /> : <ForgotPasswordPage />}
+            </Route>
+            <Route path="/reset-password/:token">
+              <ResetPasswordPage />
             </Route>
             <Route path="/signin">
               {me.user ? <Redirect to="/" /> : <AuthPage mode="signin" />}

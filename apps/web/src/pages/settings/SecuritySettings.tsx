@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Select } from "../../components/Select";
-import { ErrorText } from "../../components/ui";
-import { useSecurity, useTransferPrimaryOwner } from "../../lib/securityQueries";
+import { Checkbox, ErrorText } from "../../components/ui";
+import { useSaveSecurity, useSecurity, useTransferPrimaryOwner } from "../../lib/securityQueries";
 
 export function SecuritySettings() {
   const { data, isLoading } = useSecurity();
@@ -9,12 +9,43 @@ export function SecuritySettings() {
 
   return (
     <div className="flex flex-col gap-10">
+      <PasswordResets data={data} />
       <PrimaryOwner data={data} />
     </div>
   );
 }
 
 type SecurityData = NonNullable<ReturnType<typeof useSecurity>["data"]>;
+
+function OwnerNote({ data }: { data: SecurityData }) {
+  if (data.isOwner) return null;
+  return <p className="text-[12px] text-faint">Only an owner can change this.</p>;
+}
+
+function PasswordResets({ data }: { data: SecurityData }) {
+  const save = useSaveSecurity();
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Password resets</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          {data.emailEnabled
+            ? "People can reset a forgotten password from the sign-in page. Links work once, for one hour."
+            : "Email is off, so people can't reset a password themselves. Create a reset link for them from Settings, Users."}
+        </p>
+      </div>
+      <Checkbox
+        checked={data.staffResetNeedsOwner}
+        disabled={!data.isOwner || save.isPending}
+        onChange={(staffResetNeedsOwner) => save.mutate({ staffResetNeedsOwner })}
+      >
+        Staff must ask an owner to reset their password
+      </Checkbox>
+      <OwnerNote data={data} />
+      <ErrorText error={save.error} />
+    </section>
+  );
+}
 
 function PrimaryOwner({ data }: { data: SecurityData }) {
   const transfer = useTransferPrimaryOwner();

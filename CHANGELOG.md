@@ -14,6 +14,7 @@
 - Owners can download a full backup of the workspace from Settings → Backups, with or without uploaded files, and restore it into an empty workspace or, after confirming, over an existing one. Passwords, sessions, API keys, and integration secrets are never included.
 - Staff can link suggestions to GitHub issues, pull requests, and releases. Links can be public or staff only, show the live title and state, and a merged pull request or published release offers a one-click Mark as shipped. After shipping, voters can say whether it solved their problem, and staff see the answers apart from the status. An optional token and webhook are in Settings → Integrations.
 - API keys can be limited to a list of IP addresses or CIDR ranges, IPv4 or IPv6. Requests from other addresses are refused.
+- Forgot password on the sign-in page emails a reset link that works once, for one hour. Resetting a password signs out every device. When email is off, anyone who can manage users can create a one-time reset link from Settings, Users. Owners can require staff to ask an owner for a reset in Settings, Security.
 - The account that set up the workspace is now its primary owner. Other owners can no longer change the primary owner's roles, suspend them, or delete them. The primary owner can hand the role to another owner in Settings, Security.
 - Roles have separate Change post status and Delete posts permissions, so a role can update statuses without being able to delete. Roles that could manage posts keep every ability they had. The role editor groups permissions by area.
 

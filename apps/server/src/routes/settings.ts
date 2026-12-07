@@ -226,7 +226,7 @@ const listUsers = db.query<UserListRow>(
    LEFT JOIN roles r ON r.id = u.role_id
    ORDER BY u.created_at DESC, u.id DESC`,
 );
-const findPerson = db.query<UserListRow>(
+export const findPerson = db.query<UserListRow>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u

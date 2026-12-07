@@ -20,6 +20,7 @@ import { links } from "./routes/links";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
+import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { posts } from "./routes/posts";
 import { rules } from "./routes/rules";
@@ -61,6 +62,7 @@ const api = new Hono<AppEnv>()
   .route("/v1", publicApi)
   .route("/auth", auth)
   .route("/auth", oauth)
+  .route("/auth", password)
   .route("/captcha", captcha)
   .route("/workflow", workflow)
   .route("/boards", boards)
