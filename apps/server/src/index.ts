@@ -12,6 +12,7 @@ import { publicOrigin } from "./oauth";
 import { entryMeta, injectMeta, metaTags, ogEntry, ogPost, postMeta, siteMeta } from "./og";
 import { loadSeenOrigin } from "./origin";
 import { initRoles } from "./roles";
+import { isPublicPost } from "./visibility";
 import { changelogFlags, workspaceBranding } from "./workspace";
 
 await initDb();
@@ -43,7 +44,7 @@ if (env.production) {
     const post = Number.isInteger(id) ? await ogPost.get(id) : null;
     if (!post) {
       const target = Number.isInteger(id) ? await redirectTarget(id) : null;
-      return target ? c.redirect(`/post/${target}`, 301) : page(c);
+      return target && (await isPublicPost(target)) ? c.redirect(`/post/${target}`, 301) : page(c);
     }
     const tags = metaTags(postMeta(publicOrigin(c), post, await workspaceBranding()));
     return c.html(injectMeta(base, tags), 200, { "Cache-Control": "public, max-age=60" });

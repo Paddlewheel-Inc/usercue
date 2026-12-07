@@ -10,6 +10,7 @@ import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middl
 import { publicOrigin } from "../oauth";
 import { hasPermission } from "../roles";
 import { similarPosts } from "../similar";
+import { mergeKeepsPrivacy, viewerOf } from "../visibility";
 import { voteBudget } from "../voting";
 import { emitWebhook } from "../webhooks";
 import { triageEnabledFor } from "../workspace";
@@ -78,7 +79,7 @@ function serializeNote(row: NoteRow, viewer: { id: number; canManage: boolean })
 
 export const triage = new Hono<AppEnv>()
   .get("/similar", rateLimit(30, 60), vValidator("query", similarQuery), async (c) => {
-    return c.json({ posts: await similarPosts(c.req.valid("query").q) });
+    return c.json({ posts: await similarPosts(c.req.valid("query").q, viewerOf(c)) });
   })
 
   .get("/budget", async (c) => {
@@ -145,6 +146,15 @@ export const triage = new Hono<AppEnv>()
       if (!source) return c.json({ error: "Not found" }, 404);
       const target = await findPost.get(targetId);
       if (!target) return c.json({ error: "The post to merge into was not found." }, 404);
+      if (!(await mergeKeepsPrivacy(id, targetId))) {
+        return c.json(
+          {
+            error:
+              "That post is seen by more people than this one. Limit who can see it first, or pick another post.",
+          },
+          400,
+        );
+      }
 
       if (!(await mergePosts(id, targetId))) return c.json({ error: "Post no longer exists" }, 404);
       await recordAudit(c, "post.merged", `Merged “${source.title}” into “${target.title}”`);

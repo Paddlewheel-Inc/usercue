@@ -15,6 +15,7 @@ import {
   resolveReports,
 } from "../reports";
 import { hasPermission } from "../roles";
+import { canViewPost, viewerOf } from "../visibility";
 import { guestsAllowed } from "../workspace";
 import { findPerson, manageAccounts, protectOwner } from "./settings";
 
@@ -87,6 +88,7 @@ export const reports = new Hono<AppEnv>()
     if (!user && !identity && !(await guestsAllowed())) {
       return c.json({ error: "Sign in to report" }, 403);
     }
+    if (!(await canViewPost(viewerOf(c), body.postId))) return c.json({ error: "Not found" }, 404);
     const result = await createReport({
       postId: body.postId,
       commentId: body.commentId ?? null,

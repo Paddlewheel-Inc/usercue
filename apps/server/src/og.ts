@@ -2,6 +2,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { ACCENTS, isHexColor, type Status, stripHtml } from "@usercue/shared";
 import satori from "satori";
 import { db } from "./db";
+import { publicPostSql } from "./visibility";
 import type { Branding } from "./workspace";
 
 const DESCRIPTION_LIMIT = 200;
@@ -63,7 +64,7 @@ export interface OgEntry {
 export const ogPost = db.query<OgPost>(
   `SELECT p.id, p.title, p.body, p.status, p.author_name, b.name AS board_name, p.created_at,
           COALESCE((SELECT name FROM workflow_statuses WHERE id = p.status), p.status) AS status_name
-   FROM posts p JOIN boards b ON b.id = p.board_id WHERE p.id = ?`,
+   FROM posts p JOIN boards b ON b.id = p.board_id WHERE p.id = ? AND ${publicPostSql("p", "b")}`,
 );
 
 export const ogEntry = db.query<OgEntry>(

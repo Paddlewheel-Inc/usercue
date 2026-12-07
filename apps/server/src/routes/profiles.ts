@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
 import { loadProfile, profileVisible, setProfileVisible } from "../profiles";
+import { viewerOf } from "../visibility";
 
 const idParam = v.object({
   id: v.pipe(
@@ -37,7 +38,7 @@ export const profiles = new Hono<AppEnv>()
   )
 
   .get("/:id", rateLimit(120, 60), vValidator("param", idParam), async (c) => {
-    const profile = await loadProfile(c.req.valid("param").id);
+    const profile = await loadProfile(c.req.valid("param").id, viewerOf(c));
     if (!profile) return c.json({ error: "Not found" }, 404);
     return c.json(profile);
   });

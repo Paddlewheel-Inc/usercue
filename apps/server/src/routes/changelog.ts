@@ -28,6 +28,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "../roles";
+import { postVisibleSql, type Viewer, viewerOf, viewerParams } from "../visibility";
 import { changelogFlags } from "../workspace";
 
 const idParam = v.object({
@@ -282,13 +283,16 @@ const listAllPostLinks = db.query<PostLinkRow>(
   `SELECT l.entry_id, l.post_id, p.title
    FROM changelog_posts l
    JOIN posts p ON p.id = l.post_id
+   JOIN boards b ON b.id = p.board_id
+   WHERE ${postVisibleSql("p", "b")}
    ORDER BY l.entry_id, l.position, l.post_id`,
 );
 const postLinksFor = db.query<PostLinkRow>(
   `SELECT l.entry_id, l.post_id, p.title
    FROM changelog_posts l
    JOIN posts p ON p.id = l.post_id
-   WHERE l.entry_id = ?
+   JOIN boards b ON b.id = p.board_id
+   WHERE l.entry_id = $entry AND ${postVisibleSql("p", "b")}
    ORDER BY l.position, l.post_id`,
 );
 const clearPostLinks = db.query("DELETE FROM changelog_posts WHERE entry_id = ?");
@@ -535,6 +539,7 @@ async function loadEntry(
   userId: number | null,
   reactionsOn: boolean,
   commentsOn: boolean,
+  viewer: Viewer,
 ) {
   const row = await findEntry.get(id);
   if (!row) return undefined;
@@ -545,7 +550,7 @@ async function loadEntry(
     commentsOn,
     await sectionsFor.all(id),
     await contributorsFor.all(id),
-    await postLinksFor.all(id),
+    await postLinksFor.all({ entry: id, ...viewerParams(viewer) }),
   );
 }
 
@@ -591,7 +596,7 @@ export const changelog = new Hono<AppEnv>()
     const byEntry = groupByEntry(reactions);
     const sections = groupByEntry(await listAllSections.all());
     const contributors = groupByEntry(await listAllContributors.all());
-    const postLinks = groupByEntry(await listAllPostLinks.all());
+    const postLinks = groupByEntry(await listAllPostLinks.all(viewerParams(viewerOf(c))));
     return c.json({
       ...meta,
       entries: rows.map((row) =>
@@ -660,7 +665,13 @@ export const changelog = new Hono<AppEnv>()
       });
       if (!created) return c.json({ error: "Could not save that update." }, 500);
       const flags = await changelogFlags();
-      const entry = await loadEntry(created.id, user.id, flags.reactions, flags.comments);
+      const entry = await loadEntry(
+        created.id,
+        user.id,
+        flags.reactions,
+        flags.comments,
+        viewerOf(c),
+      );
       if (!entry) return c.json({ error: "Could not save that update." }, 500);
       void announceChangelog(publicOrigin(c)).catch((error) =>
         console.error("Changelog announcements failed", error),
@@ -675,7 +686,13 @@ export const changelog = new Hono<AppEnv>()
     const staff = Boolean(user?.staff && !user.suspended);
     if (!flags.enabled && !staff) return c.json({ error: "Not found" }, 404);
     const { id } = c.req.valid("param");
-    const entry = await loadEntry(id, user?.id ?? null, flags.reactions, flags.comments);
+    const entry = await loadEntry(
+      id,
+      user?.id ?? null,
+      flags.reactions,
+      flags.comments,
+      viewerOf(c),
+    );
     if (!entry || (!staff && entry.publicationStatus !== "published"))
       return c.json({ error: "Not found" }, 404);
     const comments = flags.comments
@@ -747,7 +764,13 @@ export const changelog = new Hono<AppEnv>()
         await writeExtras(id, people, linked ?? undefined);
       });
       const flags = await changelogFlags();
-      const entry = await loadEntry(id, c.get("user")?.id ?? null, flags.reactions, flags.comments);
+      const entry = await loadEntry(
+        id,
+        c.get("user")?.id ?? null,
+        flags.reactions,
+        flags.comments,
+        viewerOf(c),
+      );
       if (!entry) return c.json({ error: "Not found" }, 404);
       void announceChangelog(publicOrigin(c)).catch((error) =>
         console.error("Changelog announcements failed", error),

@@ -1,5 +1,6 @@
 import { searchTerms, similarThreshold } from "@usercue/shared";
 import { db } from "./db";
+import { postVisibleSql, type Viewer, viewerParams } from "./visibility";
 
 const RESULT_LIMIT = 5;
 
@@ -20,14 +21,16 @@ const findSimilar = db.query<SimilarRow>(
    FROM posts p
    JOIN boards b ON b.id = p.board_id
    WHERE to_tsvector('english', p.title || ' ' || p.body) @@ to_tsquery('english', $any)
+     AND ${postVisibleSql("p", "b")}
    ORDER BY hits DESC, p.vote_count DESC, p.id DESC
    LIMIT 20`,
 );
 
-export async function similarPosts(text: string) {
+export async function similarPosts(text: string, viewer: Viewer) {
   const terms = searchTerms(text);
   if (terms.length === 0) return [];
   const rows = await findSimilar.all({
+    ...viewerParams(viewer),
     terms: terms.join(","),
     any: terms.map((term) => `${term}:*`).join(" | "),
   });
