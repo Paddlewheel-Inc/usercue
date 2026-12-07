@@ -1206,6 +1206,40 @@ const MIGRATE = `
     emailed_at BIGINT,
     created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
   );
+
+  CREATE TABLE IF NOT EXISTS changelog_discord (
+    entry_id   INTEGER PRIMARY KEY REFERENCES changelog_entries(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL
+  );
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_changelog INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_split INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_changelog_cipher TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_changelog_hash TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS teams_changelog INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS teams_split INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS teams_changelog_cipher TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS teams_changelog_hash TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS slack_changelog INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS slack_split INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS slack_changelog_cipher TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS slack_changelog_hash TEXT NOT NULL DEFAULT '';
+
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'post_view_permissions') THEN
+      UPDATE roles
+      SET permissions = (permissions::jsonb || '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      UPDATE api_keys
+      SET permissions = (permissions::jsonb || '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      INSERT INTO schema_marks (key) VALUES ('post_view_permissions');
+    END IF;
+  END $$;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb)::text
+  WHERE key = 'owner'
+    AND NOT permissions::jsonb @> '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb;
 `;
 
 function ident(name: string): string {

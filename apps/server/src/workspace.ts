@@ -81,11 +81,32 @@ export interface WorkspaceRow {
   upload_limit_enabled: number;
   upload_limit_image_mb: number;
   upload_limit_video_mb: number;
+  discord_changelog: number;
+  discord_split: number;
+  discord_changelog_cipher: string;
+  discord_changelog_hash: string;
+  teams_changelog: number;
+  teams_split: number;
+  teams_changelog_cipher: string;
+  teams_changelog_hash: string;
+  slack_changelog: number;
+  slack_split: number;
+  slack_changelog_cipher: string;
+  slack_changelog_hash: string;
 }
 
 export interface WorkspaceExtras {
   slackEnabled?: boolean;
   slackWebhookUrl?: string;
+  slackChangelog?: boolean;
+  slackSplit?: boolean;
+  slackChangelogWebhookUrl?: string;
+  discordChangelog?: boolean;
+  discordSplit?: boolean;
+  discordChangelogWebhookUrl?: string;
+  teamsChangelog?: boolean;
+  teamsSplit?: boolean;
+  teamsChangelogWebhookUrl?: string;
   notifyVoters?: boolean;
   voteLimit?: number;
   triageEnabled?: boolean;
@@ -248,6 +269,18 @@ const empty: WorkspaceRow = {
   upload_limit_enabled: 0,
   upload_limit_image_mb: UPLOAD_LIMIT_MB.image,
   upload_limit_video_mb: UPLOAD_LIMIT_MB.video,
+  discord_changelog: 0,
+  discord_split: 0,
+  discord_changelog_cipher: "",
+  discord_changelog_hash: "",
+  teams_changelog: 0,
+  teams_split: 0,
+  teams_changelog_cipher: "",
+  teams_changelog_hash: "",
+  slack_changelog: 0,
+  slack_split: 0,
+  slack_changelog_cipher: "",
+  slack_changelog_hash: "",
 };
 
 export function parseAssignmentMode(value: string | null | undefined): AssignmentMode {
@@ -287,6 +320,17 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
 
   if (patch.slackEnabled !== undefined) columns.slack_enabled = flag(patch.slackEnabled);
   secret(patch.slackWebhookUrl, "slack_webhook_cipher", "slack_webhook_hash");
+  if (patch.slackChangelog !== undefined) columns.slack_changelog = flag(patch.slackChangelog);
+  if (patch.slackSplit !== undefined) columns.slack_split = flag(patch.slackSplit);
+  secret(patch.slackChangelogWebhookUrl, "slack_changelog_cipher", "slack_changelog_hash");
+  if (patch.discordChangelog !== undefined) {
+    columns.discord_changelog = flag(patch.discordChangelog);
+  }
+  if (patch.discordSplit !== undefined) columns.discord_split = flag(patch.discordSplit);
+  secret(patch.discordChangelogWebhookUrl, "discord_changelog_cipher", "discord_changelog_hash");
+  if (patch.teamsChangelog !== undefined) columns.teams_changelog = flag(patch.teamsChangelog);
+  if (patch.teamsSplit !== undefined) columns.teams_split = flag(patch.teamsSplit);
+  secret(patch.teamsChangelogWebhookUrl, "teams_changelog_cipher", "teams_changelog_hash");
   if (patch.notifyVoters !== undefined) columns.notify_voters = flag(patch.notifyVoters);
   if (patch.voteLimit !== undefined) columns.vote_limit = patch.voteLimit;
   if (patch.uploadLimitEnabled !== undefined) {

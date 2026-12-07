@@ -14,6 +14,7 @@ import { Link } from "wouter";
 import type { Task } from "../lib/api";
 import { useUpdateTask } from "../lib/workQueries";
 import { AutoTextarea } from "./AutoTextarea";
+import { ChevronDown } from "./icons";
 import { Select } from "./Select";
 import { Avatar, ErrorText, useToast } from "./ui";
 
@@ -226,21 +227,46 @@ export function PropertyRow({ label, children }: { label: string; children: Reac
 export function SectionTitle({
   title,
   count,
+  open,
+  onToggle,
   children,
 }: {
   title: string;
   count?: number | string;
+  open?: boolean;
+  onToggle?: () => void;
   children?: ReactNode;
 }) {
+  const label = (
+    <>
+      {title}
+      {count !== undefined && (
+        <span className="text-[12px] font-medium text-faint tabular-nums">{count}</span>
+      )}
+    </>
+  );
   return (
     <div className="flex min-h-6 items-center justify-between gap-3">
-      <h2 className="flex items-baseline gap-2 text-[13px] font-semibold tracking-tight">
-        {title}
-        {count !== undefined && (
-          <span className="text-[12px] font-medium text-faint tabular-nums">{count}</span>
+      <h2 className="flex flex-1 items-baseline gap-2 text-[13px] font-semibold tracking-tight">
+        {onToggle ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={onToggle}
+            className="flex flex-1 items-center gap-2 text-left"
+          >
+            <ChevronDown
+              width={14}
+              height={14}
+              className={`text-faint transition-transform ${open ? "" : "-rotate-90"}`}
+            />
+            {label}
+          </button>
+        ) : (
+          label
         )}
       </h2>
-      {children}
+      {open !== false && children}
     </div>
   );
 }

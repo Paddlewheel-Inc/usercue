@@ -1,5 +1,6 @@
 import { type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
+import { accentHex } from "./og";
 import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
 import { isPublicPost } from "./visibility";
@@ -42,7 +43,10 @@ function allowedAvatarHost(hostname: string): boolean {
   );
 }
 
-function authorIconUrl(origin: string, post: PostInfo): string | undefined {
+function authorIconUrl(
+  origin: string,
+  post: Pick<PostInfo, "authorName" | "authorAvatar">,
+): string | undefined {
   const avatar = post.authorAvatar?.trim();
   if (avatar) {
     if (/^\/api\/uploads\/[A-Za-z0-9._-]+$/.test(avatar)) {
@@ -67,6 +71,14 @@ const readMessageId = db.query<{ message_id: string }>(
 const saveMessageId = db.query(
   `INSERT INTO post_discord (post_id, message_id) VALUES (?, ?)
    ON CONFLICT (post_id) DO UPDATE SET message_id = EXCLUDED.message_id`,
+);
+
+const readChangelogMessageId = db.query<{ message_id: string }>(
+  "SELECT message_id FROM changelog_discord WHERE entry_id = ?",
+);
+const saveChangelogMessageId = db.query(
+  `INSERT INTO changelog_discord (entry_id, message_id) VALUES (?, ?)
+   ON CONFLICT (entry_id) DO UPDATE SET message_id = EXCLUDED.message_id`,
 );
 
 export function isDiscordWebhook(url: string): boolean {
@@ -114,11 +126,20 @@ export async function teamsConfigured(): Promise<boolean> {
   return Boolean((await getWorkspace()).teams_webhook_cipher);
 }
 
-async function webhookUrl(): Promise<string | null> {
+async function chatUrl(
+  provider: "discord" | "teams" | "slack",
+  kind: "suggestions" | "changelog",
+): Promise<string | null> {
   const workspace = await getWorkspace();
-  if (workspace.discord_enabled !== 1 || !workspace.discord_webhook_cipher) return null;
+  if (workspace[`${provider}_enabled`] !== 1) return null;
+  let cipher = workspace[`${provider}_webhook_cipher`];
+  if (kind === "changelog") {
+    if (workspace[`${provider}_split`] === 1) cipher = workspace[`${provider}_changelog_cipher`];
+    else if (workspace[`${provider}_changelog`] !== 1) return null;
+  }
+  if (!cipher) return null;
   try {
-    return decryptSecret(workspace.discord_webhook_cipher).trim().replace(/\/+$/, "");
+    return decryptSecret(cipher).trim();
   } catch {
     return null;
   }
@@ -180,7 +201,7 @@ async function postEmbed(origin: string, post: PostInfo) {
 }
 
 async function syncPostMessage(origin: string, post: PostInfo): Promise<void> {
-  const url = await webhookUrl();
+  const url = (await chatUrl("discord", "suggestions"))?.replace(/\/+$/, "");
   if (!url) return;
 
   const payload = { embeds: [await postEmbed(origin, post)] };
@@ -191,14 +212,35 @@ async function syncPostMessage(origin: string, post: PostInfo): Promise<void> {
   if (created && created !== existing) await saveMessageId.run(post.id, created);
 }
 
-async function teamsWebhookUrl(): Promise<string | null> {
-  const workspace = await getWorkspace();
-  if (workspace.teams_enabled !== 1 || !workspace.teams_webhook_cipher) return null;
+async function sendCard(url: string, payload: unknown): Promise<void> {
   try {
-    return decryptSecret(workspace.teams_webhook_cipher).trim();
-  } catch {
-    return null;
-  }
+    await fetchIntegration(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {}
+}
+
+function adaptiveCard(body: Record<string, unknown>[], actions: Record<string, unknown>[]) {
+  return {
+    type: "message",
+    attachments: [
+      {
+        contentType: "application/vnd.microsoft.card.adaptive",
+        contentUrl: null,
+        content: {
+          $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+          type: "AdaptiveCard",
+          version: "1.4",
+          body,
+          actions,
+        },
+      },
+    ],
+  };
 }
 
 async function teamsCard(origin: string, post: PostInfo, activity: string) {
@@ -228,46 +270,13 @@ async function teamsCard(origin: string, post: PostInfo, activity: string) {
       { title: "Author", value: post.authorName },
     ],
   });
-  return {
-    type: "message",
-    attachments: [
-      {
-        contentType: "application/vnd.microsoft.card.adaptive",
-        contentUrl: null,
-        content: {
-          $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
-          type: "AdaptiveCard",
-          version: "1.4",
-          body,
-          actions: [{ type: "Action.OpenUrl", title: "Open suggestion", url: link }],
-        },
-      },
-    ],
-  };
+  return adaptiveCard(body, [{ type: "Action.OpenUrl", title: "Open suggestion", url: link }]);
 }
 
 async function postTeams(origin: string, post: PostInfo, activity: string): Promise<void> {
-  const url = await teamsWebhookUrl();
+  const url = await chatUrl("teams", "suggestions");
   if (!url || !isTeamsWebhook(url)) return;
-  try {
-    await fetchIntegration(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(await teamsCard(origin, post, activity)),
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {}
-}
-
-async function slackWebhookUrl(): Promise<string | null> {
-  const workspace = await getWorkspace();
-  if (workspace.slack_enabled !== 1 || !workspace.slack_webhook_cipher) return null;
-  try {
-    return decryptSecret(workspace.slack_webhook_cipher).trim();
-  } catch {
-    return null;
-  }
+  await sendCard(url, await teamsCard(origin, post, activity));
 }
 
 function escapeSlack(value: string): string {
@@ -302,17 +311,134 @@ async function slackMessage(origin: string, post: PostInfo, activity: string) {
 }
 
 async function postSlack(origin: string, post: PostInfo, activity: string): Promise<void> {
-  const url = await slackWebhookUrl();
+  const url = await chatUrl("slack", "suggestions");
   if (!url || !isSlackWebhook(url)) return;
-  try {
-    await fetchIntegration(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(await slackMessage(origin, post, activity)),
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {}
+  await sendCard(url, await slackMessage(origin, post, activity));
+}
+
+function changelogText(html: string, bold: (label: string) => string): string {
+  return html
+    .replace(
+      /<span data-section="(\w+)"[^>]*>[^<]*<\/span>/g,
+      (_, label: string) => `${bold(label)} `,
+    )
+    .replace(/<li[^>]*>/g, "• ")
+    .replace(/<\/(?:p|h[1-6]|ul|ol|blockquote|pre)>/g, "\n\n")
+    .replace(/<\/div>\s*<div[^>]*>/g, "\n")
+    .replace(/<br\s*\/?>|<\/li>|<\/?div[^>]*>|<(?:p|h[1-6]|ul|ol|blockquote|pre)\b[^>]*>/g, "\n")
+    .split("\n")
+    .map(stripHtml)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 1500);
+}
+
+export interface ChangelogNotice {
+  id: number;
+  title: string;
+  body: string;
+  published_at: number;
+  author_name: string;
+  author_avatar: string | null;
+  contributors: string | null;
+}
+
+async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Promise<void> {
+  const url = (await chatUrl("discord", "changelog"))?.replace(/\/+$/, "");
+  if (!url) return;
+
+  const icon = authorIconUrl(origin, {
+    authorName: entry.author_name,
+    authorAvatar: entry.author_avatar,
+  });
+  const description = changelogText(entry.body, (label) => `**${label}**`).replace(
+    /^(\*\*(?:New|Changed|Fixed|Removed)\*\*.*)\n+/gm,
+    "$1\n\n",
+  );
+  const payload = {
+    embeds: [
+      {
+        title: entry.title,
+        url: origin ? `${origin}/changelog/${entry.id}` : undefined,
+        description: description || undefined,
+        color: Number.parseInt(accentHex((await getWorkspace()).accent).slice(1), 16),
+        fields: entry.contributors
+          ? [{ name: "👥 Contributors", value: entry.contributors }]
+          : undefined,
+        author: { name: `Posted by ${entry.author_name}`, ...(icon ? { icon_url: icon } : {}) },
+        timestamp: new Date(entry.published_at * 1000).toISOString(),
+      },
+    ],
+  };
+  const existing = (await readChangelogMessageId.get(entry.id))?.message_id ?? "";
+  if (existing && (await editMessage(url, existing, payload))) return;
+
+  const created = await postMessage(url, payload);
+  if (created) await saveChangelogMessageId.run(entry.id, created);
+}
+
+export async function refreshChangelogMessage(
+  origin: string,
+  entry: ChangelogNotice,
+): Promise<void> {
+  if (await readChangelogMessageId.get(entry.id)) await syncChangelogMessage(origin, entry);
+}
+
+export async function notifyChangelog(origin: string, entry: ChangelogNotice): Promise<void> {
+  const link = origin ? `${origin}/changelog/${entry.id}` : undefined;
+  const published = new Date(entry.published_at * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+  const byline = `Posted by ${entry.author_name}`;
+  const sends: Promise<unknown>[] = [];
+
+  sends.push(syncChangelogMessage(origin, entry));
+
+  const teams = await chatUrl("teams", "changelog");
+  if (teams && isTeamsWebhook(teams)) {
+    const lines = changelogText(entry.body, (label) => `**${label}**`).split("\n");
+    const body: Record<string, unknown>[] = [
+      { type: "TextBlock", text: byline, size: "Small", weight: "Bolder", isSubtle: true },
+      { type: "TextBlock", text: entry.title, size: "Medium", weight: "Bolder", wrap: true },
+      ...lines.filter(Boolean).map((text) => ({ type: "TextBlock", text, wrap: true })),
+      ...(entry.contributors
+        ? [{ type: "FactSet", facts: [{ title: "Contributors", value: entry.contributors }] }]
+        : []),
+      {
+        type: "TextBlock",
+        text: `{{DATE(${published}, SHORT)}} {{TIME(${published})}}`,
+        size: "Small",
+        isSubtle: true,
+      },
+    ];
+    const actions = link ? [{ type: "Action.OpenUrl", title: "Open update", url: link }] : [];
+    sends.push(sendCard(teams, adaptiveCard(body, actions)));
+  }
+
+  const slack = await chatUrl("slack", "changelog");
+  if (slack && isSlackWebhook(slack)) {
+    const title = escapeSlack(entry.title);
+    const text = escapeSlack(changelogText(entry.body, (label) => `*${label}*`));
+    const section = (value: string) => ({ type: "section", text: { type: "mrkdwn", text: value } });
+    const date = `<!date^${entry.published_at}^{date_short_pretty} at {time}|${published}>`;
+    sends.push(
+      sendCard(slack, {
+        text: `New update: ${entry.title}`,
+        blocks: [
+          section(link ? `*<${link}|${title}>*` : `*${title}*`),
+          ...(text ? [section(text)] : []),
+          ...(entry.contributors
+            ? [section(`*Contributors*\n${escapeSlack(entry.contributors)}`)]
+            : []),
+          {
+            type: "context",
+            elements: [{ type: "mrkdwn", text: `${escapeSlack(byline)} · ${date}` }],
+          },
+        ],
+      }),
+    );
+  }
+
+  await Promise.all(sends);
 }
 
 export async function notifyNewPost(origin: string, post: PostInfo): Promise<void> {

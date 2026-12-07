@@ -131,7 +131,7 @@ export const githubPosts = new Hono<AppEnv>()
     const post = await findPost.get(id);
     if (!post) return c.json({ error: "Not found" }, 404);
     const user = c.get("user");
-    const staff = Boolean(user?.staff);
+    const staff = Boolean(user?.staff) && hasPermission(user?.permissions, "view_development");
     const triage = hasPermission(user?.permissions, "manage_posts");
     const rows = await listLinks.all(id);
     refreshStale(rows);

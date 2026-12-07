@@ -74,15 +74,22 @@ export function ScoreRows({ post }: { post: PostDetail }) {
 
 export function TeamNotes({ post }: { post: PostDetail }) {
   const { scoring, assist } = useTriageAccess(post);
+  const { data: triage } = usePostTriage(post.id, scoring);
+  const [open, setOpen] = useState(false);
   if (!scoring && !assist) return null;
 
   return (
     <section className="flex flex-col gap-4">
-      <SectionTitle title="Team notes">
+      <SectionTitle
+        title="Team notes"
+        count={triage?.notes.length || undefined}
+        open={open}
+        onToggle={() => setOpen(!open)}
+      >
         <span className="text-[12px] text-faint">Only your team can see this</span>
       </SectionTitle>
-      {scoring && <Notes postId={post.id} />}
-      {assist && <AiAssist post={post} />}
+      {open && scoring && <Notes postId={post.id} />}
+      {open && assist && <AiAssist post={post} />}
     </section>
   );
 }

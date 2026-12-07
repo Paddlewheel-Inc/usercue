@@ -11,7 +11,13 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { db } from "../db";
-import { type AppEnv, rateLimit, requireTeam, type SessionUser } from "../middleware";
+import {
+  type AppEnv,
+  rateLimit,
+  requirePermission,
+  requireTeam,
+  type SessionUser,
+} from "../middleware";
 import { hasPermission } from "../roles";
 import type { LinkedPostRow } from "../work";
 import {
@@ -327,11 +333,16 @@ export const tasks = new Hono<AppEnv>()
 
   .get("/staff", async (c) => c.json(await listAssignableStaff()))
 
-  .get("/by-post/:id", vValidator("param", taskParam), async (c) => {
-    const { id } = c.req.valid("param");
-    const today = todayDateOnly();
-    return c.json((await listPostTasks.all(id)).map((row) => serializeTask(row, today)));
-  })
+  .get(
+    "/by-post/:id",
+    requirePermission("view_tasks"),
+    vValidator("param", taskParam),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const today = todayDateOnly();
+      return c.json((await listPostTasks.all(id)).map((row) => serializeTask(row, today)));
+    },
+  )
 
   .get("/", vValidator("query", listQuery), async (c) => {
     const user = c.get("user");

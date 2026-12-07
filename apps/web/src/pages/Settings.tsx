@@ -136,119 +136,126 @@ const TABS = [
     icon: LinkIcon,
     group: "workspace",
   },
-  { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "workspace" },
+  { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "boards" },
   {
     id: "auto-replies",
     href: "/admin/settings/auto-replies",
     label: "Auto-replies",
     icon: Comment,
-    group: "workspace",
+    group: "boards",
   },
   {
     id: "rules",
     href: "/admin/settings/rules",
     label: "Rules",
     icon: ListChecks,
-    group: "workspace",
+    group: "boards",
   },
   {
     id: "board-access",
     href: "/admin/settings/board-access",
     label: "Board access",
     icon: Lock,
-    group: "workspace",
+    group: "boards",
   },
   {
     id: "post-forms",
     href: "/admin/settings/post-forms",
     label: "Post forms",
     icon: ListView,
-    group: "workspace",
+    group: "boards",
   },
   {
     id: "community",
     href: "/admin/settings/community",
     label: "Community",
     icon: Flag,
-    group: "workspace",
-  },
-  {
-    id: "staff-page",
-    href: "/admin/settings/staff-page",
-    label: "Staff page",
-    icon: IdCard,
-    group: "workspace",
+    group: "boards",
   },
   {
     id: "notifications",
     href: "/admin/settings/notifications",
     label: "Notifications",
     icon: Bell,
-    group: "connect",
+    group: "connections",
   },
   {
     id: "integrations",
     href: "/admin/settings/integrations",
     label: "Integrations",
     icon: Plug,
-    group: "connect",
+    group: "connections",
   },
   {
     id: "analytics",
     href: "/admin/settings/analytics",
     label: "Analytics",
     icon: Chart,
-    group: "connect",
+    group: "connections",
   },
   {
     id: "api-keys",
     href: "/admin/settings/api-keys",
     label: "API keys",
     icon: Key,
-    group: "connect",
+    group: "connections",
+  },
+  { id: "team", href: "/admin/settings/team", label: "Team", icon: UsersIcon, group: "people" },
+  { id: "users", href: "/admin/settings/users", label: "Users", icon: UserIcon, group: "people" },
+  { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "people" },
+  {
+    id: "staff-page",
+    href: "/admin/settings/staff-page",
+    label: "Staff page",
+    icon: IdCard,
+    group: "people",
   },
   {
     id: "auth",
     href: "/admin/settings/auth",
     label: "Authentication",
     icon: Lock,
-    group: "access",
+    group: "security",
   },
   {
     id: "captchas",
     href: "/admin/settings/captchas",
     label: "Captchas",
     icon: CheckSquare,
-    group: "access",
+    group: "security",
   },
-  { id: "team", href: "/admin/settings/team", label: "Team", icon: UsersIcon, group: "access" },
-  { id: "users", href: "/admin/settings/users", label: "Users", icon: UserIcon, group: "access" },
-  { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "access" },
   {
     id: "security",
     href: "/admin/settings/security",
     label: "Security",
     icon: Lock,
-    group: "access",
+    group: "security",
   },
-  { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "admin" },
+  { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "data" },
   {
     id: "backups",
     href: "/admin/settings/backups",
     label: "Backups",
     icon: Layers,
-    group: "admin",
+    group: "data",
   },
   {
     id: "danger",
     href: "/admin/settings/danger",
     label: "Danger zone",
     icon: Alert,
-    group: "admin",
+    group: "data",
   },
 ] as const;
 
-const GROUPS = ["workspace", "connect", "access", "admin"] as const;
+const GROUPS = [
+  { id: "workspace", label: "Workspace", icon: Gear },
+  { id: "boards", label: "Boards", icon: ListView },
+  { id: "connections", label: "Connections", icon: Plug },
+  { id: "people", label: "People", icon: UsersIcon },
+  { id: "security", label: "Security", icon: Shield },
+  { id: "data", label: "Data", icon: Layers },
+] as const;
 
 type SettingsTab = (typeof TABS)[number]["id"];
 
@@ -299,6 +306,8 @@ export function Settings() {
 
   const tab = visible.some((item) => item.id === requested) ? requested : visible[0]?.id;
   const wide = tab === "users" || tab === "roles";
+  const group = visible.find((item) => item.id === tab)?.group;
+  const siblings = visible.filter((item) => item.group === group);
 
   if (!tab) {
     return (
@@ -323,9 +332,29 @@ export function Settings() {
                 Control who can leave feedback and who can triage it.
               </p>
             </div>
-            <nav className="flex flex-wrap gap-0.5">
-              {GROUPS.flatMap((group) => visible.filter((item) => item.group === group)).map(
-                (item) => (
+            <nav aria-label="Settings categories" className="flex flex-wrap gap-0.5">
+              {GROUPS.map((category) => {
+                const first = visible.find((item) => item.group === category.id);
+                if (!first) return null;
+                return (
+                  <TabLink
+                    key={category.id}
+                    href={first.href}
+                    active={group === category.id}
+                    icon={<category.icon width={14} height={14} />}
+                    badge={category.id === "security" ? pendingApprovals : 0}
+                  >
+                    {category.label}
+                  </TabLink>
+                );
+              })}
+            </nav>
+            {siblings.length > 1 && (
+              <nav
+                aria-label="Settings pages"
+                className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-2xl bg-hover/50 p-1"
+              >
+                {siblings.map((item) => (
                   <TabLink
                     key={item.id}
                     href={item.href}
@@ -336,9 +365,9 @@ export function Settings() {
                   >
                     {item.label}
                   </TabLink>
-                ),
-              )}
-            </nav>
+                ))}
+              </nav>
+            )}
           </header>
           <div className={`flex flex-col ${wide ? "max-w-2xl" : "max-w-xl"}`}>
             {tab === "auth" ? (

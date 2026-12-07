@@ -16,7 +16,7 @@ import {
 } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
-import { announceChangelog } from "../announce";
+import { announceChangelog, refreshChangelog } from "../announce";
 import { db } from "../db";
 import { notifyMentions } from "../mentions";
 import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
@@ -772,9 +772,9 @@ export const changelog = new Hono<AppEnv>()
         viewerOf(c),
       );
       if (!entry) return c.json({ error: "Not found" }, 404);
-      void announceChangelog(publicOrigin(c)).catch((error) =>
-        console.error("Changelog announcements failed", error),
-      );
+      void refreshChangelog(id, publicOrigin(c))
+        .then(() => announceChangelog(publicOrigin(c)))
+        .catch((error) => console.error("Changelog announcements failed", error));
       return c.json(entry);
     },
   )

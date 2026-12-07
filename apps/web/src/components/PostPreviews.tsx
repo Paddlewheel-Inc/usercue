@@ -24,30 +24,34 @@ function hostOf(url: string) {
 
 export function PostPreviews({ postId, canTriage }: { postId: number; canTriage: boolean }) {
   const { data } = usePostPreviews(postId);
+  const [expanded, setExpanded] = useState(false);
   if (!data) return null;
   if (!canTriage && data.previews.length === 0) return null;
+  const open = !canTriage || expanded;
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
         title="Try it"
         count={data.previews.length > 0 ? data.previews.length : undefined}
+        open={open}
+        onToggle={canTriage ? () => setExpanded(!expanded) : undefined}
       />
       {!canTriage && (
         <p className="px-1 text-[12px] text-muted">
           The team shared a preview. Try it and tell them if it solves your problem.
         </p>
       )}
-      {data.previews.length > 0 && (
+      {open && data.previews.length > 0 && (
         <ul className="-mx-1.5 flex flex-col">
           {data.previews.map((preview) => (
             <PreviewRow key={preview.id} postId={postId} preview={preview} canTriage={canTriage} />
           ))}
         </ul>
       )}
-      {canTriage && data.invite && data.previews.length > 0 && (
+      {open && canTriage && data.invite && data.previews.length > 0 && (
         <InvitePrompt postId={postId} invite={data.invite} />
       )}
-      {canTriage && <AddPreview postId={postId} />}
+      {open && canTriage && <AddPreview postId={postId} />}
     </section>
   );
 }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Roles have four new permissions under Posts: View development, View previews, View tasks on posts, and View team notes. They control what staff see on a suggestion, and View team notes also covers AI assist. Roles and API keys with Dashboard get all four, so nothing changes until you turn one off in Settings.
+- On a suggestion, staff see Development, Try it, Tasks, and Team notes collapsed. Select a heading to open it.
+- Settings are grouped into Workspace, Boards, Connections, People, Security, and Data, with the pages of each group in a second row. Page addresses stay the same.
+- Slack, Discord, and Teams can post changelog updates. In Settings, Notifications, Chat channels, send them to the same webhook as suggestions or to a separate one. Both options are off until you turn them on. Editing an update also edits its Discord message.
 - Owners can download a template for the link preview image in Settings, Branding, edit it, and upload it as PNG or JPEG.
 - Email in with IMAP now uses the imapflow and mailparser libraries to talk to the mail server and read messages, so it copes with more servers and message formats. Settings stay the same.
 - Two-factor setup in Account now shows a QR code to scan with an authenticator app. The setup key is still there to type in by hand.

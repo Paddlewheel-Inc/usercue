@@ -71,20 +71,32 @@ export function PostDevelopment({
   canShip: boolean;
 }) {
   const { data } = usePostGithub(postId);
+  const [expanded, setExpanded] = useState(false);
   if (!data) return null;
   if (!canTriage && data.links.length === 0) return null;
+  const open = !canTriage || expanded;
   return (
     <section className="flex flex-col gap-2">
-      <DevelopmentHeader postId={postId} count={data.links.length} canTriage={canTriage} />
+      <DevelopmentHeader
+        postId={postId}
+        count={data.links.length}
+        canTriage={canTriage}
+        open={open}
+        onToggle={canTriage ? () => setExpanded(!expanded) : undefined}
+      />
       {canTriage && canShip && data.shippable && (
         <ShipPrompt postId={postId} status={status} links={data.links} />
       )}
-      <ul className="-mx-1.5 flex flex-col">
-        {data.links.map((link) => (
-          <LinkRow key={link.id} postId={postId} link={link} canTriage={canTriage} />
-        ))}
-      </ul>
-      {canTriage && <AddLink postId={postId} />}
+      {open && (
+        <>
+          <ul className="-mx-1.5 flex flex-col">
+            {data.links.map((link) => (
+              <LinkRow key={link.id} postId={postId} link={link} canTriage={canTriage} />
+            ))}
+          </ul>
+          {canTriage && <AddLink postId={postId} />}
+        </>
+      )}
     </section>
   );
 }
@@ -93,14 +105,23 @@ function DevelopmentHeader({
   postId,
   count,
   canTriage,
+  open,
+  onToggle,
 }: {
   postId: number;
   count: number;
   canTriage: boolean;
+  open: boolean;
+  onToggle?: () => void;
 }) {
   const refresh = useRefreshGithubLinks(postId);
   return (
-    <SectionTitle title="Development" count={count > 0 ? count : undefined}>
+    <SectionTitle
+      title="Development"
+      count={count > 0 ? count : undefined}
+      open={open}
+      onToggle={onToggle}
+    >
       {canTriage && count > 0 && (
         <button
           type="button"

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
 import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
@@ -8,6 +9,7 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
   const create = useCreateTask();
   const link = useLinkTaskPost();
   const toast = useToast();
+  const [open, setOpen] = useState(false);
   const pending = create.isPending || link.isPending;
 
   function add(taskTitle: string, done?: () => void) {
@@ -22,7 +24,12 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
 
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle title="Tasks" count={tasks.length > 0 ? tasks.length : undefined}>
+      <SectionTitle
+        title="Tasks"
+        count={tasks.length > 0 ? tasks.length : undefined}
+        open={open}
+        onToggle={() => setOpen(!open)}
+      >
         <button
           type="button"
           className="rounded-full px-2.5 py-1 text-[12px] text-faint transition-colors hover:bg-hover hover:text-fg disabled:opacity-50"
@@ -32,17 +39,19 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
           Create from this request
         </button>
       </SectionTitle>
-      <div className="-mx-1.5 flex flex-col">
-        {tasks.map((task) => (
-          <TaskRow key={task.id} task={task} compact />
-        ))}
-        <QuickAdd
-          placeholder="Add a task for this request"
-          pending={pending}
-          error={create.error ?? link.error}
-          onSubmit={(text, done) => add(text, done)}
-        />
-      </div>
+      {open && (
+        <div className="-mx-1.5 flex flex-col">
+          {tasks.map((task) => (
+            <TaskRow key={task.id} task={task} compact />
+          ))}
+          <QuickAdd
+            placeholder="Add a task for this request"
+            pending={pending}
+            error={create.error ?? link.error}
+            onSubmit={(text, done) => add(text, done)}
+          />
+        </div>
+      )}
     </section>
   );
 }
