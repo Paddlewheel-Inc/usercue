@@ -8,6 +8,7 @@ import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
+import { noteStaffOrigin } from "../origin";
 import { ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -214,6 +215,7 @@ export const auth = new Hono<AppEnv>()
       return owner;
     });
     if (!row) return c.json({ error: "Already set up" }, 403);
+    noteStaffOrigin(new URL(c.req.url).origin);
     await startSession(c, row.id);
     return c.json({ ok: true });
   })

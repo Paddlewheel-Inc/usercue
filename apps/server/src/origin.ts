@@ -1,3 +1,4 @@
+import { db } from "./db";
 import { env } from "./env";
 
 export function emailOrigin(requestOrigin = ""): string | null {
@@ -14,4 +15,26 @@ export function jobOrigin(): string {
     }
   } catch {}
   return "";
+}
+
+const readSeenOrigin = db.query<{ seen_origin: string }>(
+  "SELECT seen_origin FROM workspace WHERE id = 1",
+);
+const saveSeenOrigin = db.query("UPDATE workspace SET seen_origin = ? WHERE id = 1");
+
+let seenOrigin = "";
+
+export async function loadSeenOrigin(): Promise<void> {
+  seenOrigin = (await readSeenOrigin.get())?.seen_origin ?? "";
+}
+
+export function noteStaffOrigin(requested: string): void {
+  if (!env.production || jobOrigin() || requested === seenOrigin) return;
+  seenOrigin = requested;
+  void saveSeenOrigin.run(requested).catch((error) => console.error(error));
+}
+
+export function trustedRequestOrigin(requested: string, staff: boolean): string {
+  if (!env.production || staff) return requested;
+  return seenOrigin || requested;
 }

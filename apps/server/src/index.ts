@@ -10,11 +10,13 @@ import { liveSocket, serveLive } from "./live";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
 import { entryMeta, injectMeta, metaTags, ogEntry, ogPost, postMeta, siteMeta } from "./og";
+import { loadSeenOrigin } from "./origin";
 import { initRoles } from "./roles";
 import { changelogFlags, workspaceBranding } from "./workspace";
 
 await initDb();
 await initRoles();
+await loadSeenOrigin();
 startJobs();
 
 if (env.production) {
