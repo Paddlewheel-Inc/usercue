@@ -16,7 +16,7 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | --- | --- | --- |
 | `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee`, `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, plus `priority` for staff keys). |
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
-| `POST /api/v1/posts` | none | Create a post. |
+| `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
 | `PATCH /api/v1/posts/:id` | `manage_posts` | Change status, board, assignee, tags, `impact`, and `effort` (1 to 5). |
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
@@ -26,6 +26,17 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
 
 Workflow statuses (`POST` and `PATCH /api/v1/workflow`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
+
+## Post forms
+
+Each board can ask for extra fields, start new posts from a template, show as a form, and set length limits. Staff set this up in **Settings → Post forms**.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `GET /api/v1/boards/:slug/form` | none | The board's `fields`, `template` (Markdown), `form` (on or off), `titlePattern`, and `requirements` (`titleMin`, `titleMax`, `bodyMin`, `bodyMax`, where `0` means no limit). |
+| `PUT /api/v1/boards/:slug/form` | `manage_boards` | Replace the whole setup. Each field has `kind` (`short_text`, `long_text`, `number`, `select`, `checkbox`, `url`), `label`, `help`, `required`, and `options` for `select`. Keep a field's `id` to update it. Fields left out are removed with their answers. |
+
+Answers come back typed: numbers as numbers, checkboxes as `true`, and everything else as text. When a board shows as a form, `{Field name}` in `titlePattern` and `template` is replaced with the answer, and the result becomes the post's title and body. Required fields and length limits apply to people posting from the board. Team members and API keys skip them, but answers still have to match their field type.
 
 ## Importing feedback
 
@@ -89,6 +100,8 @@ Headers:
 | `X-UserCue-Event` | The event name |
 | `X-UserCue-Timestamp` | Unix seconds |
 | `X-UserCue-Signature` | `sha256=` and the hex HMAC-SHA256 of `${timestamp}.${rawBody}` with your secret |
+
+`post.created` and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`.
 
 Reply with any `2xx` within 8 seconds. A timeout or `5xx` is retried once immediately. For `changelog.published`, the server also keeps a delivery per subscribed webhook. It retries network failures, `408`, `425`, `429`, and `5xx` after a minute, doubling the delay up to an hour. A restart can repeat a request the receiver has already accepted. Use the event `id` to deduplicate it. Disabling the webhook or removing the event subscription deletes its pending deliveries, so they are not sent if you turn it back on.
 

@@ -6,6 +6,11 @@
 - Owners can upload a square PNG as the app icon in Settings, Branding. It is used when people install the site or add it to a home screen, scaled to each size the device needs. The install name now follows the workspace name.
 - Staff can upload their own small PNG, JPEG, or GIF icons in Settings, Icons, and pick them for workflow statuses, boards, and roles. Boards can also use a built-in icon, shown in the board tabs and the workspace sidebar. Deleting an icon puts anything using it back on its default.
 - Add shortcut links in Settings, Links. Public links appear in the site navigation, and staff links appear only in the workspace sidebar. Each link can have an icon, and visitors confirm before leaving for another site.
+- Boards can ask for extra fields on new posts: short text, long text, number, single select, checkbox, or link. Answers show in a block on the post, in the API, and in webhooks, and staff can search them.
+- Boards can start new posts from a template, such as headings for steps to reproduce. People can change it before posting.
+- A board can show as a form that lists its fields as questions and builds the post title and text from the answers.
+- Boards can set the shortest and longest title and description, and mark fields as required. The form shows what is missing before anyone posts, and the server checks it too. Posting rules can now apply to a single board.
+- Unsent posts and comments are saved in the browser and come back when you return, with an option to discard them.
 
 ## [1.3.9]
 
