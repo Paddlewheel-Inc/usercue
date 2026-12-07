@@ -124,7 +124,8 @@ const api = new Hono<AppEnv>()
   .route("/github", github)
   .route("/backup", backup);
 
-const isEmbedPath = (path: string) => path === "/embed" || path.startsWith("/embed/");
+// only the embed pages themselves may be framed by other sites, not the rest of the app
+const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
 
 export const app = new Hono()
   .use((c, next) =>
