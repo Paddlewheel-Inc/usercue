@@ -254,6 +254,7 @@ Stuck, or want a board to behave differently? We would like to hear from you.
 | --- | --- |
 | [Discord](https://discord.usercue.app) | Questions, setup help, and talking to the team |
 | [GitHub issues](https://github.com/Paddlewheel-Inc/usercue/issues) | Bugs and feature requests |
+| [Security policy](SECURITY.md) | Reporting a security issue privately |
 | [Documentation](https://docs.usercue.app) | Product setup, OAuth, and settings |
 
 ## Contributing
