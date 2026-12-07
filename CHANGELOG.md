@@ -5,7 +5,7 @@
 - Roles have four new permissions under Posts: View development, View previews, View tasks on posts, and View team notes. They control what staff see on a suggestion, and View team notes also covers AI assist. Roles and API keys with Dashboard get all four, so nothing changes until you turn one off in Settings.
 - On a suggestion, staff see Development, Try it, Tasks, and Team notes collapsed. Select a heading to open it.
 - Settings are grouped into Workspace, Boards, Connections, People, Security, and Data, with the pages of each group in a second row. Page addresses stay the same.
-- Slack, Discord, and Teams can post changelog updates. In Settings, Notifications, Chat channels, send them to the same webhook as suggestions or to a separate one. Both options are off until you turn them on. Editing an update also edits its Discord message.
+- Slack, Discord, and Teams can post changelog updates. In Settings, Notifications, under Slack, Discord, or Teams, send them to the same webhook as suggestions or to a separate one. Both options are off until you turn them on. Editing an update also edits its Discord message.
 - Owners can download a template for the link preview image in Settings, Branding, edit it, and upload it as PNG or JPEG.
 - When owner approval is on, every active owner gets an in-app notification and an email when a staff change waits for approval, with a link to Settings, Security. Owners see the number of waiting requests on the Settings link and the Security tab. The email can be turned off under Settings, Notifications.
 - The Reports page and its count in the sidebar update as soon as someone reports or resolves something, for staff only. When live updates are off they still check every minute.
@@ -18,7 +18,7 @@
 - After a restore, Settings, Backups shows how many people need to set a password, since passwords are never in backups. Owners can email each of them a one-time link, within the email limits, or download the links when email is not set up. Backups now keep connected sign-in links, so people who sign in with a provider are not affected.
 - Merging two suggestions that both got the same auto-reply now keeps one copy of the reply. Replies people wrote under the removed copy move to the one that stays.
 - Each auto-reply has an Also reply to imported posts option, off by default. When it is on, posts brought in by an import that carry the reply's tag get the reply too.
-- Imports can fill in board fields. In Settings, Import, pick a board, match its fields to columns, and the answers are saved on the imported posts after a check against each field type. Rows without a board go to the picked board.
+- Imports can fill in board fields. In Settings, Integrations, under Import feedback, pick a board, match its fields to columns, and the answers are saved on the imported posts after a check against each field type. Rows without a board go to the picked board.
 - On boards shown as a form, answers already written into the post title or text are no longer repeated in the answers block below it.
 - Board fields can be marked Only staff can see answers in Settings, Post forms. Those answers are shown to staff and to the signed-in person who posted, and are hidden from everyone else on the post, in the API, and in the embed. Form titles and text leave them out. Staff-configured webhooks still include them.
 - Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.
@@ -50,6 +50,20 @@
 - Under Settings, Notifications, Email types, workspace admins can turn each kind of outgoing email on or off: status changes, shipped notices, team replies, mentions, the weekly digest, and staff invites. Everything stays on by default.
 - Staff with the Manage settings permission can set up auto-replies under Settings, Auto-replies. When a suggestion gets the chosen tag, on creation or later, the reply is posted once as a comment from the chosen team member.
 - Signed-in people can follow or unfollow a suggestion without voting. Authors, voters, and commenters follow automatically. Followers hear about status changes, team replies, and shipped work in the app and by email, and get one notice per change even if they also voted.
+- Post addresses with the id written another way, such as +12 or 12.0, return Not found. Before, they skipped the check that hides private posts and boards.
+- Adding, changing, or removing GitHub links needs View development, and changing previews or sending test invites needs View previews, as well as Edit posts. The Progress timeline follows the same permissions, and private statuses and the posting rules of hidden boards are no longer shown to people who can't see them.
+- Reports need Dashboard as well as Edit posts, and reports on comments stay open when their suggestion is merged.
+- Turning on two-factor, creating or changing an API key, removing someone from staff, and adding an existing account to staff ask for a fresh code first.
+- While staff must use two-factor, an owner who hasn't set it up can't use owner-only actions. When staff must ask an owner for a password reset, only owners can create reset links for staff. Letting a sign-in provider create team accounts needs the same rights as inviting staff.
+- Changing the email server, username, or AI base URL clears the saved password or key unless a new one is entered. SMTP sign-in now requires STARTTLS for servers that aren't on the same machine.
+- Sign-in takes the same time whether or not an account exists. Forgot password checks the captcha before counting the request.
+- Google Analytics never measures invite, password reset, or unsubscribe pages. Only the feedback, roadmap, and changelog embeds can be shown inside another site. Signing out clears unsent posts and comments saved in the browser.
+- Wiping a board needs Delete posts. Role icons must come from the icon library.
+- Search ignores upper and lower case. Links with & in them stay intact after editing. Quotes and apostrophes in emails, excerpts, and webhooks no longer show as `&quot;` or `&#39;`, and entities people type, such as `&lt;`, show as typed.
+- After a restore, password sign-in stays on when no sign-in provider is set up. Password link downloads can't run spreadsheet formulas.
+- The server starts after a built-in role is renamed and a new role takes its old name. Held email summaries and Discord changelog posts no longer hold up other deliveries when one fails or is slow.
+- Removing your vote no longer unfollows a suggestion you commented on. Commenting on a task with a status change keeps edits other people made at the same time.
+- Staff with View tasks or View team notes see those sections on a suggestion even without permission to edit it.
 
 ## [1.3.9]
 
