@@ -30,8 +30,8 @@ import {
   IdCard,
   ImageIcon,
   Key,
-  LinkIcon,
   Layers,
+  LinkIcon,
   ListChecks,
   ListView,
   Lock,
@@ -83,9 +83,9 @@ import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
 import { AuditSettings } from "./settings/AuditSettings";
+import { BackupSettings } from "./settings/BackupSettings";
 import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
-import { BackupSettings } from "./settings/BackupSettings";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
