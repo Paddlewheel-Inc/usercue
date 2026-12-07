@@ -2,6 +2,7 @@ import { db } from "./db";
 import { deliverNoticeEmail, isNoticeBody } from "./followers";
 import { deliverTestInvite, isTestInviteBody } from "./previews";
 import { deliverShippedEmail } from "./shipping";
+import { userCanViewPost } from "./visibility";
 import { deliverChangelogWebhook } from "./webhooks";
 
 interface Delivery {
@@ -30,15 +31,22 @@ const retry = db.query(
   "UPDATE announcement_deliveries SET available_at = now() + ?::int * interval '1 second' WHERE id = ? AND attempts = ?",
 );
 
+async function canSee(job: Delivery): Promise<boolean> {
+  if (job.post_id === null || job.user_id === null) return true;
+  return userCanViewPost(job.user_id, job.post_id);
+}
+
 async function drain() {
   for (let i = 0; i < 50; i++) {
     const job = await claim.get();
     if (!job) return;
     try {
       if (job.webhook_id !== null) await deliverChangelogWebhook(job.webhook_id, job.body);
-      else if (isNoticeBody(job.body)) await deliverNoticeEmail(job.user_id!, job.body);
-      else if (isTestInviteBody(job.body)) await deliverTestInvite(job.user_id!, job.body);
-      else await deliverShippedEmail(job.user_id!, job.post_id!, job.body);
+      else if (await canSee(job)) {
+        if (isNoticeBody(job.body)) await deliverNoticeEmail(job.user_id!, job.body);
+        else if (isTestInviteBody(job.body)) await deliverTestInvite(job.user_id!, job.body);
+        else await deliverShippedEmail(job.user_id!, job.post_id!, job.body);
+      }
       await finish.run(job.id, job.attempts);
     } catch (error) {
       if (job.attempts >= MAX_DELIVERY_ATTEMPTS) {

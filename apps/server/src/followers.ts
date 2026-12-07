@@ -13,6 +13,7 @@ import {
 import { sendNotice } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
+import { userSeesPostSql } from "./visibility";
 import { workflowName } from "./workflow";
 import { notifyVotersEnabled } from "./workspace";
 
@@ -21,7 +22,8 @@ export type FollowSource = "author" | "vote" | "comment" | "manual";
 export const followAudienceSql = (post: string) => `u.suspended = 0 AND (
   EXISTS (SELECT 1 FROM post_followers f WHERE f.post_id = ${post} AND f.user_id = u.id AND f.following = 1)
   OR (EXISTS (SELECT 1 FROM votes v WHERE v.post_id = ${post} AND v.user_id = u.id)
-    AND NOT EXISTS (SELECT 1 FROM post_followers f WHERE f.post_id = ${post} AND f.user_id = u.id)))`;
+    AND NOT EXISTS (SELECT 1 FROM post_followers f WHERE f.post_id = ${post} AND f.user_id = u.id)))
+  AND ${userSeesPostSql(post, "u.id")}`;
 
 const setFollow = db.query(
   `INSERT INTO post_followers (post_id, user_id, following, source) VALUES (?, ?, ?, 'manual')

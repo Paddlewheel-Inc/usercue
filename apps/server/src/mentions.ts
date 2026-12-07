@@ -5,6 +5,7 @@ import { sendMentionEmail } from "./mail";
 import { emailKindEnabled, sendNotice } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
+import { userCanViewPost } from "./visibility";
 
 const findUser = db.query<{ id: number; email: string | null }>(
   "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id = ? AND suspended = 0",
@@ -91,6 +92,13 @@ async function deliver(options: MentionOptions): Promise<void> {
     for (const member of await listRoleMembers.all(roleId)) {
       if (member.id === options.authorId || recipients.has(member.id)) continue;
       recipients.set(member.id, { email: member.email, roleName: role.name });
+    }
+  }
+  const postMatch = /^\/post\/(\d{1,10})(?:[/?#]|$)/.exec(options.path);
+  if (postMatch) {
+    const postId = Number(postMatch[1]);
+    for (const userId of [...recipients.keys()]) {
+      if (!(await userCanViewPost(userId, postId))) recipients.delete(userId);
     }
   }
   if (!recipients.size) return;

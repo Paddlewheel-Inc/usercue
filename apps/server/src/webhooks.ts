@@ -229,6 +229,8 @@ export interface PostSummary {
   commentCount: number;
   createdAt: number;
   fields?: PostFieldValue[];
+  visibility?: string;
+  boardVisibility?: string;
 }
 
 export function webhookPost(origin: string, post: PostSummary) {
@@ -243,6 +245,8 @@ export function webhookPost(origin: string, post: PostSummary) {
     voteCount: post.voteCount,
     commentCount: post.commentCount,
     createdAt: post.createdAt,
+    visibility: post.visibility ?? "public",
+    boardVisibility: post.boardVisibility ?? "public",
     fields: (post.fields ?? []).map((field) => ({
       id: field.id,
       label: field.label,

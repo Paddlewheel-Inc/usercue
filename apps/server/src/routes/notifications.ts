@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { db } from "../db";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
+import { postIdVisibleSql, viewerOf, viewerParams } from "../visibility";
 
 interface NotificationRow {
   id: number;
@@ -17,15 +18,21 @@ interface NotificationRow {
   created_at: number;
 }
 
+const linkedPost = String.raw`(regexp_match(path, '^/post/([0-9]{1,9})(\D|\Z)'))[1]::int`;
+const visibleSql = `(${linkedPost} IS NULL
+  OR NOT EXISTS (SELECT 1 FROM posts lp WHERE lp.id = ${linkedPost})
+  OR ${postIdVisibleSql(linkedPost)})`;
+
 const listNotifications = db.query<NotificationRow>(
   `SELECT id, kind, actor_name, actor_avatar, role_name, title, excerpt, path, read_at, created_at
    FROM notifications
-   WHERE user_id = ?
+   WHERE user_id = $user AND ${visibleSql}
    ORDER BY created_at DESC, id DESC
    LIMIT 30`,
 );
 const countUnread = db.query<{ n: number }>(
-  "SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = ? AND read_at IS NULL",
+  `SELECT COUNT(*)::int AS n FROM notifications
+   WHERE user_id = $user AND read_at IS NULL AND ${visibleSql}`,
 );
 const markOne = db.query(
   `UPDATE notifications
@@ -63,8 +70,9 @@ export const notifications = new Hono<AppEnv>()
   .get("/", rateLimit(120, 60), async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
-    const rows = await listNotifications.all(user.id);
-    const unread = (await countUnread.get(user.id))?.n ?? 0;
+    const params = { user: user.id, ...viewerParams(viewerOf(c)) };
+    const rows = await listNotifications.all(params);
+    const unread = (await countUnread.get(params))?.n ?? 0;
     return c.json({
       unread,
       items: rows.map((row) => ({

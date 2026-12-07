@@ -2,6 +2,7 @@ import { type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
 import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
+import { isPublicPost } from "./visibility";
 import { findWorkflowStatus, workflowName } from "./workflow";
 import { getWorkspace } from "./workspace";
 
@@ -315,6 +316,7 @@ async function postSlack(origin: string, post: PostInfo, activity: string): Prom
 }
 
 export async function notifyNewPost(origin: string, post: PostInfo): Promise<void> {
+  if (!(await isPublicPost(post.id))) return;
   await Promise.all([
     syncPostMessage(origin, post),
     postTeams(origin, post, "New post"),
@@ -327,6 +329,7 @@ export async function notifyStatusChange(
   post: PostInfo,
   actorName: string,
 ): Promise<void> {
+  if (!(await isPublicPost(post.id))) return;
   const activity = `${actorName} moved this to ${await workflowName(post.status)}`;
   await Promise.all([
     syncPostMessage(origin, post),
@@ -340,6 +343,7 @@ export async function notifyComment(
   post: PostInfo,
   comment: { authorName: string },
 ): Promise<void> {
+  if (!(await isPublicPost(post.id))) return;
   const activity = `${comment.authorName} commented`;
   await Promise.all([
     syncPostMessage(origin, post),
