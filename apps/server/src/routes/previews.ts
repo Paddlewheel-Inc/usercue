@@ -101,6 +101,7 @@ export const previews = new Hono<AppEnv>()
   .post(
     "/:id/previews",
     requirePermission("manage_posts"),
+    requirePermission("view_previews"),
     vValidator("param", idParam),
     vValidator("json", v.object({ label, url, public: v.optional(v.boolean(), false) })),
     async (c) => {
@@ -128,6 +129,7 @@ export const previews = new Hono<AppEnv>()
   .patch(
     "/:id/previews/:previewId",
     requirePermission("manage_posts"),
+    requirePermission("view_previews"),
     vValidator("param", previewParam),
     vValidator(
       "json",
@@ -159,6 +161,7 @@ export const previews = new Hono<AppEnv>()
   .delete(
     "/:id/previews/:previewId",
     requirePermission("manage_posts"),
+    requirePermission("view_previews"),
     vValidator("param", previewParam),
     async (c) => {
       const { id, previewId } = c.req.valid("param");
@@ -176,6 +179,7 @@ export const previews = new Hono<AppEnv>()
   .post(
     "/:id/previews/invite",
     requirePermission("manage_posts"),
+    requirePermission("view_previews"),
     rateLimit(10, 60),
     vValidator("param", idParam),
     async (c) => {
@@ -211,7 +215,7 @@ export const previews = new Hono<AppEnv>()
     const { id } = c.req.valid("param");
     const user = c.get("user");
     const viewer: Viewer = {
-      staff: Boolean(user?.staff),
+      staff: Boolean(user?.staff) && hasPermission(user?.permissions, "view_previews"),
       userId: user?.id ?? null,
       visitorId: c.get("visitorId"),
     };
@@ -221,14 +225,10 @@ export const previews = new Hono<AppEnv>()
     const development = hasPermission(user?.permissions, "view_development");
     const items = await buildProgress({
       postId: id,
-      staff: viewer.staff,
+      staff: Boolean(user?.staff),
       triage: hasPermission(user?.permissions, "manage_posts"),
       links: development ? links : links.filter((link) => link.public === 1),
-      previews: visiblePreviews(
-        rows,
-        viewer.staff && hasPermission(user?.permissions, "view_previews"),
-        audience,
-      ),
+      previews: visiblePreviews(rows, viewer.staff, audience),
     });
     if (!items) return c.json({ error: "Not found" }, 404);
     return c.json({ items });
