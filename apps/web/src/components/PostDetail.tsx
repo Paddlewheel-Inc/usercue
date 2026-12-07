@@ -1,8 +1,9 @@
-import { LIMITS, type Status, tagColorHex } from "@usercue/shared";
+import { isEmptyHtml, LIMITS, type Status, tagColorHex } from "@usercue/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
 import type { Comment } from "../lib/api";
+import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, timeAgo } from "../lib/format";
 import {
   can,
@@ -696,9 +697,24 @@ function CommentForm({
   const formRef = useRef<HTMLFormElement>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const [body, setBody] = useState("");
+  const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState(getSavedName);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const { enabled: captchaEnabled } = useCaptcha("comments");
+  const draft = useDraft<string>({
+    key: parentId ? `comment:${postId}:${parentId}` : `comment:${postId}`,
+    value: body,
+    isEmpty: (value) => typeof value !== "string" || isEmptyHtml(value),
+    restore: (value) => {
+      setBody(value);
+      setEditorKey((n) => n + 1);
+    },
+  });
+
+  function discardDraft() {
+    draft.clear();
+    setBody("");
+  }
   const user = me?.user;
   const identity = me?.identity;
   const guest = !user && !identity;
@@ -728,6 +744,7 @@ function CommentForm({
       },
       {
         onSuccess: () => {
+          draft.clear();
           setBody("");
           resetCaptcha();
           onCancel?.();
@@ -743,7 +760,20 @@ function CommentForm({
       onSubmit={submit}
       className="rounded-2xl bg-hover/60 px-3 pt-2.5 pb-2 transition-colors focus-within:bg-hover"
     >
+      {draft.restored && (
+        <p className="mb-1 flex items-center gap-2 text-[12px] text-muted">
+          Draft restored
+          <button
+            type="button"
+            className="font-medium text-accent-text hover:underline"
+            onClick={discardDraft}
+          >
+            Discard
+          </button>
+        </p>
+      )}
       <Editor
+        key={editorKey}
         value={body}
         onChange={setBody}
         placeholder={placeholder}
