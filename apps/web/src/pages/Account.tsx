@@ -153,7 +153,7 @@ function EmailPreferences() {
         disabled={save.isPending}
         onChange={(emailUpdates) => save.mutate({ emailUpdates })}
       >
-        Mentions, and updates when a request I voted on ships
+        Mentions, and updates on requests I follow, like status changes and team replies
       </Checkbox>
       {user.staff && (
         <Checkbox

@@ -22,7 +22,7 @@ const MIN_VOTE_OPTIONS = ["", "3", "5", "10", "25", "50"].map((value) => ({
 }));
 
 const VISIBILITY_OPTIONS: { value: "" | "public" | "private"; label: string }[] = [
-  { value: "", label: "Anyone" },
+  { value: "", label: "Any" },
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ];

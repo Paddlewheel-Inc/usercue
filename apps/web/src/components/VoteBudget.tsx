@@ -7,7 +7,8 @@ export function VoteBudget() {
 
   return (
     <p className="px-1 text-[12px] text-muted">
-      {left} of {data.limit} votes left. Votes come back when a request ships or closes.
+      {left} of {data.limit} {data.limit === 1 ? "vote" : "votes"} left. Votes come back when a
+      request ships or closes.
     </p>
   );
 }
