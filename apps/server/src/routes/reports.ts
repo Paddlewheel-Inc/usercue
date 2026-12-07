@@ -6,7 +6,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { checkCaptcha } from "../captcha";
 import { db } from "../db";
-import { type AppEnv, rateLimit, requirePermission } from "../middleware";
+import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middleware";
 import {
   countOpenReports,
   createReport,
@@ -99,19 +99,24 @@ export const reports = new Hono<AppEnv>()
       details: body.details,
     });
     if (result.kind === "missing") return c.json({ error: "Not found" }, 404);
-    if (result.kind === "own") return c.json({ error: "You can't report your own post." }, 400);
+    if (result.kind === "own") {
+      return c.json({ error: "You can't report your own post or comment." }, 400);
+    }
     if (result.kind === "duplicate") return c.json({ error: "You already reported this." }, 409);
     return c.json({ ok: true }, 201);
   })
 
-  .get("/", requirePermission("manage_posts"), async (c) => c.json(await listOpenReports()))
+  .get("/", requireTeam, requirePermission("manage_posts"), async (c) =>
+    c.json(await listOpenReports()),
+  )
 
-  .get("/count", requirePermission("manage_posts"), async (c) =>
+  .get("/count", requireTeam, requirePermission("manage_posts"), async (c) =>
     c.json({ open: await countOpenReports() }),
   )
 
   .post(
     "/resolve",
+    requireTeam,
     requirePermission("manage_posts"),
     vValidator("json", resolveBody),
     async (c) => {
