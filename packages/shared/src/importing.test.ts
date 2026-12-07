@@ -96,6 +96,11 @@ test("guessCategory maps common status names", () => {
     expect(guessCategory(label)).toBe("open");
   }
   expect(guessCategory("Released to customers")).toBe("complete");
+  for (const word of ["done", "shipped", "released", "launched", "delivered", "resolved", "live"]) {
+    expect(guessCategory(word)).toBe("complete");
+    expect(guessCategory(`Not ${word}`)).toBe("open");
+    expect(guessCategory(`Not yet ${word}`)).toBe("open");
+  }
   expect(guessCategory("In development - building")).toBe("in_progress");
   expect(guessCategory("Not planned")).toBe("closed");
   expect(guessCategory("Won't do")).toBe("closed");

@@ -24,7 +24,7 @@
 - Search and filter the full task list by title, parent title, or priority. Load more tasks in list and board views. Counts include every matching task. Adding a blocker searches every open task by title and lists an exact match first.
 - Load more suggestions on feedback boards, in staff requests, and in each roadmap lane. Roadmap counts include the whole lane.
 - Retry a CSV or JSON import with the same file and column mapping after a connection drops. Rows already imported, including rows without a date, are skipped.
-- Imports now treat “Unresolved”, “Incomplete”, and “Not started” as open when the workspace has no matching status.
+- Imports now treat “Unresolved”, “Incomplete”, “Not started”, and negated completion labels such as “Not shipped” as open when the workspace has no matching status.
 - Enforce the active vote limit across simultaneous requests. People who have used their last vote can still suggest an idea. Their suggestion starts without an automatic vote.
 - Two people can now edit different fields on the same task without overwriting each other’s work.
 - Merging suggestions keeps their linked tasks, including tasks already linked to both suggestions.
