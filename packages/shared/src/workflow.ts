@@ -92,7 +92,7 @@ export const WORKFLOW_ICON_GROUPS = [
 export interface WorkflowStatus {
   id: string;
   name: string;
-  icon: WorkflowIcon;
+  icon: WorkflowIcon | `/api/uploads/${string}`;
   color: string;
   category: BuiltinStatus;
 }

@@ -1,4 +1,4 @@
-import { type Sort, type Status } from "@usercue/shared";
+import type { IconChoice, Sort, Status } from "@usercue/shared";
 import { useDeferredValue, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { Search } from "../components/icons";
@@ -8,6 +8,7 @@ import { PostForm } from "../components/PostForm";
 import { PostRow } from "../components/PostRow";
 import { Empty } from "../components/ui";
 import { VoteBudget } from "../components/VoteBudget";
+import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useBoards, useCounts, usePostPages } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
 
@@ -55,12 +56,15 @@ export function Feedback() {
               <Link
                 key={b.slug}
                 href={`/board/${b.slug}`}
-                className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] transition-colors ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${
                   b.slug === board
                     ? "bg-surface font-medium text-fg shadow-[var(--shadow)]"
                     : "text-muted hover:bg-hover/70 hover:text-fg"
                 }`}
               >
+                {b.icon && (
+                  <WorkflowGlyph icon={b.icon as IconChoice} color="currentColor" size={13} />
+                )}
                 {b.name}
               </Link>
             ))}

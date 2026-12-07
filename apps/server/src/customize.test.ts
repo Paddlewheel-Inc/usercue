@@ -182,3 +182,78 @@ console.log(JSON.stringify({
     bad: 404,
   });
 });
+
+test.skipIf(!databaseUrl)("keeps a raster icon library for statuses, boards, and roles", async () => {
+  const result = await run(`
+const { memberRoleId } = await import("./apps/server/src/roles.ts");
+const member = await person("Member", await memberRoleId());
+const { Resvg } = await import("@resvg/resvg-js");
+const icon = new Resvg('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="12" fill="#0a0"/></svg>').render().asPng();
+writeFileSync(join(uploads, "goodicon00000001.png"), icon);
+writeFileSync(join(uploads, "badicon000000001.png"), "<svg></svg>");
+writeFileSync(join(uploads, "vectoricon000001.svg"), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+writeFileSync(join(uploads, "hugeicon00000001.png"), Buffer.concat([Buffer.from(icon), Buffer.alloc(300000)]));
+const url = "/api/uploads/goodicon00000001.png";
+const memberAdd = await call(member, "POST", "/icons", { name: "Leaf", url });
+const svg = await call(owner, "POST", "/icons", { name: "Vector", url: "/api/uploads/vectoricon000001.svg" });
+const fake = await call(owner, "POST", "/icons", { name: "Fake", url: "/api/uploads/badicon000000001.png" });
+const huge = await call(owner, "POST", "/icons", { name: "Huge", url: "/api/uploads/hugeicon00000001.png" });
+const unknownStatus = await call(owner, "PATCH", "/workflow/planned", { name: "Planned", icon: url, color: "#0ea5e9" });
+const added = await call(staff, "POST", "/icons", { name: "Leaf", url });
+const again = await call(owner, "POST", "/icons", { name: "Leaf again", url });
+const memberList = await call(member, "GET", "/icons");
+const list = await call(owner, "GET", "/icons");
+const status = await call(owner, "PATCH", "/workflow/planned", { name: "Planned", icon: url, color: "#0ea5e9" });
+await call(owner, "POST", "/boards", { name: "Ideas" });
+const boardIcon = await call(staff, "PUT", "/icons/boards/ideas", { icon: url });
+const builtinBoard = await call(staff, "PUT", "/icons/boards/ideas", { icon: "rocket" });
+const badBoard = await call(staff, "PUT", "/icons/boards/ideas", { icon: "/api/uploads/vectoricon000001.svg" });
+await call(staff, "PUT", "/icons/boards/ideas", { icon: url });
+const boards = await call(null, "GET", "/boards");
+await db.query("UPDATE roles SET icon_url = ? WHERE key = 'staff'").run(url);
+const deleted = await call(owner, "DELETE", "/icons/" + added.json.id);
+const workflow = await call(null, "GET", "/workflow");
+const afterBoards = await call(null, "GET", "/boards");
+const role = await db.query("SELECT icon_url FROM roles WHERE key = 'staff'").get();
+console.log(JSON.stringify({
+  memberAdd: memberAdd.status,
+  svg: svg.status,
+  fake: fake.status,
+  huge: huge.status,
+  unknownStatus: unknownStatus.status,
+  added: added.status,
+  again: again.status,
+  memberList: memberList.status,
+  listed: list.json.map((item) => item.name),
+  status: [status.status, status.json.icon],
+  boardIcon: boardIcon.status,
+  builtinBoard: builtinBoard.json.icon,
+  badBoard: badBoard.status,
+  boardListed: boards.json.find((board) => board.slug === "ideas").icon,
+  deleted: deleted.status,
+  statusAfter: workflow.json.find((item) => item.id === "planned").icon,
+  boardAfter: afterBoards.json.find((board) => board.slug === "ideas").icon,
+  roleAfter: role.icon_url,
+}));
+`);
+  expect(result).toEqual({
+    memberAdd: 403,
+    svg: 400,
+    fake: 400,
+    huge: 400,
+    unknownStatus: 400,
+    added: 201,
+    again: 409,
+    memberList: 403,
+    listed: ["Leaf"],
+    status: [200, "/api/uploads/goodicon00000001.png"],
+    boardIcon: 200,
+    builtinBoard: "rocket",
+    badBoard: 400,
+    boardListed: "/api/uploads/goodicon00000001.png",
+    deleted: 200,
+    statusAfter: "default",
+    boardAfter: "",
+    roleAfter: "",
+  });
+});

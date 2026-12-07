@@ -10,6 +10,7 @@ import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { customize } from "./routes/customize";
+import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { notifications } from "./routes/notifications";
@@ -71,7 +72,8 @@ const api = new Hono<AppEnv>()
   .route("/views", views)
   .route("/ai", ai)
   .route("/integrations", integrations)
-  .route("/customize", customize);
+  .route("/customize", customize)
+  .route("/icons", icons);
 
 const isEmbedPath = (path: string) => path === "/embed" || path.startsWith("/embed/");
 

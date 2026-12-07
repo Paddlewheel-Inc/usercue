@@ -1,3 +1,4 @@
+import type { IconChoice } from "@usercue/shared";
 import {
   type FormEvent,
   type ReactNode,
@@ -27,7 +28,7 @@ import { Logo } from "../components/PublicLayout";
 import { RequestFilters, RequestSort } from "../components/RequestFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Avatar, Empty, RoleStack } from "../components/ui";
-import { StatusIcon, StatusName } from "../components/WorkflowIcon";
+import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
 import {
   can,
@@ -272,7 +273,7 @@ function BoardRow({
   href,
   canRename,
 }: {
-  board: { slug: string; name: string };
+  board: { slug: string; name: string; icon?: string };
   active: boolean;
   href: string;
   canRename: boolean;
@@ -327,10 +328,17 @@ function BoardRow({
   return (
     <div className="group relative">
       <SidebarLink to={href} active={active} className={canRename ? "pr-8" : ""}>
-        <span
-          className="size-1.5 shrink-0 rounded-full"
-          style={{ background: `hsl(${hueFor(board.name)} 45% 52%)` }}
-        />
+        {board.icon ? (
+          <WorkflowGlyph
+            icon={board.icon as IconChoice}
+            color={`hsl(${hueFor(board.name)} 45% 52%)`}
+          />
+        ) : (
+          <span
+            className="size-1.5 shrink-0 rounded-full"
+            style={{ background: `hsl(${hueFor(board.name)} 45% 52%)` }}
+          />
+        )}
         <span className="truncate">{board.name}</span>
       </SidebarLink>
       {canRename && (
@@ -375,7 +383,7 @@ function BoardsNav({
   muted = false,
 }: {
   filter: Filter;
-  boards: { slug: string; name: string }[];
+  boards: { slug: string; name: string; icon?: string }[];
   muted?: boolean;
 }) {
   const { data: me } = useMe();

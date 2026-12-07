@@ -1,4 +1,4 @@
-import type { WorkflowIcon as IconName } from "@usercue/shared";
+import { type IconChoice as IconName, isCustomIconUrl } from "@usercue/shared";
 import { useWorkflowStatus } from "../lib/workflow";
 import { Heart } from "./icons";
 
@@ -13,6 +13,18 @@ export function WorkflowGlyph({
   size?: number;
   filled?: boolean;
 }) {
+  if (isCustomIconUrl(icon)) {
+    return (
+      <img
+        src={icon}
+        alt=""
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className="shrink-0 rounded-[3px] object-contain"
+      />
+    );
+  }
   if (icon === "default") {
     return (
       <Heart

@@ -15,6 +15,7 @@ import {
 } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Redirect, useParams } from "wouter";
+import { CustomIconChoices } from "../components/CustomIcons";
 import {
   Alert,
   ArrowUpRight,
@@ -27,6 +28,7 @@ import {
   Gear,
   History,
   IdCard,
+  ImageIcon,
   Key,
   ListChecks,
   Lock,
@@ -82,6 +84,7 @@ import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
+import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
@@ -103,6 +106,13 @@ const TABS = [
     href: "/admin/settings/branding",
     label: "Branding",
     icon: Palette,
+    group: "workspace",
+  },
+  {
+    id: "icons",
+    href: "/admin/settings/icons",
+    label: "Icons",
+    icon: ImageIcon,
     group: "workspace",
   },
   { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "workspace" },
@@ -190,6 +200,9 @@ export function Settings() {
     if (tab.id === "team") return can(me, "manage_staff");
     if (tab.id === "staff-page") return can(me, "manage_staff_page");
     if (tab.id === "branding") return can(me, "manage_branding");
+    if (tab.id === "icons") {
+      return can(me, "manage_settings") || can(me, "manage_boards") || can(me, "manage_roles");
+    }
     if (tab.id === "tags") return can(me, "manage_posts") || can(me, "manage_settings");
     if (
       [
@@ -263,6 +276,8 @@ export function Settings() {
               <WorkflowSettings />
             ) : tab === "branding" ? (
               <BrandingSettings />
+            ) : tab === "icons" ? (
+              <IconSettings />
             ) : tab === "tags" ? (
               <TagsSettings />
             ) : tab === "rules" ? (
@@ -1797,6 +1812,7 @@ function RoleIconControl({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [library, setLibrary] = useState(false);
 
   async function pick(file: File) {
     setBusy(true);
@@ -1831,6 +1847,15 @@ function RoleIconControl({
       >
         {busy ? "Uploading…" : role.iconUrl ? "Change icon" : "Add icon"}
       </button>
+      <button
+        type="button"
+        className="btn-quiet h-7 px-2.5"
+        aria-expanded={library}
+        disabled={disabled || busy}
+        onClick={() => setLibrary(!library)}
+      >
+        Library
+      </button>
       {role.iconUrl && (
         <button
           type="button"
@@ -1842,6 +1867,17 @@ function RoleIconControl({
         </button>
       )}
       <ErrorText error={error ? new Error(error) : null} />
+      {library && (
+        <div className="basis-full pl-11">
+          <CustomIconChoices
+            selected={role.iconUrl}
+            onPick={(url) => {
+              onChange(url);
+              setLibrary(false);
+            }}
+          />
+        </div>
+      )}
     </>
   );
 }

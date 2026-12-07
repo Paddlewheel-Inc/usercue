@@ -5,15 +5,15 @@ import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
 
-const listBoards = db.query<BoardRow>("SELECT id, slug, name FROM boards ORDER BY id");
+const listBoards = db.query<BoardRow>("SELECT id, slug, name, icon FROM boards ORDER BY id");
 const insertBoard = db.query<BoardRow>(
-  "INSERT INTO boards (slug, name) VALUES (?, ?) RETURNING id, slug, name",
+  "INSERT INTO boards (slug, name) VALUES (?, ?) RETURNING id, slug, name, icon",
 );
 const renameBoard = db.query<BoardRow>(
-  "UPDATE boards SET name = ? WHERE slug = ? RETURNING id, slug, name",
+  "UPDATE boards SET name = ? WHERE slug = ? RETURNING id, slug, name, icon",
 );
 const deleteBoard = db.query<{ id: number }>("DELETE FROM boards WHERE slug = ? RETURNING id");
-const findBoard = db.query<BoardRow>("SELECT id, slug, name FROM boards WHERE slug = ?");
+const findBoard = db.query<BoardRow>("SELECT id, slug, name, icon FROM boards WHERE slug = ?");
 const wipePosts = db.query<{ count: number }>(
   `WITH removed AS (DELETE FROM posts WHERE board_id = ? RETURNING id)
    SELECT COUNT(*)::int AS count FROM removed`,

@@ -7,6 +7,7 @@ import {
   type WorkflowStatus,
 } from "@usercue/shared";
 import { type FormEvent, useState } from "react";
+import { CustomIconChoices } from "../components/CustomIcons";
 import { Check, Plus } from "../components/icons";
 import { Select } from "../components/Select";
 import { ErrorText } from "../components/ui";
@@ -27,7 +28,7 @@ const COLORS = [
 function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: () => void }) {
   const save = useSaveWorkflow();
   const [name, setName] = useState(status?.name ?? "");
-  const [icon, setIcon] = useState(status?.icon ?? "circle");
+  const [icon, setIcon] = useState<WorkflowStatus["icon"]>(status?.icon ?? "circle");
   const [color, setColor] = useState(status?.color ?? "#eab308");
   const [category, setCategory] = useState(status?.category ?? "planned");
   function submit(event: FormEvent) {
@@ -77,6 +78,10 @@ function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: (
             </div>
           </div>
         ))}
+        <CustomIconChoices
+          selected={icon}
+          onPick={(url) => setIcon(url as WorkflowStatus["icon"])}
+        />
       </fieldset>
       <fieldset>
         <legend className="mb-2 text-[11px] text-muted">Color</legend>
