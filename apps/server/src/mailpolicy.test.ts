@@ -20,7 +20,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     await db.exec("UPDATE workspace SET postbound_enabled = 1");
     const policy = await (await app.request("/api/settings/email-policy", { headers })).json();
     assert.ok(policy.kinds.every((kind) => kind.enabled));
-    assert.deepEqual(policy.kinds.map((kind) => kind.id), ["status", "shipped", "comment", "mention", "testing", "digest", "invite"]);
+    assert.deepEqual(policy.kinds.map((kind) => kind.id), ["status", "shipped", "comment", "mention", "testing", "digest", "invite", "approval"]);
     const saved = await app.request("/api/settings/email-policy", {
       method: "PATCH", headers, body: JSON.stringify({ kinds: { shipped: false, invite: false } }),
     });

@@ -82,7 +82,7 @@ import {
   useUpdateWorkspaceUser,
   useWorkspaceUsers,
 } from "../lib/queries";
-import { useResetLink } from "../lib/securityQueries";
+import { useApprovalCount, useResetLink } from "../lib/securityQueries";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
@@ -246,6 +246,8 @@ type SettingsTab = (typeof TABS)[number]["id"];
 
 export function Settings() {
   const { data: me } = useMe();
+  const { data: approvalCount } = useApprovalCount(can(me, "dashboard"));
+  const pendingApprovals = approvalCount?.pending ?? 0;
   const params = useParams<{ tab?: string }>();
   const requested = TABS.some((tab) => tab.id === params.tab)
     ? (params.tab as SettingsTab)
@@ -320,6 +322,7 @@ export function Settings() {
                     active={tab === item.id}
                     danger={item.id === "danger"}
                     icon={<item.icon width={14} height={14} />}
+                    badge={item.id === "security" ? pendingApprovals : 0}
                   >
                     {item.label}
                   </TabLink>
@@ -389,12 +392,14 @@ function TabLink({
   active,
   danger = false,
   icon,
+  badge = 0,
   children,
 }: {
   href: string;
   active: boolean;
   danger?: boolean;
   icon: ReactNode;
+  badge?: number;
   children: string;
 }) {
   return (
@@ -411,6 +416,15 @@ function TabLink({
     >
       <span className={active ? "text-accent-text" : "opacity-70"}>{icon}</span>
       {children}
+      {badge > 0 && (
+        <span
+          role="img"
+          aria-label={`${badge} pending ${badge === 1 ? "approval" : "approvals"}`}
+          className="ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white tabular-nums"
+        >
+          {badge}
+        </span>
+      )}
     </Link>
   );
 }

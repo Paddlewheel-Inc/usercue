@@ -1,7 +1,9 @@
 import type { Context } from "hono";
+import { notifyOwners } from "./approval-alerts";
 import { recordAudit } from "./audit";
 import { db } from "./db";
 import type { AppEnv, SessionUser } from "./middleware";
+import { publicOrigin } from "./oauth";
 import { hasOwnerRole } from "./roles";
 import { securitySettings } from "./security-settings";
 
@@ -70,6 +72,13 @@ function queued(row: ApprovalRow) {
   return { pending: true as const, request: serialize(row) };
 }
 
+function alert(c: Context<AppEnv>, row: ApprovalRow) {
+  notifyOwners(
+    { summary: row.summary, requestedBy: row.requested_by, requestedByName: row.requested_by_name },
+    publicOrigin(c),
+  );
+}
+
 export async function queueInvite(c: Context<AppEnv>, email: string) {
   const actor = c.get("user");
   const existing = await pendingInvite.get(email);
@@ -85,6 +94,7 @@ export async function queueInvite(c: Context<AppEnv>, email: string) {
   );
   if (!row) throw new Error("Could not save the approval request");
   await recordAudit(c, "staff.approval_requested", `Asked an owner to invite ${email}`);
+  alert(c, row);
   return queued(row);
 }
 
@@ -109,6 +119,7 @@ export async function queueRoleChange(
   });
   if (!row) throw new Error("Could not save the approval request");
   await recordAudit(c, "staff.approval_requested", `Asked an owner to approve: ${summary}`);
+  alert(c, row);
   return queued(row);
 }
 

@@ -11,6 +11,7 @@ export const EMAIL_KINDS = [
   "testing",
   "digest",
   "invite",
+  "approval",
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
@@ -28,6 +29,10 @@ export const EMAIL_KIND_DETAILS: Record<EmailKind, { label: string; description:
   },
   digest: { label: "Weekly digest", description: "The weekly summary for staff." },
   invite: { label: "Staff invites", description: "Invitations to join the workspace." },
+  approval: {
+    label: "Approval requests",
+    description: "Owners hear about staff changes waiting for their approval.",
+  },
 };
 
 interface PolicyRow {
@@ -171,6 +176,7 @@ const HELD_SECTIONS: { kind: EmailKind; heading: string }[] = [
   { kind: "comment", heading: "Team replies" },
   { kind: "mention", heading: "Mentions" },
   { kind: "testing", heading: "Test invites" },
+  { kind: "approval", heading: "Approval requests" },
 ];
 const ITEMS_PER_SUMMARY = 25;
 

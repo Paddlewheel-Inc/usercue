@@ -19,6 +19,7 @@ const kindFlags = v.object({
   testing: flag,
   digest: flag,
   invite: flag,
+  approval: flag,
 });
 
 const limit = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(EMAIL_LIMIT_MAX));

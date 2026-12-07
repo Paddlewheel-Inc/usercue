@@ -1,6 +1,7 @@
 import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
+import { pendingApprovalCount } from "../approval-alerts";
 import { approvalRoleIds, claimApproval, pendingApprovals, reopenApproval } from "../approvals";
 import { recordAudit } from "../audit";
 import { db } from "../db";
@@ -54,6 +55,12 @@ export const security = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     return c.json(await securityPayload(user));
+  })
+
+  .get("/approvals/count", requireTeam, async (c) => {
+    const user = c.get("user");
+    const owner = Boolean(user && (await hasOwnerRole(user.roles)));
+    return c.json({ pending: owner ? await pendingApprovalCount() : 0 });
   })
 
   .patch(

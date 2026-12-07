@@ -9,6 +9,14 @@ export const useSecurity = (enabled = true) =>
     enabled,
   });
 
+export const useApprovalCount = (enabled = true) =>
+  useQuery({
+    queryKey: ["approval-count"],
+    queryFn: () => unwrap(api.security.approvals.count.$get()),
+    enabled,
+    refetchInterval: 60_000,
+  });
+
 export function useTransferPrimaryOwner() {
   const qc = useQueryClient();
   return useMutation({
@@ -134,6 +142,7 @@ export function useDecideApproval() {
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["security"] }),
+        qc.invalidateQueries({ queryKey: ["approval-count"] }),
         qc.invalidateQueries({ queryKey: ["settings"] }),
         qc.invalidateQueries({ queryKey: ["settings-users"] }),
         qc.invalidateQueries({ queryKey: ["settings-roles"] }),

@@ -49,6 +49,7 @@ import {
   useRenameBoard,
   useSavedViews,
 } from "../lib/queries";
+import { useApprovalCount } from "../lib/securityQueries";
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts } from "../lib/workQueries";
 
@@ -124,6 +125,8 @@ function Sidebar({
   const { data: mine } = useTaskCounts({ person: "me", status: "open" });
   const moderator = can(me, "manage_posts");
   const { data: reportCount } = useReportCount(moderator);
+  const { data: approvalCount } = useApprovalCount(can(me, "dashboard"));
+  const pendingApprovals = approvalCount?.pending ?? 0;
   const away = dashboard || settings || Boolean(work);
   const { data: boards = [] } = useBoards();
   const { statuses } = useWorkflow();
@@ -233,7 +236,11 @@ function Sidebar({
             can(me, "manage_staff") ||
             can(me, "manage_users") ||
             can(me, "manage_roles")) && (
-            <SidebarLink to="/admin/settings" active={settings}>
+            <SidebarLink
+              to={pendingApprovals > 0 ? "/admin/settings/security" : "/admin/settings"}
+              active={settings}
+              count={pendingApprovals > 0 ? pendingApprovals : undefined}
+            >
               <Gear className={settings ? "text-accent" : "text-faint"} /> Settings
             </SidebarLink>
           )}

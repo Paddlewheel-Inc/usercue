@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { ANCHOR_EVENT } from "../lib/anchor";
 import { timeAgo } from "../lib/format";
 import { useNotifications, useReadNotifications } from "../lib/queries";
-import { Bell, Check, Flag } from "./icons";
+import { Bell, Check, Flag, Shield } from "./icons";
 import { Avatar } from "./ui";
 
 interface Spot {
@@ -141,6 +141,10 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
                           <Check width={14} height={14} />
                         </span>
+                      ) : item.kind === "approval" ? (
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600">
+                          <Shield width={14} height={14} />
+                        </span>
                       ) : item.kind === "report" ? (
                         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-500/10 text-rose-600">
                           <Flag width={14} height={14} />
@@ -164,6 +168,12 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                             <>
                               <span className="font-medium">{item.actorName}</span>
                               <span className="text-muted"> replied on </span>
+                              <span className="font-medium">{item.title}</span>
+                            </>
+                          ) : item.kind === "approval" ? (
+                            <>
+                              <span className="font-medium">{item.actorName}</span>
+                              <span className="text-muted"> asked for approval: </span>
                               <span className="font-medium">{item.title}</span>
                             </>
                           ) : item.kind === "testing" ? (
@@ -204,6 +214,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                           )}
                         </span>
                         {item.kind !== "shipped" &&
+                          item.kind !== "approval" &&
                           item.kind !== "task" &&
                           item.kind !== "status" &&
                           item.excerpt && (

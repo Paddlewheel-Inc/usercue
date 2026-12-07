@@ -38,7 +38,16 @@ const markAll = db.query(
    WHERE user_id = ? AND read_at IS NULL`,
 );
 
-const KINDS = ["role", "shipped", "task", "status", "comment", "report", "testing"] as const;
+const KINDS = [
+  "role",
+  "shipped",
+  "task",
+  "status",
+  "comment",
+  "report",
+  "testing",
+  "approval",
+] as const;
 
 function notificationKind(kind: string) {
   return KINDS.find((known) => known === kind) ?? "mention";

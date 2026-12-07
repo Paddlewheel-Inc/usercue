@@ -90,6 +90,9 @@ export const db = {
     if (active) return active.savepoint(fn);
     return pool.begin((sql) => tx.run(sql, fn));
   },
+  detached<T>(fn: () => T): T {
+    return tx.exit(fn);
+  },
 };
 
 const SCHEMA = `
