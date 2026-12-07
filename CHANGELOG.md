@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0]
+
 - Roles have four new permissions under Posts: View development, View previews, View tasks on posts, and View team notes. They control what staff see on a suggestion, and View team notes also covers AI assist. Roles and API keys with Dashboard get all four, so nothing changes until you turn one off in Settings.
 - On a suggestion, staff see Development, Try it, Tasks, and Team notes collapsed. Select a heading to open it.
 - Settings are grouped into Workspace, Boards, Connections, People, Security, and Data, with the pages of each group in a second row. Page addresses stay the same.
