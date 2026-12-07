@@ -1,20 +1,44 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { env } from "./env";
 
 const ALGO = "aes-256-gcm";
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+
+function readKey(file: string): Buffer {
+  const text = readFileSync(file, "utf8").trim();
+  if (!/^[0-9a-f]{64}$/i.test(text)) {
+    throw new Error("Invalid encryption key in DATA_DIR/.secret. Restore the key from backup.");
+  }
+  return Buffer.from(text, "hex");
+}
 
 function loadKey(): Buffer {
   if (env.secretKey) {
     return createHash("sha256").update(env.secretKey).digest();
   }
   const file = join(env.dataDir, ".secret");
-  if (existsSync(file)) return Buffer.from(readFileSync(file, "utf8").trim(), "hex");
-  mkdirSync(env.dataDir, { recursive: true });
+  try {
+    return readKey(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  mkdirSync(env.dataDir, { recursive: true, mode: 0o700 });
   const key = randomBytes(32);
-  writeFileSync(file, key.toString("hex"), { mode: 0o600 });
-  return key;
+  const temporary = join(env.dataDir, `.secret-${randomBytes(16).toString("hex")}.tmp`);
+  writeFileSync(temporary, key.toString("hex"), { flag: "wx", mode: 0o600 });
+  try {
+    // Publish a complete key. A second worker starting here must use the same one.
+    linkSync(temporary, file);
+    return key;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    return readKey(file);
+  } finally {
+    unlinkSync(temporary);
+  }
 }
 
 const key = loadKey();
@@ -23,9 +47,11 @@ export function hashSecret(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
+export const sessionKey = (token: string) => `sha256:${hashSecret(token)}`;
+
 export function encryptSecret(value: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv(ALGO, key, iv);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
   const enc = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return Buffer.concat([iv, tag, enc]).toString("base64url");
@@ -33,10 +59,12 @@ export function encryptSecret(value: string): string {
 
 export function decryptSecret(payload: string): string {
   const buf = Buffer.from(payload, "base64url");
-  const iv = buf.subarray(0, 12);
-  const tag = buf.subarray(12, 28);
-  const enc = buf.subarray(28);
-  const decipher = createDecipheriv(ALGO, key, iv);
+  const header = IV_BYTES + TAG_BYTES;
+  if (buf.length < header) throw new Error("Incomplete encrypted secret");
+  const iv = buf.subarray(0, IV_BYTES);
+  const tag = buf.subarray(IV_BYTES, header);
+  const enc = buf.subarray(header);
+  const decipher = createDecipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
 }

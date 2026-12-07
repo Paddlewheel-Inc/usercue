@@ -19,6 +19,7 @@ import {
   Tasks,
   Trash,
 } from "../components/icons";
+import { LoadMore } from "../components/LoadMore";
 import { NotificationBell } from "../components/NotificationBell";
 import { PostDetail } from "../components/PostDetail";
 import { PostRow } from "../components/PostRow";
@@ -37,12 +38,12 @@ import {
   useDeleteBoard,
   useDeleteView,
   useMe,
-  usePosts,
+  usePostPages,
   useRenameBoard,
   useSavedViews,
 } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
-import { useTasks } from "../lib/workQueries";
+import { useTaskCounts } from "../lib/workQueries";
 
 export type WorkArea = "tasks";
 
@@ -113,7 +114,7 @@ function Sidebar({
   onClose?: () => void;
 }) {
   const { data: me } = useMe();
-  const { data: mine } = useTasks({ person: "me", status: "open" });
+  const { data: mine } = useTaskCounts({ person: "me", status: "open" });
   const away = dashboard || settings || Boolean(work);
   const { data: boards = [] } = useBoards();
   const { statuses } = useWorkflow();
@@ -159,7 +160,7 @@ function Sidebar({
         </SidebarLink>
 
         <Section title="Work">
-          <SidebarLink to="/admin/tasks" active={work === "tasks"} count={mine?.length ?? 0}>
+          <SidebarLink to="/admin/tasks" active={work === "tasks"} count={mine?.open ?? 0}>
             <Tasks className={work === "tasks" ? "text-accent" : "text-faint"} /> My tasks
           </SidebarLink>
         </Section>
@@ -435,15 +436,16 @@ function BoardsNav({
 function RequestList({ filter, selected }: { filter: Filter; selected?: number }) {
   const [, navigate] = useLocation();
   const q = useDeferredValue(filter.q?.trim() ?? "");
-  const { data: posts, isLoading } = usePosts({
+  const page = usePostPages({
     ...filter,
     sort: filter.sort ?? "new",
     q: q || undefined,
   });
+  const { data: posts, isLoading } = page;
   const { data: counts } = useCounts(filter.board);
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
   const shown = isNarrowed(filter)
-    ? posts?.length
+    ? posts && `${posts.length}${page.hasNextPage ? "+" : ""}`
     : filter.status
       ? counts?.[filter.status]
       : total;
@@ -479,6 +481,7 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
             index={i}
           />
         ))}
+        <LoadMore page={page} />
         {!isLoading && posts?.length === 0 && <Empty title="No requests" />}
       </div>
     </section>

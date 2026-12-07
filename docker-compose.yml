@@ -16,18 +16,23 @@ services:
 
   app:
     image: ${USERCUE_IMAGE:-ghcr.io/paddlewheel-inc/usercue:latest}
-    pull_policy: always
+    pull_policy: ${USERCUE_PULL_POLICY:-always}
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     environment:
-      DATABASE_URL: postgres://usercue:${POSTGRES_PASSWORD:-usercue}@postgres:5432/usercue
+      DATABASE_URL: ${USERCUE_DATABASE_URL:-postgres://usercue:${POSTGRES_PASSWORD:-usercue}@postgres:5432/usercue}
+      DATABASE_TLS_KEY_EXCHANGE: ${DATABASE_TLS_KEY_EXCHANGE:-auto}
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
       DATA_DIR: /data
       PORT: ${PORT:-3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       LIVE_UPDATES: ${LIVE_UPDATES:-true}
+      INTEGRATION_TLS_KEY_EXCHANGE: ${INTEGRATION_TLS_KEY_EXCHANGE:-auto}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
       SECRET_KEY: ${SECRET_KEY:-}
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      USERCUE_DOMAIN: ${USERCUE_DOMAIN:-}
       POSTBOUND_API_KEY: ${POSTBOUND_API_KEY:-}
       POSTBOUND_FROM: ${POSTBOUND_FROM:-}
       SMTP_HOST: ${SMTP_HOST:-}

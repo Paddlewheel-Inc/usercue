@@ -62,6 +62,17 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+          globIgnores: ["**/staff-*.js", "**/node_modules/**/*"],
+          runtimeCaching: [
+            {
+              urlPattern: /\/assets\/staff-[^/]+\.js$/,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "staff-pages",
+                expiration: { maxEntries: 32, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              },
+            },
+          ],
           navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/embed\//],
         },
         devOptions: {
@@ -85,6 +96,16 @@ export default defineConfig(({ mode }) => {
         "/uploads": proxy,
       },
     },
-    build: { target: "es2022" },
+    build: {
+      target: "es2022",
+      rolldownOptions: {
+        output: {
+          chunkFileNames: (chunk) =>
+            ["Admin", "Dashboard", "Settings", "Tasks"].includes(chunk.name)
+              ? "assets/staff-[name]-[hash].js"
+              : "assets/[name]-[hash].js",
+        },
+      },
+    },
   };
 });

@@ -1,10 +1,12 @@
 import type { Permission } from "@usercue/shared";
+import type { Server } from "bun";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { isExpired } from "./apikey-expiry";
 import { db } from "./db";
 import { env } from "./env";
+import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
   hasPermission,
   parsePermissions,
@@ -13,7 +15,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "./roles";
-import { hashSecret } from "./secret";
+import { hashSecret, sessionKey } from "./secret";
 
 export interface SessionUser {
   id: number;
@@ -38,11 +40,13 @@ export interface VisitorIdentity {
 }
 
 export type AppEnv = {
+  Bindings: Partial<Pick<Server<undefined>, "requestIP">>;
   Variables: {
     visitorId: string;
     user: SessionUser | null;
     identity: VisitorIdentity | null;
     apiKeyId: number | null;
+    restrictedKey: boolean;
   };
 };
 
@@ -160,7 +164,7 @@ function toSessionUser(row: SessionRow): SessionUser {
 
 export const identify = createMiddleware<AppEnv>(async (c, next) => {
   let visitorId = getCookie(c, "vid");
-  if (!visitorId) {
+  if (!visitorId || !EMBED_VISITOR_ID.test(visitorId)) {
     const embedded = c.req.header("x-visitor-id");
     if (embedded && EMBED_VISITOR_ID.test(embedded)) {
       visitorId = embedded;
@@ -172,9 +176,12 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   c.set("visitorId", visitorId);
 
   const sid = getCookie(c, "sid");
-  const row = sid ? await findSession.get(sid, Math.floor(Date.now() / 1000)) : undefined;
+  const row = sid
+    ? await findSession.get(sessionKey(sid), Math.floor(Date.now() / 1000))
+    : undefined;
   c.set("user", row ? toSessionUser(row) : null);
   c.set("apiKeyId", null);
+  c.set("restrictedKey", false);
 
   const identity = (await findIdentity.get(visitorId)) ?? null;
   if (!row && identity) {
@@ -220,6 +227,10 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
     c.set("identity", null);
     c.set("visitorId", `api-key:${row.api_key_id}`);
     c.set("apiKeyId", row.api_key_id);
+    c.set(
+      "restrictedKey",
+      row.api_key_expires_at !== null || owner.permissions.some((p) => !permissions.includes(p)),
+    );
     await markApiKeyUsed.run(row.api_key_id);
     await next();
   });
@@ -229,7 +240,9 @@ export const authenticateApiKey = apiKeyMiddleware(false);
 export const requireApiKey = apiKeyMiddleware(true);
 
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.get("user")) return c.json({ error: "Unauthorized" }, 401);
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
   await next();
 });
 
@@ -245,25 +258,28 @@ export function requirePermission(...needed: Permission[]): MiddlewareHandler<Ap
   });
 }
 
+export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.get("restrictedKey"))
+    return c.json({ error: "Sign in to manage API keys with this account." }, 403);
+  await next();
+});
+
 export const requireTeam = requirePermission("dashboard");
 
 export function rateLimit(limit: number, windowSeconds: number): MiddlewareHandler<AppEnv> {
-  const hits = new Map<string, { count: number; resetAt: number }>();
-
+  const byIdentity = fixedWindow(limit, windowSeconds);
+  const byAddress = fixedWindow(limit * 10, windowSeconds);
   return async (c, next) => {
-    const now = Date.now();
-    const key = `${c.get("visitorId")}:${c.req.method}:${c.req.routePath}`;
-    const entry = hits.get(key);
-
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
-      if (hits.size > 10_000) {
-        for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
-      }
-    } else if (++entry.count > limit) {
+    const user = c.get("user");
+    const key = user ? `user:${user.id}` : `guest:${c.get("visitorId")}`;
+    const peer = c.env?.requestIP?.(c.req.raw)?.address;
+    const ip = peer
+      ? clientAddress(peer, c.req.header("x-forwarded-for") ?? "", trustedProxies)
+      : undefined;
+    if ((!user && ip && !byAddress(ip)) || !byIdentity(key)) {
+      c.header("Retry-After", String(windowSeconds));
       return c.json({ error: "Too many requests" }, 429);
     }
-
     await next();
   };
 }

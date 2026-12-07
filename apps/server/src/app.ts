@@ -23,7 +23,7 @@ import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { triage } from "./routes/triage";
 import { unsubscribe } from "./routes/unsubscribe";
-import { uploads } from "./routes/uploads";
+import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
 import { versionRoutes } from "./version";
@@ -88,6 +88,8 @@ export const app = new Hono()
   .route("/api/inbound", inbound)
   .route("/api", versionRoutes)
   .route("/api", api)
+  .route("/uploads", uploadedFiles)
+  .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
     console.error(err);

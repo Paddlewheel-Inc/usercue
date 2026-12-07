@@ -17,8 +17,6 @@ await initDb();
 await initRoles();
 startJobs();
 
-app.use("/uploads/*", serveStatic({ root: env.dataDir }));
-
 if (env.production) {
   const root = relative(process.cwd(), `${import.meta.dir}/../../web/dist`);
   const indexPath = `${import.meta.dir}/../../web/dist/index.html`;

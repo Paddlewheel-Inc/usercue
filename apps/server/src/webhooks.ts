@@ -4,6 +4,7 @@ import { db } from "./db";
 import { randomToken } from "./middleware";
 import { decryptSecret, encryptSecret } from "./secret";
 import { signWebhook } from "./signatures";
+import { fetchIntegration } from "./transport";
 
 const ATTEMPT_TIMEOUT_MS = 8000;
 const RETRY_DELAY_MS = 1500;
@@ -30,6 +31,7 @@ export interface WebhookInput {
 
 const listAll = db.query<WebhookRow>("SELECT * FROM webhooks ORDER BY id");
 const findOne = db.query<WebhookRow>("SELECT * FROM webhooks WHERE id = ?");
+const lockOne = db.query<WebhookRow>("SELECT * FROM webhooks WHERE id = ? FOR UPDATE");
 const countAll = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM webhooks");
 const insertOne = db.query<WebhookRow>(
   `INSERT INTO webhooks (name, url_cipher, url_preview, secret_cipher, events)
@@ -43,6 +45,7 @@ const updateOne = db.query<WebhookRow>(
    RETURNING *`,
 );
 const removeOne = db.query("DELETE FROM webhooks WHERE id = ?");
+const cancelQueued = db.query("DELETE FROM announcement_deliveries WHERE webhook_id = ?");
 const recordResult = db.query(
   `UPDATE webhooks
    SET last_status = ?, last_error = ?, last_delivery_at = EXTRACT(EPOCH FROM NOW())::BIGINT
@@ -111,16 +114,23 @@ export async function updateWebhook(
   id: number,
   patch: { name?: string; url?: URL; events?: WebhookEvent[]; enabled?: boolean },
 ) {
-  const current = await findOne.get(id);
-  if (!current) return null;
-  return updateOne.get(
-    patch.name ?? current.name,
-    patch.url ? encryptSecret(patch.url.href) : current.url_cipher,
-    patch.url ? urlPreview(patch.url) : current.url_preview,
-    JSON.stringify(patch.events ?? parseEvents(current.events)),
-    patch.enabled === undefined ? current.enabled : patch.enabled ? 1 : 0,
-    id,
-  );
+  return db.transaction(async () => {
+    const current = await lockOne.get(id);
+    if (!current) return null;
+    const row = await updateOne.get(
+      patch.name ?? current.name,
+      patch.url ? encryptSecret(patch.url.href) : current.url_cipher,
+      patch.url ? urlPreview(patch.url) : current.url_preview,
+      JSON.stringify(patch.events ?? parseEvents(current.events)),
+      patch.enabled === undefined ? current.enabled : patch.enabled ? 1 : 0,
+      id,
+    );
+    // A queued retry must not outlive the subscription it was queued for.
+    if (row && (!row.enabled || !parseEvents(row.events).includes("changelog.published"))) {
+      await cancelQueued.run(id);
+    }
+    return row;
+  });
 }
 
 export async function deleteWebhook(id: number) {
@@ -132,7 +142,7 @@ export async function deleteWebhook(id: number) {
 
 async function attempt(url: string, headers: Record<string, string>, body: string) {
   try {
-    const response = await fetch(url, {
+    const response = await fetchIntegration(url, {
       method: "POST",
       headers,
       body,
@@ -145,13 +155,11 @@ async function attempt(url: string, headers: Record<string, string>, body: strin
   }
 }
 
-async function deliver(row: WebhookRow, event: string, data: unknown) {
-  const body = JSON.stringify({
-    id: randomUUID(),
-    event,
-    createdAt: new Date().toISOString(),
-    data,
-  });
+function webhookBody(event: string, data: unknown) {
+  return JSON.stringify({ id: randomUUID(), event, createdAt: new Date().toISOString(), data });
+}
+
+async function deliver(row: WebhookRow, event: string, body: string) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const headers = {
     "Content-Type": "application/json",
@@ -174,13 +182,33 @@ export async function emitWebhook(event: WebhookEvent, data: unknown) {
   const targets = (await listAll.all()).filter(
     (row) => row.enabled === 1 && parseEvents(row.events).includes(event),
   );
-  await Promise.allSettled(targets.map((row) => deliver(row, event, data)));
+  await Promise.allSettled(targets.map((row) => deliver(row, event, webhookBody(event, data))));
+}
+
+// The key lock makes this wait for a subscription edit in progress and then read its result.
+const queueWebhook = db.query(
+  `INSERT INTO announcement_deliveries (webhook_id, body)
+   SELECT id, ?::text FROM webhooks WHERE enabled = 1 AND events::jsonb @> '["changelog.published"]'::jsonb
+   FOR KEY SHARE`,
+);
+
+export async function queueChangelogWebhook(data: unknown) {
+  await queueWebhook.run(webhookBody("changelog.published", data));
+}
+
+export async function deliverChangelogWebhook(id: number, body: string) {
+  const hook = await findOne.get(id);
+  if (!hook || !hook.enabled || !parseEvents(hook.events).includes("changelog.published")) return;
+  const result = await deliver(hook, "changelog.published", body);
+  if (!result.status || result.status >= 500 || [408, 425, 429].includes(result.status)) {
+    throw new Error(result.error || "Webhook delivery failed");
+  }
 }
 
 export async function pingWebhook(id: number) {
   const row = await findOne.get(id);
   if (!row) return null;
-  return deliver(row, "ping", { message: "UserCue webhook test" });
+  return deliver(row, "ping", webhookBody("ping", { message: "UserCue webhook test" }));
 }
 
 export interface PostSummary {

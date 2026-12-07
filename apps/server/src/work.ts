@@ -82,14 +82,15 @@ export const TASK_SELECT = `
   LEFT JOIN users mg ON mg.id = t.manager_id
   LEFT JOIN tasks pt ON pt.id = t.parent_id`;
 
-export const TASK_ORDER = `
-  ORDER BY CASE WHEN t.status IN ('done', 'cancelled') THEN 1 ELSE 0 END,
+export const TASK_SORT = `CASE WHEN t.status IN ('done', 'cancelled') THEN 1 ELSE 0 END,
            CASE WHEN t.due_date = '' THEN 1 ELSE 0 END,
            t.due_date,
            CASE t.priority
              WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4
            END,
            t.id DESC`;
+export const TASK_ORDER = `
+  ORDER BY ${TASK_SORT}`;
 
 export function serializeTask(row: TaskRow, today: string) {
   return {

@@ -54,7 +54,7 @@ export const apiKeys = {
 };
 
 type JsonResponse = { ok: boolean; status: number; json(): Promise<unknown> };
-type Success<R extends JsonResponse> = Exclude<Awaited<ReturnType<R["json"]>>, { error: string }>;
+type Success<R extends JsonResponse> = Awaited<ReturnType<Exclude<R, { ok: false }>["json"]>>;
 
 export async function uploadFile(file: File): Promise<string> {
   const data = new FormData();

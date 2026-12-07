@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+- Database connections can require a verified hybrid TLS handshake with `DATABASE_TLS_KEY_EXCHANGE=hybrid-only`. In Docker Compose, `USERCUE_DATABASE_URL` selects an external PostgreSQL server.
+- Set `INTEGRATION_TLS_KEY_EXCHANGE=hybrid-only` to require hybrid key exchange for server-side integrations and SMTP. Plain HTTP and incompatible providers are declined in this mode.
+- The HTTPS installer accepts `--tls-key-exchange hybrid-only` for workspaces that require post-quantum key agreement. The default still accepts older clients.
+- Servers sharing a new data directory now pick up the same encryption key on first start. Existing encrypted settings still open with the original key.
+- Only workspace owners can suspend, demote, or delete another owner. Concurrent account changes keep at least one active owner.
+- Upgrades reuse the workspace address for connected sign-in and staff invitations. The installer can restore a missing `PUBLIC_URL` from its Caddy hostname. Manual deployments can use `PUBLIC_URL` or an existing `USERCUE_DOMAIN`.
+- Feedback received by email shows the sender’s name without attaching the message or its vote to a registered account.
+- Anonymous request limits now also use the client’s network address. Set `TRUSTED_PROXY_IPS` when UserCue sits behind a reverse proxy you control.
+- Scoped and expiring API keys can no longer create, extend, or revoke credentials. Staff can still manage their keys in Settings.
+- Changing a password signs out other devices. Suspending an account ends its sessions. The database now stores hashes of session tokens, including sessions carried over during an upgrade.
+- Workspace setup now creates a single owner when two setup requests arrive together. Accepting an invitation and creating its account also commit together.
+- Connected sign-in matches existing accounts only through a linked provider ID or a verified address the provider can vouch for. Microsoft and Roblox accounts can be linked from Account after signing in.
+- Update the HTTP server, mail sender, and build dependencies to patched versions. SMTP messages use only the content supplied by UserCue.
+- Uploaded media now uses the same sandbox policy on both public URLs. Workspaces with guest posting turned off require sign-in for image uploads.
+- The installer now runs the requested release tag or builds the selected branch. Upgrades remember the ref and keep custom image overrides.
+- The HTTPS installer publishes Caddy on ports 80 and 443 and checks the certificate and reverse proxy before reporting that the site is ready.
+- Public pages download less JavaScript. The browser loads staff screens when a team member opens them.
+- Shipped suggestions notify all registered voters. Email and changelog webhook deliveries survive restarts and retry temporary failures. Each webhook retry carries the original event ID. Disabling a webhook or removing its changelog subscription cancels the deliveries still queued for it.
+- An SMTP send now stops after 60 seconds if the mail server has not accepted the message. Shipped notices that time out are retried.
+- Search and filter the full task list by title, parent title, or priority. Load more tasks in list and board views. Counts include every matching task. Adding a blocker searches every open task by title and lists an exact match first.
+- Load more suggestions on feedback boards, in staff requests, and in each roadmap lane. Roadmap counts include the whole lane.
+- Retry a CSV or JSON import with the same file and column mapping after a connection drops. Rows already imported, including rows without a date, are skipped.
+- Imports now treat “Unresolved”, “Incomplete”, “Not started”, and negated completion labels such as “Not shipped” as open when the workspace has no matching status.
+- Enforce the active vote limit across simultaneous requests. People who have used their last vote can still suggest an idea. Their suggestion starts without an automatic vote.
+- Two people can now edit different fields on the same task without overwriting each other’s work.
+- Merging suggestions keeps their linked tasks, including tasks already linked to both suggestions.
+- Keep guest posts and comments under their original names when the server restarts. Existing account links are preserved.
+
 ## [1.3.8]
 
 - Fix a security issue where a crafted link in a suggestion or comment could run script in the viewer's browser. Update as soon as you can.

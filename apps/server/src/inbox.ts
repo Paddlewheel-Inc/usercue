@@ -1,6 +1,6 @@
 import { db } from "./db";
 
-const KEEP_PER_USER = 100;
+export const KEEP_PER_USER = 100;
 
 export interface NewNotification {
   userId: number;

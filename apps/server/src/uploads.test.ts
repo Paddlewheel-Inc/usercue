@@ -1,5 +1,32 @@
 import { describe, expect, test } from "bun:test";
-import { videoHeaderMatches } from "./routes/uploads";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { app } from "./app";
+import { env } from "./env";
+import { uploadedFiles, videoHeaderMatches } from "./routes/uploads";
+
+test("uploaded images use the same sandbox policy on both public paths", async () => {
+  const original = env.dataDir;
+  const dir = mkdtempSync(join(tmpdir(), "usercue-media-"));
+  try {
+    env.dataDir = dir;
+    mkdirSync(join(dir, "uploads"));
+    await Bun.write(join(dir, "uploads", "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const responses = [
+      await app.request("/uploads/logo.svg"),
+      await uploadedFiles.request("/logo.svg"),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-security-policy")).toContain("sandbox");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+  } finally {
+    env.dataDir = original;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 function bytes(text: string, prefix = [0, 0, 0, 32]) {
   return Uint8Array.from(

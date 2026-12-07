@@ -2,12 +2,13 @@ import { type Sort, type Status } from "@usercue/shared";
 import { useDeferredValue, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { Search } from "../components/icons";
+import { LoadMore } from "../components/LoadMore";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
 import { PostForm } from "../components/PostForm";
 import { PostRow } from "../components/PostRow";
 import { Empty } from "../components/ui";
 import { VoteBudget } from "../components/VoteBudget";
-import { useBoards, useCounts, usePosts } from "../lib/queries";
+import { useBoards, useCounts, usePostPages } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
 
 const SORT_OPTIONS: { value: Sort; label: string }[] = [
@@ -34,7 +35,7 @@ export function Feedback() {
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
   const { data: counts } = useCounts(board);
-  const { data: posts, isLoading } = usePosts({
+  const page = usePostPages({
     board,
     status,
     sort,
@@ -42,6 +43,7 @@ export function Feedback() {
     ...extras,
   });
 
+  const { data: posts, isLoading } = page;
   return (
     <div className="flex flex-col gap-6">
       {board && <PostForm board={board} defaultOpen={compose} />}
@@ -148,6 +150,7 @@ export function Feedback() {
         {posts?.map((post, i) => (
           <PostRow key={post.id} post={post} href={`/post/${post.id}`} index={i} />
         ))}
+        <LoadMore page={page} />
         {!isLoading && posts?.length === 0 && (
           <Empty title={q ? "No matches" : "Nothing here yet"}>
             {q ? "Try a different search." : "Be the first to share an idea."}

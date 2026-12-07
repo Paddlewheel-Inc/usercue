@@ -1,9 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Health, TaskPriority, TaskStatus } from "@usercue/shared";
 import { api, type Task, unwrap } from "./api";
+import { type CachedRows, mapRows, usePagedList } from "./pagination";
 
 export interface TaskFilters {
   person?: string;
+  priority?: TaskPriority;
+  subtasks?: "true" | "false";
+  q?: string;
+  title?: string;
+  limit?: string;
   status?: TaskStatus | "open";
 }
 
@@ -37,6 +43,17 @@ export const useTasks = (filters: TaskFilters, enabled = true) =>
     queryFn: () => unwrap(api.tasks.$get({ query: filters })),
     placeholderData: keepPreviousData,
     enabled,
+  });
+
+export const useTaskPages = (filters: TaskFilters) =>
+  usePagedList(["tasks", "pages", filters], (page) =>
+    unwrap(api.tasks.$get({ query: { ...filters, ...page } })),
+  );
+
+export const useTaskCounts = (filters: TaskFilters) =>
+  useQuery({
+    queryKey: ["tasks", "counts", filters],
+    queryFn: () => unwrap(api.tasks.counts.$get({ query: filters })),
   });
 
 export const usePostTasks = (postId: number, enabled = true) =>
@@ -76,9 +93,13 @@ export function useUpdateTask() {
       unwrap(api.tasks[":id"].$patch({ param: strId(id), json })),
     onMutate: async ({ id, status, priority }) => {
       await qc.cancelQueries({ queryKey: ["tasks"] });
-      const previous = qc.getQueriesData<Task[]>({ queryKey: ["tasks"] });
-      qc.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (tasks) =>
-        tasks?.map((task) =>
+      const lists = {
+        queryKey: ["tasks"],
+        predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[1] !== "counts",
+      };
+      const previous = qc.getQueriesData<CachedRows<Task>>(lists);
+      qc.setQueriesData<CachedRows<Task>>(lists, (tasks) =>
+        mapRows(tasks, (task) =>
           task.id === id
             ? { ...task, status: status ?? task.status, priority: priority ?? task.priority }
             : task,

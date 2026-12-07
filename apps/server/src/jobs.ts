@@ -1,5 +1,6 @@
 import { announceChangelog } from "./announce";
 import { pruneAudit } from "./audit";
+import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
 import { jobOrigin } from "./origin";
 
@@ -22,7 +23,10 @@ async function tick() {
   running = true;
   try {
     await attempt("Changelog announcements", () => announceChangelog(jobOrigin()));
-    await attempt("Weekly digest", () => runDigest());
+    await Promise.all([
+      attempt("Announcement deliveries", deliverAnnouncements),
+      attempt("Weekly digest", () => runDigest()),
+    ]);
     if (Date.now() - lastPrune >= PRUNE_EVERY_MS) {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);

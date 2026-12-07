@@ -82,28 +82,6 @@ const countRoleHolders = db.query<{ n: number }>(
   "SELECT COUNT(DISTINCT user_id)::int AS n FROM user_roles WHERE role_id = ?",
 );
 
-interface IdentityRow {
-  visitor_id: string;
-  provider: string;
-  subject: string;
-  name: string;
-  email: string | null;
-}
-
-const listIdentities = db.query<IdentityRow>(
-  "SELECT visitor_id, provider, subject, name, email FROM identities",
-);
-const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
-const findLinkedUser = db.query<{ user_id: number }>(
-  "SELECT user_id FROM oauth_accounts WHERE provider = ? AND subject = ?",
-);
-const insertMember = db.query<{ id: number }>(
-  "INSERT INTO users (email, name, password_hash, role_id) VALUES (?, ?, '', ?) RETURNING id",
-);
-const insertOAuthAccount = db.query(
-  "INSERT INTO oauth_accounts (provider, subject, user_id) VALUES (?, ?, ?) ON CONFLICT (provider, subject) DO NOTHING",
-);
-
 export function parsePermissions(raw: string | null | undefined): Permission[] {
   if (!raw) return [];
   try {
@@ -195,23 +173,6 @@ async function hasAnyOwner(): Promise<boolean> {
   return (await countOwners()) > 0;
 }
 
-async function migrateIdentities() {
-  const member = await memberRoleId();
-  for (const row of await listIdentities.all()) {
-    const email = row.email?.trim().toLowerCase();
-    if (!email) continue;
-    if (await findLinkedUser.get(row.provider, row.subject)) continue;
-    let user = await findUserByEmail.get(email);
-    if (!user) {
-      user = await insertMember.get(email, row.name || email, member);
-    }
-    if (user) {
-      await addUserRole(user.id, member);
-      await insertOAuthAccount.run(row.provider, row.subject, user.id);
-    }
-  }
-}
-
 export async function initRoles() {
   const owner = await ownerRoleId();
   const staff = await staffRoleId();
@@ -224,6 +185,4 @@ export async function initRoles() {
       await addUserRole(row.id, i === 0 && !ownerExists ? owner : staff);
     }
   }
-
-  await migrateIdentities();
 }

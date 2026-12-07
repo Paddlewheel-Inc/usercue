@@ -12,17 +12,17 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@hono/valibot-validator": "^0.5.3",
+    "@hono/valibot-validator": "^0.6.2",
     "@resvg/resvg-js": "^2.6.2",
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
-    "hono": "^4.9.0",
-    "nodemailer": "^7.0.9",
-    "satori": "^0.57.2",
+    "hono": "^4.13.23",
+    "nodemailer": "^10.6.4",
+    "satori": "^0.64.3",
     "valibot": "^1.1.0"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "@types/nodemailer": "^6.4.17"
+    "@types/bun": "^1.4.5",
+    "@types/nodemailer": "^8.0.2"
   }
 }

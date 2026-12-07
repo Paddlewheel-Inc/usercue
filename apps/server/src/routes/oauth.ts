@@ -1,6 +1,6 @@
 import { vValidator } from "@hono/valibot-validator";
 import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { CaptchaError, enforceCaptcha } from "../captcha";
@@ -12,7 +12,6 @@ import {
   rateLimit,
   requirePermission,
   requireUser,
-  SESSION_TTL,
   setCookieSafe,
 } from "../middleware";
 import {
@@ -23,9 +22,10 @@ import {
   publicOrigin,
   redirectUrl,
 } from "../oauth";
+import { emailOrigin } from "../origin";
 import { memberRoleId, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
-import { claimVotes } from "../voting";
+import { startSession } from "../session";
 import { oauthOnly } from "../workspace";
 
 interface ProviderRow {
@@ -79,7 +79,6 @@ const deleteLink = db.query("DELETE FROM oauth_accounts WHERE user_id = ? AND pr
 const clearProviderForUser = db.query(
   "DELETE FROM oauth_accounts WHERE user_id = ? AND provider = ? AND subject <> ?",
 );
-const insertSession = db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)");
 const clearIdentity = db.query(
   "DELETE FROM identities WHERE visitor_id = ? OR (provider = ? AND subject = ?)",
 );
@@ -98,13 +97,6 @@ async function saveIdentity(
     await clearIdentity.run(visitorId, provider, subject);
     await insertIdentity.run(visitorId, provider, subject, name, email);
   });
-}
-
-async function startSession(c: Context<AppEnv>, userId: number) {
-  const id = randomToken();
-  await insertSession.run(id, userId, Math.floor(Date.now() / 1000) + SESSION_TTL);
-  await claimVotes(c.get("visitorId"), userId);
-  setCookieSafe(c, "sid", id, SESSION_TTL);
 }
 
 function fail(
@@ -259,7 +251,13 @@ export const oauth = new Hono<AppEnv>()
         throw error;
       }
     }
-    const origin = publicOrigin(c);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin)
+      return fail(
+        c,
+        next,
+        "Ask your workspace administrator to set the public address for connected sign-in.",
+      );
     const callback = redirectUrl(origin, provider);
     const nonce = randomToken(16);
     const spec = PROVIDER_SPEC[provider];
@@ -300,7 +298,13 @@ export const oauth = new Hono<AppEnv>()
     deleteCookie(c, "oauth", { path: "/" });
     const raw = packed ? verifyPayload(packed) : null;
     let next: "admin" | "board" | "link" = "board";
-    let origin = publicOrigin(c);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin)
+      return fail(
+        c,
+        next,
+        "Ask your workspace administrator to set the public address for connected sign-in.",
+      );
     let verifier: string | undefined;
     let linkUserId: number | undefined;
     if (raw) {
@@ -314,10 +318,9 @@ export const oauth = new Hono<AppEnv>()
           u?: number;
         };
         next = parsed.next === "link" ? "link" : parsed.next === "admin" ? "admin" : "board";
-        origin = parsed.o || origin;
         verifier = parsed.v;
         linkUserId = parsed.u;
-        if (parsed.p !== provider || parsed.n !== c.req.query("state")) {
+        if (parsed.o !== origin || parsed.p !== provider || parsed.n !== c.req.query("state")) {
           return fail(c, next, "Sign-in expired. Try again.");
         }
       } catch {
@@ -380,9 +383,6 @@ export const oauth = new Hono<AppEnv>()
         if (next === "admin" && !row.allow_signup) {
           return fail(c, next, "No team account is linked to this login.");
         }
-        if (!email && provider !== "roblox") {
-          return fail(c, next, "This provider did not share an email.");
-        }
         const roleId = next === "admin" ? await staffRoleId() : await memberRoleId();
         const outcome = await withinPlanLimit("staffSeats", next === "admin" ? 1 : 0, () =>
           insertUser.get(email, profile.name, roleId, profile.avatarUrl ?? ""),
@@ -391,13 +391,14 @@ export const oauth = new Hono<AppEnv>()
         const created = outcome.result;
         if (!created) return fail(c, next, "Could not create your account.");
         userId = created.id;
-      } else {
-        const avatar = profile.avatarUrl ?? "";
-        await applyProfile.run(profile.name, avatar, avatar, userId);
       }
 
       await insertOAuthAccount.run(provider, profile.subject, userId);
-      await startSession(c, userId);
+      const confirmed = await findUserByOAuth.get(provider, profile.subject);
+      if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
+      const avatar = profile.avatarUrl ?? "";
+      await applyProfile.run(profile.name, avatar, avatar, userId);
+      if (!(await startSession(c, userId))) return fail(c, next, "Sign-in unavailable.");
       await saveIdentity(
         c.get("visitorId"),
         provider,

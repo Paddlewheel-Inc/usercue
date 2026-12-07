@@ -76,8 +76,8 @@ function DigestSettings() {
       </SectionHead>
       {!data.digest.ready && (
         <p className="rounded-2xl bg-hover/60 px-3.5 py-3 text-[12px] text-muted">
-          The digest needs outgoing email (see Email delivery above) and the PUBLIC_URL environment
-          variable.
+          The digest needs outgoing email and a public workspace address. Set PUBLIC_URL or
+          USERCUE_DOMAIN on the server.
         </p>
       )}
       <Checkbox checked={enabled} onChange={setEnabled}>

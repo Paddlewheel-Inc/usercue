@@ -2,8 +2,32 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { SQL } from "bun";
+import { withDatabase } from "../test/database";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test.skipIf(!databaseUrl)(
+  "nested writes follow the outer transaction and can roll back independently",
+  () =>
+    withDatabase(`
+    await db.exec("CREATE TABLE marks (label TEXT)");
+    const mark = db.query("INSERT INTO marks VALUES (?)");
+    await db.transaction(async () => {
+      await mark.run("outer");
+      await assert.rejects(db.transaction(async () => {
+        await mark.run("inner");
+        throw new Error("discard inner");
+      }));
+      await db.transaction(() => mark.run("kept"));
+    });
+    await assert.rejects(db.transaction(async () => {
+      await db.transaction(() => mark.run("discard with outer"));
+      throw new Error("discard outer");
+    }));
+    assert.deepEqual(await db.query("SELECT label FROM marks ORDER BY label").all(),
+      [{label: "kept"}, {label: "outer"}]);
+  `),
+);
 
 test.skipIf(!databaseUrl)(
   "fresh database initializes twice without losing existing data",
@@ -49,7 +73,18 @@ test.skipIf(!databaseUrl)(
       await admin.unsafe(
         `INSERT INTO ${schema}.api_keys (user_id,name,key_hash,prefix) SELECT id,'Preserved key','test-hash','test-prefix' FROM ${schema}.users`,
       );
+      await admin.unsafe(`
+        WITH board AS (INSERT INTO ${schema}.boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id),
+        post AS (INSERT INTO ${schema}.posts (board_id, title, author_name)
+                 SELECT id, 'A guest suggestion', 'Preserved user' FROM board RETURNING id)
+        INSERT INTO ${schema}.comments (post_id, body, author_name)
+        SELECT id, 'A guest comment', 'Preserved user' FROM post`);
       await start();
+      const [guest] =
+        await admin.unsafe(`SELECT p.author_id AS post_author, c.author_id AS comment_author
+        FROM ${schema}.posts p JOIN ${schema}.comments c ON c.post_id = p.id`);
+      expect(guest.post_author).toBeNull();
+      expect(guest.comment_author).toBeNull();
       const keys = await admin.unsafe(
         `SELECT permissions,last_modified_at,created_at FROM ${schema}.api_keys`,
       );

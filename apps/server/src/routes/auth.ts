@@ -1,5 +1,5 @@
 import { vValidator } from "@hono/valibot-validator";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { aiAvailable } from "../ai";
@@ -7,17 +7,10 @@ import { captchaSettings, checkCaptcha } from "../captcha";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
-import {
-  type AppEnv,
-  randomToken,
-  rateLimit,
-  requireUser,
-  SESSION_TTL,
-  setCookieSafe,
-  toPublicUser,
-} from "../middleware";
+import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { ownerRoleId, staffRoleId } from "../roles";
-import { claimVotes } from "../voting";
+import { sessionKey } from "../secret";
+import { startSession } from "../session";
 import {
   analyticsMeasurementId,
   assignmentMode,
@@ -63,7 +56,7 @@ const updateProfile = db.query(
      name = ?,
      password_hash = CASE WHEN ? <> '' THEN ? ELSE password_hash END,
      avatar_url = CASE WHEN ? = 1 THEN ? ELSE avatar_url END
-   WHERE id = ?`,
+   WHERE id = ? AND (?::text IS NULL OR password_hash = ?)`,
 );
 const updateEmailPreferences = db.query(
   `UPDATE users
@@ -80,7 +73,6 @@ const findUser = db.query<{ id: number; password_hash: string }>(
 const findPassword = db.query<{ password_hash: string }>(
   "SELECT password_hash FROM users WHERE id = ?",
 );
-const insertSession = db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)");
 const deleteSession = db.query("DELETE FROM sessions WHERE id = ?");
 const findInvite = db.query<{
   id: number;
@@ -88,14 +80,10 @@ const findInvite = db.query<{
   expires_at: number;
   accepted_at: number | null;
 }>("SELECT id, email, expires_at, accepted_at FROM invites WHERE token = ?");
-const acceptInvite = db.query("UPDATE invites SET accepted_at = ? WHERE id = ?");
-
-async function startSession(c: Context<AppEnv>, userId: number) {
-  const id = randomToken();
-  await insertSession.run(id, userId, Math.floor(Date.now() / 1000) + SESSION_TTL);
-  await claimVotes(c.get("visitorId"), userId);
-  setCookieSafe(c, "sid", id, SESSION_TTL);
-}
+const acceptInvite = db.query<{ id: number }>(
+  `UPDATE invites SET accepted_at = EXTRACT(EPOCH FROM NOW())::bigint
+   WHERE token = ? AND email = ? AND accepted_at IS NULL AND expires_at > EXTRACT(EPOCH FROM NOW())::bigint RETURNING id`,
+);
 
 const needsSetup = async () => ((await userCount.get())?.n ?? 0) === 0;
 
@@ -153,26 +141,40 @@ export const auth = new Hono<AppEnv>()
         return c.json({ error: "Upload a JPEG, PNG, or SVG image." }, 400);
       }
       let hash = "";
+      let expectedHash: string | null = null;
       if (body.password) {
-        if (user.hasPassword) {
+        const row = await findPassword.get(user.id);
+        if (!row) return c.json({ error: "Account not found" }, 404);
+        expectedHash = row.password_hash;
+        if (row.password_hash) {
           const current = body.currentPassword ?? "";
-          const row = await findPassword.get(user.id);
           const matches =
-            current.length > 0 &&
-            Boolean(row?.password_hash) &&
-            (await Bun.password.verify(current, row?.password_hash ?? ""));
+            current.length > 0 && (await Bun.password.verify(current, row.password_hash));
           if (!matches) return c.json({ error: "Current password is incorrect." }, 400);
         }
         hash = await Bun.password.hash(body.password);
       }
-      await updateProfile.run(
-        name,
-        hash,
-        hash,
-        body.avatarUrl === undefined ? 0 : 1,
-        body.avatarUrl ?? "",
-        user.id,
-      );
+      const saved = await db.transaction(async () => {
+        const result = await updateProfile.run(
+          name,
+          hash,
+          hash,
+          body.avatarUrl === undefined ? 0 : 1,
+          body.avatarUrl ?? "",
+          user.id,
+          expectedHash,
+          expectedHash,
+        );
+        if (!result.changes) return false;
+        if (hash) {
+          const token = getCookie(c, "sid") ?? "";
+          await db
+            .query("DELETE FROM sessions WHERE user_id = ? AND id <> ?")
+            .run(user.id, sessionKey(token));
+        }
+        return true;
+      });
+      if (!saved) return c.json({ error: "Account changed. Sign in again." }, 409);
       if (body.emailUpdates !== undefined || body.emailDigest !== undefined) {
         await updateEmailPreferences.run({
           id: user.id,
@@ -203,10 +205,15 @@ export const auth = new Hono<AppEnv>()
     const captchaFailure = await checkCaptcha(c, "setup", captchaToken);
     if (captchaFailure) return captchaFailure;
     const hash = await Bun.password.hash(password);
-    const row = await insertUser.get(email, name, hash, await ownerRoleId());
-    if (!row) return c.json({ error: "Could not create user" }, 500);
-
-    await insertBoard.run("feature-requests", "Feature requests");
+    const row = await db.transaction(async () => {
+      await db.exec("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
+      if (!(await needsSetup())) return undefined;
+      const owner = await insertUser.get(email, name, hash, await ownerRoleId());
+      if (!owner) throw new Error("Could not create the owner");
+      await insertBoard.run("feature-requests", "Feature requests");
+      return owner;
+    });
+    if (!row) return c.json({ error: "Already set up" }, 403);
     await startSession(c, row.id);
     return c.json({ ok: true });
   })
@@ -228,13 +235,14 @@ export const auth = new Hono<AppEnv>()
       return c.json({ error: "Invalid email or password" }, 401);
     }
 
-    await startSession(c, user.id);
+    if (!(await startSession(c, user.id, user.password_hash)))
+      return c.json({ error: "Sign-in unavailable" }, 403);
     return c.json({ ok: true });
   })
 
   .post("/logout", async (c) => {
     const sid = getCookie(c, "sid");
-    if (sid) await deleteSession.run(sid);
+    if (sid) await deleteSession.run(sessionKey(sid));
     deleteCookie(c, "sid", { path: "/" });
     return c.json({ ok: true });
   })
@@ -265,9 +273,13 @@ export const auth = new Hono<AppEnv>()
       return c.json({ error: "That email already has an account." }, 409);
 
     const hash = await Bun.password.hash(password);
-    const created = await insertUser.get(email, name, hash, await staffRoleId());
-    if (!created) return c.json({ error: "Could not create your account." }, 500);
-    await acceptInvite.run(Math.floor(Date.now() / 1000), row.id);
+    const created = await db.transaction(async () => {
+      if (!(await acceptInvite.get(token, email))) return undefined;
+      const user = await insertUser.get(email, name, hash, await staffRoleId());
+      if (!user) throw new Error("Could not create the invited account");
+      return user;
+    });
+    if (!created) return c.json({ error: "This invite is invalid or has expired." }, 410);
     await startSession(c, created.id);
     return c.json({ ok: true });
   });

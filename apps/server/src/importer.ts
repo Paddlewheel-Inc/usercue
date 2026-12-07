@@ -43,7 +43,7 @@ const slugify = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export async function importPosts(rows: ImportedPost[]) {
+export async function importPosts(rows: ImportedPost[], importId?: string, offset = 0) {
   const workflow = await listWorkflow.all();
   const boardIds = new Map<string, number>();
   const tagIds = new Map<string, number>();
@@ -95,7 +95,7 @@ export async function importPosts(rows: ImportedPost[]) {
 
   let created = 0;
   let skipped = 0;
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const title = clip(row.title, LIMITS.title);
     const boardId = await resolveBoard(row.board);
     if (!title || boardId === null) {
@@ -111,18 +111,22 @@ export async function importPosts(rows: ImportedPost[]) {
       const id = await resolveTag(name);
       if (id !== null && !tags.includes(id)) tags.push(id);
     }
-    await createIntakePost({
-      boardId,
-      title,
-      body: textToHtml(row.body),
-      authorName: clip(row.authorName, LIMITS.name) || DEFAULT_AUTHOR,
-      authorId: await resolveUser(row.authorEmail),
-      status: resolveStatus(row.status),
-      createdAt: row.createdAt ?? undefined,
-      tagIds: tags,
-      importedVotes: row.votes,
-    });
-    created += 1;
+    const id = await createIntakePost(
+      {
+        boardId,
+        title,
+        body: textToHtml(row.body),
+        authorName: clip(row.authorName, LIMITS.name) || DEFAULT_AUTHOR,
+        authorId: await resolveUser(row.authorEmail),
+        status: resolveStatus(row.status),
+        createdAt: row.createdAt ?? undefined,
+        tagIds: tags,
+        importedVotes: row.votes,
+      },
+      importId ? { importId, number: offset + index } : undefined,
+    );
+    if (id === null) skipped += 1;
+    else created += 1;
   }
   return { created, skipped };
 }

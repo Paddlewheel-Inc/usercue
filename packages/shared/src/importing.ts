@@ -209,25 +209,28 @@ export function splitList(text: string): string[] {
   ];
 }
 
-const CATEGORY_HINTS = [
+export type StatusCategory = "open" | "planned" | "in_progress" | "complete" | "closed";
+
+// One list feeds both patterns below, so every completion word is also guarded when negated.
+const COMPLETE_WORDS = "completed?|done|shipped|released|launched|delivered|resolved|live";
+
+const CATEGORY_HINTS: [StatusCategory, RegExp][] = [
   [
     "closed",
-    ["closed", "declin", "reject", "won t", "wont", "not planned", "duplicate", "archiv", "cancel"],
+    /\b(closed|declin(?:e|ed)|reject(?:ed)?|won t|wont|not planned|duplicate|archived?|cancel(?:led|ed)?)\b/,
   ],
   [
-    "complete",
-    ["complete", "done", "shipped", "released", "launched", "delivered", "resolved", "live"],
+    "open",
+    new RegExp(
+      `\\b(unresolved|incomplete|unplanned|not (?:yet )?(?:started|scheduled|${COMPLETE_WORDS})|to do|todo)\\b`,
+    ),
   ],
-  ["in_progress", ["progress", "started", "building", "developing", "underway", "doing", "wip"]],
-  ["planned", ["plan", "roadmap", "approved", "scheduled", "backlog", "accepted", "next"]],
-] as const;
-
-export type StatusCategory = "open" | "planned" | "in_progress" | "complete" | "closed";
+  ["complete", new RegExp(`\\b(${COMPLETE_WORDS})\\b`)],
+  ["in_progress", /\b(progress|started|building|developing|underway|doing|wip)\b/],
+  ["planned", /\b(plan(?:ned|ning)?|roadmap|approved|scheduled|backlog|accepted|next)\b/],
+];
 
 export function guessCategory(text: string): StatusCategory {
   const value = normalizeHeader(text);
-  for (const [category, hints] of CATEGORY_HINTS) {
-    if (hints.some((hint) => value.includes(hint))) return category;
-  }
-  return "open";
+  return CATEGORY_HINTS.find(([, pattern]) => pattern.test(value))?.[0] ?? "open";
 }

@@ -39,8 +39,18 @@ const syncVotes = db.query(
   "UPDATE posts SET vote_count = (SELECT COUNT(*)::int FROM votes WHERE post_id = ?) WHERE id = ?",
 );
 
-export function createIntakePost(post: IntakePost): Promise<number> {
+const claimRow = db.query<{ row_number: number }>(
+  "INSERT INTO feedback_import_rows (import_id, row_number) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING row_number",
+);
+
+export function createIntakePost(post: IntakePost): Promise<number>;
+export function createIntakePost(
+  post: IntakePost,
+  row?: { importId: string; number: number },
+): Promise<number | null>;
+export function createIntakePost(post: IntakePost, row?: { importId: string; number: number }) {
   return db.transaction(async () => {
+    if (row && !(await claimRow.get(row.importId, row.number))) return null;
     const status = post.status ?? "open";
     const created = await insertPost.get({
       board: post.boardId,

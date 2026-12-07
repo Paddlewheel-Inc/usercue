@@ -12,6 +12,7 @@ import type { Context } from "hono";
 import { env } from "./env";
 import type { AppEnv } from "./middleware";
 import { decryptSecret, deriveSecret } from "./secret";
+import { fetchIntegration } from "./transport";
 import { getWorkspace, type WorkspaceRow } from "./workspace";
 
 const VERIFY_URLS: Record<CaptchaKeyedProvider, string> = {
@@ -166,7 +167,7 @@ interface VerifyOptions {
   siteKey?: string;
   token: unknown;
   remoteIp?: string;
-  fetcher?: typeof fetch;
+  fetcher?: typeof fetchIntegration;
 }
 
 export async function verifyCaptcha({
@@ -175,7 +176,7 @@ export async function verifyCaptcha({
   siteKey,
   token,
   remoteIp,
-  fetcher = fetch,
+  fetcher = fetchIntegration,
 }: VerifyOptions): Promise<void> {
   if (typeof token !== "string" || !token.trim()) {
     throw new CaptchaError("Complete the captcha to continue.");

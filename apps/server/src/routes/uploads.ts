@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { db } from "../db";
 import { env } from "../env";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
-import { uploadLimits } from "../workspace";
+import { fixedWindow } from "../request-limit";
+import { guestsAllowed, uploadLimits } from "../workspace";
 
 // room for the multipart boundary and headers around the file
 const FORM_OVERHEAD = 64 * 1024;
@@ -36,7 +37,7 @@ const VIDEO_FILE = /^[A-Za-z0-9_-]{16,}\.(mp4|webm|mov)$/;
 const VIDEO_PER_HOUR = 8;
 const ORPHAN_VIDEO_MS = 60 * 60 * 1000;
 
-const videoHits = new Map<string, { count: number; resetAt: number }>();
+const allowVideo = fixedWindow(VIDEO_PER_HOUR, 3600);
 
 const videoReferenced = db.query<{ ok: number }>(
   `SELECT 1 AS ok WHERE EXISTS (SELECT 1 FROM posts WHERE body LIKE ? ESCAPE '!')
@@ -82,17 +83,6 @@ export function videoHeaderMatches(ext: string, header: Uint8Array): boolean {
   return /^[\x20-\x7e]{4}$/.test(brand);
 }
 
-function allowVideo(visitorId: string): boolean {
-  const now = Date.now();
-  const entry = videoHits.get(visitorId);
-  if (!entry || entry.resetAt <= now) {
-    videoHits.set(visitorId, { count: 1, resetAt: now + 60 * 60 * 1000 });
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= VIDEO_PER_HOUR;
-}
-
 function likeName(name: string): string {
   return `%${name.replaceAll("!", "!!").replaceAll("%", "!%").replaceAll("_", "!_")}%`;
 }
@@ -129,7 +119,7 @@ function fileResponse(file: Bun.BunFile, type: string, range: string | undefined
   const headers: Record<string, string> = {
     "Content-Type": type,
     "Accept-Ranges": "bytes",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "public, max-age=31536000, immutable",
   };
@@ -153,6 +143,16 @@ function fileResponse(file: Bun.BunFile, type: string, range: string | undefined
   return new Response(file.slice(start, last + 1), { status: 206, headers });
 }
 
+export const uploadedFiles = new Hono().get("/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(name)) return c.notFound();
+  const type = CONTENT_TYPES[name.split(".").pop()?.toLowerCase() ?? ""];
+  if (typeof type !== "string") return c.notFound();
+  const file = Bun.file(join(uploadsDir(), name));
+  if (!(await file.exists())) return c.notFound();
+  return fileResponse(file, type, c.req.header("range"));
+});
+
 export const uploads = new Hono<AppEnv>()
   .post("/", rateLimit(10, 60), async (c) => {
     // refuse oversized uploads before reading them into memory
@@ -160,6 +160,11 @@ export const uploads = new Hono<AppEnv>()
     const largest = Math.max(limits.imageBytes, limits.videoBytes);
     if (Number(c.req.header("content-length")) > largest + FORM_OVERHEAD) {
       return c.json({ error: tooLarge("File", largest) }, 413);
+    }
+    const user = c.get("user");
+    if (user?.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+    if (!user && !c.get("identity") && !(await guestsAllowed())) {
+      return c.json({ error: "Sign in to upload a file" }, 401);
     }
     const body = await c.req.parseBody();
     const file = body.file;
@@ -176,14 +181,12 @@ export const uploads = new Hono<AppEnv>()
     const max = video ? limits.videoBytes : limits.imageBytes;
     if (file.size > max) return c.json({ error: tooLarge(video ? "Video" : "Image", max) }, 400);
     if (video) {
-      const user = c.get("user");
-      if (user?.suspended) return c.json({ error: "Your account has been suspended." }, 403);
       if (!user && !c.get("identity")) return c.json({ error: "Sign in to upload a video" }, 401);
       const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
       if (!videoHeaderMatches(ext, header)) {
         return c.json({ error: "That file is not a valid MP4, WebM, or MOV video" }, 400);
       }
-      if (!allowVideo(c.get("visitorId"))) {
+      if (!allowVideo(user ? `user:${user.id}` : c.get("visitorId"))) {
         return c.json({ error: "Too many videos. Try again later." }, 429);
       }
     }
@@ -201,11 +204,4 @@ export const uploads = new Hono<AppEnv>()
     }
     return c.json({ url: `/api/uploads/${name}` }, 201);
   })
-  .get("/:name", async (c) => {
-    const name = c.req.param("name");
-    if (!/^[A-Za-z0-9._-]+$/.test(name)) return c.json({ error: "Not found" }, 404);
-    const file = Bun.file(join(uploadsDir(), name));
-    if (!(await file.exists())) return c.json({ error: "Not found" }, 404);
-    const ext = name.split(".").pop()?.toLowerCase() ?? "";
-    return fileResponse(file, CONTENT_TYPES[ext] ?? file.type, c.req.header("range"));
-  });
+  .route("/", uploadedFiles);

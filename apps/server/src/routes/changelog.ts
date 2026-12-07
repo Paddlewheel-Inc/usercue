@@ -652,7 +652,9 @@ export const changelog = new Hono<AppEnv>()
     const flags = await changelogFlags();
     const entry = await loadEntry(created.id, user.id, flags.reactions, flags.comments);
     if (!entry) return c.json({ error: "Could not save that update." }, 500);
-    void announceChangelog(publicOrigin(c));
+    void announceChangelog(publicOrigin(c)).catch((error) =>
+      console.error("Changelog announcements failed", error),
+    );
     return c.json(entry, 201);
   })
 
@@ -736,7 +738,9 @@ export const changelog = new Hono<AppEnv>()
       const flags = await changelogFlags();
       const entry = await loadEntry(id, c.get("user")?.id ?? null, flags.reactions, flags.comments);
       if (!entry) return c.json({ error: "Not found" }, 404);
-      void announceChangelog(publicOrigin(c));
+      void announceChangelog(publicOrigin(c)).catch((error) =>
+        console.error("Changelog announcements failed", error),
+      );
       return c.json(entry);
     },
   )

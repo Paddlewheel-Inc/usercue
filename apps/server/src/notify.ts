@@ -1,6 +1,7 @@
 import { type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
 import { decryptSecret } from "./secret";
+import { fetchIntegration } from "./transport";
 import { findWorkflowStatus, workflowName } from "./workflow";
 import { getWorkspace } from "./workspace";
 
@@ -124,7 +125,7 @@ async function webhookUrl(): Promise<string | null> {
 
 async function postMessage(url: string, payload: unknown): Promise<string | null> {
   try {
-    const response = await fetch(`${url}?wait=true`, {
+    const response = await fetchIntegration(`${url}?wait=true`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -139,7 +140,7 @@ async function postMessage(url: string, payload: unknown): Promise<string | null
 
 async function editMessage(url: string, messageId: string, payload: unknown): Promise<boolean> {
   try {
-    const response = await fetch(`${url}/messages/${messageId}`, {
+    const response = await fetchIntegration(`${url}/messages/${messageId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -248,7 +249,7 @@ async function postTeams(origin: string, post: PostInfo, activity: string): Prom
   const url = await teamsWebhookUrl();
   if (!url || !isTeamsWebhook(url)) return;
   try {
-    await fetch(url, {
+    await fetchIntegration(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(await teamsCard(origin, post, activity)),
@@ -303,7 +304,7 @@ async function postSlack(origin: string, post: PostInfo, activity: string): Prom
   const url = await slackWebhookUrl();
   if (!url || !isSlackWebhook(url)) return;
   try {
-    await fetch(url, {
+    await fetchIntegration(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(await slackMessage(origin, post, activity)),
