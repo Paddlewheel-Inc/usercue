@@ -80,7 +80,7 @@ export function useCreateApiKey() {
       permissions: Permission[];
       expiry: ApiKeyExpiry;
       allowedIps: string[];
-    }) => apiKeys.create(body),
+    }) => withStepUp(() => apiKeys.create(body)),
     gcTime: 0,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
@@ -97,7 +97,7 @@ export function useUpdateApiKey() {
       permissions?: Permission[];
       expiry?: ApiKeyExpiry;
       allowedIps?: string[];
-    }) => apiKeys.update(id, body),
+    }) => withStepUp(() => apiKeys.update(id, body)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
 }
@@ -1038,7 +1038,8 @@ export function useSaveBranding() {
 export function useInviteStaff() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (email: string) => unwrap(api.settings.invites.$post({ json: { email } })),
+    mutationFn: (email: string) =>
+      withStepUp(() => unwrap(api.settings.invites.$post({ json: { email } }))),
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["settings"] }),
@@ -1060,7 +1061,7 @@ export function useRemoveStaff() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) =>
-      unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } })),
+      withStepUp(() => unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } }))),
     onSuccess: (data) => qc.setQueryData(["settings"], data),
   });
 }

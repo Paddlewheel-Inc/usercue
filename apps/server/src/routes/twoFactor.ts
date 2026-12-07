@@ -12,6 +12,7 @@ import {
   markConfirmed,
   newRecoveryCodes,
   startSetup,
+  stepUpError,
   turnOffTwoFactor,
   twoFactorState,
   verifySecondFactor,
@@ -44,6 +45,8 @@ export const twoFactor = new Hono<AppEnv>()
       return c.json({ error: "Set a password before you turn on two-factor." }, 400);
     }
     if (state.enabled) return c.json({ error: "Two-factor is already on." }, 400);
+    const stale = await stepUpError(c);
+    if (stale) return stale;
     const issuer = (await workspaceBranding()).name || "UserCue";
     return c.json(await startSetup(user.id, issuer, user.email || user.name));
   })
