@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Links in sign-in, invitation, and webhook messages now use the address staff use, not the address a request claims. Requests from other sites can no longer change data while someone is signed in.
+- Staff can no longer give a role, an invitation, or another person permissions they do not hold themselves.
+- Deleting comments and editing the changelog now need the Manage posts permission.
+- Guests can no longer vote while guest feedback is turned off, suspended accounts cannot vote, and anonymous votes are limited per network address.
+- Live updates no longer tell visitors when staff are active. Tasks and staff notes are only sent to staff, and live connections from other sites are refused.
+- Public names never show an email address. Google accounts without a display name use the part of the address before the @ sign.
+- The HTTPS installer gives Caddy a fixed address and trusts only that address as a reverse proxy.
 - Database connections can require a verified hybrid TLS handshake with `DATABASE_TLS_KEY_EXCHANGE=hybrid-only`. In Docker Compose, `USERCUE_DATABASE_URL` selects an external PostgreSQL server.
 - Set `INTEGRATION_TLS_KEY_EXCHANGE=hybrid-only` to require hybrid key exchange for server-side integrations and SMTP. Plain HTTP and incompatible providers are declined in this mode.
 - The HTTPS installer accepts `--tls-key-exchange hybrid-only` for workspaces that require post-quantum key agreement. The default still accepts older clients.
