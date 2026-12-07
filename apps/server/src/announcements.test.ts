@@ -136,3 +136,29 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     }
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a delivery that keeps failing is dropped after its last attempt",
+  () =>
+    withDatabase(`
+    import { announceChangelog } from "./apps/server/src/announce";
+    import { deliverAnnouncements, MAX_DELIVERY_ATTEMPTS } from "./apps/server/src/deliveries";
+    import { createWebhook } from "./apps/server/src/webhooks";
+    await db.exec("INSERT INTO workspace (id) VALUES (1) ON CONFLICT DO NOTHING; UPDATE workspace SET changelog_enabled = 1");
+    const url = new URL("https://down.example.test/hook");
+    await createWebhook({ name: "down", url: url.href, events: ["changelog.published"] }, url);
+    await db.exec("INSERT INTO changelog_entries (title,author_name) VALUES ('Release','Staff')");
+    await announceChangelog();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response(null, { status: 503 }); };
+    const queued = async () => (await db.query("SELECT count(*)::int AS n FROM announcement_deliveries").get()).n;
+    await db.query("UPDATE announcement_deliveries SET attempts = ?").run(MAX_DELIVERY_ATTEMPTS - 2);
+    await deliverAnnouncements();
+    assert.equal(await queued(), 1);
+    await db.exec("UPDATE announcement_deliveries SET available_at = now()");
+    const before = calls;
+    await deliverAnnouncements();
+    assert.ok(calls > before);
+    assert.equal(await queued(), 0);
+  `),
+);
