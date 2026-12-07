@@ -30,7 +30,8 @@ export function Account() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const next = password.trim();
+    // sign-in sends the password as typed, so save it as typed too
+    const next = password.trim() ? password : "";
     save.mutate(
       {
         name,

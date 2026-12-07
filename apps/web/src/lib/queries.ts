@@ -1207,8 +1207,8 @@ export function useUpdateProfile() {
     }) => unwrap(api.auth.me.$patch({ json })),
     onSuccess: () =>
       Promise.all(
-        ["me", "posts", "post", "changelog", "settings", "settings-users"].map((key) =>
-          qc.invalidateQueries({ queryKey: [key] }),
+        ["me", "posts", "post", "changelog", "settings", "settings-users", "two-factor"].map(
+          (key) => qc.invalidateQueries({ queryKey: [key] }),
         ),
       ),
   });
