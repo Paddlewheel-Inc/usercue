@@ -1111,6 +1111,12 @@ const MIGRATE = `
     created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT),
     PRIMARY KEY (reply_id, post_id)
   );
+
+  CREATE TABLE IF NOT EXISTS email_policy (
+    id             INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    disabled_kinds TEXT NOT NULL DEFAULT '[]'
+  );
+  INSERT INTO email_policy (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 `;
 
 function ident(name: string): string {

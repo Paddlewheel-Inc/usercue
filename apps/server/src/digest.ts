@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { type DigestSection, emailEnabled, sendDigestEmail } from "./mail";
+import { emailKindEnabled } from "./mailpolicy";
 import { jobOrigin } from "./origin";
 import { hasPermission, parsePermissions, userPermissionsSql } from "./roles";
 import { unsubscribeLinks } from "./unsubscribe";
@@ -92,7 +93,7 @@ export async function runDigest(now = new Date()): Promise<void> {
   if (!workspace.digest_enabled || !isDue(now, workspace.digest_day, workspace.digest_hour)) return;
 
   const origin = jobOrigin();
-  if (!origin || !(await emailEnabled())) return;
+  if (!origin || !(await emailEnabled()) || !(await emailKindEnabled("digest"))) return;
 
   const seconds = Math.floor(now.getTime() / 1000);
   const claimed = await claimDigest.get({ now: seconds, cutoff: seconds - 6 * DAY_SECONDS });

@@ -16,6 +16,7 @@ import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { github, githubPosts, githubWebhook } from "./routes/github";
 import { icons } from "./routes/icons";
+import { emailPolicy } from "./routes/emailPolicy";
 import { follows } from "./routes/follows";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
@@ -94,6 +95,7 @@ const api = new Hono<AppEnv>()
   .route("/reports", reports)
   .route("/community", community)
   .route("/og", og)
+  .route("/settings", emailPolicy)
   .route("/settings", settings)
   .route("/security", security)
   .route("/tags", tags)

@@ -1,5 +1,6 @@
 import { brandingHidden } from "./customize";
 import { env } from "./env";
+import { emailKindEnabled } from "./mailpolicy";
 import { decryptSecret } from "./secret";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
 import { fetchIntegration } from "./transport";
@@ -108,6 +109,8 @@ export async function sendInviteEmail(
   to: string,
   url: string,
 ): Promise<{ sent: boolean; error?: string }> {
+  if (!(await emailKindEnabled("invite")))
+    return { sent: false, error: "Invite email is turned off" };
   const subject = (await brandingHidden())
     ? `You're invited to the ${plainSubject((await workspaceBranding()).name) || "team"} workspace`
     : "You're invited to a UserCue workspace";

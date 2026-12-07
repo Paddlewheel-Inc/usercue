@@ -25,6 +25,7 @@
 - Staff can pin up to five suggestions to the top of a board. Boards can show posting guidelines, written in Markdown, above the new suggestion form.
 - Workspaces can archive suggestions a set number of days after they are completed or closed. Archived suggestions leave the boards and roadmap, keep working links, and stay available to staff under Archived. Staff can also archive and restore a suggestion by hand. This is off by default.
 - Anyone who can comment can report a suggestion or comment. Staff who manage posts review open reports in the dashboard and can dismiss them, delete the content, or suspend the author. Moderators can also get an in-app notification for new reports.
+- Under Settings, Notifications, Email types, workspace admins can turn each kind of outgoing email on or off: status changes, shipped notices, team replies, mentions, the weekly digest, and staff invites. Everything stays on by default.
 - Staff with the Manage settings permission can set up auto-replies under Settings, Auto-replies. When a suggestion gets the chosen tag, on creation or later, the reply is posted once as a comment from the chosen team member.
 - Signed-in people can follow or unfollow a suggestion without voting. Authors, voters, and commenters follow automatically. Followers hear about status changes, team replies, and shipped work in the app and by email, and get one notice per change even if they also voted.
 

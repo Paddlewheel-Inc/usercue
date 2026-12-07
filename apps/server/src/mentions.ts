@@ -2,6 +2,7 @@ import { LIMITS, parseMentionIds, parseRoleMentionIds, stripHtml } from "@usercu
 import { db } from "./db";
 import { addNotification } from "./inbox";
 import { sendMentionEmail } from "./mail";
+import { emailKindEnabled } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 
@@ -114,7 +115,7 @@ async function deliver(options: MentionOptions): Promise<void> {
   }
 
   const origin = emailOrigin(options.origin);
-  if (!origin) return;
+  if (!origin || !(await emailKindEnabled("mention"))) return;
   const url = `${origin}${target}`;
   let sent = 0;
   for (const [userId, recipient] of recipients) {
