@@ -986,15 +986,7 @@ export const posts = new Hono<AppEnv>()
       }
       const mode = await assignmentMode();
       if (patch.assigneeId !== undefined && mode === "off") {
-        return c.json(
-          {
-            error:
-              mode === "off"
-                ? "Assignment is turned off."
-                : "Assignment is automatic when a suggestion becomes Planned.",
-          },
-          400,
-        );
+        return c.json({ error: "Assignment is turned off." }, 400);
       }
       if (patch.assigneeId) {
         const staff = await listAssignableStaff();

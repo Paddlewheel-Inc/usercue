@@ -32,6 +32,7 @@ const publicLeft = db.query<{ n: number }>(
 );
 
 const plural = (n: number) => (n === 1 ? "1 post uses" : `${n} posts use`);
+const them = (n: number) => (n === 1 ? "it" : "them");
 
 export const workflow = new Hono<AppEnv>()
   .get("/", async (c) => c.json(await workflowFor(viewerOf(c).staff)))
@@ -76,7 +77,10 @@ export const workflow = new Hono<AppEnv>()
         }
         const used = (await publicUse.get(id))?.n ?? 0;
         if (used > 0) {
-          return c.json({ error: `${plural(used)} this as its status. Move them first.` }, 400);
+          return c.json(
+            { error: `${plural(used)} this as its status. Move ${them(used)} first.` },
+            400,
+          );
         }
         if (((await publicLeft.get(id))?.n ?? 0) === 0) {
           return c.json({ error: "Keep at least one public status." }, 400);
@@ -86,7 +90,9 @@ export const workflow = new Hono<AppEnv>()
         const used = (await privateUse.get(id))?.n ?? 0;
         if (used > 0) {
           return c.json(
-            { error: `${plural(used)} this as a private status. Clear it from them first.` },
+            {
+              error: `${plural(used)} this as a private status. Clear it from ${them(used)} first.`,
+            },
             400,
           );
         }

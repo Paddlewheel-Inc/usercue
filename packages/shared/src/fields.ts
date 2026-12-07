@@ -105,7 +105,10 @@ export function checkFieldValue(field: BoardField, raw: unknown): FieldCheck {
   }
   if (field.kind === "url") {
     if (value.length > FIELD_LIMITS.url || !isHttpUrl(value)) {
-      return { ok: false, error: `${field.label} must be a web address starting with https://.` };
+      return {
+        ok: false,
+        error: `${field.label} must be a web address starting with http:// or https://.`,
+      };
     }
     return { ok: true, value };
   }
