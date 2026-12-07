@@ -119,6 +119,11 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const staffView = await (await app.request(base + "/github", { headers })).json();
     assert.deepEqual(staffView.validation.tally, { yes: 0, partly: 0, not_yet: 1 });
     assert.equal(staffView.validation.responses.length, 1);
+    const beforeFollow = await app.request(base + "/validation", { method: "PUT", headers, body: JSON.stringify({ answer: "yes" }) });
+    assert.equal(beforeFollow.status, 403);
+    assert.equal((await app.request(base + "/follow", { method: "POST", headers })).status < 300, true);
+    const follower = await app.request(base + "/validation", { method: "PUT", headers, body: JSON.stringify({ answer: "yes" }) });
+    assert.equal(follower.status, 200, await follower.clone().text());
 
     const secret = (await (await app.request("/api/github/webhook-secret", { method: "POST", headers })).json()).secret;
     const payload = JSON.stringify({ repository: { full_name: "Acme/App" }, release: { tag_name: "v2.0.0", name: "Version 2.0", prerelease: true } });

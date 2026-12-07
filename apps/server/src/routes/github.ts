@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { db } from "../db";
+import { isFollowing } from "../followers";
 import {
   applyGithubEvent,
   fallbackTitle,
@@ -142,6 +143,7 @@ export const githubPosts = new Hono<AppEnv>()
       open &&
       !user?.suspended &&
       ((user !== null && post.author_id === user.id) ||
+        (user !== null && (await isFollowing(id, user.id))) ||
         (await hasVoted(id, visitorId, user?.id ?? null)));
     const mine = canAnswer ? ((await findAnswer.get(id, voterKey(user, visitorId))) ?? null) : null;
     const tally = triage
@@ -274,9 +276,10 @@ export const githubPosts = new Hono<AppEnv>()
       const visitorId = c.get("visitorId");
       const allowed =
         (user !== null && post.author_id === user.id) ||
+        (user !== null && (await isFollowing(id, user.id))) ||
         (await hasVoted(id, visitorId, user?.id ?? null));
       if (!allowed) {
-        return c.json({ error: "Only people who voted for this can answer." }, 403);
+        return c.json({ error: "Only people who voted for or follow this can answer." }, 403);
       }
       await upsertAnswer.run({
         post: id,
