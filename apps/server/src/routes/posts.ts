@@ -19,9 +19,16 @@ import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
-import { type AppEnv, authenticateApiKey, rateLimit, requirePermission } from "../middleware";
+import {
+  type AppEnv,
+  authenticateApiKey,
+  clientIp,
+  rateLimit,
+  requirePermission,
+} from "../middleware";
 import { notifyComment, notifyNewPost, notifyStatusChange } from "../notify";
 import { publicOrigin } from "../oauth";
+import { fixedWindow } from "../request-limit";
 import {
   hasPermission,
   parsePermissions,
@@ -433,6 +440,10 @@ async function applyUpdate(
   if (sets.length) await db.query(`UPDATE posts SET ${sets.join(", ")} WHERE id = $id`).run(values);
 }
 
+const GUEST_VOTES_PER_WINDOW = 60;
+const GUEST_VOTE_WINDOW = 3600;
+const allowGuestVote = fixedWindow(GUEST_VOTES_PER_WINDOW, GUEST_VOTE_WINDOW);
+
 export const posts = new Hono<AppEnv>()
   .get("/", vValidator("query", listQuery), async (c) => {
     const {
@@ -593,7 +604,16 @@ export const posts = new Hono<AppEnv>()
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
     const { id } = c.req.valid("param");
-    const result = await toggleVote(id, c.get("visitorId"), c.get("user")?.id ?? null);
+    const user = c.get("user");
+    if (user?.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+    if (!user && !c.get("identity") && !(await guestsAllowed())) {
+      return c.json({ error: "Sign in to vote" }, 403);
+    }
+    if (!user && !allowGuestVote(clientIp(c) ?? c.get("visitorId"))) {
+      c.header("Retry-After", String(GUEST_VOTE_WINDOW));
+      return c.json({ error: "Too many votes from this network. Try again later." }, 429);
+    }
+    const result = await toggleVote(id, c.get("visitorId"), user?.id ?? null);
     if (result.kind === "missing") return c.json({ error: "Not found" }, 404);
     if (result.kind === "limit") {
       return c.json(
@@ -711,7 +731,8 @@ export const posts = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-    if (!user.staff) return c.json({ error: "Forbidden" }, 403);
+    if (!hasPermission(user.permissions, "manage_posts"))
+      return c.json({ error: "Forbidden" }, 403);
     const { id, commentId } = c.req.valid("param");
     const row = await findComment.get(commentId);
     if (!row || row.post_id !== id) return c.json({ error: "Not found" }, 404);
