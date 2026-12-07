@@ -45,7 +45,6 @@ export function clearDraft(key: string) {
   } catch {}
 }
 
-// on sign-out, so the next person on a shared computer doesn't see unsent posts and comments
 export function clearAllDrafts() {
   const store = storage();
   if (!store) return;

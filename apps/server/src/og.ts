@@ -158,7 +158,6 @@ export function injectMeta(base: string, tags: string): string {
     .replace(/<meta[^>]+(?:property|name)="(?:og:|twitter:|description)[^"]*"[^>]*>\s*/gi, "")
     .replace(/<link[^>]+rel="(?:canonical|icon)"[^>]*>\s*/gi, "");
   if (cleaned.includes("</head>")) {
-    // a function keeps "$&" and similar in post titles from being read as replacement patterns
     return cleaned.replace("</head>", () => `  ${tags}\n  </head>`);
   }
   return `${tags}\n${cleaned}`;

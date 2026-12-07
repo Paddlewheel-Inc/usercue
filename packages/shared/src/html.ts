@@ -27,19 +27,16 @@ export const IMAGE_WIDTH = { min: 48, max: 2000 };
 const ATTR = /([a-zA-Z_:][a-zA-Z0-9:._-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
 
 export function stripHtml(html: string): string {
-  return (
-    html
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/gi, " ")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#0?39;/g, "'")
-      // last, so text that reads "&lt;" stays as written instead of becoming "<"
-      .replace(/&amp;/g, "&")
-      .replace(/\s+/g, " ")
-      .trim()
-  );
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function isEmptyHtml(html: string): boolean {
@@ -165,8 +162,6 @@ const NAMED_ENTITIES: Record<string, string> = {
   nbsp: "\u00a0",
 };
 
-// Attribute values arrive escaped, as browsers write them. Decode them so each value is checked
-// as the browser will read it, and so escaping it again on the way out doesn't stack up &amp;.
 function decodeAttr(value: string): string {
   return value.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,6});/gi, (match, ref: string) => {
     if (ref[0] !== "#") return NAMED_ENTITIES[ref.toLowerCase()] ?? match;

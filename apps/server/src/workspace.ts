@@ -366,7 +366,6 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   if (patch.aiBaseUrl !== undefined) {
     const baseUrl = patch.aiBaseUrl.trim().replace(/\/+$/, "");
     columns.ai_base_url = baseUrl;
-    // the saved key is only ever sent to the provider it was saved for
     if (urlOrigin(baseUrl) !== urlOrigin(current.ai_base_url) && !patch.aiApiKey?.trim()) {
       columns.ai_key_cipher = "";
       columns.ai_key_hash = "";
@@ -450,7 +449,6 @@ export async function saveWorkspace(patch: WorkspacePatch) {
   const smtpHost = patch.smtpHost !== undefined ? patch.smtpHost.trim() : current.smtp_host;
   const smtpPort = patch.smtpPort ?? current.smtp_port;
   const smtpUser = patch.smtpUser !== undefined ? patch.smtpUser.trim() : current.smtp_user;
-  // a saved password is only ever sent to the server and account it was saved for
   const smtpMoved = smtpHost !== current.smtp_host || smtpUser !== current.smtp_user;
   const smtpPassCipher = patch.smtpPass?.trim()
     ? encryptSecret(patch.smtpPass.trim())

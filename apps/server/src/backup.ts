@@ -323,7 +323,6 @@ export async function restoreBackup(
         )
         .run(JSON.stringify(doc.settings));
     }
-    // sign-in providers are not in backups, so password sign-in must stay possible
     await db
       .query(
         `UPDATE workspace SET oauth_only = 0

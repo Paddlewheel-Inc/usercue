@@ -10,8 +10,6 @@ on:
         required: true
         type: string
 
-# Only the jobs that push images get packages: write, so the tests and dependency
-# installs in validate never hold a token that can publish.
 permissions:
   contents: read
 

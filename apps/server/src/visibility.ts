@@ -118,8 +118,6 @@ export function postPathId(path: string): number | null {
 
 const POST_SEGMENT = /^\/api(?:\/v1)?\/posts\/([^/]+)(?:\/|$)/;
 
-// The routes read ids with Number(), so "+5", "5.0", "0x5", " 5" or "%2B5" would still
-// reach post 5. Only plain digits are checked against visibility, so refuse the rest.
 export function isOddPostId(path: string): boolean {
   const segment = POST_SEGMENT.exec(path)?.[1];
   if (segment === undefined || postPathId(path) !== null) return false;

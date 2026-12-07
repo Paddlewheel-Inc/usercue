@@ -336,7 +336,6 @@ function changelogText(html: string, bold: (label: string) => string): string {
     .slice(0, 1500);
 }
 
-// Discord rejects the whole message when an embed field value is longer than this
 const DISCORD_FIELD_LIMIT = 1024;
 
 const clip = (text: string, limit: number) =>

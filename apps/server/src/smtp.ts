@@ -18,9 +18,6 @@ export interface SmtpCredentials {
   secure: boolean;
 }
 
-// Which password signs in to SMTP. A password saved in Settings is cleared when the server or
-// username changes, so it always belongs to the current ones. SMTP_PASS is only sent to the
-// server and username it was set with, which still holds after Settings saves those same values.
 export function smtpPasswordSource(workspace: WorkspaceRow): "saved" | "env" | null {
   if (workspace.smtp_pass_cipher) return "saved";
   if (!env.smtpPass) return null;
@@ -69,7 +66,6 @@ export async function sendSmtpEmail(input: {
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
 
   const deadline = AbortSignal.timeout(SEND_TIMEOUT_MS);
-  // never send a login in clear text because a server, or someone in between, left out STARTTLS
   const signsIn = Boolean(credentials.user || credentials.pass);
   try {
     const transporter = nodemailer.createTransport({

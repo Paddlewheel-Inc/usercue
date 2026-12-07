@@ -344,7 +344,6 @@ export const githubWebhook = new Hono<AppEnv>().post(
   "/webhook",
   bodyLimit({ maxSize: 1024 * 1024 }),
   async (c) => {
-    // counted per address, so unsigned requests from one place can't block GitHub's deliveries
     if (!allowWebhook(clientIp(c) ?? "github")) return c.json({ error: "Too many requests" }, 429);
     const secret = await githubWebhookSecret();
     if (!secret) return c.json({ error: "Not found" }, 404);

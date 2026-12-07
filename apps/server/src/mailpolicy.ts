@@ -269,7 +269,6 @@ export async function flushHeldEmails(): Promise<void> {
     }));
     if (!result.sent) {
       await deleteSend.run(slot);
-      // put them back as new, so this person is tried again later without holding up everyone else
       const retryAt = new Date().toISOString();
       await restoreHeld.run({
         user: holder.user_id,

@@ -33,7 +33,6 @@ const addAutoFollow = db.query(
   `INSERT INTO post_followers (post_id, user_id, following, source) VALUES (?, ?, 1, ?)
    ON CONFLICT (post_id, user_id) DO NOTHING`,
 );
-// a follow that started with a vote stays when the vote is removed once the person also posted
 const promoteVoteFollow = db.query(
   `UPDATE post_followers SET source = ?
    WHERE post_id = ? AND user_id = ? AND following = 1 AND source = 'vote'`,

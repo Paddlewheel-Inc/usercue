@@ -98,7 +98,6 @@ export async function iconChoiceError(value: string, allowNone: boolean): Promis
   return "Pick a built-in icon or one from the icon library.";
 }
 
-// roles show an uploaded icon or none
 export async function roleIconError(value: string): Promise<string | null> {
   if (value === "") return null;
   if (isCustomIconUrl(value) && (await findByUrl.get(value))) return null;

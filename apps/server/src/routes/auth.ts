@@ -237,7 +237,6 @@ export const auth = new Hono<AppEnv>()
     const captchaFailure = await checkCaptcha(c, "login", captchaToken);
     if (captchaFailure) return captchaFailure;
     const user = await findUser.get(email);
-    // check a password even when there is no account, so the answer takes as long either way
     const matches = await Bun.password.verify(
       password,
       user?.password_hash || (await dummyPasswordHash()),

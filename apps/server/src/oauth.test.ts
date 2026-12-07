@@ -49,15 +49,11 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         body: JSON.stringify({ clientId: "company-app", ...body }) });
       return res.status;
     };
-    // an owner sets up a provider with team sign-up, but leaves the provider off
     assert.equal(await put(headers, { secret: "first", enabled: false, allowSignup: true }), 200);
-    // turning it on would let anyone it signs in become Staff
     assert.equal(await put(key, { enabled: true, allowSignup: true }), 403, "re-enable");
     assert.equal(await put(headers, { enabled: true, allowSignup: true }), 200);
-    // a new secret for the same app is fine, another app could let other people in
     assert.equal(await put(key, { secret: "second", enabled: true, allowSignup: true }), 200, "rotate");
     assert.equal(await put(key, { clientId: "other-app", enabled: true, allowSignup: true }), 403, "other app");
-    // closing sign-up is fine, opening it again is not, even on a provider that is off
     assert.equal(await put(key, { enabled: true, allowSignup: false }), 200, "close");
     assert.equal(await put(key, { enabled: true, allowSignup: true }), 403, "reopen");
     assert.equal(await put(key, { enabled: false, allowSignup: true }), 403, "set while off");

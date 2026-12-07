@@ -99,7 +99,6 @@ export interface MailboxPatch {
   interval?: number;
 }
 
-// a saved password is only ever sent to the server and account it was saved for
 const movesMailbox = (patch: MailboxPatch, row: { imap_host: string; imap_user: string }) =>
   (patch.host !== undefined && patch.host.trim() !== row.imap_host.trim()) ||
   (patch.user !== undefined && patch.user !== row.imap_user);

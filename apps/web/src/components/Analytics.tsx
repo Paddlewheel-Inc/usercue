@@ -12,7 +12,6 @@ declare global {
 
 const SCRIPT_ID = "usercue-ga";
 
-// pages whose address holds a one-time token, plus staff and embedded pages, are never measured
 const UNTRACKED = /^\/(?:admin|embed|join|reset-password|unsubscribe)(?:\/|$)/;
 
 function disable(id: string, value: boolean) {

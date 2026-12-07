@@ -67,7 +67,6 @@ export function parseGithubUrl(input: string): GithubTarget | null {
       return null;
     }
     if (!tag || tag.length > 200 || /[\s\p{Cc}]/u.test(tag)) return null;
-    // git refuses these too, and they would step out of the release path on the API
     if (tag.split("/").some((part) => part === "" || part === "." || part === "..")) return null;
     return { kind: "release", ...base, ref: tag };
   }

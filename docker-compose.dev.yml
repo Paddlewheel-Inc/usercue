@@ -6,7 +6,6 @@ services:
       POSTGRES_USER: usercue
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-usercue}
       POSTGRES_DB: usercue
-    # only this machine can reach the dev database, which uses a default password
     ports:
       - "127.0.0.1:5433:5432"
     volumes:

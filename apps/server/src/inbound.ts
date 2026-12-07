@@ -151,7 +151,6 @@ function outcome(ok: boolean, message: string): InboundActivity {
   return { at: Math.floor(Date.now() / 1000), ok, message };
 }
 
-// Postgres refuses text with NUL characters, which a crafted message can carry
 const withoutNul = (value: string | null | undefined) => value?.replaceAll("\u0000", "");
 
 export async function ingest(received: ReceivedEmail): Promise<InboundActivity> {

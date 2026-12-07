@@ -39,16 +39,13 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       smtpFrom: "UserCue <noreply@example.test>" });
     const pass = async () => (await smtpCredentials())?.pass;
     assert.equal(await pass(), "env-secret");
-    // saving the form as Settings shows it, from the environment, keeps the password
     await saveWorkspace({ smtpHost: "MAIL.example.test", smtpUser: "app",
       smtpFrom: "UserCue <noreply@example.test>", smtpEnabled: true });
     assert.equal(await pass(), "env-secret", "same server and username");
-    // another server or username doesn't get it
     await saveWorkspace({ smtpHost: "other.example.test" });
     assert.equal(await pass(), "", "other server");
     await saveWorkspace({ smtpHost: "mail.example.test", smtpUser: "someone-else" });
     assert.equal(await pass(), "", "other username");
-    // a password saved in Settings is used until the server changes
     await saveWorkspace({ smtpUser: "app", smtpPass: "saved-secret" });
     assert.equal(await pass(), "saved-secret");
     await saveWorkspace({ smtpHost: "other.example.test" });
