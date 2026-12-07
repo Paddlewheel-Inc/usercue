@@ -14,6 +14,7 @@ const field = (patch: Partial<BoardField>): BoardField => ({
   label: "Version",
   help: "",
   required: false,
+  staffOnly: false,
   options: [],
   ...patch,
 });

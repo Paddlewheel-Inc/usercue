@@ -1197,6 +1197,8 @@ const MIGRATE = `
   ALTER TABLE workflow_statuses ADD COLUMN IF NOT EXISTS private INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE posts ADD COLUMN IF NOT EXISTS private_status TEXT REFERENCES workflow_statuses(id) ON DELETE SET NULL;
   CREATE INDEX IF NOT EXISTS posts_private_status ON posts(private_status) WHERE private_status IS NOT NULL;
+
+  ALTER TABLE board_fields ADD COLUMN IF NOT EXISTS staff_only INTEGER NOT NULL DEFAULT 0;
 `;
 
 function ident(name: string): string {

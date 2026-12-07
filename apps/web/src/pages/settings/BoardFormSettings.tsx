@@ -22,6 +22,7 @@ interface FieldDraft {
   label: string;
   help: string;
   required: boolean;
+  staffOnly: boolean;
   options: string;
 }
 
@@ -36,6 +37,7 @@ function toDrafts(form: BoardForm): FieldDraft[] {
     label: field.label,
     help: field.help,
     required: field.required,
+    staffOnly: field.staffOnly,
     options: field.options.join("\n"),
   }));
 }
@@ -111,9 +113,11 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
     label: field.label.trim(),
     help: "",
     required: false,
+    staffOnly: field.staffOnly,
     options: [],
   }));
   const tokens = patternTokens(`${titlePattern}\n${formMode ? template : ""}`, preview);
+  const hiddenTokens = tokens.filter((field) => field.staffOnly);
 
   function patch(key: string, change: Partial<FieldDraft>) {
     setFields((current) =>
@@ -133,7 +137,15 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
   function addField() {
     setFields((current) => [
       ...current,
-      { key: newKey(), kind: "short_text", label: "", help: "", required: false, options: "" },
+      {
+        key: newKey(),
+        kind: "short_text",
+        label: "",
+        help: "",
+        required: false,
+        staffOnly: false,
+        options: "",
+      },
     ]);
   }
 
@@ -156,6 +168,7 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
           label: field.label,
           help: field.help,
           required: field.required,
+          staffOnly: field.staffOnly,
           options: field.kind === "select" ? optionList(field.options) : [],
         })),
       },
@@ -173,7 +186,8 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
       <section className="flex flex-col gap-3">
         <SectionHead title="Fields">
           Extra questions on new posts, like a version number or where a problem happens. Answers
-          show in a block on the post and in the API.
+          show in a block on the post and in the API. Answers to staff-only fields are seen by staff
+          and by the signed-in person who posted, and are left out of form titles and text.
         </SectionHead>
         {fields.length === 0 && <p className="text-[12px] text-faint">No fields yet.</p>}
         <ol className="flex flex-col gap-3">
@@ -224,6 +238,12 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
                   onChange={(required) => patch(field.key, { required })}
                 >
                   Required
+                </Checkbox>
+                <Checkbox
+                  checked={field.staffOnly}
+                  onChange={(staffOnly) => patch(field.key, { staffOnly })}
+                >
+                  Only staff can see answers
                 </Checkbox>
                 <div className="flex-1" />
                 <button
@@ -314,11 +334,20 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
             {tokens.length > 0 && (
               <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
                 Filled in from
-                {tokens.map((field) => (
-                  <span key={field.id} className="chip">
-                    {field.label}
-                  </span>
-                ))}
+                {tokens
+                  .filter((field) => !field.staffOnly)
+                  .map((field) => (
+                    <span key={field.id} className="chip">
+                      {field.label}
+                    </span>
+                  ))}
+              </p>
+            )}
+            {hiddenTokens.length > 0 && (
+              <p className="text-[12px] text-faint">
+                {hiddenTokens.map((field) => field.label).join(", ")}{" "}
+                {hiddenTokens.length === 1 ? "is" : "are"} staff-only, so{" "}
+                {hiddenTokens.length === 1 ? "it stays" : "they stay"} empty in the title and text.
               </p>
             )}
           </div>

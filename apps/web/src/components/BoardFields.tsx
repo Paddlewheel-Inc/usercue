@@ -12,6 +12,7 @@ import { Checkbox } from "./ui";
 export type Answers = Record<string, string | boolean>;
 
 const NONE = "__none";
+const STAFF_ONLY_NOTE = "Only the team sees this answer, and you can when signed in.";
 
 export function FieldInput({
   field,
@@ -32,6 +33,9 @@ export function FieldInput({
           {field.label}
           {field.required && <span className="text-rose-500"> *</span>}
           {field.help && <span className="block text-[12px] text-muted">{field.help}</span>}
+          {field.staffOnly && (
+            <span className="block text-[12px] text-faint">{STAFF_ONLY_NOTE}</span>
+          )}
         </span>
       </Checkbox>
     );
@@ -89,6 +93,7 @@ export function FieldInput({
         )}
       </label>
       {field.help && <p className="-mt-1 text-[12px] text-muted">{field.help}</p>}
+      {field.staffOnly && <p className="-mt-1 text-[12px] text-faint">{STAFF_ONLY_NOTE}</p>}
       {control}
     </div>
   );
@@ -132,7 +137,13 @@ function ValueText({ kind, value }: { kind: FieldKind; value: FieldValue }) {
 export function FieldValues({
   fields,
 }: {
-  fields: { id: number; label: string; kind: FieldKind; value: FieldValue }[];
+  fields: {
+    id: number;
+    label: string;
+    kind: FieldKind;
+    value: FieldValue;
+    staffOnly?: boolean;
+  }[];
 }) {
   const shown = fields.filter((field) => fieldValueText(field.kind, field.value));
   if (!shown.length) return null;
@@ -140,7 +151,10 @@ export function FieldValues({
     <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-2xl bg-hover/60 px-4 py-3 text-[13px] leading-5">
       {shown.map((field) => (
         <div key={field.id} className="contents">
-          <dt className="text-muted">{field.label}</dt>
+          <dt className="text-muted">
+            {field.label}
+            {field.staffOnly && <span className="block text-[11px] text-faint">Staff only</span>}
+          </dt>
           <dd className="min-w-0">
             <ValueText kind={field.kind} value={field.value} />
           </dd>

@@ -16,6 +16,7 @@ const fieldInput = v.object({
   label: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(FIELD_LIMITS.label)),
   help: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(FIELD_LIMITS.help)), ""),
   required: v.optional(v.boolean(), false),
+  staffOnly: v.optional(v.boolean(), false),
   options: v.optional(
     v.pipe(
       v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(FIELD_LIMITS.option))),
@@ -51,12 +52,12 @@ const listFieldIds = db.query<{ id: number }>("SELECT id FROM board_fields WHERE
 const deleteField = db.query("DELETE FROM board_fields WHERE id = ? AND board_id = ?");
 const updateField = db.query(
   `UPDATE board_fields SET kind = $kind, label = $label, help = $help, required = $required,
-     options = $options, position = $position
+     staff_only = $staffOnly, options = $options, position = $position
    WHERE id = $id AND board_id = $board`,
 );
 const insertField = db.query(
-  `INSERT INTO board_fields (board_id, kind, label, help, required, options, position)
-   VALUES ($board, $kind, $label, $help, $required, $options, $position)`,
+  `INSERT INTO board_fields (board_id, kind, label, help, required, staff_only, options, position)
+   VALUES ($board, $kind, $label, $help, $required, $staffOnly, $options, $position)`,
 );
 
 function problem(input: FormInput): string | null {
@@ -122,6 +123,7 @@ export const boardForms = new Hono<AppEnv>()
             label: field.label,
             help: field.help,
             required: field.required ? 1 : 0,
+            staffOnly: field.staffOnly ? 1 : 0,
             options: JSON.stringify(field.kind === "select" ? field.options : []),
             position,
           };

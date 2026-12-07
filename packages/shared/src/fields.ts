@@ -39,6 +39,7 @@ export interface BoardField {
   label: string;
   help: string;
   required: boolean;
+  staffOnly: boolean;
   options: string[];
 }
 
@@ -49,6 +50,7 @@ export interface PostFieldValue {
   label: string;
   kind: FieldKind;
   value: FieldValue;
+  staffOnly?: boolean;
 }
 
 export interface PostRequirements {
@@ -137,6 +139,7 @@ export function fillPattern(
   return pattern.replace(/\{([^{}\n]{1,80})\}/g, (token, name: string) => {
     const field = byLabel.get(name.trim().toLowerCase());
     if (!field) return token;
+    if (field.staffOnly) return "";
     return fieldValueText(field.kind, values[String(field.id)]);
   });
 }

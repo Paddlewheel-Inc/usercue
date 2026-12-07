@@ -22,11 +22,13 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { runAutoReplies } from "../autoreplies";
 import {
+  type AnswerViewer,
   fieldValuesSql,
   loadBoardForm,
   preparePost,
   readPostFields,
   saveFieldValues,
+  visibleAnswers,
 } from "../boardForm";
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
@@ -55,11 +57,13 @@ import {
 import { queueShipped } from "../shipping";
 import {
   canViewBoard,
+  GUEST,
   isPostVisibility,
   isPublicPost,
   knownRoles,
   postVisibleSql,
   savePostVisibility,
+  type Viewer,
   viewerOf,
   viewerParams,
 } from "../visibility";
@@ -421,37 +425,44 @@ function readRoleRefs(value: unknown): { id: number; name: string }[] {
   });
 }
 
-const serialize = (row: PostListRow, staff = false) => ({
-  id: row.id,
-  title: row.title,
-  body: row.body,
-  status: row.status,
-  privateStatus: staff ? (row.private_status ?? null) : null,
-  visibility: isPostVisibility(row.visibility) ? row.visibility : "staff",
-  visibleRoles: staff ? readRoleRefs(row.visible_roles) : [],
-  boardVisibility: row.board_visibility,
-  authorName: row.author_name,
-  authorId: row.author_id,
-  authorAvatar: row.author_avatar || null,
-  authorRoles: roleBadges(row.author_roles, row.author_role_perms),
-  pinned: row.pinned_at !== null,
-  archived: row.archived_at !== null,
-  voteCount: row.vote_count,
-  commentCount: row.comment_count,
-  createdAt: row.created_at,
-  board: row.board,
-  boardName: row.board_name,
-  voted: row.voted === 1 || row.voted === true,
-  tags: readTags(row.tags),
-  fields: readPostFields(row.fields),
-  assignee: row.assignee_id
-    ? {
-        id: row.assignee_id,
-        name: row.assignee_name ?? "Staff",
-        avatarUrl: row.assignee_avatar || null,
-      }
-    : null,
-});
+const serialize = (row: PostListRow, viewer: Viewer | "all") => {
+  const staff = viewer !== "all" && viewer.staff;
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    status: row.status,
+    privateStatus: staff ? (row.private_status ?? null) : null,
+    visibility: isPostVisibility(row.visibility) ? row.visibility : "staff",
+    visibleRoles: staff ? readRoleRefs(row.visible_roles) : [],
+    boardVisibility: row.board_visibility,
+    authorName: row.author_name,
+    authorId: row.author_id,
+    authorAvatar: row.author_avatar || null,
+    authorRoles: roleBadges(row.author_roles, row.author_role_perms),
+    pinned: row.pinned_at !== null,
+    archived: row.archived_at !== null,
+    voteCount: row.vote_count,
+    commentCount: row.comment_count,
+    createdAt: row.created_at,
+    board: row.board,
+    boardName: row.board_name,
+    voted: row.voted === 1 || row.voted === true,
+    tags: readTags(row.tags),
+    fields: visibleAnswers(
+      readPostFields(row.fields),
+      viewer === "all" ? "all" : { staff: viewer.staff, userId: viewer.id },
+      row.author_id,
+    ),
+    assignee: row.assignee_id
+      ? {
+          id: row.assignee_id,
+          name: row.assignee_name ?? "Staff",
+          avatarUrl: row.assignee_avatar || null,
+        }
+      : null,
+  };
+};
 
 const serializeComment = (row: CommentListRow) => ({
   id: row.id,
@@ -634,7 +645,7 @@ export const posts = new Hono<AppEnv>()
       limit,
       offset,
     });
-    return c.json(rows.map((row) => serialize(row, staff)));
+    return c.json(rows.map((row) => serialize(row, viewerOf(c))));
   })
 
   .get("/counts", async (c) => {
@@ -758,10 +769,10 @@ export const posts = new Hono<AppEnv>()
     if (!post) return c.json({ error: "Could not create post" }, 500);
     if (!(await isPublicPost(post.id))) markPrivateChange(c.req.raw);
     const origin = publicOrigin(c);
-    void notifyNewPost(origin, serialize(post));
-    void emitWebhook("post.created", webhookPost(origin, serialize(post)));
+    void notifyNewPost(origin, serialize(post, GUEST));
+    void emitWebhook("post.created", webhookPost(origin, serialize(post, "all")));
     if (tagIds.length) await runAutoReplies(created.id, origin);
-    return c.json(serialize(post, viewer.staff), 201);
+    return c.json(serialize(post, viewer), 201);
   })
 
   .get("/:id", vValidator("param", idParam), async (c) => {
@@ -782,7 +793,7 @@ export const posts = new Hono<AppEnv>()
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }
       : null;
-    return c.json({ ...serialize(post, viewer.staff), comments, history, shippedIn });
+    return c.json({ ...serialize(post, viewer), comments, history, shippedIn });
   })
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
@@ -1050,7 +1061,7 @@ export const posts = new Hono<AppEnv>()
       if (!post) return c.json({ error: "Not found" }, 404);
       if (patch.status && patch.status !== previous.status) {
         const origin = publicOrigin(c);
-        const summary = serialize(post);
+        const summary = serialize(post, "all");
         void notifyStatusChange(origin, summary, actor?.name ?? "Team");
         void emitWebhook("post.status_changed", {
           ...webhookPost(origin, summary),
@@ -1058,7 +1069,7 @@ export const posts = new Hono<AppEnv>()
           changedBy: actor?.name ?? "Team",
         });
       }
-      return c.json(serialize(post, viewerOf(c).staff));
+      return c.json(serialize(post, viewerOf(c)));
     },
   )
 

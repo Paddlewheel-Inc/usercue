@@ -31,6 +31,7 @@ interface FieldRow {
   label: string;
   help: string;
   required: number;
+  staff_only: number;
   options: string;
 }
 
@@ -50,7 +51,7 @@ const BOARD_COLUMNS =
 
 const findBoard = db.query<BoardFormRow>(`SELECT ${BOARD_COLUMNS} FROM boards WHERE slug = ?`);
 const listFields = db.query<FieldRow>(
-  "SELECT id, kind, label, help, required, options FROM board_fields WHERE board_id = ? ORDER BY position, id",
+  "SELECT id, kind, label, help, required, staff_only, options FROM board_fields WHERE board_id = ? ORDER BY position, id",
 );
 const insertValue = db.query(
   "INSERT INTO post_field_values (post_id, field_id, value) VALUES (?, ?, ?)",
@@ -72,6 +73,7 @@ export function serializeField(row: FieldRow): BoardField {
     label: row.label,
     help: row.help,
     required: row.required === 1,
+    staffOnly: row.staff_only === 1,
     options: readOptions(row.options),
   };
 }
@@ -154,7 +156,7 @@ export async function saveFieldValues(
 
 export function fieldValuesSql(postId: string) {
   return `COALESCE((
-    SELECT jsonb_agg(jsonb_build_object('id', f.id, 'label', f.label, 'kind', f.kind, 'value', fv.value) ORDER BY f.position, f.id)
+    SELECT jsonb_agg(jsonb_build_object('id', f.id, 'label', f.label, 'kind', f.kind, 'value', fv.value, 'staffOnly', f.staff_only = 1) ORDER BY f.position, f.id)
     FROM post_field_values fv
     JOIN board_fields f ON f.id = fv.field_id
     WHERE fv.post_id = ${postId}
@@ -173,11 +175,40 @@ export function readPostFields(value: unknown): PostFieldValue[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
-    const row = item as { id?: unknown; label?: unknown; kind?: unknown; value?: unknown };
+    const row = item as {
+      id?: unknown;
+      label?: unknown;
+      kind?: unknown;
+      value?: unknown;
+      staffOnly?: unknown;
+    };
     const id = Number(row.id);
     if (!Number.isSafeInteger(id) || typeof row.label !== "string") return [];
     if (typeof row.kind !== "string" || !isFieldKind(row.kind)) return [];
     if (typeof row.value !== "string") return [];
-    return [{ id, label: row.label, kind: row.kind, value: readFieldValue(row.kind, row.value) }];
+    return [
+      {
+        id,
+        label: row.label,
+        kind: row.kind,
+        value: readFieldValue(row.kind, row.value),
+        staffOnly: row.staffOnly === true,
+      },
+    ];
   });
+}
+
+export interface AnswerViewer {
+  staff: boolean;
+  userId: number | null;
+}
+
+export function visibleAnswers(
+  fields: PostFieldValue[],
+  viewer: AnswerViewer | "all",
+  authorId: number | null,
+): PostFieldValue[] {
+  if (viewer === "all" || viewer.staff) return fields;
+  const own = viewer.userId !== null && viewer.userId === authorId;
+  return own ? fields : fields.filter((field) => !field.staffOnly);
 }

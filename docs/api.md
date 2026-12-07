@@ -53,7 +53,7 @@ Each board can ask for extra fields, start new posts from a template, show as a 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
 | `GET /api/v1/boards/:slug/form` | none | The board's `fields`, `template` (Markdown), `form` (on or off), `titlePattern`, and `requirements` (`titleMin`, `titleMax`, `bodyMin`, `bodyMax`, where `0` means no limit). |
-| `PUT /api/v1/boards/:slug/form` | `manage_boards` | Replace the whole setup. Each field has `kind` (`short_text`, `long_text`, `number`, `select`, `checkbox`, `url`), `label`, `help`, `required`, and `options` for `select`. Keep a field's `id` to update it. Fields left out are removed with their answers. |
+| `PUT /api/v1/boards/:slug/form` | `manage_boards` | Replace the whole setup. Each field has `kind` (`short_text`, `long_text`, `number`, `select`, `checkbox`, `url`), `label`, `help`, `required`, `staffOnly`, and `options` for `select`. Keep a field's `id` to update it. Fields left out are removed with their answers. |
 
 Answers come back typed: numbers as numbers, checkboxes as `true`, and everything else as text. When a board shows as a form, `{Field name}` in `titlePattern` and `template` is replaced with the answer, and the result becomes the post's title and body. Required fields and length limits apply to people posting from the board. Team members and API keys skip them, but answers still have to match their field type.
 
@@ -77,6 +77,8 @@ Hidden boards and posts are left out of every list, count, search, similar-post 
 Workflow statuses take `private` (`true` or `false`) on `POST` and `PATCH /api/v1/workflow`. A private status can only be set as a post's `privateStatus`, never as its `status`, and `GET /api/v1/workflow` leaves private statuses out for keys without `dashboard`. Open stays public because new posts start there. A status can't turn private while posts use it as their status, or public while posts use it as their private status.
 
 A post can only be merged into a post that is seen by the same people or fewer, so comments and votes never move somewhere more public.
+
+Answers to a field with `staffOnly` set are only returned to staff, to API keys with dashboard access, and to the signed-in person who wrote the post. Everyone else gets the post without them, and they are left out of a form's built title and body. Each answer also has `staffOnly`.
 
 ## Importing feedback
 
@@ -146,6 +148,8 @@ Headers:
 `post.created` and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`, and the post's `visibility` and `boardVisibility`.
 
 Webhooks fire for hidden posts too, because they go to endpoints staff set up. Check `visibility` and `boardVisibility` if the receiver shows posts to other people. Discord, Slack, and Teams messages are not sent for hidden posts, since those channels are often open to the community.
+
+Webhooks also include answers to staff-only fields. Point them only at systems your team controls.
 
 Reply with any `2xx` within 8 seconds. A timeout or `5xx` is retried once immediately. For `changelog.published`, the server also keeps a delivery per subscribed webhook. It retries network failures, `408`, `425`, `429`, and `5xx` after a minute, doubling the delay up to an hour. A restart can repeat a request the receiver has already accepted. Use the event `id` to deduplicate it. Disabling the webhook or removing the event subscription deletes its pending deliveries, so they are not sent if you turn it back on.
 
