@@ -24,8 +24,11 @@ export function useTransferPrimaryOwner() {
 export function useSaveSecurity() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { staffResetNeedsOwner?: boolean; requireTwoFactorStaff?: boolean }) =>
-      unwrap(api.security.$patch({ json })),
+    mutationFn: (json: {
+      staffResetNeedsOwner?: boolean;
+      requireTwoFactorStaff?: boolean;
+      ownerApproval?: boolean;
+    }) => unwrap(api.security.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["security"], data),
   });
 }
@@ -114,5 +117,26 @@ export function useTwoFactorLogin() {
   return useMutation({
     mutationFn: (code: string) => unwrap(api.auth.login["two-factor"].$post({ json: { code } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
+  });
+}
+
+export function useDecideApproval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: number; decision: "approve" | "reject" }) =>
+      withStepUp(() =>
+        unwrap(
+          api.security.approvals[":id"][":decision"].$post({
+            param: { id: String(id), decision },
+          }),
+        ),
+      ),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["security"] }),
+        qc.invalidateQueries({ queryKey: ["settings"] }),
+        qc.invalidateQueries({ queryKey: ["settings-users"] }),
+        qc.invalidateQueries({ queryKey: ["settings-roles"] }),
+      ]),
   });
 }

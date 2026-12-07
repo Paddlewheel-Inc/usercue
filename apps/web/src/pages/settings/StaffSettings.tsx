@@ -18,6 +18,7 @@ export function StaffSettings() {
   const [email, setEmail] = useState("");
   const [lastLink, setLastLink] = useState<string>();
   const [promoted, setPromoted] = useState<string>();
+  const [queued, setQueued] = useState<string>();
 
   if (isLoading || !data) return null;
 
@@ -29,6 +30,13 @@ export function StaffSettings() {
     invite.mutate(email, {
       onSuccess: (row) => {
         setEmail("");
+        setQueued(undefined);
+        if ("pending" in row && row.pending) {
+          setQueued(email);
+          setPromoted(undefined);
+          setLastLink(undefined);
+          return;
+        }
         if ("promoted" in row && row.promoted) {
           setPromoted(row.name ?? email);
           setLastLink(undefined);
@@ -116,6 +124,11 @@ export function StaffSettings() {
         </button>
       </form>
       <ErrorText error={invite.error ?? remove.error ?? revoke.error} />
+      {queued && (
+        <p className="text-[12px] text-muted">
+          An owner needs to approve inviting {queued}. They will see it in Settings, Security.
+        </p>
+      )}
       {promoted && (
         <p className="text-[12px] text-muted">
           {promoted} already had an account. They can now open the workspace.

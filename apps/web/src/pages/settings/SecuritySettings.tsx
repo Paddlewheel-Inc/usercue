@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
-import { useSaveSecurity, useSecurity, useTransferPrimaryOwner } from "../../lib/securityQueries";
+import { timeAgo } from "../../lib/format";
+import {
+  useDecideApproval,
+  useSaveSecurity,
+  useSecurity,
+  useTransferPrimaryOwner,
+} from "../../lib/securityQueries";
 
 export function SecuritySettings() {
   const { data, isLoading } = useSecurity();
@@ -9,6 +15,7 @@ export function SecuritySettings() {
 
   return (
     <div className="flex flex-col gap-10">
+      <OwnerApproval data={data} />
       <TwoFactorRule data={data} />
       <PasswordResets data={data} />
       <PrimaryOwner data={data} />
@@ -21,6 +28,70 @@ type SecurityData = NonNullable<ReturnType<typeof useSecurity>["data"]>;
 function OwnerNote({ data }: { data: SecurityData }) {
   if (data.isOwner) return null;
   return <p className="text-[12px] text-faint">Only an owner can change this.</p>;
+}
+
+function OwnerApproval({ data }: { data: SecurityData }) {
+  const save = useSaveSecurity();
+  const decide = useDecideApproval();
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Owner approval</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          When this is on, staff invites and roles with dashboard access from anyone who isn&apos;t
+          an owner wait here until an owner approves them.
+        </p>
+      </div>
+      <Checkbox
+        checked={data.ownerApproval}
+        disabled={!data.isOwner || save.isPending}
+        onChange={(ownerApproval) => save.mutate({ ownerApproval })}
+      >
+        Owner approval for staff changes
+      </Checkbox>
+      <OwnerNote data={data} />
+      <ErrorText error={save.error} />
+      {data.isOwner && data.approvals.length > 0 && (
+        <ul className="card">
+          {data.approvals.map((request) => (
+            <li
+              key={request.id}
+              className="flex flex-col gap-2 border-b px-3.5 py-3 last:border-0 sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium">{request.summary}</p>
+                <p className="mt-0.5 text-[12px] text-faint">
+                  Asked by {request.requestedBy} {timeAgo(request.createdAt)}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
+                  className="btn-quiet h-7 px-2.5"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ id: request.id, decision: "reject" })}
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary h-7 px-3"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ id: request.id, decision: "approve" })}
+                >
+                  Approve
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.isOwner && data.approvals.length === 0 && data.ownerApproval && (
+        <p className="text-[12px] text-faint">Nothing is waiting for approval.</p>
+      )}
+      <ErrorText error={decide.error} />
+    </section>
+  );
 }
 
 function TwoFactorRule({ data }: { data: SecurityData }) {

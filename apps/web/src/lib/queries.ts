@@ -1087,8 +1087,11 @@ export function useUpdateWorkspaceUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...json }: { id: number; suspended?: boolean; roleIds?: number[] }) =>
-      withStepUp(() =>
-        unwrap(api.settings.users[":id"].$patch({ param: { id: String(id) }, json })),
+      withStepUp(
+        async () =>
+          (await unwrap(api.settings.users[":id"].$patch({ param: { id: String(id) }, json }))) as {
+            pending?: boolean;
+          },
       ),
     onSuccess: () =>
       Promise.all([

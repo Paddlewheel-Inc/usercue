@@ -1,6 +1,7 @@
 import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
+import { approvalRoleIds, claimApproval, pendingApprovals, reopenApproval } from "../approvals";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { emailEnabled } from "../mail";
@@ -20,7 +21,14 @@ import { hasOwnerRole } from "../roles";
 import { isOwnerAccount, saveSecuritySettings, securitySettings } from "../security-settings";
 import { stepUpError } from "../two-factor";
 import { sendResetEmail } from "./password";
-import { findPerson, protectOwner } from "./settings";
+import {
+  assignRoles,
+  findPerson,
+  findRole,
+  inviteStaff,
+  protectOwner,
+  type RoleRow,
+} from "./settings";
 
 const lockWorkspace = db.query("SELECT id FROM workspace WHERE id = 1 FOR UPDATE");
 const findName = db.query<{ name: string }>("SELECT name FROM users WHERE id = ?");
@@ -35,6 +43,7 @@ async function securityPayload(user: SessionUser) {
     isPrimaryOwner: primary === user.id,
     isOwner: owner,
     owners: owner ? await listOwners() : [],
+    approvals: owner ? await pendingApprovals() : [],
   };
 }
 
@@ -55,6 +64,7 @@ export const security = new Hono<AppEnv>()
       v.object({
         staffResetNeedsOwner: v.optional(v.boolean()),
         requireTwoFactorStaff: v.optional(v.boolean()),
+        ownerApproval: v.optional(v.boolean()),
       }),
     ),
     async (c) => {
@@ -115,6 +125,68 @@ export const security = new Hono<AppEnv>()
         if (result.sent) return c.json({ emailed: true as const, url: null, expiresIn: RESET_TTL });
       }
       return c.json({ emailed: false as const, url, expiresIn: RESET_TTL });
+    },
+  )
+
+  .post(
+    "/approvals/:id/:decision",
+    requireUser,
+    vValidator(
+      "param",
+      v.object({
+        id: v.pipe(v.string(), v.regex(/^\d{1,9}$/)),
+        decision: v.picklist(["approve", "reject"]),
+      }),
+    ),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      if (!(await isOwnerAccount(user))) {
+        return c.json({ error: "Only an owner can approve staff changes." }, 403);
+      }
+      const { decision } = c.req.valid("param");
+      const id = Number(c.req.valid("param").id);
+      if (decision === "approve") {
+        const stale = await stepUpError(c);
+        if (stale) return stale;
+      }
+      const row = await claimApproval(
+        id,
+        decision === "approve" ? "approved" : "rejected",
+        user.id,
+      );
+      if (!row) return c.json({ error: "This request was already handled." }, 404);
+      if (decision === "reject") {
+        await recordAudit(c, "staff.approval_rejected", `Rejected: ${row.summary}`);
+        return c.json(await securityPayload(user));
+      }
+      if (row.kind === "invite") {
+        const result = await inviteStaff(c, row.email);
+        if (!result.ok) {
+          await reopenApproval(id);
+          return result;
+        }
+      } else {
+        const person = row.target_id ? await findPerson.get(row.target_id) : undefined;
+        const found = await Promise.all(approvalRoleIds(row).map((rid) => findRole.get(rid)));
+        const roles = found.filter((role): role is RoleRow => Boolean(role));
+        if (!person || !roles.length || roles.length !== found.length) {
+          await reopenApproval(id);
+          return c.json({ error: "This person or one of the roles no longer exists." }, 404);
+        }
+        const denied = await protectOwner(c, person, !(await hasOwnerRole(roles)));
+        if (denied) {
+          await reopenApproval(id);
+          return denied;
+        }
+        const blocked = await assignRoles(person, roles);
+        if (blocked) {
+          await reopenApproval(id);
+          return c.json(blocked, 403);
+        }
+      }
+      await recordAudit(c, "staff.approval_approved", `Approved: ${row.summary}`);
+      return c.json(await securityPayload(user));
     },
   )
 

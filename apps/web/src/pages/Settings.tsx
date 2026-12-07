@@ -1417,6 +1417,7 @@ function UsersSettings() {
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
   const resetLink = useResetLink();
+  const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
 
   if (isLoading || !data) return null;
@@ -1498,7 +1499,18 @@ function UsersSettings() {
                     roles={roles?.roles ?? []}
                     busy={update.isPending}
                     disabled={locked || !can(me, "manage_roles")}
-                    onChange={(roleIds) => update.mutate({ id: person.id, roleIds })}
+                    onChange={(roleIds) =>
+                      update.mutate(
+                        { id: person.id, roleIds },
+                        {
+                          onSuccess: (result) => {
+                            if (result.pending) {
+                              toast({ message: "Sent to an owner for approval." });
+                            }
+                          },
+                        },
+                      )
+                    }
                   />
                   {!locked && (
                     <UserMore

@@ -19,6 +19,7 @@ import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 import { expiryFrom, isExpired } from "../apikey-expiry";
+import { needsOwnerApproval, queueInvite, queueRoleChange } from "../approvals";
 import { recordAudit } from "../audit";
 import { activeProvider, captchaProviderDetails, captchaSettings } from "../captcha";
 import { db } from "../db";
@@ -192,7 +193,7 @@ interface InviteRow {
   email_sent: number;
 }
 
-interface UserListRow {
+export interface UserListRow {
   id: number;
   email: string;
   name: string;
@@ -205,7 +206,7 @@ interface UserListRow {
   roles: unknown;
 }
 
-interface RoleRow {
+export interface RoleRow {
   id: number;
   name: string;
   locked: number;
@@ -247,7 +248,7 @@ const setSuspended = db.query("UPDATE users SET suspended = ? WHERE id = ?");
 const listRoles = db.query<RoleRow>(
   "SELECT id, name, locked, permissions, icon_url FROM roles ORDER BY position, id",
 );
-const findRole = db.query<RoleRow>(
+export const findRole = db.query<RoleRow>(
   "SELECT id, name, locked, permissions, icon_url FROM roles WHERE id = ?",
 );
 const findRoleByName = db.query<{ id: number }>(
@@ -523,6 +524,86 @@ export async function protectOwner(
   if (removingAccess && !person.suspended && ((await activeOwners.get())?.n ?? 0) <= 1) {
     return c.json({ error: "The workspace needs at least one active owner." }, 400);
   }
+}
+
+export async function assignRoles(person: UserListRow, roles: RoleRow[]) {
+  const grantsStaff =
+    roles.some((role) => parsePermissions(role.permissions).includes("dashboard")) &&
+    !isStaffRow(person);
+  const outcome = await withinPlanLimit("staffSeats", grantsStaff ? 1 : 0, () =>
+    setUserRoles(
+      person.id,
+      roles.map((role) => role.id),
+    ),
+  );
+  return "blocked" in outcome ? outcome.blocked : null;
+}
+
+export async function inviteStaff(c: Context<AppEnv>, email: string) {
+  const existing = await findUserByEmail.get(email);
+  if (existing) {
+    const person = await findPerson.get(existing.id);
+    if (person && isStaffRow(person)) {
+      return c.json({ error: "That email already has a staff account." }, 409);
+    }
+    const staffId = await staffRoleId();
+    const memberId = await memberRoleId();
+    const kept = (await userRoleIds(existing.id)).filter((roleId) => roleId !== memberId);
+    const promotion = await withinPlanLimit("staffSeats", 1, () =>
+      setUserRoles(existing.id, [...kept, staffId]),
+    );
+    if ("blocked" in promotion) return c.json(promotion.blocked, 403);
+    const fresh = await findPerson.get(existing.id);
+    await recordAudit(c, "staff.promoted", `Added ${email} to staff`);
+    return c.json({
+      promoted: true,
+      email,
+      name: fresh?.name ?? person?.name ?? email,
+    });
+  }
+
+  const origin = emailOrigin(publicOrigin(c));
+  if (!origin)
+    return c.json(
+      {
+        error:
+          "Set the workspace address with PUBLIC_URL or USERCUE_DOMAIN before sending invitations.",
+      },
+      503,
+    );
+  const now = Math.floor(Date.now() / 1000);
+  const token = randomToken(24);
+  const invitedBy = c.get("user")?.id ?? null;
+  const alreadyPending = Boolean(await findInviteByEmail.get(email, now));
+  const outcome = await withinPlanLimit("staffSeats", alreadyPending ? 0 : 1, async () => {
+    const pending = await findInviteByEmail.get(email, now);
+    return pending
+      ? await refreshInvite.get(token, now + INVITE_TTL, 0, pending.id)
+      : await insertInvite.get(token, email, invitedBy, now + INVITE_TTL);
+  });
+  if ("blocked" in outcome) return c.json(outcome.blocked, 403);
+  const row = outcome.result;
+  if (!row) return c.json({ error: "Could not create the invite." }, 500);
+  await recordAudit(c, "staff.invited", `Invited ${email} to the workspace`);
+
+  void sendInviteEmail(email, inviteUrl(origin, row.token))
+    .then(async (result) => {
+      if (result.sent) await markInviteSent.run(row.id);
+      else if (
+        result.error !== "SMTP email is not configured" &&
+        result.error !== "Invite email is turned off"
+      ) {
+        console.error("Could not send invite email:", result.error);
+      }
+    })
+    .catch((error: unknown) => {
+      console.error("Could not send invite email:", error);
+    });
+
+  return c.json({
+    ...serializeInvite(origin, row),
+    emailSent: false,
+  });
 }
 
 export const settings = new Hono<AppEnv>()
@@ -1027,18 +1108,19 @@ export const settings = new Hono<AppEnv>()
       const denied = await protectOwner(c, person, removingAccess);
       if (denied) return denied;
 
-      if (targetRoles) {
-        const roles = targetRoles;
-        const grantsStaff =
-          roles.some((role) => parsePermissions(role.permissions).includes("dashboard")) &&
-          !isStaffRow(person);
-        const outcome = await withinPlanLimit("staffSeats", grantsStaff ? 1 : 0, () =>
-          setUserRoles(
-            id,
-            roles.map((role) => role.id),
-          ),
+      if (targetRoles && (await needsOwnerApproval(actor))) {
+        const held = new Set(await userRoleIds(id));
+        const grantsDashboard = targetRoles.some(
+          (role) => !held.has(role.id) && parsePermissions(role.permissions).includes("dashboard"),
         );
-        if ("blocked" in outcome) return c.json(outcome.blocked, 403);
+        if (grantsDashboard) {
+          return c.json(await queueRoleChange(c, person, targetRoles), 202);
+        }
+      }
+
+      if (targetRoles) {
+        const blocked = await assignRoles(person, targetRoles);
+        if (blocked) return c.json(blocked, 403);
       }
 
       if (body.suspended !== undefined) {
@@ -1164,6 +1246,16 @@ export const settings = new Hono<AppEnv>()
       if (body.permissions?.some((permission) => !user?.permissions.includes(permission))) {
         return c.json({ error: "Roles can only grant permissions assigned to your account." }, 403);
       }
+      if (
+        body.permissions?.includes("dashboard") &&
+        !parsePermissions(role.permissions).includes("dashboard") &&
+        (await needsOwnerApproval(user))
+      ) {
+        return c.json(
+          { error: "Only an owner can add dashboard access to a role while owner approval is on." },
+          403,
+        );
+      }
 
       const name = body.name?.trim() || role.name;
       if (name.toLowerCase() !== role.name.toLowerCase() && (await findRoleByName.get(name))) {
@@ -1230,64 +1322,11 @@ export const settings = new Hono<AppEnv>()
         if (person && isStaffRow(person)) {
           return c.json({ error: "That email already has a staff account." }, 409);
         }
-        const staffId = await staffRoleId();
-        const memberId = await memberRoleId();
-        const kept = (await userRoleIds(existing.id)).filter((roleId) => roleId !== memberId);
-        const promotion = await withinPlanLimit("staffSeats", 1, () =>
-          setUserRoles(existing.id, [...kept, staffId]),
-        );
-        if ("blocked" in promotion) return c.json(promotion.blocked, 403);
-        const fresh = await findPerson.get(existing.id);
-        await recordAudit(c, "staff.promoted", `Added ${email} to staff`);
-        return c.json({
-          promoted: true,
-          email,
-          name: fresh?.name ?? person?.name ?? email,
-        });
       }
-
-      const origin = emailOrigin(publicOrigin(c));
-      if (!origin)
-        return c.json(
-          {
-            error:
-              "Set the workspace address with PUBLIC_URL or USERCUE_DOMAIN before sending invitations.",
-          },
-          503,
-        );
-      const now = Math.floor(Date.now() / 1000);
-      const token = randomToken(24);
-      const invitedBy = c.get("user")?.id ?? null;
-      const alreadyPending = Boolean(await findInviteByEmail.get(email, now));
-      const outcome = await withinPlanLimit("staffSeats", alreadyPending ? 0 : 1, async () => {
-        const pending = await findInviteByEmail.get(email, now);
-        return pending
-          ? await refreshInvite.get(token, now + INVITE_TTL, 0, pending.id)
-          : await insertInvite.get(token, email, invitedBy, now + INVITE_TTL);
-      });
-      if ("blocked" in outcome) return c.json(outcome.blocked, 403);
-      const row = outcome.result;
-      if (!row) return c.json({ error: "Could not create the invite." }, 500);
-      await recordAudit(c, "staff.invited", `Invited ${email} to the workspace`);
-
-      void sendInviteEmail(email, inviteUrl(origin, row.token))
-        .then(async (result) => {
-          if (result.sent) await markInviteSent.run(row.id);
-          else if (
-            result.error !== "SMTP email is not configured" &&
-            result.error !== "Invite email is turned off"
-          ) {
-            console.error("Could not send invite email:", result.error);
-          }
-        })
-        .catch((error: unknown) => {
-          console.error("Could not send invite email:", error);
-        });
-
-      return c.json({
-        ...serializeInvite(origin, row),
-        emailSent: false,
-      });
+      if (await needsOwnerApproval(c.get("user"))) {
+        return c.json(await queueInvite(c, email), 202);
+      }
+      return inviteStaff(c, email);
     },
   )
 
