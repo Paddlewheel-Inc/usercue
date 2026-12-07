@@ -19,6 +19,7 @@
 - Forgot password on the sign-in page emails a reset link that works once, for one hour. Resetting a password signs out every device. When email is off, anyone who can manage users can create a one-time reset link from Settings, Users. Owners can require staff to ask an owner for a reset in Settings, Security.
 - The account that set up the workspace is now its primary owner. Other owners can no longer change the primary owner's roles, suspend them, or delete them. The primary owner can hand the role to another owner in Settings, Security.
 - Roles have separate Change post status and Delete posts permissions, so a role can update statuses without being able to delete. Roles that could manage posts keep every ability they had. The role editor groups permissions by area.
+- The editor offers to turn a pasted or typed web address into a link. Plain web addresses in suggestions and comments now show as links, with the usual notice before leaving the site.
 
 ## [1.3.9]
 

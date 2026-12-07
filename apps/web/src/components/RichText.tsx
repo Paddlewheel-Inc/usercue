@@ -1,4 +1,4 @@
-import { sanitizeHtml } from "@usercue/shared";
+import { linkifyHtml, sanitizeHtml } from "@usercue/shared";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
@@ -46,7 +46,7 @@ function useSuggestionPreview() {
 }
 
 export function RichText({ html }: { html: string }) {
-  const safe = sanitizeHtml(html);
+  const safe = sanitizeHtml(linkifyHtml(sanitizeHtml(html)));
   const body = useRef<HTMLDivElement>(null);
   const [, navigate] = useLocation();
   const { preview, show, hide, hold } = useSuggestionPreview();

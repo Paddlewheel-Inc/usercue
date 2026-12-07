@@ -25,11 +25,13 @@ import {
 } from "react";
 import { uploadFile } from "../lib/api";
 import { type EmojiMatch, emojiFor, loadEmoji, searchEmoji } from "../lib/emoji";
+import { bareUrl, hintAtCaret, hintBeforeCaret, hintValid, type LinkHint } from "../lib/linkPrompt";
 import { useMe, usePeople, usePosts } from "../lib/queries";
 import {
   At,
   Bold,
   BulletList,
+  Close,
   Hash,
   Heading,
   Highlight,
@@ -218,6 +220,23 @@ function lineBefore(root: HTMLElement, node: Text, offset: number) {
   return text;
 }
 
+function caretAfterLink() {
+  const sel = window.getSelection();
+  const at = sel?.focusNode;
+  const link = (at instanceof Element ? at : at?.parentElement)?.closest("a");
+  if (!sel || !link) {
+    sel?.collapseToEnd();
+    return;
+  }
+  const range = document.createRange();
+  const next = link.nextSibling;
+  if (next instanceof Text && /^[\s\u00a0]/.test(next.data)) range.setStart(next, 1);
+  else range.setStartAfter(link);
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 function selectText(node: Text, start: number, end: number) {
   const sel = window.getSelection();
   if (!sel) return;
@@ -253,6 +272,7 @@ export function Editor({
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [linking, setLinking] = useState(false);
   const [href, setHref] = useState("https://");
+  const [linkHint, setLinkHint] = useState<LinkHint | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mention, setMention] = useState<{ query: string; pinned?: boolean } | null>(null);
@@ -279,6 +299,7 @@ export function Editor({
     const el = root.current;
     if (!el) return;
     if (value === "" && el.innerHTML !== "") el.innerHTML = "";
+    if (value === "") setLinkHint(null);
   }, [value]);
 
   useEffect(() => {
@@ -572,6 +593,17 @@ export function Editor({
     emit();
   }
 
+  function applyLinkHint() {
+    const hint = linkHint;
+    setLinkHint(null);
+    if (!hint || !hintValid(hint)) return;
+    root.current?.focus();
+    selectText(hint.node, hint.start, hint.end);
+    exec("createLink", hint.url);
+    caretAfterLink();
+    emit();
+  }
+
   function replaceToken(found: { node: Text; start: number; end: number } | null, html: string) {
     root.current?.focus();
     if (found?.node.isConnected) {
@@ -843,6 +875,36 @@ export function Editor({
         </div>
       )}
 
+      {linkHint && (
+        <div
+          role="status"
+          className="flex animate-rise items-center gap-2 rounded-xl bg-hover/70 py-1 pr-1 pl-3 text-[12px]"
+        >
+          <LinkIcon className="shrink-0 text-faint" />
+          <span className="min-w-0 flex-1 truncate text-muted">
+            Turn <span className="text-fg">{linkHint.url}</span> into a link?
+          </span>
+          <button
+            type="button"
+            className="btn-quiet h-7 shrink-0 px-2.5"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={applyLinkHint}
+          >
+            Make link
+          </button>
+          <button
+            type="button"
+            aria-label="Keep as text"
+            title="Keep as text"
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-fg"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setLinkHint(null)}
+          >
+            <Close width={12} height={12} />
+          </button>
+        </div>
+      )}
+
       {(mention || ping || (slash && slashItems.length > 0)) && (
         <div ref={picker}>
           {mention && (
@@ -895,8 +957,13 @@ export function Editor({
         data-placeholder={placeholder}
         className={`rich editor is-empty min-h-16 outline-none ${dropping ? "is-dropping" : ""}`}
         onInput={(e) => {
-          typeMarkdown(e.nativeEvent as InputEvent);
-          typeEmoji(e.nativeEvent as InputEvent);
+          const input = e.nativeEvent as InputEvent;
+          const typedSpace = input.inputType === "insertText" && input.data === " ";
+          const typedHint = typedSpace ? hintBeforeCaret(root.current) : null;
+          typeMarkdown(input);
+          typeEmoji(input);
+          if (typedHint) setLinkHint(typedHint);
+          else setLinkHint((hint) => (hint && hintValid(hint) ? hint : null));
           if (mentions) {
             const found = readMention(root.current);
             if (found) {
@@ -939,6 +1006,14 @@ export function Editor({
             return;
           }
           const text = e.clipboardData.getData("text/plain");
+          const pastedUrl = bareUrl(text);
+          if (pastedUrl && !window.getSelection()?.anchorNode?.parentElement?.closest("a")) {
+            e.preventDefault();
+            exec("insertText", text.trim());
+            setLinkHint(hintAtCaret(root.current, text.trim(), pastedUrl));
+            emit();
+            return;
+          }
           if (!MARKDOWN_HINT.test(text)) return;
           e.preventDefault();
           exec("insertHTML", markdownToHtml(text, { headings }));
@@ -1005,6 +1080,11 @@ export function Editor({
               setSlash(null);
               return;
             }
+          }
+          if (e.key === "Escape" && linkHint) {
+            e.preventDefault();
+            setLinkHint(null);
+            return;
           }
           if (e.key === "Escape" && mention) {
             e.preventDefault();

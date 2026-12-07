@@ -6,6 +6,7 @@ export * from "./entitlements";
 export * from "./fields";
 export * from "./icons";
 export * from "./importing";
+export * from "./linkify";
 export * from "./markdown";
 export * from "./priority";
 export * from "./similar";
