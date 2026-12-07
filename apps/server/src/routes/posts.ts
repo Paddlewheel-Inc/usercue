@@ -4,6 +4,7 @@ import {
   isDateOnly,
   isEmptyHtml,
   LIMITS,
+  type Permission,
   PRIORITY_LEVELS,
   requirementProblem,
   SORTS,
@@ -124,6 +125,23 @@ const updatePost = v.object({
   impact: v.optional(v.nullable(v.picklist(PRIORITY_LEVELS))),
   effort: v.optional(v.nullable(v.picklist(PRIORITY_LEVELS))),
 });
+
+export function postPatchDenied(
+  permissions: Permission[],
+  patch: v.InferOutput<typeof updatePost>,
+): string | null {
+  const statusFields = patch.status !== undefined || patch.assigneeId !== undefined;
+  const editFields = (Object.keys(patch) as (keyof typeof patch)[]).some(
+    (key) => key !== "status" && key !== "assigneeId" && patch[key] !== undefined,
+  );
+  if (statusFields && !hasPermission(permissions, "change_post_status")) {
+    return "You need the Change post status permission.";
+  }
+  if (editFields && !hasPermission(permissions, "manage_posts")) {
+    return "You need the Edit posts permission.";
+  }
+  return null;
+}
 
 const createComment = v.object({
   body: text(LIMITS.comment),
@@ -778,7 +796,7 @@ export const posts = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-    if (!hasPermission(user.permissions, "manage_posts"))
+    if (!hasPermission(user.permissions, "delete_posts"))
       return c.json({ error: "Forbidden" }, 403);
     const { id, commentId } = c.req.valid("param");
     const row = await findComment.get(commentId);
@@ -789,12 +807,14 @@ export const posts = new Hono<AppEnv>()
 
   .patch(
     "/:id",
-    requirePermission("manage_posts"),
+    requirePermission("manage_posts", "change_post_status"),
     vValidator("param", idParam),
     vValidator("json", updatePost),
     async (c) => {
       const { id } = c.req.valid("param");
       const patch = c.req.valid("json");
+      const denied = postPatchDenied(c.get("user")?.permissions ?? [], patch);
+      if (denied) return c.json({ error: denied }, 403);
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
 
       if (patch.status && !(await findWorkflowStatus.get(patch.status))) {
@@ -896,7 +916,7 @@ export const posts = new Hono<AppEnv>()
     },
   )
 
-  .delete("/:id", requirePermission("manage_posts"), vValidator("param", idParam), async (c) => {
+  .delete("/:id", requirePermission("delete_posts"), vValidator("param", idParam), async (c) => {
     const { id } = c.req.valid("param");
     const meta = await findPostMeta.get(id);
     await removePost.run(id);

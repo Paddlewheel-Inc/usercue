@@ -59,7 +59,10 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   if (isLoading) return null;
   if (!post) return <Empty title="Post not found" />;
 
-  const canTriage = can(me, "manage_posts");
+  const canEdit = can(me, "manage_posts");
+  const canStatus = can(me, "change_post_status");
+  const canDelete = can(me, "delete_posts");
+  const canTriage = canEdit || canStatus;
 
   return (
     <article className="@container animate-in">
@@ -72,14 +75,18 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               </h1>
               <div className="flex shrink-0 items-center gap-1 pt-1.5">
                 <ShareButton url={`${window.location.origin}/post/${post.id}`} />
-                {canTriage && (
+                {(canEdit || canDelete) && (
                   <PostMenu
-                    onMerge={() => setMerging(true)}
-                    onDelete={() => {
-                      if (confirm("Delete this post and all its comments?")) {
-                        remove.mutate(undefined, { onSuccess: onDeleted });
-                      }
-                    }}
+                    onMerge={canEdit ? () => setMerging(true) : undefined}
+                    onDelete={
+                      canDelete
+                        ? () => {
+                            if (confirm("Delete this post and all its comments?")) {
+                              remove.mutate(undefined, { onSuccess: onDeleted });
+                            }
+                          }
+                        : undefined
+                    }
                   />
                 )}
               </div>
@@ -105,7 +112,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
           <PostTags
             tags={post.tags}
-            canTriage={canTriage}
+            canTriage={canEdit}
             onChange={(tagIds) => update.mutate({ tagIds })}
           />
 
@@ -137,7 +144,12 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
         <aside className="flex flex-col gap-6 @2xl:sticky @2xl:top-20 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:self-start">
           {canTriage ? (
-            <Properties post={post} onVote={() => vote.mutate(post.id)} />
+            <Properties
+              post={post}
+              canEdit={canEdit}
+              canStatus={canStatus}
+              onVote={() => vote.mutate(post.id)}
+            />
           ) : (
             <>
               <VoteButton
@@ -176,7 +188,17 @@ const noAvatar = (
   <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />
 );
 
-function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
+function Properties({
+  post,
+  canEdit,
+  canStatus,
+  onVote,
+}: {
+  post: PostData;
+  canEdit: boolean;
+  canStatus: boolean;
+  onVote: () => void;
+}) {
   const update = useUpdatePost(post.id);
   const { data: me } = useMe();
   const { data: boards = [] } = useBoards();
@@ -203,6 +225,7 @@ function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
         <Select
           quiet
           label="Status"
+          disabled={!canStatus}
           value={post.status}
           options={statuses.map((item) => ({
             value: item.id,
@@ -217,6 +240,7 @@ function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
           <Select
             quiet
             label="Board"
+            disabled={!canEdit}
             value={post.board}
             options={boards.map((item) => ({ value: item.slug, label: item.name }))}
             onChange={(board) => update.mutate({ board })}
@@ -228,6 +252,7 @@ function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
           <Select
             quiet
             label="Assignee"
+            disabled={!canStatus}
             value={post.assignee ? String(post.assignee.id) : "0"}
             options={[
               { value: "0", label: "Unassigned", icon: noAvatar },
@@ -243,13 +268,13 @@ function Properties({ post, onVote }: { post: PostData; onVote: () => void }) {
           />
         </PropertyRow>
       )}
-      {scoring && <ScoreRows post={post} />}
+      {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />
     </div>
   );
 }
 
-function PostMenu({ onMerge, onDelete }: { onMerge: () => void; onDelete: () => void }) {
+function PostMenu({ onMerge, onDelete }: { onMerge?: () => void; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -276,29 +301,33 @@ function PostMenu({ onMerge, onDelete }: { onMerge: () => void; onDelete: () => 
       </button>
       {open && (
         <div role="menu" className="menu absolute right-0 z-30 mt-1.5 w-44">
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              setOpen(false);
-              onMerge();
-            }}
-          >
-            Merge into…
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item gap-2 text-rose-500"
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-          >
-            <Trash width={14} height={14} />
-            Delete
-          </button>
+          {onMerge && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                onMerge();
+              }}
+            >
+              Merge into…
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item gap-2 text-rose-500"
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+            >
+              <Trash width={14} height={14} />
+              Delete
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -526,7 +555,7 @@ function CommentItem({
 }) {
   const { data: me } = useMe();
   const remove = useDeleteComment(postId);
-  const canDelete = can(me, "manage_posts") && !me?.user?.suspended;
+  const canDelete = can(me, "delete_posts") && !me?.user?.suspended;
 
   return (
     <div id={`comment-${comment.id}`} className="group flex scroll-mt-24 gap-3 rounded-xl">

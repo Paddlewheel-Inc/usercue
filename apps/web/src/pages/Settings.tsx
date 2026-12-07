@@ -4,6 +4,7 @@ import {
   API_KEY_EXPIRY_LABELS,
   type ApiKeyExpiry,
   isHexColor,
+  PERMISSION_GROUPS,
   PERMISSION_META,
   PERMISSIONS,
   type Permission,
@@ -1991,26 +1992,37 @@ function RolePermissions({
   onChange: (permissions: Permission[]) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2.5">
-      {catalog.map((item) => (
-        <Checkbox
-          key={item.id}
-          checked={selected.includes(item.id)}
-          disabled={disabled}
-          onChange={(checked) =>
-            onChange(
-              checked
-                ? [...selected, item.id]
-                : selected.filter((permission) => permission !== item.id),
-            )
-          }
-        >
-          <span className="flex flex-col">
-            <span>{item.label}</span>
-            <span className="text-[12px] text-muted">{item.description}</span>
-          </span>
-        </Checkbox>
-      ))}
+    <div className="flex flex-col gap-4">
+      {PERMISSION_GROUPS.map((group) => {
+        const items = catalog.filter((item) => PERMISSION_META[item.id]?.group === group);
+        if (!items.length) return null;
+        return (
+          <fieldset key={group} className="flex flex-col gap-2.5">
+            <legend className="mb-2 text-[11px] font-medium tracking-[0.12em] text-faint uppercase">
+              {group}
+            </legend>
+            {items.map((item) => (
+              <Checkbox
+                key={item.id}
+                checked={selected.includes(item.id)}
+                disabled={disabled}
+                onChange={(checked) =>
+                  onChange(
+                    checked
+                      ? [...selected, item.id]
+                      : selected.filter((permission) => permission !== item.id),
+                  )
+                }
+              >
+                <span className="flex flex-col">
+                  <span>{item.label}</span>
+                  <span className="text-[12px] text-muted">{item.description}</span>
+                </span>
+              </Checkbox>
+            ))}
+          </fieldset>
+        );
+      })}
     </div>
   );
 }

@@ -974,6 +974,27 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS github_token_cipher TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS github_token_hash TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS github_webhook_secret_cipher TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE IF NOT EXISTS schema_marks (
+    key        TEXT PRIMARY KEY,
+    applied_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
+  );
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'split_post_permissions') THEN
+      UPDATE roles
+      SET permissions = (permissions::jsonb || '["change_post_status","delete_posts"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["manage_posts"]'::jsonb;
+      UPDATE api_keys
+      SET permissions = (permissions::jsonb || '["change_post_status","delete_posts"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["manage_posts"]'::jsonb;
+      INSERT INTO schema_marks (key) VALUES ('split_post_permissions');
+    END IF;
+  END $$;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["change_post_status","delete_posts"]'::jsonb)::text
+  WHERE key = 'owner'
+    AND NOT permissions::jsonb @> '["change_post_status","delete_posts"]'::jsonb;
 `;
 
 function ident(name: string): string {

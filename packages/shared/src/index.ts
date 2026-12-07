@@ -196,6 +196,8 @@ export {
 export const PERMISSIONS = [
   "dashboard",
   "manage_posts",
+  "change_post_status",
+  "delete_posts",
   "manage_boards",
   "manage_tasks",
   "manage_settings",
@@ -207,46 +209,72 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-export const PERMISSION_META: Record<Permission, { label: string; description: string }> = {
+export const PERMISSION_GROUPS = ["General", "Posts", "Workspace", "People"] as const;
+export type PermissionGroup = (typeof PERMISSION_GROUPS)[number];
+
+export const PERMISSION_META: Record<
+  Permission,
+  { label: string; description: string; group: PermissionGroup }
+> = {
   dashboard: {
     label: "Dashboard",
     description: "Open the staff workspace and triage inbox.",
+    group: "General",
   },
   manage_posts: {
-    label: "Manage posts",
-    description: "Change status, edit, and delete posts.",
+    label: "Edit posts",
+    description: "Edit, tag, move, and merge posts, and write the changelog.",
+    group: "Posts",
+  },
+  change_post_status: {
+    label: "Change post status",
+    description: "Update the status and assignee of posts.",
+    group: "Posts",
+  },
+  delete_posts: {
+    label: "Delete posts",
+    description: "Delete posts and comments.",
+    group: "Posts",
   },
   manage_boards: {
     label: "Manage boards",
     description: "Create and rename feedback boards.",
+    group: "Posts",
   },
   manage_tasks: {
     label: "Manage tasks",
     description: "Delete tasks and task comments that other people wrote.",
+    group: "General",
   },
   manage_settings: {
     label: "Workspace settings",
     description: "Change general and authentication settings.",
+    group: "Workspace",
   },
   manage_branding: {
     label: "Branding",
     description: "Change the workspace name, description, icons, logo, and color.",
+    group: "Workspace",
   },
   manage_users: {
     label: "Manage users",
     description: "View, suspend, and delete registered accounts.",
+    group: "People",
   },
   manage_roles: {
     label: "Manage roles",
     description: "Create roles and choose their permissions.",
+    group: "People",
   },
   manage_staff: {
     label: "Manage staff",
     description: "Invite people to the workspace and remove staff.",
+    group: "People",
   },
   manage_staff_page: {
     label: "Staff page",
     description: "Edit the public staff page. Also needs Dashboard.",
+    group: "Workspace",
   },
 };
 

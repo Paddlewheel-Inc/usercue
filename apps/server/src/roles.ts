@@ -5,6 +5,8 @@ const OWNER_PERMS = PERMISSIONS.slice();
 const STAFF_PERMS = [
   "dashboard",
   "manage_posts",
+  "change_post_status",
+  "delete_posts",
   "manage_boards",
   "manage_tasks",
 ] satisfies Permission[];
