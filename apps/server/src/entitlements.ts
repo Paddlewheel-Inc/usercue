@@ -2,11 +2,14 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import {
   isPlanId,
+  PLAN_FEATURE_KEYS,
+  PLAN_FEATURE_META,
   PLAN_LIMIT_ERROR,
   PLAN_LIMIT_KEYS,
   PLAN_LIMIT_META,
   PLANS,
   type PlanEntitlements,
+  type PlanFeatureKey,
   type PlanId,
   type PlanLimitKey,
   planLimitMessage,
@@ -159,6 +162,10 @@ export async function withinPlanLimit<T>(
   });
 }
 
+export async function planAllows(feature: PlanFeatureKey): Promise<boolean> {
+  return (await currentPlan()).entitlements.features[feature] === true;
+}
+
 export async function planSnapshot() {
   const plan = await currentPlan();
   const limits = await Promise.all(
@@ -180,5 +187,10 @@ export async function planSnapshot() {
     label: plan.entitlements.label,
     managed: plan.managed,
     limits,
+    features: PLAN_FEATURE_KEYS.map((key) => ({
+      key,
+      label: PLAN_FEATURE_META[key].label,
+      included: plan.entitlements.features[key] === true,
+    })),
   };
 }

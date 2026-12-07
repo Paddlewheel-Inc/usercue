@@ -1,9 +1,10 @@
+import { brandingHidden } from "./customize";
 import { env } from "./env";
 import { decryptSecret } from "./secret";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
 import { fetchIntegration } from "./transport";
 import { EMAIL_KIND_LABELS, type UnsubscribeLinks } from "./unsubscribe";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, workspaceBranding } from "./workspace";
 
 async function postboundFields(): Promise<{ key: string; from: string }> {
   const workspace = await getWorkspace();
@@ -107,9 +108,12 @@ export async function sendInviteEmail(
   to: string,
   url: string,
 ): Promise<{ sent: boolean; error?: string }> {
+  const subject = (await brandingHidden())
+    ? `You're invited to the ${plainSubject((await workspaceBranding()).name) || "team"} workspace`
+    : "You're invited to a UserCue workspace";
   return sendEmail({
     to,
-    subject: "You're invited to a UserCue workspace",
+    subject,
     html: `<div style="font-family:ui-sans-serif,system-ui,sans-serif;max-width:440px;margin:0 auto;padding:32px 8px;color:#18181b">
   <p style="font-size:16px;font-weight:600;margin:0 0 8px">Join the workspace</p>
   <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">

@@ -884,6 +884,8 @@ const MIGRATE = `
   UPDATE roles
   SET permissions = (permissions::jsonb || '["manage_staff_page"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_staff_page"]'::jsonb;
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS hide_branding INTEGER NOT NULL DEFAULT 0;
 `;
 
 function ident(name: string): string {

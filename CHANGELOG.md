@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.
+
 ## [1.3.9]
 
 - Links in sign-in, invitation, and webhook messages now use the address staff use, not the address a request claims. Requests from other sites can no longer change data while someone is signed in.

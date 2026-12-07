@@ -1,6 +1,8 @@
+import { SITE_DEFAULTS } from "@usercue/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
+import { useSiteCustomization } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
 import { ArrowUpRight, Close, Menu } from "./icons";
@@ -58,14 +60,35 @@ export function Logo({
   large?: boolean;
 }) {
   const { data: me } = useMe();
+  const { data: site } = useSiteCustomization();
   const [theme] = useTheme();
   const custom = theme === "dark" ? me?.logoDarkUrl || me?.logoUrl : me?.logoUrl || me?.logoDarkUrl;
+  const unbranded = Boolean(site?.hideBranding) && !brand;
+  const name = unbranded ? me?.siteName || "" : "UserCue";
+  if (unbranded && !custom) {
+    const icon =
+      me?.faviconUrl && me.faviconUrl !== SITE_DEFAULTS.faviconUrl ? me.faviconUrl : null;
+    return (
+      <span
+        className={`inline-flex items-center gap-2 font-semibold tracking-tight ${large ? "text-xl" : "text-[13px]"}`}
+      >
+        {icon && (
+          <img
+            src={icon}
+            alt=""
+            className={large ? "size-10 object-contain" : "size-5 object-contain"}
+          />
+        )}
+        {name}
+      </span>
+    );
+  }
   const src = brand ? LOGO : custom || LOGO;
   return (
     <span className="inline-flex items-center gap-2 text-[13px] font-semibold tracking-tight">
       <img
         src={src}
-        alt={wordmark ? "" : "UserCue"}
+        alt={wordmark ? "" : name}
         className={
           large
             ? "h-12 w-auto max-w-48 object-contain"
@@ -74,7 +97,7 @@ export function Logo({
               : "h-6 w-auto max-w-32 object-contain"
         }
       />
-      {wordmark ? "UserCue" : null}
+      {wordmark ? name : null}
     </span>
   );
 }
@@ -114,8 +137,54 @@ function FooterCol({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
+function UnbrandedFooter() {
+  const { data: me } = useMe();
+
+  return (
+    <footer className="mt-auto border-t border-line">
+      <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-10 ${CHROME}`}>
+        <Link href="/" className="w-fit">
+          <Logo wordmark={false} />
+        </Link>
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <li>
+            <FooterLink href="/">Feedback</FooterLink>
+          </li>
+          <li>
+            <FooterLink href="/roadmap">Roadmap</FooterLink>
+          </li>
+          {me?.changelogEnabled && (
+            <li>
+              <FooterLink href="/changelog">Changelog</FooterLink>
+            </li>
+          )}
+          {me?.staffPageEnabled && (
+            <li>
+              <FooterLink href="/staff">Staff</FooterLink>
+            </li>
+          )}
+        </ul>
+        <div className="flex-1" />
+        <p className="text-[12px] leading-5 text-faint">
+          {new Date().getFullYear()} {me?.siteName}
+        </p>
+        <button
+          type="button"
+          className="w-fit text-[12px] text-faint transition-colors hover:text-fg"
+          onClick={resetConsent}
+        >
+          Cookie settings
+        </button>
+      </div>
+    </footer>
+  );
+}
+
 function Footer() {
   const { data: me } = useMe();
+  const { data: site } = useSiteCustomization();
+
+  if (site?.hideBranding) return <UnbrandedFooter />;
 
   return (
     <footer className="mt-auto border-t border-line">

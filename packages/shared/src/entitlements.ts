@@ -4,19 +4,31 @@ export type PlanId = (typeof PLAN_IDS)[number];
 export const PLAN_LIMIT_KEYS = ["staffSeats"] as const;
 export type PlanLimitKey = (typeof PLAN_LIMIT_KEYS)[number];
 
+export const PLAN_FEATURE_KEYS = ["hideBranding"] as const;
+export type PlanFeatureKey = (typeof PLAN_FEATURE_KEYS)[number];
+
 export interface PlanEntitlements {
   label: string;
   limits: Record<PlanLimitKey, number | null>;
+  features: Record<PlanFeatureKey, boolean>;
 }
 
 export const PLANS: Record<PlanId, PlanEntitlements> = {
-  free: { label: "Free", limits: { staffSeats: 5 } },
-  paid: { label: "Pro", limits: { staffSeats: null } },
+  free: { label: "Free", limits: { staffSeats: 5 }, features: { hideBranding: false } },
+  paid: { label: "Pro", limits: { staffSeats: null }, features: { hideBranding: true } },
 };
 
 export const UNRESTRICTED: PlanEntitlements = {
   label: "Self-hosted",
   limits: { staffSeats: null },
+  features: { hideBranding: true },
+};
+
+export const PLAN_FEATURE_META: Record<PlanFeatureKey, { label: string; locked: string }> = {
+  hideBranding: {
+    label: "Hide UserCue branding",
+    locked: "Hiding UserCue branding is part of the Pro plan. Upgrade this instance to use it.",
+  },
 };
 
 export const PLAN_LIMIT_META: Record<

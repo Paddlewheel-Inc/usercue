@@ -77,6 +77,7 @@ import {
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AuditSettings } from "./settings/AuditSettings";
+import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
@@ -1122,6 +1123,8 @@ function BrandingSettings() {
           onSelect={(accent) => save.mutate({ accent })}
         />
       </section>
+
+      <BrandingVisibility />
     </div>
   );
 }
