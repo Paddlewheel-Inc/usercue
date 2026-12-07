@@ -7,6 +7,7 @@ import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } 
 import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
 import { boardForms } from "./routes/boardForms";
+import { backup } from "./routes/backup";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
@@ -48,6 +49,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/tasks", tasks)
   .route("/staff-page", staffPage)
   .route("/auth", oauthProviders)
+  .route("/backup", backup)
   .get("/me", (c) => {
     const user = c.get("user");
     return user ? c.json(toPublicUser(user)) : c.json({ error: "Unauthorized" }, 401);
@@ -82,7 +84,8 @@ const api = new Hono<AppEnv>()
   .route("/customize", customize)
   .route("/icons", icons)
   .route("/links", links)
-  .route("/github", github);
+  .route("/github", github)
+  .route("/backup", backup);
 
 const isEmbedPath = (path: string) => path === "/embed" || path.startsWith("/embed/");
 

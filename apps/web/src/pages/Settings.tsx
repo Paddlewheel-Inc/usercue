@@ -31,6 +31,7 @@ import {
   ImageIcon,
   Key,
   LinkIcon,
+  Layers,
   ListChecks,
   ListView,
   Lock,
@@ -84,6 +85,7 @@ import { AppIconSettings } from "./settings/AppIconSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
+import { BackupSettings } from "./settings/BackupSettings";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
@@ -195,6 +197,13 @@ const TABS = [
   { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "access" },
   { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "admin" },
   {
+    id: "backups",
+    href: "/admin/settings/backups",
+    label: "Backups",
+    icon: Layers,
+    group: "admin",
+  },
+  {
     id: "danger",
     href: "/admin/settings/danger",
     label: "Danger zone",
@@ -229,6 +238,7 @@ export function Settings() {
         "notifications",
         "integrations",
         "audit",
+        "backups",
         "auth",
         "captchas",
         "rules",
@@ -323,6 +333,8 @@ export function Settings() {
               <StaffSettings />
             ) : tab === "audit" ? (
               <AuditSettings />
+            ) : tab === "backups" ? (
+              <BackupSettings />
             ) : tab === "danger" ? (
               <DangerSettings />
             ) : (

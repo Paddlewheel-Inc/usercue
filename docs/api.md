@@ -26,6 +26,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`), `priority`, `q` (task or parent title), `title` (the task's own title, exact matches first), and `subtasks=false` (top-level only). `limit` defaults to 200 and accepts 1–200. `offset` starts at zero. `/tasks/counts` returns total, open, overdue, and blocked counts for the same filters. |
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
+| `GET /api/v1/backup` | Owner key with `manage_settings` | Download a full workspace backup as JSON. Add `?uploads=true` for a zip that also holds uploaded files. |
+| `POST /api/v1/backup/restore` | Owner key with `manage_settings` | Restore a backup sent as the raw request body (JSON or zip). A workspace that already has content needs `?replace=true`. |
 | `GET /api/v1/posts/:id/github` | none | GitHub issues, pull requests, and releases linked to a post, with their title and state. Keys without `dashboard` only see public links. Staff with `manage_posts` also get the validation tally. |
 | `POST /api/v1/posts/:id/github` | `manage_posts` | Link `{ "url": "https://github.com/org/repo/pull/12", "public": false }`. `PATCH /api/v1/posts/:id/github/:linkId` changes `public`, `DELETE` removes the link, and `POST /api/v1/posts/:id/github/refresh` checks GitHub again. |
 
@@ -121,6 +123,20 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
   const expected = `sha256=${createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex")}`;
   return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
+```
+
+## Backups
+
+Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
+
+Backups never include password hashes, sessions, API keys, OAuth accounts, invitations, webhooks, or integration secrets such as email, captcha, AI, and GitHub keys. Integration settings stay as they are on the server you restore into. People restored from a backup sign in with their provider or reset their password. The owner who restores keeps their own sign-in, sessions, and API keys.
+
+The format is versioned (`"format": "usercue-backup"`, `"version": 1`). A server refuses backups from a newer format version. Restoring keeps every ID, so links between posts, comments, tasks, and changelog entries still match. When the workspace already has posts, comments, changelog entries, tasks, or other accounts, restoring replaces all of it and needs `?replace=true` (in Settings you type `replace` to confirm). Uploads in a restore are limited by the server's request size limit.
+
+```sh
+curl -H "Authorization: Bearer uc_..." -o backup.json https://feedback.example.com/api/v1/backup
+curl -X POST -H "Authorization: Bearer uc_..." --data-binary @backup.json \
+  "https://feedback.example.com/api/v1/backup/restore?replace=true"
 ```
 
 ## GitHub

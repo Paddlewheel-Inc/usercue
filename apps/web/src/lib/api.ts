@@ -75,6 +75,24 @@ export async function uploadFile(file: File): Promise<string> {
   return body.url;
 }
 
+export async function restoreBackup(file: File, replace: boolean) {
+  const res = await fetch(`/api/backup/restore?replace=${replace}`, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+  });
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    error?: string;
+    rows?: Record<string, number>;
+    uploads?: number;
+  } | null;
+  if (!res.ok || !body?.ok) {
+    throw new ApiError(body?.error ?? "Could not restore the backup", res.status);
+  }
+  return { rows: body.rows ?? {}, uploads: body.uploads ?? 0 };
+}
+
 export function uploadImage(file: File): Promise<string> {
   return uploadFile(file);
 }
