@@ -211,6 +211,10 @@ export const PERMISSIONS = [
   "manage_roles",
   "manage_staff",
   "manage_staff_page",
+  "view_development",
+  "view_previews",
+  "view_tasks",
+  "view_team_notes",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -280,6 +284,26 @@ export const PERMISSION_META: Record<
     label: "Staff page",
     description: "Edit the public staff page. Also needs Dashboard.",
     group: "Workspace",
+  },
+  view_development: {
+    label: "View development",
+    description: "See staff-only GitHub links on posts. Also needs Dashboard.",
+    group: "Posts",
+  },
+  view_previews: {
+    label: "View previews",
+    description: "See every preview on posts. Also needs Dashboard.",
+    group: "Posts",
+  },
+  view_tasks: {
+    label: "View tasks on posts",
+    description: "See the tasks linked to a post. Also needs Dashboard.",
+    group: "Posts",
+  },
+  view_team_notes: {
+    label: "View team notes",
+    description: "Read and add internal notes, and use AI assist. Also needs Dashboard.",
+    group: "Posts",
   },
 };
 

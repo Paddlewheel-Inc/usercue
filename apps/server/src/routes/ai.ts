@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { AiError, draftChangelog, suggestTags, summarizeThread } from "../ai";
 import { db } from "../db";
-import { type AppEnv, rateLimit, requireTeam } from "../middleware";
+import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middleware";
 
 const MAX_DRAFT_POSTS = 10;
 
@@ -48,23 +48,28 @@ export const ai = new Hono<AppEnv>()
   .use(requireTeam)
   .use(rateLimit(20, 60))
 
-  .post("/summary", vValidator("json", postBody), async (c) => {
-    const post = await findPost.get(c.req.valid("json").postId);
-    if (!post) return c.json({ error: "Not found" }, 404);
-    try {
-      const comments = (await listComments.all(post.id)).map((row) => ({
-        authorName: row.author_name,
-        body: row.body,
-        isTeam: row.is_team === 1,
-      }));
-      return c.json({ summary: await summarizeThread(toThreadPost(post), comments) });
-    } catch (error) {
-      if (error instanceof AiError) return c.json({ error: error.message }, error.status);
-      throw error;
-    }
-  })
+  .post(
+    "/summary",
+    requirePermission("view_team_notes"),
+    vValidator("json", postBody),
+    async (c) => {
+      const post = await findPost.get(c.req.valid("json").postId);
+      if (!post) return c.json({ error: "Not found" }, 404);
+      try {
+        const comments = (await listComments.all(post.id)).map((row) => ({
+          authorName: row.author_name,
+          body: row.body,
+          isTeam: row.is_team === 1,
+        }));
+        return c.json({ summary: await summarizeThread(toThreadPost(post), comments) });
+      } catch (error) {
+        if (error instanceof AiError) return c.json({ error: error.message }, error.status);
+        throw error;
+      }
+    },
+  )
 
-  .post("/tags", vValidator("json", postBody), async (c) => {
+  .post("/tags", requirePermission("view_team_notes"), vValidator("json", postBody), async (c) => {
     const post = await findPost.get(c.req.valid("json").postId);
     if (!post) return c.json({ error: "Not found" }, 404);
     try {

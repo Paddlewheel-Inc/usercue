@@ -79,7 +79,7 @@ export const previews = new Hono<AppEnv>()
     if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
     const user = c.get("user");
     const viewer: Viewer = {
-      staff: Boolean(user?.staff),
+      staff: Boolean(user?.staff) && hasPermission(user?.permissions, "view_previews"),
       userId: user?.id ?? null,
       visitorId: c.get("visitorId"),
     };
@@ -217,12 +217,18 @@ export const previews = new Hono<AppEnv>()
     };
     const rows = await listPreviews.all(id);
     const audience = rows.some((row) => row.public !== 1) ? await inAudience(id, viewer) : false;
+    const links = await listLinks.all(id);
+    const development = hasPermission(user?.permissions, "view_development");
     const items = await buildProgress({
       postId: id,
       staff: viewer.staff,
       triage: hasPermission(user?.permissions, "manage_posts"),
-      links: await listLinks.all(id),
-      previews: visiblePreviews(rows, viewer.staff, audience),
+      links: development ? links : links.filter((link) => link.public === 1),
+      previews: visiblePreviews(
+        rows,
+        viewer.staff && hasPermission(user?.permissions, "view_previews"),
+        audience,
+      ),
     });
     if (!items) return c.json({ error: "Not found" }, 404);
     return c.json({ items });

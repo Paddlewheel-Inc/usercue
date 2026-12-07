@@ -961,6 +961,15 @@ export function useSaveSettings() {
       customerTagsRequired?: boolean;
       slackEnabled?: boolean;
       slackWebhookUrl?: string;
+      slackChangelog?: boolean;
+      slackSplit?: boolean;
+      slackChangelogWebhookUrl?: string;
+      discordChangelog?: boolean;
+      discordSplit?: boolean;
+      discordChangelogWebhookUrl?: string;
+      teamsChangelog?: boolean;
+      teamsSplit?: boolean;
+      teamsChangelogWebhookUrl?: string;
       notifyVoters?: boolean;
       voteLimit?: number;
       uploadLimitEnabled?: boolean;

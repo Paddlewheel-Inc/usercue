@@ -209,17 +209,24 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
           )}
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2">
-          <PostDevelopment
-            postId={post.id}
-            status={post.status}
-            canTriage={canEdit}
-            canShip={canStatus}
-          />
-          <PostPreviews postId={post.id} canTriage={canEdit} />
-          <PostProgress postId={post.id} />
-          {canTriage && <PostTasks postId={post.id} title={post.title} />}
-          {canTriage && <TeamNotes post={post} />}
+        <div
+          key={post.id}
+          className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2"
+        >
+          <div className={canTriage ? "flex flex-col gap-3" : "contents"}>
+            <PostDevelopment
+              postId={post.id}
+              status={post.status}
+              canTriage={canEdit && can(me, "view_development")}
+              canShip={canStatus}
+            />
+            <PostPreviews postId={post.id} canTriage={canEdit && can(me, "view_previews")} />
+            <PostProgress postId={post.id} />
+            {canTriage && can(me, "view_tasks") && (
+              <PostTasks postId={post.id} title={post.title} />
+            )}
+            {canTriage && can(me, "view_team_notes") && <TeamNotes post={post} />}
+          </div>
           <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
         </div>
       </div>

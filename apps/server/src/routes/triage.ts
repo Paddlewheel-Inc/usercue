@@ -97,13 +97,16 @@ export const triage = new Hono<AppEnv>()
       impact: post.impact,
       effort: post.effort,
       score: priorityScore(post.vote_count, post.impact, post.effort),
-      notes: (await listNotes.all(id)).map((row) => serializeNote(row, { id: user.id, canManage })),
+      notes: hasPermission(user.permissions, "view_team_notes")
+        ? (await listNotes.all(id)).map((row) => serializeNote(row, { id: user.id, canManage }))
+        : [],
     });
   })
 
   .post(
     "/:id/notes",
     requireTeam,
+    requirePermission("view_team_notes"),
     rateLimit(30, 60),
     vValidator("param", idParam),
     vValidator("json", noteBody),
@@ -124,6 +127,9 @@ export const triage = new Hono<AppEnv>()
   .delete("/:id/notes/:noteId", requireTeam, vValidator("param", noteParam), async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);
+    if (!hasPermission(user.permissions, "view_team_notes")) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
     const { id, noteId } = c.req.valid("param");
     const note = await findNote.get(noteId, id);
     if (!note) return c.json({ error: "Not found" }, 404);

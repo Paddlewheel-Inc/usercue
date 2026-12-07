@@ -13,11 +13,63 @@ export function ChatSettings() {
   );
 }
 
+function useChangelogTarget(saved: { changelog: boolean; split: boolean } | undefined) {
+  const [changelog, setChangelog] = useState(false);
+  const [split, setSplit] = useState(false);
+  const [webhook, setWebhook] = useState("");
+
+  useEffect(() => {
+    if (!saved) return;
+    setChangelog(saved.changelog);
+    setSplit(saved.split);
+    setWebhook("");
+  }, [saved]);
+
+  return { changelog, setChangelog, split, setSplit, webhook, setWebhook };
+}
+
+function ChangelogFields({
+  target,
+  configured,
+  placeholder,
+}: {
+  target: ReturnType<typeof useChangelogTarget>;
+  configured: boolean;
+  placeholder: string;
+}) {
+  return (
+    <>
+      <Checkbox checked={target.split} onChange={target.setSplit}>
+        Use a separate webhook for the changelog
+      </Checkbox>
+      {target.split ? (
+        <label className="flex flex-col gap-1.5">
+          <span className="px-1 text-[11px] text-muted">Changelog webhook URL</span>
+          <input
+            className="input"
+            type="password"
+            value={target.webhook}
+            onChange={(e) => target.setWebhook(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={configured ? "Leave blank to keep the current webhook" : placeholder}
+          />
+        </label>
+      ) : (
+        <Checkbox checked={target.changelog} onChange={target.setChangelog}>
+          Also post changelog updates to this webhook
+        </Checkbox>
+      )}
+    </>
+  );
+}
+
 function SlackSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(false);
+  const target = useChangelogTarget(data?.slack);
 
   useEffect(() => {
     if (!data) return;
@@ -29,7 +81,13 @@ function SlackSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ slackWebhookUrl: webhook.trim() || undefined, slackEnabled: enabled });
+    save.mutate({
+      slackWebhookUrl: webhook.trim() || undefined,
+      slackEnabled: enabled,
+      slackChangelog: target.changelog,
+      slackSplit: target.split,
+      slackChangelogWebhookUrl: target.webhook.trim() || undefined,
+    });
   }
 
   return (
@@ -57,6 +115,11 @@ function SlackSettings() {
       <Checkbox checked={enabled} onChange={setEnabled}>
         Send workspace activity to Slack
       </Checkbox>
+      <ChangelogFields
+        target={target}
+        configured={data.slack.changelogConfigured}
+        placeholder="https://hooks.slack.com/services/…"
+      />
       <div className="flex items-center gap-2">
         <ErrorText error={save.error} />
         <div className="flex-1" />
@@ -73,6 +136,7 @@ function DiscordSettings() {
   const save = useSaveSettings();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(Boolean(data?.discord.enabled));
+  const target = useChangelogTarget(data?.discord);
 
   useEffect(() => {
     if (!data) return;
@@ -87,6 +151,9 @@ function DiscordSettings() {
     save.mutate({
       discordWebhookUrl: webhook.trim() || undefined,
       discordEnabled: enabled,
+      discordChangelog: target.changelog,
+      discordSplit: target.split,
+      discordChangelogWebhookUrl: target.webhook.trim() || undefined,
     });
   }
 
@@ -115,6 +182,11 @@ function DiscordSettings() {
       <Checkbox checked={enabled} onChange={setEnabled}>
         Send workspace activity to Discord
       </Checkbox>
+      <ChangelogFields
+        target={target}
+        configured={data.discord.changelogConfigured}
+        placeholder="https://discord.com/api/webhooks/…"
+      />
       <div className="flex items-center gap-2">
         <ErrorText error={save.error} />
         <div className="flex-1" />
@@ -131,6 +203,7 @@ function TeamsSettings() {
   const save = useSaveSettings();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(Boolean(data?.teams.enabled));
+  const target = useChangelogTarget(data?.teams);
 
   useEffect(() => {
     if (!data) return;
@@ -145,6 +218,9 @@ function TeamsSettings() {
     save.mutate({
       teamsWebhookUrl: webhook.trim() || undefined,
       teamsEnabled: enabled,
+      teamsChangelog: target.changelog,
+      teamsSplit: target.split,
+      teamsChangelogWebhookUrl: target.webhook.trim() || undefined,
     });
   }
 
@@ -173,6 +249,11 @@ function TeamsSettings() {
       <Checkbox checked={enabled} onChange={setEnabled}>
         Send workspace activity to Teams
       </Checkbox>
+      <ChangelogFields
+        target={target}
+        configured={data.teams.changelogConfigured}
+        placeholder="https://….logic.azure.com/workflows/…"
+      />
       <div className="flex items-center gap-2">
         <ErrorText error={save.error} />
         <div className="flex-1" />

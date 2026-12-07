@@ -377,16 +377,25 @@ async function snapshot(origin: string, includeStaff: boolean) {
       configured: await discordConfigured(),
       enabled: workspace.discord_enabled === 1,
       keyHash: workspace.discord_webhook_hash ? workspace.discord_webhook_hash.slice(0, 12) : null,
+      changelog: workspace.discord_changelog === 1,
+      split: workspace.discord_split === 1,
+      changelogConfigured: Boolean(workspace.discord_changelog_cipher),
     },
     teams: {
       configured: await teamsConfigured(),
       enabled: workspace.teams_enabled === 1,
       keyHash: workspace.teams_webhook_hash ? workspace.teams_webhook_hash.slice(0, 12) : null,
+      changelog: workspace.teams_changelog === 1,
+      split: workspace.teams_split === 1,
+      changelogConfigured: Boolean(workspace.teams_changelog_cipher),
     },
     slack: {
       configured: await slackConfigured(),
       enabled: workspace.slack_enabled === 1,
       keyHash: workspace.slack_webhook_hash ? workspace.slack_webhook_hash.slice(0, 12) : null,
+      changelog: workspace.slack_changelog === 1,
+      split: workspace.slack_split === 1,
+      changelogConfigured: Boolean(workspace.slack_changelog_cipher),
     },
     notifyVoters: workspace.notify_voters === 1,
     voteLimit: workspace.vote_limit,
@@ -833,6 +842,15 @@ export const settings = new Hono<AppEnv>()
         customerTagsRequired: v.optional(v.boolean()),
         slackEnabled: v.optional(v.boolean()),
         slackWebhookUrl: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
+        slackChangelog: v.optional(v.boolean()),
+        slackSplit: v.optional(v.boolean()),
+        slackChangelogWebhookUrl: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
+        discordChangelog: v.optional(v.boolean()),
+        discordSplit: v.optional(v.boolean()),
+        discordChangelogWebhookUrl: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+        teamsChangelog: v.optional(v.boolean()),
+        teamsSplit: v.optional(v.boolean()),
+        teamsChangelogWebhookUrl: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2000))),
         notifyVoters: v.optional(v.boolean()),
         voteLimit: v.optional(
           v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(VOTE_LIMIT_MAX)),
@@ -918,6 +936,37 @@ export const settings = new Hono<AppEnv>()
       }
       if (body.slackEnabled && !slackUrl && !current.slack_webhook_cipher) {
         return c.json({ error: "Add a Slack webhook URL first." }, 400);
+      }
+      const changelogHooks = [
+        {
+          label: "Discord",
+          url: body.discordChangelogWebhookUrl,
+          valid: isDiscordWebhook,
+          needed: body.discordEnabled && body.discordSplit,
+          saved: current.discord_changelog_cipher,
+        },
+        {
+          label: "Teams",
+          url: body.teamsChangelogWebhookUrl,
+          valid: isTeamsWebhook,
+          needed: body.teamsEnabled && body.teamsSplit,
+          saved: current.teams_changelog_cipher,
+        },
+        {
+          label: "Slack",
+          url: body.slackChangelogWebhookUrl,
+          valid: isSlackWebhook,
+          needed: body.slackEnabled && body.slackSplit,
+          saved: current.slack_changelog_cipher,
+        },
+      ];
+      for (const hook of changelogHooks) {
+        if (hook.url && !hook.valid(hook.url)) {
+          return c.json({ error: `Enter a valid ${hook.label} webhook URL.` }, 400);
+        }
+        if (hook.needed && !hook.url && !hook.saved) {
+          return c.json({ error: `Add a ${hook.label} changelog webhook URL first.` }, 400);
+        }
       }
       if (body.digestEnabled && (!jobOrigin() || !(await emailEnabled()))) {
         return c.json(
