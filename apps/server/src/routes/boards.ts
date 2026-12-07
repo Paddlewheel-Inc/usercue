@@ -157,6 +157,7 @@ export const boards = new Hono<AppEnv>()
   .post(
     "/:slug/wipe",
     requirePermission("manage_boards"),
+    requirePermission("delete_posts"),
     vValidator("param", v.object({ slug: v.string() })),
     vValidator("json", v.object({ confirm: v.string() })),
     async (c) => {
