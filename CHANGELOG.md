@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.8]
+
 - Fix a security issue where a crafted link in a suggestion or comment could run script in the viewer's browser. Update as soon as you can.
 
 ## [1.3.7]
