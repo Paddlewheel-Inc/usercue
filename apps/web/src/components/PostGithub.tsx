@@ -256,7 +256,13 @@ export function PostValidation({ postId }: { postId: number }) {
   const { validation } = data;
   return (
     <>
-      {validation.canAnswer && <ValidationPrompt postId={postId} mine={validation.mine} />}
+      {validation.canAnswer && (
+        <ValidationPrompt
+          postId={postId}
+          mine={validation.mine}
+          testing={validation.phase === "testing"}
+        />
+      )}
       {validation.tally && (
         <ValidationResults tally={validation.tally} responses={validation.responses ?? []} />
       )}
@@ -267,9 +273,11 @@ export function PostValidation({ postId }: { postId: number }) {
 function ValidationPrompt({
   postId,
   mine,
+  testing,
 }: {
   postId: number;
   mine: { answer: ValidationAnswer; comment: string } | null;
+  testing: boolean;
 }) {
   const answer = useAnswerValidation(postId);
   const [editing, setEditing] = useState(!mine);
@@ -310,7 +318,9 @@ function ValidationPrompt({
       <div>
         <h2 className="text-[13px] font-medium">Does this solve your problem?</h2>
         <p className="mt-1 text-[12px] text-muted">
-          This shipped. Your answer helps the team see what still needs work.
+          {testing
+            ? "A preview is ready. Try it, then tell the team what still needs work."
+            : "This shipped. Your answer helps the team see what still needs work."}
         </p>
       </div>
       <div
@@ -386,7 +396,7 @@ function ValidationResults({
       </div>
       {total === 0 && (
         <p className="px-1 text-[12px] text-faint">
-          No answers yet. Voters are asked once this is shipped.
+          No answers yet. Voters are asked once this ships or when you invite them to test.
         </p>
       )}
       {responses.some((item) => item.comment) && (

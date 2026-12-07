@@ -29,6 +29,8 @@ import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { PostDevelopment, PostValidation } from "./PostGithub";
+import { PostPreviews } from "./PostPreviews";
+import { PostProgress } from "./PostProgress";
 import { PostTasks } from "./PostTasks";
 import { ReportDialog, useCanReport } from "./ReportDialog";
 import { RichText } from "./RichText";
@@ -206,6 +208,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
         <div className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2">
           <PostDevelopment postId={post.id} status={post.status} canTriage={canTriage} />
+          <PostPreviews postId={post.id} canTriage={canTriage} />
+          <PostProgress postId={post.id} />
           {canTriage && <PostTasks postId={post.id} title={post.title} />}
           {canTriage && <TeamNotes post={post} />}
           <Discussion postId={id} comments={post.comments} history={post.history ?? []} />

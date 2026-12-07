@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { deliverNoticeEmail, isNoticeBody } from "./followers";
+import { deliverTestInvite, isTestInviteBody } from "./previews";
 import { deliverShippedEmail } from "./shipping";
 import { deliverChangelogWebhook } from "./webhooks";
 
@@ -36,6 +37,7 @@ async function drain() {
     try {
       if (job.webhook_id !== null) await deliverChangelogWebhook(job.webhook_id, job.body);
       else if (isNoticeBody(job.body)) await deliverNoticeEmail(job.user_id!, job.body);
+      else if (isTestInviteBody(job.body)) await deliverTestInvite(job.user_id!, job.body);
       else await deliverShippedEmail(job.user_id!, job.post_id!, job.body);
       await finish.run(job.id, job.attempts);
     } catch (error) {

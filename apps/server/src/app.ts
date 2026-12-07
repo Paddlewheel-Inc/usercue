@@ -30,6 +30,7 @@ import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
+import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
 import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
@@ -53,6 +54,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", previews)
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)
@@ -83,6 +85,7 @@ const api = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", previews)
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)

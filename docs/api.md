@@ -36,6 +36,10 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/backup/restore` | Owner key with `manage_settings` | Restore a backup sent as the raw request body (JSON or zip). A workspace that already has content needs `?replace=true`. |
 | `GET /api/v1/posts/:id/github` | none | GitHub issues, pull requests, and releases linked to a post, with their title and state. Keys without `dashboard` only see public links. Staff with `manage_posts` also get the validation tally. |
 | `POST /api/v1/posts/:id/github` | `manage_posts` | Link `{ "url": "https://github.com/org/repo/pull/12", "public": false }`. `PATCH /api/v1/posts/:id/github/:linkId` changes `public`, `DELETE` removes the link, and `POST /api/v1/posts/:id/github/refresh` checks GitHub again. |
+| `GET /api/v1/posts/:id/previews` | none | Preview and test links on a post. Links shared with followers and voters only show to the post's author, followers, voters, and keys with `dashboard`. Keys with `manage_posts` also get `invite`, with the last test invite and how many people it would reach. |
+| `POST /api/v1/posts/:id/previews` | `manage_posts` | Add `{ "label": "Beta build", "url": "https://beta.example.com", "public": false }`. Only `http` and `https` links are accepted, up to ten per post. `PATCH /api/v1/posts/:id/previews/:previewId` changes `label`, `url`, or `public`, and `DELETE` removes it. |
+| `POST /api/v1/posts/:id/previews/invite` | `manage_posts` | Ask followers and voters to try the previews and answer **Does this solve your problem?**. Sends an in-app notification and, for people who get update emails, an email. Once per post per hour. Returns `{ "notified": 3, "emailed": true }`. |
+| `GET /api/v1/posts/:id/progress` | none | The post's progress timeline, oldest first: created, status changes, shipped, linked GitHub work (linked, merged, released), previews, test invites, and for `manage_posts` keys a summary of validation answers. Each item has `kind`, `at`, `title`, `detail`, `url`, and `staffOnly`. |
 
 Workflow statuses (`POST` and `PATCH /api/v1/workflow`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
 
@@ -152,6 +156,10 @@ Staff can link a suggestion to GitHub issues, pull requests, and releases by pas
 Public repositories work without setup. For private repositories or higher rate limits, add a read-only token in **Settings → Integrations → GitHub**. It is stored encrypted, like other integration secrets.
 
 When a linked pull request is merged or a linked release is published, staff see **Mark as shipped** on the post. Nothing ships on its own. After a post is shipped, people who voted for it, and its author, are asked **Does this solve your problem?** with Yes, Partly, or Not yet and an optional comment. Staff see the answers next to the post, apart from its status.
+
+Staff can also add preview links, such as a staging site or a beta build, under **Try it** on a post. Each preview is shown to followers and voters, or to everyone. **Invite to test** notifies the post's followers and voters in the app and by email, and opens the validation question before the post ships. Emails follow the **Test invites** switch and the limits in Settings, Notifications, and each person's update email preference.
+
+The **Progress** section on a post lists its history in order: when it was suggested, status changes, linked GitHub work, previews, test invites, and when it shipped. Staff also see staff-only links and a summary of validation answers.
 
 To update links as soon as they change, create a webhook secret in the same settings card and add a GitHub webhook pointing at `/api/github/webhook` with content type `application/json`. Choose the Issues, Pull requests, and Releases events. Requests without a valid `X-Hub-Signature-256` signature are refused.
 

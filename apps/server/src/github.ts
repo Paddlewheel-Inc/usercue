@@ -32,6 +32,7 @@ export interface GithubLinkRow {
   fetched_at: number | null;
   fetch_error: string;
   created_at: number;
+  state_changed_at?: number | null;
 }
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -85,16 +86,39 @@ export function fallbackTitle(target: GithubTarget): string {
 interface Snapshot {
   title: string;
   state: string;
+  at: number | null;
 }
 
-type IssueBody = { title?: string; state?: string };
+type IssueBody = { title?: string; state?: string; closed_at?: string | null };
 type PullBody = IssueBody & { merged?: boolean; merged_at?: string | null; draft?: boolean };
 type ReleaseBody = {
   name?: string | null;
   tag_name?: string;
   draft?: boolean;
   prerelease?: boolean;
+  published_at?: string | null;
 };
+
+export function epochOf(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+export function pullChangedAt(pull: PullBody): number | null {
+  const state = pullState(pull);
+  if (state === "merged") return epochOf(pull.merged_at);
+  if (state === "closed") return epochOf(pull.closed_at);
+  return null;
+}
+
+export function releaseChangedAt(release: ReleaseBody): number | null {
+  return release.draft ? null : epochOf(release.published_at);
+}
+
+function issueChangedAt(issue: IssueBody): number | null {
+  return issue.state === "closed" ? epochOf(issue.closed_at) : null;
+}
 
 export function pullState(pull: PullBody): string {
   if (pull.merged || pull.merged_at) return "merged";
@@ -188,26 +212,33 @@ export async function fetchSnapshot(target: GithubTarget): Promise<Snapshot> {
   const repo = `/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`;
   if (target.kind === "pull") {
     const pull = (await request(`${repo}/pulls/${target.ref}`)) as PullBody;
-    return { title: String(pull.title ?? ""), state: pullState(pull) };
+    return { title: String(pull.title ?? ""), state: pullState(pull), at: pullChangedAt(pull) };
   }
   if (target.kind === "issue") {
     const issue = (await request(`${repo}/issues/${target.ref}`)) as IssueBody;
     return {
       title: String(issue.title ?? ""),
       state: issue.state === "closed" ? "closed" : "open",
+      at: issueChangedAt(issue),
     };
   }
   const release = (await request(`${repo}/releases/tags/${encodeTag(target.ref)}`)) as ReleaseBody;
   return {
     title: String(release.name || release.tag_name || target.ref),
     state: releaseState(release),
+    at: releaseChangedAt(release),
   };
 }
 
+const changedAtSql = (state: string, at: string) =>
+  `state_changed_at = COALESCE(${at}::bigint, CASE WHEN state IS DISTINCT FROM ${state}
+     THEN EXTRACT(EPOCH FROM NOW())::BIGINT ELSE state_changed_at END)`;
+
 const saveSnapshot = db.query(
   `UPDATE post_github_links
-   SET title = ?, state = ?, fetched_at = EXTRACT(EPOCH FROM NOW())::BIGINT, fetch_error = ''
-   WHERE id = ?`,
+   SET title = $title, ${changedAtSql("$state", "$at")}, state = $state,
+       fetched_at = EXTRACT(EPOCH FROM NOW())::BIGINT, fetch_error = ''
+   WHERE id = $id`,
 );
 const saveFailure = db.query(
   `UPDATE post_github_links
@@ -223,7 +254,12 @@ export function refreshLink(link: GithubLinkRow): Promise<void> {
   const task = (async () => {
     try {
       const snapshot = await fetchSnapshot(link);
-      await saveSnapshot.run(snapshot.title.slice(0, 500), snapshot.state, link.id);
+      await saveSnapshot.run({
+        title: snapshot.title.slice(0, 500),
+        state: snapshot.state,
+        at: snapshot.at,
+        id: link.id,
+      });
     } catch (error) {
       const message = error instanceof GithubError ? error.message : "Could not reach GitHub.";
       await saveFailure.run(message, link.id).catch(() => undefined);
@@ -255,7 +291,8 @@ export function verifyGithubSignature(secret: string, body: string, header: stri
 
 const updateByTarget = db.query<{ id: number }>(
   `UPDATE post_github_links
-   SET title = $title, state = $state, fetched_at = EXTRACT(EPOCH FROM NOW())::BIGINT, fetch_error = ''
+   SET title = $title, ${changedAtSql("$state", "$at")}, state = $state,
+       fetched_at = EXTRACT(EPOCH FROM NOW())::BIGINT, fetch_error = ''
    WHERE kind IN (SELECT jsonb_array_elements_text($kinds::text::jsonb)) AND owner = $owner AND repo = $repo AND ref = $ref
    RETURNING id`,
 );
@@ -271,13 +308,20 @@ export async function applyGithubEvent(event: string, payload: WebhookPayload): 
   const [owner, repo] = (payload.repository?.full_name ?? "").toLowerCase().split("/");
   if (!owner || !repo) return 0;
   const base = { owner, repo };
-  let update: { kinds: GithubKind[]; ref: string; title: string; state: string } | null = null;
+  let update: {
+    kinds: GithubKind[];
+    ref: string;
+    title: string;
+    state: string;
+    at: number | null;
+  } | null = null;
   if (event === "pull_request" && payload.pull_request?.number) {
     update = {
       kinds: ["pull", "issue"],
       ref: String(payload.pull_request.number),
       title: String(payload.pull_request.title ?? ""),
       state: pullState(payload.pull_request),
+      at: pullChangedAt(payload.pull_request),
     };
   } else if (event === "issues" && payload.issue?.number && !payload.issue.pull_request) {
     update = {
@@ -285,6 +329,7 @@ export async function applyGithubEvent(event: string, payload: WebhookPayload): 
       ref: String(payload.issue.number),
       title: String(payload.issue.title ?? ""),
       state: payload.issue.state === "closed" ? "closed" : "open",
+      at: issueChangedAt(payload.issue),
     };
   } else if (event === "release" && payload.release?.tag_name) {
     update = {
@@ -292,6 +337,7 @@ export async function applyGithubEvent(event: string, payload: WebhookPayload): 
       ref: payload.release.tag_name,
       title: String(payload.release.name || payload.release.tag_name),
       state: releaseState(payload.release),
+      at: releaseChangedAt(payload.release),
     };
   }
   if (!update) return 0;
@@ -301,6 +347,7 @@ export async function applyGithubEvent(event: string, payload: WebhookPayload): 
     ref: update.ref,
     title: update.title.slice(0, 500),
     state: update.state,
+    at: update.at,
   });
   return rows.length;
 }

@@ -16,6 +16,7 @@ const kindFlags = v.object({
   shipped: flag,
   comment: flag,
   mention: flag,
+  testing: flag,
   digest: flag,
   invite: flag,
 });

@@ -3,7 +3,15 @@ import { emailEnabled, sendDigestEmail } from "./mail";
 import { unsubscribeLinks } from "./unsubscribe";
 import { getWorkspace } from "./workspace";
 
-export const EMAIL_KINDS = ["status", "shipped", "comment", "mention", "digest", "invite"] as const;
+export const EMAIL_KINDS = [
+  "status",
+  "shipped",
+  "comment",
+  "mention",
+  "testing",
+  "digest",
+  "invite",
+] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const EMAIL_KIND_DETAILS: Record<EmailKind, { label: string; description: string }> = {
@@ -14,6 +22,10 @@ export const EMAIL_KIND_DETAILS: Record<EmailKind, { label: string; description:
   shipped: { label: "Shipped", description: "A suggestion someone follows or voted for ships." },
   comment: { label: "Team replies", description: "The team comments on a followed suggestion." },
   mention: { label: "Mentions", description: "Someone is mentioned in a comment." },
+  testing: {
+    label: "Test invites",
+    description: "The team asks followers and voters to try a preview.",
+  },
   digest: { label: "Weekly digest", description: "The weekly summary for staff." },
   invite: { label: "Staff invites", description: "Invitations to join the workspace." },
 };
@@ -158,6 +170,7 @@ const HELD_SECTIONS: { kind: EmailKind; heading: string }[] = [
   { kind: "shipped", heading: "Shipped" },
   { kind: "comment", heading: "Team replies" },
   { kind: "mention", heading: "Mentions" },
+  { kind: "testing", heading: "Test invites" },
 ];
 const ITEMS_PER_SUMMARY = 25;
 

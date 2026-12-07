@@ -48,6 +48,8 @@ export const BACKUP_TABLES = [
   "saved_views",
   "post_github_links",
   "post_validations",
+  "post_previews",
+  "post_test_invites",
   "audit_log",
 ] as const;
 

@@ -137,7 +137,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                       onClick={() => visit(item)}
                       className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-hover"
                     >
-                      {item.kind === "shipped" ? (
+                      {item.kind === "shipped" || item.kind === "testing" ? (
                         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
                           <Check width={14} height={14} />
                         </span>
@@ -165,6 +165,11 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                               <span className="font-medium">{item.actorName}</span>
                               <span className="text-muted"> replied on </span>
                               <span className="font-medium">{item.title}</span>
+                            </>
+                          ) : item.kind === "testing" ? (
+                            <>
+                              <span className="font-medium">{item.title}</span>
+                              <span className="text-muted"> has a preview ready to try</span>
                             </>
                           ) : item.kind === "report" ? (
                             <>

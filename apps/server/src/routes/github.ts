@@ -61,8 +61,14 @@ const setLinkPublic = db.query<GithubLinkRow>(
 const deleteLink = db.query<{ id: number }>(
   "DELETE FROM post_github_links WHERE id = ? AND post_id = ? RETURNING id",
 );
-const findPost = db.query<{ id: number; author_id: number | null; category: string | null }>(
-  `SELECT p.id, p.author_id, s.category
+const findPost = db.query<{
+  id: number;
+  author_id: number | null;
+  category: string | null;
+  testing: boolean;
+}>(
+  `SELECT p.id, p.author_id, s.category,
+     EXISTS (SELECT 1 FROM post_test_invites t WHERE t.post_id = p.id) AS testing
    FROM posts p LEFT JOIN workflow_statuses s ON s.id = p.status
    WHERE p.id = ?`,
 );
@@ -108,6 +114,12 @@ const serializeLink = (row: GithubLinkRow, staff: boolean) => ({
 
 type Answer = (typeof VALIDATION_ANSWERS)[number];
 
+function validationPhase(post: { category: string | null; testing: boolean }) {
+  if (post.category === "complete") return "shipped" as const;
+  if (post.testing && post.category !== "closed") return "testing" as const;
+  return null;
+}
+
 function voterKey(user: { id: number } | null, visitorId: string) {
   return user ? `user:${user.id}` : `visitor:${visitorId}`;
 }
@@ -123,7 +135,8 @@ export const githubPosts = new Hono<AppEnv>()
     const rows = await listLinks.all(id);
     refreshStale(rows);
     const visible = staff ? rows : rows.filter((row) => row.public === 1);
-    const open = post.category === "complete";
+    const phase = validationPhase(post);
+    const open = phase !== null;
     const visitorId = c.get("visitorId");
     const canAnswer =
       open &&
@@ -145,6 +158,7 @@ export const githubPosts = new Hono<AppEnv>()
       shippable: visible.some((row) => SHIPPABLE_STATES.includes(row.state)),
       validation: {
         open,
+        phase,
         canAnswer,
         mine: mine ? { answer: mine.answer as Answer, comment: mine.comment } : null,
         tally,
@@ -252,7 +266,7 @@ export const githubPosts = new Hono<AppEnv>()
       const { answer, comment } = c.req.valid("json");
       const post = await findPost.get(id);
       if (!post) return c.json({ error: "Not found" }, 404);
-      if (post.category !== "complete") {
+      if (!validationPhase(post)) {
         return c.json({ error: "You can answer once this has shipped." }, 400);
       }
       const user = c.get("user");
