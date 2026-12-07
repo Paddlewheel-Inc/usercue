@@ -159,7 +159,7 @@ const commentParam = v.object({
 
 const POST_COLUMNS = `
   p.id, p.title, p.body, p.status,
-  p.author_name, p.vote_count, p.comment_count, p.created_at,
+  p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at,
   p.assignee_id,
   b.slug AS board, b.name AS board_name,
   author.avatar_url AS author_avatar,
@@ -361,6 +361,7 @@ const serialize = (row: PostListRow) => ({
   body: row.body,
   status: row.status,
   authorName: row.author_name,
+  authorId: row.author_id,
   authorAvatar: row.author_avatar || null,
   authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   voteCount: row.vote_count,
@@ -384,6 +385,7 @@ const serializeComment = (row: CommentListRow) => ({
   id: row.id,
   parentId: row.parent_id,
   authorName: row.author_name,
+  authorId: row.author_id,
   authorAvatar: row.author_avatar || null,
   authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   body: row.body,

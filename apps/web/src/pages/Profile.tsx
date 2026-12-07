@@ -1,0 +1,136 @@
+import type { ReactNode } from "react";
+import { Link, useParams } from "wouter";
+import { Comment } from "../components/icons";
+import { Avatar, Empty, RoleStack } from "../components/ui";
+import { StatusIcon } from "../components/WorkflowIcon";
+import { useProfile } from "../lib/communityQueries";
+import { shortDate, timeAgo } from "../lib/format";
+import { useMe } from "../lib/queries";
+
+export function Profile() {
+  const params = useParams<{ id: string }>();
+  const id = /^\d{1,10}$/.test(params.id ?? "") ? Number(params.id) : undefined;
+  const { data: me } = useMe();
+  const { data: profile, isLoading, isError } = useProfile(id);
+
+  if (isLoading) return null;
+  if (!profile || isError) return <Empty title="Profile not found" />;
+
+  const own = me?.user?.id === profile.id;
+
+  if (profile.hidden) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <Avatar name={profile.name} size="lg" />
+        <h1 className="text-lg font-semibold tracking-tight">{profile.name}</h1>
+        <p className="text-[13px] text-muted">
+          {own
+            ? "Your profile is hidden. Show it from your account settings."
+            : "This profile is private."}
+        </p>
+        {own && (
+          <Link href="/account" className="btn-ghost">
+            Account settings
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-wrap items-center gap-4">
+        <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
+            {profile.name}
+            <RoleStack roles={profile.roles} />
+          </h1>
+          <p className="mt-0.5 text-[13px] text-muted">Joined {shortDate(profile.joinedAt)}</p>
+        </div>
+        {own && (
+          <Link href="/account" className="btn-ghost">
+            Edit
+          </Link>
+        )}
+      </header>
+
+      <dl className="grid grid-cols-3 gap-2">
+        <Stat label="Suggestions" value={profile.stats.posts} />
+        <Stat label="Comments" value={profile.stats.comments} />
+        <Stat label="Votes received" value={profile.stats.votesReceived} />
+      </dl>
+
+      <Section title="Suggestions" empty="No suggestions yet.">
+        {profile.posts.map((post) => (
+          <li key={post.id}>
+            <Link
+              href={`/post/${post.id}`}
+              className="flex items-center gap-3 rounded-2xl px-3.5 py-3 transition-colors hover:bg-hover/80"
+            >
+              <StatusIcon status={post.status} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">{post.title}</span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  {post.boardName} · {timeAgo(post.createdAt)}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-muted tabular-nums">
+                {post.voteCount} {post.voteCount === 1 ? "vote" : "votes"}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </Section>
+
+      <Section title="Comments" empty="No comments yet.">
+        {profile.comments.map((comment) => (
+          <li key={comment.id}>
+            <Link
+              href={`/post/${comment.postId}#comment-${comment.id}`}
+              className="flex gap-3 rounded-2xl px-3.5 py-3 transition-colors hover:bg-hover/80"
+            >
+              <Comment className="mt-0.5 shrink-0 text-faint" />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 block text-[13px] leading-5">{comment.excerpt}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted">
+                  on {comment.postTitle} · {timeAgo(comment.createdAt)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </Section>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl bg-hover/55 px-4 py-3">
+      <dt className="text-[11px] font-medium text-faint">{label}</dt>
+      <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="px-1 text-[13px] font-medium">{title}</h2>
+      {children.length === 0 ? (
+        <p className="px-1 text-[13px] text-faint">{empty}</p>
+      ) : (
+        <ul className="card flex flex-col p-1.5">{children}</ul>
+      )}
+    </section>
+  );
+}

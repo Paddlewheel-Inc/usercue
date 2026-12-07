@@ -1,0 +1,28 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, unwrap } from "./api";
+
+export const useProfile = (id: number | undefined) =>
+  useQuery({
+    queryKey: ["profile", id],
+    queryFn: () => unwrap(api.profiles[":id"].$get({ param: { id: String(id) } })),
+    enabled: id !== undefined && Number.isSafeInteger(id) && id > 0,
+    retry: false,
+  });
+
+export const useProfileVisibility = (enabled = true) =>
+  useQuery({
+    queryKey: ["profile-visibility"],
+    queryFn: () => unwrap(api.profiles.me.$get()),
+    enabled,
+  });
+
+export function useSetProfileVisibility() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (visible: boolean) => unwrap(api.profiles.me.$patch({ json: { visible } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["profile-visibility"], data);
+      return qc.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
+}

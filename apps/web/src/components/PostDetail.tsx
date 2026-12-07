@@ -93,7 +93,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
             </div>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
               <Avatar name={post.authorName} src={post.authorAvatar} size="sm" />
-              <span className="text-fg">{post.authorName}</span>
+              <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
               <RoleStack roles={post.authorRoles} />
               <span className="text-faint">·</span>
               <span>{timeAgo(post.createdAt)}</span>
@@ -271,6 +271,23 @@ function Properties({
       {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />
     </div>
+  );
+}
+
+export function AuthorName({
+  id,
+  name,
+  className = "",
+}: {
+  id: number | null | undefined;
+  name: string;
+  className?: string;
+}) {
+  if (!id) return <span className={className}>{name}</span>;
+  return (
+    <Link href={`/profile/${id}`} className={`${className} hover:underline`}>
+      {name}
+    </Link>
   );
 }
 
@@ -567,7 +584,11 @@ function CommentItem({
       />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-6">
-          <span className="text-[13px] font-medium">{comment.authorName}</span>
+          <AuthorName
+            id={comment.authorId}
+            name={comment.authorName}
+            className="text-[13px] font-medium"
+          />
           <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
         </p>

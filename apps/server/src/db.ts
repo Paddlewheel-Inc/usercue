@@ -1056,6 +1056,8 @@ const MIGRATE = `
     decided_at        BIGINT
   );
   CREATE INDEX IF NOT EXISTS approval_requests_status ON approval_requests(status, created_at DESC);
+
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_hidden INTEGER NOT NULL DEFAULT 0;
 `;
 
 function ident(name: string): string {
