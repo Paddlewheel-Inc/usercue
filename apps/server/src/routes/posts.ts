@@ -19,6 +19,7 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
+import { runAutoReplies } from "../autoreplies";
 import {
   fieldValuesSql,
   loadBoardForm,
@@ -26,7 +27,6 @@ import {
   readPostFields,
   saveFieldValues,
 } from "../boardForm";
-import { runAutoReplies } from "../autoreplies";
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
 import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
