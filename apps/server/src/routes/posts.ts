@@ -523,10 +523,12 @@ interface StatusChangeRow {
   created_at: number;
 }
 
-const listStatusChanges = db.query<StatusChangeRow>(
-  `SELECT s.id, s.status, s.actor_name, s.created_at, u.avatar_url AS actor_avatar
+const listStatusChanges = db.query<StatusChangeRow & { private: number }>(
+  `SELECT s.id, s.status, s.actor_name, s.created_at, u.avatar_url AS actor_avatar,
+     COALESCE(w.private, 0) AS private
    FROM status_changes s
    LEFT JOIN users u ON u.id = s.actor_id
+   LEFT JOIN workflow_statuses w ON w.id = s.status
    WHERE s.post_id = ?
    ORDER BY s.created_at, s.id`,
 );
@@ -801,7 +803,9 @@ export const posts = new Hono<AppEnv>()
     if (!post) return c.json({ error: "Not found" }, 404);
 
     const comments = (await listComments.all(id)).map(serializeComment);
-    const history = (await listStatusChanges.all(id)).map(serializeChange);
+    const history = (await listStatusChanges.all(id))
+      .filter((row) => viewer.staff || row.private !== 1)
+      .map(serializeChange);
     const entry = (await changelogFlags()).enabled ? await findShippedEntry.get(id) : undefined;
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }

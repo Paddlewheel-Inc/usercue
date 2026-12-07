@@ -35,8 +35,10 @@ const listChanges = db.query<{
   created_at: number;
   name: string | null;
   category: string | null;
+  private: number;
 }>(
-  `SELECT s.id, s.status, s.actor_name, s.created_at, w.name, w.category
+  `SELECT s.id, s.status, s.actor_name, s.created_at, w.name, w.category,
+     COALESCE(w.private, 0) AS private
    FROM status_changes s LEFT JOIN workflow_statuses w ON w.id = s.status
    WHERE s.post_id = ?
    ORDER BY s.created_at, s.id`,
@@ -122,7 +124,9 @@ export async function buildProgress(options: {
     },
   ];
 
-  const changes = await listChanges.all(options.postId);
+  const changes = (await listChanges.all(options.postId)).filter(
+    (change) => options.staff || change.private !== 1,
+  );
   let shipped = false;
   changes.forEach((change, index) => {
     const at = Number(change.created_at);
