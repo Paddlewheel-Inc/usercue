@@ -24,6 +24,7 @@ export const BACKUP_TABLES = [
   "post_field_values",
   "votes",
   "comments",
+  "reports",
   "post_tags",
   "status_changes",
   "post_notes",
