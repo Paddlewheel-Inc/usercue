@@ -143,7 +143,9 @@ function RestoreBackup({ empty, counts }: { empty: boolean; counts: Record<strin
   );
 }
 
-function csvCell(value: string) {
+function csvCell(raw: string) {
+  // a leading quote stops spreadsheets from running a name like =HYPERLINK(…) as a formula
+  const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
