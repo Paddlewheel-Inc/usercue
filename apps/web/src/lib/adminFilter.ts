@@ -11,6 +11,8 @@ export interface Filter {
   createdBefore?: string;
   minVotes?: string;
   archived?: "include" | "only";
+  privateStatus?: string;
+  visibility?: "public" | "private";
   sort?: Sort;
   q?: string;
 }
@@ -38,6 +40,13 @@ export function parseFilter(search: string): Filter {
         ? "only"
         : params.get("archived") === "include"
           ? "include"
+          : undefined,
+    privateStatus: read("privateStatus"),
+    visibility:
+      params.get("visibility") === "private"
+        ? "private"
+        : params.get("visibility") === "public"
+          ? "public"
           : undefined,
     sort: SORTS.find((sort) => sort === params.get("sort")),
     q: read("q"),
@@ -67,5 +76,7 @@ export const isNarrowed = (filter: Filter): boolean =>
       filter.createdBefore ||
       filter.minVotes ||
       filter.archived ||
+      filter.privateStatus ||
+      filter.visibility ||
       filter.q?.trim(),
   );

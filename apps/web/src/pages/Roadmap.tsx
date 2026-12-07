@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
 import { Avatar, TagChip, VoteButton } from "../components/ui";
+import { PrivateMarker, privacyLabel } from "../components/Visibility";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
@@ -39,7 +40,14 @@ function Card({ post, index }: { post: Post; index: number }) {
           onClick={() => vote.mutate(post.id)}
         />
       </div>
-      <span className="text-[13px] leading-5 font-medium">{post.title}</span>
+      <span className="flex items-start gap-1.5 text-[13px] leading-5 font-medium">
+        {privacyLabel(post) && (
+          <span className="mt-1">
+            <PrivateMarker post={post} />
+          </span>
+        )}
+        <span className="min-w-0">{post.title}</span>
+      </span>
       {post.tags.length > 0 && (
         <span className="flex min-w-0 flex-wrap gap-1">
           {post.tags.slice(0, 3).map((tag) => (

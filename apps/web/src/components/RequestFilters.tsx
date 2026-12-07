@@ -2,6 +2,7 @@ import type { Sort } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { type Filter, filterQuery } from "../lib/adminFilter";
 import { useMe, usePostAuthors, useSavedViews, useSaveView, useSettings } from "../lib/queries";
+import { useWorkflow } from "../lib/workflow";
 import { DatePicker } from "./DatePicker";
 import { Search, Sliders } from "./icons";
 import { TagFilter } from "./PostFilterExtras";
@@ -20,9 +21,23 @@ const MIN_VOTE_OPTIONS = ["", "3", "5", "10", "25", "50"].map((value) => ({
   label: value ? `${value}+ votes` : "Any votes",
 }));
 
+const VISIBILITY_OPTIONS: { value: "" | "public" | "private"; label: string }[] = [
+  { value: "", label: "Anyone" },
+  { value: "public", label: "Public" },
+  { value: "private", label: "Private" },
+];
+
 type Patch = (patch: Partial<Filter>) => void;
 
-const PANEL_KEYS = ["assignee", "author", "minVotes", "createdAfter", "createdBefore"] as const;
+const PANEL_KEYS = [
+  "assignee",
+  "author",
+  "minVotes",
+  "createdAfter",
+  "createdBefore",
+  "privateStatus",
+  "visibility",
+] as const;
 
 const CLEARED: Partial<Filter> = {
   assignee: undefined,
@@ -32,6 +47,8 @@ const CLEARED: Partial<Filter> = {
   createdBefore: undefined,
   tag: undefined,
   tagMode: undefined,
+  privateStatus: undefined,
+  visibility: undefined,
 };
 
 export function RequestSort({ filter, onChange }: { filter: Filter; onChange: Patch }) {
@@ -54,6 +71,7 @@ export function RequestSort({ filter, onChange }: { filter: Filter; onChange: Pa
 export function RequestFilters({ filter, onChange }: { filter: Filter; onChange: Patch }) {
   const { data: settings } = useSettings();
   const { data: authors = [] } = usePostAuthors(filter.board);
+  const { privateStatuses } = useWorkflow();
   const panelCount = PANEL_KEYS.filter((key) => Boolean(filter[key])).length;
   const hasAny = panelCount > 0 || Boolean(filter.tag);
   const [open, setOpen] = useState(panelCount > 0);
@@ -131,6 +149,27 @@ export function RequestFilters({ filter, onChange }: { filter: Filter; onChange:
                 value={filter.author ?? ""}
                 options={authorOptions}
                 onChange={(author) => onChange({ author: author || undefined })}
+              />
+            </Field>
+            <Field label="Visibility">
+              <Select
+                label="Visibility"
+                value={filter.visibility ?? ""}
+                options={VISIBILITY_OPTIONS}
+                onChange={(visibility) => onChange({ visibility: visibility || undefined })}
+              />
+            </Field>
+            <Field label="Private status">
+              <Select
+                label="Private status"
+                value={filter.privateStatus ?? ""}
+                options={[
+                  { value: "", label: "Any" },
+                  ...privateStatuses.map((status) => ({ value: status.id, label: status.name })),
+                ]}
+                onChange={(privateStatus) =>
+                  onChange({ privateStatus: privateStatus || undefined })
+                }
               />
             </Field>
             <Field label="Minimum votes" className="col-span-2">

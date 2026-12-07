@@ -9,7 +9,7 @@ import {
 import { useDeferredValue, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
-import { Search } from "../components/icons";
+import { Lock, Search } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
 import { PostForm } from "../components/PostForm";
@@ -132,6 +132,12 @@ export function Feedback() {
                   <WorkflowGlyph icon={b.icon as IconChoice} color="currentColor" size={13} />
                 )}
                 {b.name}
+                {b.visibility !== "public" && (
+                  <span title="Private board" className="inline-flex text-faint">
+                    <Lock width={11} height={11} />
+                    <span className="sr-only">Private board</span>
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

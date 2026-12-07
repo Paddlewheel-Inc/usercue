@@ -4,6 +4,7 @@ import { shortDate } from "../lib/format";
 import { useVote } from "../lib/queries";
 import { Archive, Comment, Pin } from "./icons";
 import { Avatar, RoleStack, TagChip, VoteButton } from "./ui";
+import { PrivateMarker } from "./Visibility";
 import { StatusIcon } from "./WorkflowIcon";
 
 interface PostRowProps {
@@ -113,6 +114,7 @@ function PostTitle({ post }: { post: Post }) {
           <span className="sr-only">Archived</span>
         </span>
       )}
+      <PrivateMarker post={post} />
       <span className="truncate text-[13px] font-medium">{post.title}</span>
     </div>
   );

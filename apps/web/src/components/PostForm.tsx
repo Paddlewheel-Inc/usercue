@@ -4,6 +4,7 @@ import {
   isEmptyHtml,
   LIMITS,
   type PostRequirements,
+  type PostVisibility,
   requirementProblem,
   tagColorHex,
   templateHtml,
@@ -15,6 +16,7 @@ import type { BoardForm } from "../lib/api";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName } from "../lib/format";
 import {
+  can,
   useAuthMethods,
   useBoardForm,
   useCreatePost,
@@ -29,6 +31,7 @@ import { Editor } from "./Editor";
 import { OAuthButtons } from "./OAuthButtons";
 import { SimilarPosts } from "./SimilarPosts";
 import { Checkbox, ErrorText } from "./ui";
+import { PostVisibilityPicker } from "./Visibility";
 
 interface PostDraft {
   title: string;
@@ -101,6 +104,12 @@ function BoardPostForm({
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [agreedTo, setAgreedTo] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [privacy, setPrivacy] = useState<{ visibility: PostVisibility; roleIds: number[] }>({
+    visibility: "public",
+    roleIds: [],
+  });
+  const canHide = can(me, "manage_posts");
+  const privacyReady = privacy.visibility !== "roles" || privacy.roleIds.length > 0;
   const captchaRef = useRef<CaptchaHandle>(null);
   const { enabled: captchaEnabled } = useCaptcha("posts");
 
@@ -153,6 +162,7 @@ function BoardPostForm({
     !needsTag &&
     agreed &&
     ready &&
+    privacyReady &&
     (!captchaEnabled || Boolean(captchaToken));
 
   const draft = useDraft<PostDraft>({
@@ -217,6 +227,9 @@ function BoardPostForm({
           ? applicableRules.map((rule) => rule.id)
           : undefined,
         captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
+        ...(canHide && privacy.visibility !== "public"
+          ? { visibility: privacy.visibility, roleIds: privacy.roleIds }
+          : {}),
       },
       {
         onSuccess: (post) => {
@@ -224,6 +237,7 @@ function BoardPostForm({
           resetFields();
           setTagIds([]);
           setAgreedTo("");
+          setPrivacy({ visibility: "public", roleIds: [] });
           resetCaptcha();
           setOpen(false);
           navigate(`/post/${post.id}`);
@@ -410,6 +424,18 @@ function BoardPostForm({
                 I have read and agree to{" "}
                 {applicableRules.length === 1 ? "this rule" : "these rules"}
               </Checkbox>
+            </div>
+          )}
+          {canHide && (
+            <div className="flex flex-col gap-2 border-t pt-3">
+              <p className="text-[12px] text-muted">Who can see this</p>
+              <div className="max-w-72">
+                <PostVisibilityPicker
+                  visibility={privacy.visibility}
+                  roleIds={privacy.roleIds}
+                  onChange={setPrivacy}
+                />
+              </div>
             </div>
           )}
           {captchaEnabled && (

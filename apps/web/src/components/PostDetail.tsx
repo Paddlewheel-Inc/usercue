@@ -20,6 +20,7 @@ import {
   useUpdatePost,
   useVote,
 } from "../lib/queries";
+import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
@@ -37,6 +38,7 @@ import { RichText } from "./RichText";
 import { Select } from "./Select";
 import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
 import { Avatar, Empty, ErrorText, RoleStack, ShareButton, TagChip, VoteButton } from "./ui";
+import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
 import { PropertyRow, SectionTitle } from "./work";
 
@@ -116,8 +118,9 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 )}
               </div>
             </div>
-            {(post.pinned || post.archived) && (
+            {(post.pinned || post.archived || privacyLabel(post)) && (
               <p className="flex flex-wrap items-center gap-1.5">
+                <PrivateMarker post={post} chip />
                 {post.pinned && (
                   <span className="chip gap-1 text-accent-text">
                     <Pin width={12} height={12} />
@@ -247,7 +250,7 @@ function Properties({
   const update = useUpdatePost(post.id);
   const { data: me } = useMe();
   const { data: boards = [] } = useBoards();
-  const { statuses } = useWorkflow();
+  const { statuses, privateStatuses } = useWorkflow();
   const { scoring } = useTriageAccess(post);
   const mode = me?.assignmentMode ?? "off";
   const { data: settings } = useSettings(mode !== "off");
@@ -280,6 +283,26 @@ function Properties({
           onChange={(status) => update.mutate({ status })}
         />
       </PropertyRow>
+      {privateStatuses.length > 0 && (
+        <PropertyRow label="Private status">
+          <Select
+            quiet
+            label="Private status"
+            disabled={!canStatus}
+            value={post.privateStatus ?? ""}
+            options={[
+              { value: "", label: "None" },
+              ...privateStatuses.map((item) => ({
+                value: item.id,
+                label: item.name,
+                icon: <StatusIcon status={item.id} />,
+              })),
+            ]}
+            onChange={(value) => update.mutate({ privateStatus: value || null })}
+          />
+        </PropertyRow>
+      )}
+      {canEdit && <VisibilityRow post={post} />}
       {boards.length > 1 && (
         <PropertyRow label="Board">
           <Select
@@ -316,6 +339,56 @@ function Properties({
       {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />
     </div>
+  );
+}
+
+function VisibilityRow({ post }: { post: PostData }) {
+  const save = useSavePostVisibility(post.id);
+  const saved = {
+    visibility: post.visibility,
+    roleIds: post.visibleRoles.map((role) => role.id),
+  };
+  const [draft, setDraft] = useState(saved);
+  const key = `${post.visibility}:${saved.roleIds.join(",")}`;
+  useEffect(() => {
+    setDraft({ visibility: post.visibility, roleIds: post.visibleRoles.map((role) => role.id) });
+  }, [key]);
+  const changed =
+    draft.visibility !== saved.visibility ||
+    draft.roleIds.slice().sort().join(",") !== saved.roleIds.slice().sort().join(",");
+
+  function apply(next: typeof draft) {
+    setDraft(next);
+    if (next.visibility !== "roles") save.mutate(next);
+  }
+
+  return (
+    <PropertyRow label="Visible to">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <PostVisibilityPicker
+          quiet
+          visibility={draft.visibility}
+          roleIds={draft.roleIds}
+          onChange={apply}
+        />
+        {draft.visibility === "roles" && changed && (
+          <div className="flex items-center gap-2 px-3">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={save.isPending || draft.roleIds.length === 0}
+              onClick={() => save.mutate(draft)}
+            >
+              Save
+            </button>
+            <button type="button" className="btn-quiet" onClick={() => setDraft(saved)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        <ErrorText error={save.error} />
+      </div>
+    </PropertyRow>
   );
 }
 

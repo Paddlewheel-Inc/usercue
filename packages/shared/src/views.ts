@@ -9,6 +9,8 @@ export const SAVED_VIEW_KEYS = [
   "createdBefore",
   "minVotes",
   "archived",
+  "privateStatus",
+  "visibility",
   "sort",
   "q",
 ] as const;

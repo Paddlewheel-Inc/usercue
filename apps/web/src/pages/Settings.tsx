@@ -89,6 +89,7 @@ import { AppIconSettings } from "./settings/AppIconSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { AutoReplySettings } from "./settings/AutoReplySettings";
 import { BackupSettings } from "./settings/BackupSettings";
+import { BoardAccessSettings } from "./settings/BoardAccessSettings";
 import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
@@ -148,6 +149,13 @@ const TABS = [
     href: "/admin/settings/rules",
     label: "Rules",
     icon: ListChecks,
+    group: "workspace",
+  },
+  {
+    id: "board-access",
+    href: "/admin/settings/board-access",
+    label: "Board access",
+    icon: Lock,
     group: "workspace",
   },
   {
@@ -280,7 +288,9 @@ export function Settings() {
     ) {
       return can(me, "manage_settings");
     }
-    if (tab.id === "danger" || tab.id === "post-forms") return can(me, "manage_boards");
+    if (tab.id === "danger" || tab.id === "post-forms" || tab.id === "board-access") {
+      return can(me, "manage_boards");
+    }
     if (tab.id === "users") return can(me, "manage_users");
     if (tab.id === "api-keys") return can(me, "dashboard");
     if (tab.id === "security") return can(me, "dashboard");
@@ -347,6 +357,8 @@ export function Settings() {
               <TagsSettings />
             ) : tab === "rules" ? (
               <RuleSettings />
+            ) : tab === "board-access" ? (
+              <BoardAccessSettings />
             ) : tab === "post-forms" ? (
               <BoardFormSettings />
             ) : tab === "community" ? (

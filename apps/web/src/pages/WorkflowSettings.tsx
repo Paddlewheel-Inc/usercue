@@ -10,7 +10,7 @@ import { type FormEvent, useState } from "react";
 import { CustomIconChoices } from "../components/CustomIcons";
 import { Check, Plus } from "../components/icons";
 import { Select } from "../components/Select";
-import { ErrorText } from "../components/ui";
+import { Checkbox, ErrorText } from "../components/ui";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useSaveWorkflow, useWorkflow } from "../lib/workflow";
 
@@ -25,8 +25,17 @@ const COLORS = [
   "#4ade80",
 ];
 
-function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: () => void }) {
+function StatusEditor({
+  status,
+  hidden = false,
+  onClose,
+}: {
+  status?: WorkflowStatus;
+  hidden?: boolean;
+  onClose: () => void;
+}) {
   const save = useSaveWorkflow();
+  const [secret, setSecret] = useState(status?.private ?? hidden);
   const [name, setName] = useState(status?.name ?? "");
   const [icon, setIcon] = useState<WorkflowStatus["icon"]>(status?.icon ?? "circle");
   const [color, setColor] = useState(status?.color ?? "#eab308");
@@ -34,7 +43,14 @@ function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: (
   function submit(event: FormEvent) {
     event.preventDefault();
     save.mutate(
-      { id: status?.id, name: name.trim(), icon, color, category },
+      {
+        id: status?.id,
+        name: name.trim(),
+        icon,
+        color,
+        category: secret && !status ? "open" : category,
+        private: secret,
+      },
       { onSuccess: onClose },
     );
   }
@@ -111,7 +127,16 @@ function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: (
           </label>
         </div>
       </fieldset>
-      {!status && (
+      <Checkbox checked={secret} onChange={setSecret}>
+        <span className="flex flex-col gap-0.5">
+          <span>Private status</span>
+          <span className="text-[11px] text-muted">
+            Only staff see it. Set it next to a post&apos;s public status, for example
+            Investigating.
+          </span>
+        </span>
+      </Checkbox>
+      {!status && !secret && (
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] text-muted">Stage</span>
           <Select
@@ -139,8 +164,49 @@ function StatusEditor({ status, onClose }: { status?: WorkflowStatus; onClose: (
   );
 }
 
+function StatusList({
+  statuses,
+  editing,
+  setEditing,
+}: {
+  statuses: WorkflowStatus[];
+  editing: string | null;
+  setEditing: (id: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      {statuses.map((status) => (
+        <div key={status.id}>
+          <button
+            type="button"
+            onClick={() => setEditing(status.id)}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-hover"
+            aria-label={`Edit ${status.name}`}
+          >
+            <span className="inline-flex size-8 items-center justify-center rounded-xl bg-hover/70">
+              <WorkflowGlyph icon={status.icon} color={status.color} size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium">{status.name}</span>
+              <span className="block text-[11px] text-muted">
+                {status.private
+                  ? "Staff only"
+                  : `${DEFAULT_WORKFLOW.find((item) => item.id === status.category)?.name} stage`}
+              </span>
+            </span>
+            <span className="text-[12px] text-muted">Edit</span>
+          </button>
+          {editing === status.id && (
+            <StatusEditor key={status.id} status={status} onClose={() => setEditing(null)} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function WorkflowSettings() {
-  const { statuses, isLoading, error } = useWorkflow();
+  const { statuses, privateStatuses, isLoading, error } = useWorkflow();
   const [editing, setEditing] = useState<string | null>(null);
   return (
     <section className="flex flex-col gap-4">
@@ -152,39 +218,33 @@ export function WorkflowSettings() {
         </p>
       </div>
       <ErrorText error={error} />
-      {!isLoading && (
-        <div className="flex flex-col gap-1">
-          {statuses.map((status) => (
-            <div key={status.id}>
-              <button
-                type="button"
-                onClick={() => setEditing(status.id)}
-                className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-hover"
-                aria-label={`Edit ${status.name}`}
-              >
-                <span className="inline-flex size-8 items-center justify-center rounded-xl bg-hover/70">
-                  <WorkflowGlyph icon={status.icon} color={status.color} size={18} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{status.name}</span>
-                  <span className="block text-[11px] text-muted">
-                    {DEFAULT_WORKFLOW.find((item) => item.id === status.category)?.name} stage
-                  </span>
-                </span>
-                <span className="text-[12px] text-muted">Edit</span>
-              </button>
-              {editing === status.id && (
-                <StatusEditor key={status.id} status={status} onClose={() => setEditing(null)} />
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {!isLoading && <StatusList statuses={statuses} editing={editing} setEditing={setEditing} />}
       {editing === "new" ? (
         <StatusEditor key="new" onClose={() => setEditing(null)} />
       ) : (
         <button type="button" className="btn-quiet self-start" onClick={() => setEditing("new")}>
           <Plus /> Add status
+        </button>
+      )}
+      <div className="mt-6">
+        <h2 className="text-[13px] font-medium">Private statuses</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          Internal labels only staff see. A post keeps its public status and can carry one private
+          status too, so you can track things like Investigating without telling anyone.
+        </p>
+      </div>
+      {!isLoading && privateStatuses.length > 0 && (
+        <StatusList statuses={privateStatuses} editing={editing} setEditing={setEditing} />
+      )}
+      {editing === "new-private" ? (
+        <StatusEditor key="new-private" hidden onClose={() => setEditing(null)} />
+      ) : (
+        <button
+          type="button"
+          className="btn-quiet self-start"
+          onClick={() => setEditing("new-private")}
+        >
+          <Plus /> Add private status
         </button>
       )}
     </section>

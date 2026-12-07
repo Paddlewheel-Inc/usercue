@@ -13,6 +13,7 @@ import type {
   ChangelogPublicationStatus,
   ChangelogReaction,
   Permission,
+  PostVisibility,
   PriorityLevel,
   Sort,
   Status,
@@ -51,6 +52,8 @@ export interface PostFilters {
   createdBefore?: string;
   minVotes?: string;
   archived?: "include" | "only";
+  privateStatus?: string;
+  visibility?: "public" | "private";
 }
 
 export const useMe = () =>
@@ -179,6 +182,8 @@ export function useCreatePost() {
       tagIds?: number[];
       captchaToken?: string;
       acceptedRuleIds?: number[];
+      visibility?: PostVisibility;
+      roleIds?: number[];
     }) => unwrap(api.posts.$post({ json: body })) as Promise<Pick<Post, "id">>,
     onSuccess: invalidate,
   });
@@ -440,6 +445,7 @@ export function useUpdatePost(id: number) {
       tagIds?: number[];
       impact?: PriorityLevel | null;
       effort?: PriorityLevel | null;
+      privateStatus?: string | null;
     }) => unwrap(api.posts[":id"].$patch({ param: { id: String(id) }, json: patch })),
     onSuccess: () => {
       invalidate();

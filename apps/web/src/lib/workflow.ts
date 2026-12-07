@@ -8,16 +8,18 @@ export function useWorkflow() {
     queryFn: () => unwrap(api.workflow.$get()),
     staleTime: 60_000,
   });
-  const statuses = [...(query.data ?? DEFAULT_WORKFLOW)].sort(
+  const all = [...(query.data ?? DEFAULT_WORKFLOW)].sort(
     (a, b) => STATUSES.indexOf(a.category) - STATUSES.indexOf(b.category),
   );
-  return { ...query, statuses };
+  const statuses = all.filter((status) => !status.private);
+  const privateStatuses = all.filter((status) => status.private);
+  return { ...query, all, statuses, privateStatuses };
 }
 
 export function useWorkflowStatus(id: string) {
-  const { statuses } = useWorkflow();
+  const { all } = useWorkflow();
   return (
-    statuses.find((status) => status.id === id) ?? {
+    all.find((status) => status.id === id) ?? {
       id,
       name: id,
       icon: "circle" as const,

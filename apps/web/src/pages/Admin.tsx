@@ -16,6 +16,7 @@ import {
   Gear,
   Heart,
   Inbox,
+  Lock,
   LogOut,
   Menu,
   Pen,
@@ -341,7 +342,7 @@ function BoardRow({
   href,
   canRename,
 }: {
-  board: { slug: string; name: string; icon?: string };
+  board: { slug: string; name: string; icon?: string; visibility?: string };
   active: boolean;
   href: string;
   canRename: boolean;
@@ -408,6 +409,12 @@ function BoardRow({
           />
         )}
         <span className="truncate">{board.name}</span>
+        {board.visibility && board.visibility !== "public" && (
+          <span title="Private board" className="inline-flex shrink-0 text-faint">
+            <Lock width={11} height={11} />
+            <span className="sr-only">Private board</span>
+          </span>
+        )}
       </SidebarLink>
       {canRename && (
         <div
@@ -451,7 +458,7 @@ function BoardsNav({
   muted = false,
 }: {
   filter: Filter;
-  boards: { slug: string; name: string; icon?: string }[];
+  boards: { slug: string; name: string; icon?: string; visibility?: string }[];
   muted?: boolean;
 }) {
   const { data: me } = useMe();
