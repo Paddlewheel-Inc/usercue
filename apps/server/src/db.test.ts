@@ -152,3 +152,23 @@ test.skipIf(!databaseUrl)("carries legacy email settings into Postbound columns"
     await admin.end();
   }
 });
+
+test.skipIf(!databaseUrl)(
+  "starts after the built-in roles are renamed and their old names reused",
+  () =>
+    withDatabase(`
+    const { initRoles } = await import("./apps/server/src/roles");
+    await initRoles();
+    await db.exec("UPDATE roles SET name = 'Team' WHERE key = 'staff'");
+    await db.exec("UPDATE roles SET name = 'Everyone' WHERE key = 'member'");
+    await db.exec("INSERT INTO roles (name, permissions) VALUES ('Staff', '[]'), ('Member', '[]')");
+    await initDb();
+    const keys = await db.query("SELECT name, key FROM roles WHERE name IN ('Staff', 'Member', 'Team', 'Everyone') ORDER BY name").all();
+    assert.deepEqual(keys, [
+      { name: "Everyone", key: "member" },
+      { name: "Member", key: null },
+      { name: "Staff", key: null },
+      { name: "Team", key: "staff" },
+    ]);
+  `),
+);
