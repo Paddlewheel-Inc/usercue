@@ -25,6 +25,7 @@ import { activeProvider, captchaProviderDetails, captchaSettings } from "../capt
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
+import { roleIconError } from "../icons";
 import { inboundActivity } from "../inbound";
 import { IP_RULE_LIMIT, parseIpRules, readIpRules } from "../ip-allow";
 import {
@@ -1234,6 +1235,8 @@ export const settings = new Hono<AppEnv>()
       if (await findRoleByName.get(name)) {
         return c.json({ error: "A role with that name already exists." }, 409);
       }
+      const iconProblem = await roleIconError(iconUrl ?? "");
+      if (iconProblem) return c.json({ error: iconProblem }, 400);
       const row = await insertRole.get(name, encodePermissions(permissions), iconUrl ?? "");
       if (!row) return c.json({ error: "Could not create the role." }, 500);
       await recordAudit(c, "role.created", `Created role “${name}”`);
@@ -1318,6 +1321,10 @@ export const settings = new Hono<AppEnv>()
       }
       const permissions = body.permissions ?? parsePermissions(role.permissions);
       const iconUrl = body.iconUrl !== undefined ? body.iconUrl : role.icon_url;
+      if (iconUrl !== role.icon_url) {
+        const iconProblem = await roleIconError(iconUrl);
+        if (iconProblem) return c.json({ error: iconProblem }, 400);
+      }
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
