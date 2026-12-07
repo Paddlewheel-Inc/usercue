@@ -47,7 +47,7 @@ export const BACKUP_TABLES = [
   "audit_log",
 ] as const;
 
-const SECRET_COLUMN = /cipher|hash|secret|token|password/i;
+const SECRET_COLUMN = /cipher|hash|secret|token|password|totp/i;
 const INTERNAL_SETTINGS = new Set([
   "id",
   "seen_origin",
@@ -269,7 +269,19 @@ export async function restoreBackup(
     for (const table of BACKUP_TABLES) {
       if ((await columns(table)).length) known.push(table);
     }
+    const saved = await db
+      .query<{ row: string }>("SELECT to_jsonb(w)::text AS row FROM workspace w WHERE id = 1")
+      .get();
     await db.exec(`TRUNCATE ${known.map(quote).join(", ")} RESTART IDENTITY CASCADE`);
+    if (saved) {
+      await db
+        .query(
+          `INSERT INTO workspace
+           SELECT * FROM jsonb_populate_record(NULL::workspace, ?::text::jsonb - 'primary_owner_id')
+           ON CONFLICT (id) DO NOTHING`,
+        )
+        .run(saved.row);
+    }
 
     for (const table of known) {
       const info = await columns(table);
