@@ -11,6 +11,7 @@ import { boardForms } from "./routes/boardForms";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
+import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { github, githubPosts, githubWebhook } from "./routes/github";
 import { icons } from "./routes/icons";
@@ -22,6 +23,7 @@ import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
+import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { profiles } from "./routes/profiles";
@@ -47,6 +49,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", triage)
   .route("/posts", githubPosts)
   .route("/posts", postPins)
+  .route("/posts", postArchive)
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", settings)
@@ -75,6 +78,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", triage)
   .route("/posts", githubPosts)
   .route("/posts", postPins)
+  .route("/posts", postArchive)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
@@ -82,6 +86,7 @@ const api = new Hono<AppEnv>()
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)
+  .route("/community", community)
   .route("/og", og)
   .route("/settings", settings)
   .route("/security", security)

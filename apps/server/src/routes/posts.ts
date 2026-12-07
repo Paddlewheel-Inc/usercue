@@ -92,6 +92,7 @@ const listQuery = v.object({
   createdAfter: v.optional(dateParam),
   createdBefore: v.optional(dateParam),
   minVotes: v.optional(numberParam(0, 1_000_000), "0"),
+  archived: v.optional(v.picklist(["include", "only"])),
   limit: v.optional(numberParam(1, 100), "50"),
   offset: v.optional(numberParam(0, 2_147_483_647), "0"),
 });
@@ -160,7 +161,7 @@ const commentParam = v.object({
 const POST_COLUMNS = `
   p.id, p.title, p.body, p.status,
   p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at,
-  p.assignee_id, p.pinned_at,
+  p.assignee_id, p.pinned_at, p.archived_at,
   b.slug AS board, b.name AS board_name,
   author.avatar_url AS author_avatar,
   ${userRolesSql("author.id")} AS author_roles,
@@ -178,6 +179,7 @@ const POST_COLUMNS = `
 
 type PostListRow = PostRow & {
   pinned_at: number | null;
+  archived_at: number | null;
   board: string;
   board_name: string;
   author_avatar: string | null;
@@ -220,6 +222,11 @@ const listPosts = db.query<PostListRow>(`
     AND ($createdAfter::bigint IS NULL OR p.created_at >= $createdAfter::bigint)
     AND ($createdBefore::bigint IS NULL OR p.created_at <= $createdBefore::bigint)
     AND p.vote_count >= $minVotes::int
+    AND CASE $archived::text
+      WHEN 'include' THEN TRUE
+      WHEN 'only' THEN p.archived_at IS NOT NULL
+      ELSE p.archived_at IS NULL
+    END
   ORDER BY
     CASE WHEN $pinFirst::int = 1 AND p.pinned_at IS NOT NULL THEN 0 ELSE 1 END,
     CASE WHEN $pinFirst::int = 1 THEN p.pinned_at END ASC NULLS LAST,
@@ -243,6 +250,7 @@ const statusCounts = db.query<{ status: Status; count: number }>(`
   SELECT p.status, COUNT(*)::int AS count
   FROM posts p JOIN boards b ON b.id = p.board_id
   WHERE ($board::text IS NULL OR b.slug = $board)
+    AND p.archived_at IS NULL
   GROUP BY p.status`);
 
 const authorOptions = db.query<{ id: number | null; name: string }>(`
@@ -368,6 +376,7 @@ const serialize = (row: PostListRow) => ({
   authorAvatar: row.author_avatar || null,
   authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   pinned: row.pinned_at !== null,
+  archived: row.archived_at !== null,
   voteCount: row.vote_count,
   commentCount: row.comment_count,
   createdAt: row.created_at,
@@ -471,6 +480,7 @@ const serializeChange = (row: StatusChangeRow) => ({
 });
 
 const setAssignee = db.query("UPDATE posts SET assignee_id = ? WHERE id = ?");
+const clearArchive = db.query("UPDATE posts SET archived_at = NULL WHERE id = ?");
 const setBoard = db.query("UPDATE posts SET board_id = ? WHERE id = ?");
 const listTagIds = db.query<{ id: number }>("SELECT id FROM tags");
 const clearPostTags = db.query("DELETE FROM post_tags WHERE post_id = ?");
@@ -514,10 +524,12 @@ export const posts = new Hono<AppEnv>()
       createdAfter,
       createdBefore,
       minVotes,
+      archived,
       limit,
       offset,
     } = c.req.valid("query");
     const staff = Boolean(c.get("user")?.staff);
+    const archiveView = staff ? (archived ?? "exclude") : "exclude";
     const sort = STAFF_SORTS.includes(requestedSort) && !staff ? "top" : requestedSort;
     if (status && !(await findWorkflowStatus.get(status))) {
       return c.json({ error: "Unknown workflow status" }, 400);
@@ -546,7 +558,8 @@ export const posts = new Hono<AppEnv>()
       createdAfter: dayStart(createdAfter),
       createdBefore: dayEnd(createdBefore),
       minVotes,
-      pinFirst: board ? 1 : 0,
+      archived: archiveView,
+      pinFirst: board && archiveView !== "only" ? 1 : 0,
       trendingSince: Math.floor(Date.now() / 1000) - TRENDING_DAYS * 86_400,
       sort,
       limit,
@@ -889,6 +902,7 @@ export const posts = new Hono<AppEnv>()
         });
         if (patch.status && patch.status !== status.status) {
           await insertStatusChange.run(id, patch.status, actor?.id ?? null, actor?.name ?? "Team");
+          await clearArchive.run(id);
           await queueShipped(id, publicOrigin(c));
           if (
             mode === "auto" &&

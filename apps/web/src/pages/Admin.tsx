@@ -10,6 +10,7 @@ import {
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { IconPreview } from "../components/CustomIcons";
 import {
+  Archive,
   ArrowUpRight,
   Gear,
   Heart,
@@ -130,6 +131,7 @@ function Sidebar({
   const activeQuery = filterQuery(filter);
   const activeView = views.find((view) => view.query === activeQuery);
   const allActive = !away && !filter.status && !activeView && !activeQuery;
+  const archivedActive = !away && filter.archived === "only" && !activeView;
 
   useEffect(() => {
     if (!open) return;
@@ -170,7 +172,11 @@ function Sidebar({
         </Section>
 
         <Section title="The pile">
-          <SidebarLink to={href({ ...filter, status: undefined })} active={allActive} count={total}>
+          <SidebarLink
+            to={href({ ...filter, status: undefined, archived: undefined })}
+            active={allActive}
+            count={total}
+          >
             <Inbox className={allActive ? "text-accent" : "text-faint"} /> All
           </SidebarLink>
           {statuses.map((item) => {
@@ -178,12 +184,23 @@ function Sidebar({
             const n = counts?.[status] ?? 0;
             const on = !away && filter.status === status;
             return (
-              <SidebarLink key={status} to={href({ ...filter, status })} active={on} count={n}>
+              <SidebarLink
+                key={status}
+                to={href({ ...filter, status, archived: undefined })}
+                active={on}
+                count={n}
+              >
                 <StatusIcon status={status} filled={n > 0} />
                 {item.name}
               </SidebarLink>
             );
           })}
+          <SidebarLink
+            to={href({ ...filter, status: undefined, archived: "only" })}
+            active={archivedActive}
+          >
+            <Archive className={archivedActive ? "text-accent" : "text-faint"} /> Archived
+          </SidebarLink>
         </Section>
 
         <ViewsNav views={views} activeId={away ? undefined : activeView?.id} />
@@ -499,7 +516,13 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
     >
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-5">
         <h2 className="flex items-baseline gap-2 text-[15px] font-semibold tracking-tight">
-          {filter.status ? <StatusName status={filter.status} /> : "Requests"}
+          {filter.status ? (
+            <StatusName status={filter.status} />
+          ) : filter.archived === "only" ? (
+            "Archived"
+          ) : (
+            "Requests"
+          )}
           {shown !== undefined && (
             <span className="text-[13px] font-medium text-faint tabular-nums">{shown}</span>
           )}

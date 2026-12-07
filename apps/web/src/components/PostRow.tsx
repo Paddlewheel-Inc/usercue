@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import type { Post } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { useVote } from "../lib/queries";
-import { Comment, Pin } from "./icons";
+import { Archive, Comment, Pin } from "./icons";
 import { Avatar, RoleStack, TagChip, VoteButton } from "./ui";
 import { StatusIcon } from "./WorkflowIcon";
 
@@ -105,6 +105,12 @@ function PostTitle({ post }: { post: Post }) {
         <span className="inline-flex shrink-0 items-center text-accent-text" title="Pinned">
           <Pin width={12} height={12} />
           <span className="sr-only">Pinned</span>
+        </span>
+      )}
+      {post.archived && (
+        <span className="inline-flex shrink-0 items-center text-faint" title="Archived">
+          <Archive width={12} height={12} />
+          <span className="sr-only">Archived</span>
         </span>
       )}
       <span className="truncate text-[13px] font-medium">{post.title}</span>

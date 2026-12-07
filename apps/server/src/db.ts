@@ -1061,6 +1061,11 @@ const MIGRATE = `
 
   ALTER TABLE posts ADD COLUMN IF NOT EXISTS pinned_at BIGINT;
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS guidelines TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE posts ADD COLUMN IF NOT EXISTS archived_at BIGINT;
+  ALTER TABLE posts ADD COLUMN IF NOT EXISTS unarchived_at BIGINT;
+  CREATE INDEX IF NOT EXISTS posts_archived ON posts(archived_at) WHERE archived_at IS NOT NULL;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS auto_archive_days INTEGER NOT NULL DEFAULT 0;
 `;
 
 function ident(name: string): string {

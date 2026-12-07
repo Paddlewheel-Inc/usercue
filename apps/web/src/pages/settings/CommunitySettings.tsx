@@ -1,14 +1,23 @@
-import { GUIDELINES_LIMIT } from "@usercue/shared";
+import { AUTO_ARCHIVE_MAX_DAYS, GUIDELINES_LIMIT } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { Select } from "../../components/Select";
-import { ErrorText } from "../../components/ui";
-import { useSaveGuidelines } from "../../lib/communityQueries";
+import { Checkbox, ErrorText } from "../../components/ui";
+import {
+  useCommunitySettings,
+  useSaveCommunitySettings,
+  useSaveGuidelines,
+} from "../../lib/communityQueries";
 import { can, useBoards, useMe } from "../../lib/queries";
+
+const DEFAULT_ARCHIVE_DAYS = 30;
 
 export function CommunitySettings() {
   const { data: me } = useMe();
   return (
-    <div className="flex flex-col gap-10">{can(me, "manage_boards") && <GuidelinesSection />}</div>
+    <div className="flex flex-col gap-10">
+      {can(me, "manage_boards") && <GuidelinesSection />}
+      {can(me, "manage_settings") && <ModerationSection />}
+    </div>
   );
 }
 
@@ -83,5 +92,71 @@ function GuidelinesSection() {
         <ErrorText error={save.error} />
       </div>
     </form>
+  );
+}
+
+function ModerationSection() {
+  const { data } = useCommunitySettings();
+  const save = useSaveCommunitySettings();
+  const [days, setDays] = useState("");
+
+  useEffect(() => {
+    if (data) setDays(String(data.autoArchiveDays || DEFAULT_ARCHIVE_DAYS));
+  }, [data?.autoArchiveDays]);
+
+  if (!data) return null;
+  const archiving = data.autoArchiveDays > 0;
+  const parsed = Number(days);
+  const validDays = Number.isInteger(parsed) && parsed >= 1 && parsed <= AUTO_ARCHIVE_MAX_DAYS;
+
+  return (
+    <>
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Auto-archive</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Archive suggestions a set number of days after they reach a complete or closed status.
+            Archived suggestions leave the boards and roadmap, but their links still work and staff
+            can find them under Archived.
+          </p>
+        </div>
+        <Checkbox
+          checked={archiving}
+          disabled={save.isPending || (!archiving && !validDays)}
+          onChange={(on) => save.mutate({ autoArchiveDays: on ? parsed : 0 })}
+        >
+          Archive finished suggestions automatically
+        </Checkbox>
+        <form
+          className="flex items-center gap-2 pl-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (validDays) save.mutate({ autoArchiveDays: parsed });
+          }}
+        >
+          <span className="text-[12px] text-muted">After</span>
+          <input
+            type="number"
+            className="input h-8 w-20"
+            aria-label="Days before archiving"
+            min={1}
+            max={AUTO_ARCHIVE_MAX_DAYS}
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+          />
+          <span className="text-[12px] text-muted">days</span>
+          {archiving && (
+            <button
+              type="submit"
+              className="btn-ghost h-8 px-3"
+              disabled={save.isPending || !validDays || parsed === data.autoArchiveDays}
+            >
+              Save
+            </button>
+          )}
+        </form>
+        <ErrorText error={save.error} />
+      </section>
+    </>
   );
 }

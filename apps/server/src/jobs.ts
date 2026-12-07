@@ -1,4 +1,5 @@
 import { announceChangelog } from "./announce";
+import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
@@ -6,9 +7,11 @@ import { jobOrigin } from "./origin";
 
 const TICK_MS = 60_000;
 const PRUNE_EVERY_MS = 60 * 60 * 1000;
+const ARCHIVE_EVERY_MS = 15 * 60 * 1000;
 
 let running = false;
 let lastPrune = 0;
+let lastArchive = 0;
 
 async function attempt(name: string, job: () => Promise<void>) {
   try {
@@ -27,6 +30,12 @@ async function tick() {
       attempt("Announcement deliveries", deliverAnnouncements),
       attempt("Weekly digest", () => runDigest()),
     ]);
+    if (Date.now() - lastArchive >= ARCHIVE_EVERY_MS) {
+      lastArchive = Date.now();
+      await attempt("Auto archive", async () => {
+        await runAutoArchive();
+      });
+    }
     if (Date.now() - lastPrune >= PRUNE_EVERY_MS) {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);

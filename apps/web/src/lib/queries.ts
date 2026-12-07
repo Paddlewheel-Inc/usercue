@@ -50,6 +50,7 @@ export interface PostFilters {
   createdAfter?: string;
   createdBefore?: string;
   minVotes?: string;
+  archived?: "include" | "only";
 }
 
 export const useMe = () =>

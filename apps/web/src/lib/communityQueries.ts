@@ -18,6 +18,31 @@ export function usePinPost(id: number) {
   });
 }
 
+export function useArchivePost(id: number) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (archived: boolean) =>
+      unwrap(api.posts[":id"].archive.$post({ param: { id: String(id) }, json: { archived } })),
+    onSuccess: () => refresh(POST_KEYS),
+  });
+}
+
+export const useCommunitySettings = (enabled = true) =>
+  useQuery({
+    queryKey: ["community-settings"],
+    queryFn: () => unwrap(api.community.settings.$get()),
+    enabled,
+  });
+
+export function useSaveCommunitySettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { autoArchiveDays?: number }) =>
+      unwrap(api.community.settings.$patch({ json })),
+    onSuccess: (data) => qc.setQueryData(["community-settings"], data),
+  });
+}
+
 export function useSaveGuidelines() {
   const refresh = useRefresh();
   return useMutation({

@@ -23,6 +23,7 @@
 - Everyone can sort a board by trending and filter it by any status, tag, author, date, or minimum votes. Filters stay in the address, so a filtered board can be shared.
 - Names on suggestions and comments open a public profile with that person’s suggestions, comments, roles, and a few stats. People can hide their profile in Account, which leaves only their name. Email addresses are never shown.
 - Staff can pin up to five suggestions to the top of a board. Boards can show posting guidelines, written in Markdown, above the new suggestion form.
+- Workspaces can archive suggestions a set number of days after they are completed or closed. Archived suggestions leave the boards and roadmap, keep working links, and stay available to staff under Archived. Staff can also archive and restore a suggestion by hand. This is off by default.
 
 ## [1.3.9]
 

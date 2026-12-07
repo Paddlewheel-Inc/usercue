@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
 import type { Comment } from "../lib/api";
-import { usePinPost } from "../lib/communityQueries";
+import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, timeAgo } from "../lib/format";
 import {
@@ -24,7 +24,7 @@ import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
-import { Check, More, Pin, Plus, Trash } from "./icons";
+import { Archive, Check, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { PostDevelopment, PostValidation } from "./PostGithub";
@@ -48,6 +48,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const update = useUpdatePost(id);
   const remove = useDeletePost(id);
   const pin = usePinPost(id);
+  const archive = useArchivePost(id);
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   useCommentAnchor(Boolean(post));
@@ -80,7 +81,9 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 {(canEdit || canDelete) && (
                   <PostMenu
                     pinned={post.pinned}
+                    archived={post.archived}
                     onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
+                    onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
                     onMerge={canEdit ? () => setMerging(true) : undefined}
                     onDelete={
                       canDelete
@@ -95,7 +98,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 )}
               </div>
             </div>
-            {post.pinned && (
+            {(post.pinned || post.archived) && (
               <p className="flex flex-wrap items-center gap-1.5">
                 {post.pinned && (
                   <span className="chip gap-1 text-accent-text">
@@ -103,9 +106,15 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                     Pinned
                   </span>
                 )}
+                {post.archived && (
+                  <span className="chip gap-1 text-muted">
+                    <Archive width={12} height={12} />
+                    Archived
+                  </span>
+                )}
               </p>
             )}
-            <ErrorText error={pin.error} />
+            <ErrorText error={pin.error ?? archive.error} />
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
               <Avatar name={post.authorName} src={post.authorAvatar} size="sm" />
               <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
@@ -308,12 +317,16 @@ export function AuthorName({
 
 function PostMenu({
   pinned,
+  archived,
   onPin,
+  onArchive,
   onMerge,
   onDelete,
 }: {
   pinned: boolean;
+  archived: boolean;
   onPin?: () => void;
+  onArchive?: () => void;
   onMerge?: () => void;
   onDelete?: () => void;
 }) {
@@ -355,6 +368,20 @@ function PostMenu({
             >
               <Pin width={14} height={14} />
               {pinned ? "Unpin" : "Pin to board"}
+            </button>
+          )}
+          {onArchive && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item gap-2"
+              onClick={() => {
+                setOpen(false);
+                onArchive();
+              }}
+            >
+              <Archive width={14} height={14} />
+              {archived ? "Unarchive" : "Archive"}
             </button>
           )}
           {onMerge && (

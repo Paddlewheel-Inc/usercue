@@ -433,3 +433,9 @@ export const Flag = (p: P) => (
     <path d="M3.5 14V2.5M3.5 3h8l-1.6 3 1.6 3h-8" />
   </Icon>
 );
+export const Archive = (p: P) => (
+  <Icon {...p}>
+    <rect x="2" y="3" width="12" height="3" rx="1" />
+    <path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 9h3" />
+  </Icon>
+);
