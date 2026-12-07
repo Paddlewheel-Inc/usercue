@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.9]
+
 - Links in sign-in, invitation, and webhook messages now use the address staff use, not the address a request claims. Requests from other sites can no longer change data while someone is signed in.
 - Staff can no longer give a role, an invitation, or another person permissions they do not hold themselves.
 - Deleting comments and editing the changelog now need the Manage posts permission.
