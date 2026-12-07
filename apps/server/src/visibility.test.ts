@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { staffSession, withDatabase } from "../test/database";
-import { postPathId } from "./visibility";
+import { isOddPostId, postPathId } from "./visibility";
 
 test("finds the post id in post paths", () => {
   expect(postPathId("/api/posts/12")).toBe(12);
@@ -8,6 +8,18 @@ test("finds the post id in post paths", () => {
   expect(postPathId("/api/posts/similar")).toBeNull();
   expect(postPathId("/api/posts")).toBeNull();
   expect(postPathId("/api/posts/99999999999")).toBeNull();
+});
+
+test("spots post ids written in another number form", () => {
+  for (const odd of ["+12", "12.0", "1.2e1", "0xc", "%2B12", "%2012", "000000000012"]) {
+    expect(isOddPostId(`/api/posts/${odd}/vote`)).toBe(true);
+    expect(isOddPostId(`/api/v1/posts/${odd}`)).toBe(true);
+  }
+  expect(isOddPostId("/api/posts/12")).toBe(false);
+  expect(isOddPostId("/api/posts/similar")).toBe(false);
+  expect(isOddPostId("/api/posts/counts")).toBe(false);
+  expect(isOddPostId("/api/posts")).toBe(false);
+  expect(isOddPostId("/api/posts/%E0%A4%A")).toBe(false);
 });
 
 const fixture =
@@ -143,6 +155,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal((await get(base + "/posts/" + id + "/github", h)).status, want, label("github " + kind));
       assert.equal((await get(base + "/posts/" + id + "/follow", h)).status, allowed ? 200 : 404, label("follow " + kind));
       if (!allowed) {
+        for (const odd of ["+" + id, id + ".0", "%2B" + id, "000000000" + id]) {
+          assert.equal((await get(base + "/posts/" + odd + "/voters", h)).status, 404, label("odd id " + odd + " " + kind));
+          assert.equal((await send("POST", base + "/posts/" + odd + "/vote", h)).status, 404, label("odd vote " + odd + " " + kind));
+        }
         assert.equal((await send("POST", base + "/posts/" + id + "/vote", h)).status, 404, label("vote " + kind));
         assert.equal((await send("POST", base + "/posts/" + id + "/comments", h, { body: "hi", name: "Guest" })).status, 404, label("comment " + kind));
         assert.equal((await send("POST", base + "/posts/" + id + "/follow", h, { following: true })).status === 404 || name === "guest", true, label("follow write " + kind));

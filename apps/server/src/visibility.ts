@@ -116,10 +116,29 @@ export function postPathId(path: string): number | null {
   return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
 }
 
+const POST_SEGMENT = /^\/api(?:\/v1)?\/posts\/([^/]+)(?:\/|$)/;
+
+// The routes read ids with Number(), so "+5", "5.0", "0x5", " 5" or "%2B5" would still
+// reach post 5. Only plain digits are checked against visibility, so refuse the rest.
+export function isOddPostId(path: string): boolean {
+  const segment = POST_SEGMENT.exec(path)?.[1];
+  if (segment === undefined || postPathId(path) !== null) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    return false;
+  }
+  return decoded.trim() !== "" && Number.isFinite(Number(decoded));
+}
+
 export const guardPostPaths: MiddlewareHandler<AppEnv> = createMiddleware<AppEnv>(
   async (c, next) => {
     const id = postPathId(c.req.path);
-    if (id === null) return next();
+    if (id === null) {
+      if (isOddPostId(c.req.path)) return c.json({ error: "Not found" }, 404);
+      return next();
+    }
     if (await canViewPost(viewerOf(c), id)) return next();
     if (!(await postExists.get(id))) return next();
     return c.json({ error: "Not found" }, 404);
