@@ -67,7 +67,7 @@ out.staffSkips = (await send("uc_boards", "POST", "/api/v1/posts", { board: "bug
 out.plainBoard = (await post({ board: "ideas", title: "Dark mode", body: "" })).status;
 out.detail = (await json(await send(null, "GET", "/api/posts/" + created.body.id))).body.fields.length;
 out.publicSearch = (await json(await send(null, "GET", "/api/posts?board=bugs&q=Mobile"))).body.length;
-await post({ title: "Second crash on mobile", body: "<p>Again it crashes</p>", fields: { [ids.Version]: "1.3", [ids.Area]: "Mobile" } });
+await post({ title: "Second crash on launch", body: "<p>Again it crashes</p>", fields: { [ids.Version]: "1.3", [ids.Area]: "Mobile" } });
 out.publicSearch = (await json(await send(null, "GET", "/api/posts?board=bugs&q=Mobile"))).body.length;
 out.staffSearch = (await json(await send("uc_team", "GET", "/api/v1/posts?board=bugs&q=Mobile"))).body.length;
 

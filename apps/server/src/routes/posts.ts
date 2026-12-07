@@ -245,9 +245,9 @@ const listPosts = db.query<PostListRow>(`
     AND ($restricted::text IS NULL
       OR ($restricted = 'private') = (p.visibility <> 'public' OR b.visibility <> 'public'))
     AND ($category::text IS NULL OR p.status IN (SELECT id FROM workflow_statuses WHERE category = $category))
-    AND ($q::text IS NULL OR p.title LIKE $q ESCAPE '\\' OR p.body LIKE $q ESCAPE '\\'
+    AND ($q::text IS NULL OR p.title ILIKE $q ESCAPE '\\' OR p.body ILIKE $q ESCAPE '\\'
       OR ($fieldSearch::int = 1 AND EXISTS (
-        SELECT 1 FROM post_field_values fv WHERE fv.post_id = p.id AND fv.value LIKE $q ESCAPE '\\'
+        SELECT 1 FROM post_field_values fv WHERE fv.post_id = p.id AND fv.value ILIKE $q ESCAPE '\\'
       )))
     AND ($tags::text IS NULL OR EXISTS (
       SELECT 1 FROM post_tags pt

@@ -129,6 +129,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const search = await get(base + "/posts?q=roadmap&limit=100", h);
     assert.deepEqual(ids(search.body).sort(), [...sees].sort(), label("search"));
+    const shouted = await get(base + "/posts?q=ROADMAP&limit=100", h);
+    assert.deepEqual(ids(shouted.body).sort(), [...sees].sort(), label("search ignores case"));
 
     const counts = await get(base + "/posts/counts", h);
     assert.equal(counts.body.open, sees.size, label("counts"));
