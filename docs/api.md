@@ -57,6 +57,27 @@ Each board can ask for extra fields, start new posts from a template, show as a 
 
 Answers come back typed: numbers as numbers, checkboxes as `true`, and everything else as text. When a board shows as a form, `{Field name}` in `titlePattern` and `template` is replaced with the answer, and the result becomes the post's title and body. Required fields and length limits apply to people posting from the board. Team members and API keys skip them, but answers still have to match their field type.
 
+## Visibility
+
+Boards, posts, and statuses can be hidden. Everything stays public until staff change it.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `PUT /api/v1/boards/:slug/visibility` | `manage_boards` | Set who can see a board with `{ "visibility": "public" }`, `"members"` (anyone signed in), or `"roles"` with `"roleIds": [3, 4]`. `GET /api/v1/boards` returns each board's `visibility`, and `roleIds` for staff keys. |
+| `GET /api/v1/boards/roles` | `dashboard` | Role ids and names to choose from. |
+| `PUT /api/v1/posts/:id/visibility` | `manage_posts` | Set who can see a post with `{ "visibility": "public" }`, `"staff"`, or `"roles"` with `"roleIds": [3]`. `GET` returns the current setting. |
+| `POST /api/v1/posts` | `manage_posts` for anything but public | Send `visibility` and `roleIds` to create a post that is private from the start. |
+| `PATCH /api/v1/posts/:id` | `change_post_status` | Set a private status with `{ "privateStatus": "custom_..." }`, or `null` to clear it. The public `status` is unchanged. |
+| `GET /api/v1/posts` | `dashboard` for these filters | `privateStatus` lists posts with that private status. `visibility=private` lists hidden posts, including posts on hidden boards, and `visibility=public` the rest. |
+
+A post can be seen by someone who can see its board and the post. Staff with `dashboard` see everything. Members see `members` boards. Someone with one of the chosen roles sees a `roles` board or post. An API key sees what its owner's roles allow, and counts as staff only when the key itself has `dashboard`.
+
+Hidden boards and posts are left out of every list, count, search, similar-post suggestion, roadmap lane, profile, changelog entry link, and notification for people who can't see them, and every `/posts/:id` route returns `404` for them. Link previews and `/api/og/post/:id.png` only cover posts that everyone can see. Posts include `visibility` and `boardVisibility`. Staff also get `visibleRoles` and `privateStatus`, which are empty or `null` for everyone else.
+
+Workflow statuses take `private` (`true` or `false`) on `POST` and `PATCH /api/v1/workflow`. A private status can only be set as a post's `privateStatus`, never as its `status`, and `GET /api/v1/workflow` leaves private statuses out for keys without `dashboard`. Open stays public because new posts start there. A status can't turn private while posts use it as their status, or public while posts use it as their private status.
+
+A post can only be merged into a post that is seen by the same people or fewer, so comments and votes never move somewhere more public.
+
 ## Importing feedback
 
 `POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts toward `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
@@ -83,6 +104,8 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 ## Live updates
 
 `/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, `staff-page`, and `reports`. Changes to `tasks`, team notes, and `reports` only go to sockets signed in as staff. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
+
+`/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Changes to posts that not everyone can see are only announced to staff sockets. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, and `staff-page`. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
 
 ## Captchas
 
@@ -120,7 +143,9 @@ Headers:
 | `X-UserCue-Timestamp` | Unix seconds |
 | `X-UserCue-Signature` | `sha256=` and the hex HMAC-SHA256 of `${timestamp}.${rawBody}` with your secret |
 
-`post.created` and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`.
+`post.created` and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`, and the post's `visibility` and `boardVisibility`.
+
+Webhooks fire for hidden posts too, because they go to endpoints staff set up. Check `visibility` and `boardVisibility` if the receiver shows posts to other people. Discord, Slack, and Teams messages are not sent for hidden posts, since those channels are often open to the community.
 
 Reply with any `2xx` within 8 seconds. A timeout or `5xx` is retried once immediately. For `changelog.published`, the server also keeps a delivery per subscribed webhook. It retries network failures, `408`, `425`, `429`, and `5xx` after a minute, doubling the delay up to an hour. A restart can repeat a request the receiver has already accepted. Use the event `id` to deduplicate it. Disabling the webhook or removing the event subscription deletes its pending deliveries, so they are not sent if you turn it back on.
 
