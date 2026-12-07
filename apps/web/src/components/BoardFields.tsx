@@ -143,9 +143,12 @@ export function FieldValues({
     kind: FieldKind;
     value: FieldValue;
     staffOnly?: boolean;
+    shownInPost?: boolean;
   }[];
 }) {
-  const shown = fields.filter((field) => fieldValueText(field.kind, field.value));
+  const shown = fields.filter(
+    (field) => !field.shownInPost && fieldValueText(field.kind, field.value),
+  );
   if (!shown.length) return null;
   return (
     <dl className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-2xl bg-hover/60 px-4 py-3 text-[13px] leading-5">

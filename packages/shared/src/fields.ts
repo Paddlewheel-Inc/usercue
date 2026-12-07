@@ -51,6 +51,7 @@ export interface PostFieldValue {
   kind: FieldKind;
   value: FieldValue;
   staffOnly?: boolean;
+  shownInPost?: boolean;
 }
 
 export interface PostRequirements {
@@ -151,6 +152,34 @@ export function patternTokens(pattern: string, fields: BoardField[]): BoardField
     ),
   );
   return fields.filter((field) => labels.has(field.label.trim().toLowerCase()));
+}
+
+function tokenNames(pattern: string): Set<string> {
+  return new Set(
+    [...pattern.matchAll(/\{([^{}\n]{1,80})\}/g)].map((match) =>
+      (match[1] ?? "").trim().toLowerCase(),
+    ),
+  );
+}
+
+const flatText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+
+export function markShownAnswers(
+  answers: PostFieldValue[],
+  form: { form: boolean; template: string; titlePattern: string },
+  post: { title: string; body: string },
+): PostFieldValue[] {
+  if (!form.form) return answers;
+  const names = tokenNames(`${form.titlePattern}\n${form.template}`);
+  if (!names.size) return answers;
+  const text = flatText(`${post.title} ${stripHtml(post.body)}`);
+  return answers.map((answer) => {
+    if (answer.staffOnly || !names.has(answer.label.trim().toLowerCase())) return answer;
+    const value = flatText(
+      stripHtml(markdownToHtml(fieldValueText(answer.kind, answer.value), { headings: true })),
+    );
+    return value && text.includes(value) ? { ...answer, shownInPost: true } : answer;
+  });
 }
 
 export function templateHtml(template: string): string {

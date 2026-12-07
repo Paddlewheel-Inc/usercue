@@ -4,6 +4,7 @@ import {
   isDateOnly,
   isEmptyHtml,
   LIMITS,
+  markShownAnswers,
   type Permission,
   POST_VISIBILITIES,
   PRIORITY_LEVELS,
@@ -195,6 +196,7 @@ const POST_COLUMNS = `
     WHERE pvr.post_id = p.id
   ), '[]'::jsonb) AS visible_roles,
   b.slug AS board, b.name AS board_name,
+  b.form_mode AS board_form_mode, b.post_template AS board_template, b.form_title AS board_title_pattern,
   author.avatar_url AS author_avatar,
   ${userRolesSql("author.id")} AS author_roles,
   ${userPermissionsSql("author.id")} AS author_role_perms,
@@ -218,6 +220,9 @@ type PostListRow = PostRow & {
   visible_roles: unknown;
   board: string;
   board_name: string;
+  board_form_mode: number;
+  board_template: string;
+  board_title_pattern: string;
   author_avatar: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
@@ -449,10 +454,18 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
     boardName: row.board_name,
     voted: row.voted === 1 || row.voted === true,
     tags: readTags(row.tags),
-    fields: visibleAnswers(
-      readPostFields(row.fields),
-      viewer === "all" ? "all" : { staff: viewer.staff, userId: viewer.id },
-      row.author_id,
+    fields: markShownAnswers(
+      visibleAnswers(
+        readPostFields(row.fields),
+        viewer === "all" ? "all" : { staff: viewer.staff, userId: viewer.id },
+        row.author_id,
+      ),
+      {
+        form: row.board_form_mode === 1,
+        template: row.board_template,
+        titlePattern: row.board_title_pattern,
+      },
+      row,
     ),
     assignee: row.assignee_id
       ? {

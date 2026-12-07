@@ -56,6 +56,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       const search = await (await app.request("/api/posts?board=bugs&q=acct")).json();
       assert.equal(search.length, 0);
 
+      const shown = Object.fromEntries(staffView.map((f) => [f.label, Boolean(f.shownInPost)]));
+      assert.deepEqual(shown, { Version: true, Account: false, Browser: false });
+
+      await db.query("INSERT INTO posts (board_id, title, body, author_name) SELECT id, 'Imported', '<p>Old text</p>', 'X' FROM boards WHERE slug = 'bugs'").run();
+      const imported = await db.query("SELECT id FROM posts WHERE title = 'Imported'").get();
+      await db.query("INSERT INTO post_field_values (post_id, field_id, value) VALUES (?, ?, '9.9')").run(imported.id, Number(ids.Version));
+      const importedView = await (await app.request("/api/posts/" + imported.id)).json();
+      assert.equal(importedView.fields[0].shownInPost, undefined);
     `,
     ),
 );

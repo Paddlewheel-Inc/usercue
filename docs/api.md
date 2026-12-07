@@ -78,7 +78,7 @@ Workflow statuses take `private` (`true` or `false`) on `POST` and `PATCH /api/v
 
 A post can only be merged into a post that is seen by the same people or fewer, so comments and votes never move somewhere more public.
 
-Answers to a field with `staffOnly` set are only returned to staff, to API keys with dashboard access, and to the signed-in person who wrote the post. Everyone else gets the post without them, and they are left out of a form's built title and body. Each answer also has `staffOnly`.
+Answers to a field with `staffOnly` set are only returned to staff, to API keys with dashboard access, and to the signed-in person who wrote the post. Everyone else gets the post without them, and they are left out of a form's built title and body. Each answer also has `staffOnly`, and `shownInPost` is `true` when a form board already put that answer into the post's title or body, so a client can skip it when listing answers.
 
 ## Importing feedback
 
