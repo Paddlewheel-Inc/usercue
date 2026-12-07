@@ -273,4 +273,4 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.
 Copyright Paddlewheel Inc. UserCue is licensed under the [SLI-HR-1.0](LICENSE).
 
 > [!IMPORTANT]
-> Anyone who receives a copy has to keep that license and the `Required Notice` line in `LICENSE`. Commercial use is not allowed. The UserCue name and logo stay with Paddlewheel Inc and are not part of the license.
+> Anyone who receives a copy has to keep that licence and the `Required Notice` line in `LICENSE`. You can run UserCue for your own organisation, including a business, but not host it as a service for other organisations without written permission (sections 2.4 and 8). If you change it, you have to publish the complete source of the changed version (section 4). The UserCue name and logo stay with Paddlewheel Inc and are not part of the license. This is a summary; `LICENSE` is what applies.
