@@ -10,9 +10,10 @@ on:
         required: true
         type: string
 
+# Only the jobs that push images get packages: write, so the tests and dependency
+# installs in validate never hold a token that can publish.
 permissions:
   contents: read
-  packages: write
 
 # Serialize the version check, publication, and latest promotion together.
 concurrency:
@@ -53,6 +54,7 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -78,6 +80,9 @@ jobs:
 
   build:
     needs: validate
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -186,6 +191,9 @@ jobs:
 
   publish:
     needs: [validate, build]
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
