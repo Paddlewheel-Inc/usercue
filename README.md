@@ -207,7 +207,7 @@ bun run docker:dev:down
 ```
 
 > [!NOTE]
-> Dev Postgres is published on port `5433`, so it does not collide with a Postgres you already run on `5432`. `docker-compose.yml` is the production stack and `docker-compose.dev.yml` is the one above.
+> Dev Postgres is published on port `5433` of this machine only, so it does not collide with a Postgres you already run on `5432`. `docker-compose.yml` is the production stack and `docker-compose.dev.yml` is the one above.
 
 > [!WARNING]
 > Never commit a real `.env`. Local development works without one.
