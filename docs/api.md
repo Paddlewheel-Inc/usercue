@@ -88,7 +88,7 @@ Headers:
 | `X-UserCue-Timestamp` | Unix seconds |
 | `X-UserCue-Signature` | `sha256=` and the hex HMAC-SHA256 of `${timestamp}.${rawBody}` with your secret |
 
-Reply with any `2xx` within 8 seconds. A timeout or `5xx` is retried once immediately. For `changelog.published`, the server also keeps a delivery per subscribed webhook. It retries network failures, `408`, `425`, `429`, and `5xx` after a minute, doubling the delay up to an hour. A restart can repeat a request the receiver has already accepted. Use the event `id` to deduplicate it. Disabling the webhook or removing the event subscription cancels pending delivery.
+Reply with any `2xx` within 8 seconds. A timeout or `5xx` is retried once immediately. For `changelog.published`, the server also keeps a delivery per subscribed webhook. It retries network failures, `408`, `425`, `429`, and `5xx` after a minute, doubling the delay up to an hour. A restart can repeat a request the receiver has already accepted. Use the event `id` to deduplicate it. Disabling the webhook or removing the event subscription deletes its pending deliveries, so they are not sent if you turn it back on.
 
 Verify the signature before you trust a request:
 

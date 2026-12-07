@@ -102,3 +102,37 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "turning a changelog webhook off cancels its queued deliveries",
+  () =>
+    withDatabase(`
+    import { announceChangelog } from "./apps/server/src/announce";
+    import { deliverAnnouncements } from "./apps/server/src/deliveries";
+    import { createWebhook, updateWebhook } from "./apps/server/src/webhooks";
+    await db.exec("INSERT INTO workspace (id) VALUES (1) ON CONFLICT DO NOTHING; UPDATE workspace SET changelog_enabled = 1");
+    const url = new URL("https://hooks.example.test/hook");
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response(null, { status: 429 }); };
+    const queued = async () => (await db.query("SELECT count(*)::int AS n FROM announcement_deliveries").get()).n;
+    const cases = [
+      [{ events: ["post.created"] }, { events: ["changelog.published"] }],
+      [{ enabled: false }, { enabled: true }],
+    ];
+    for (const [off, on] of cases) {
+      const { row } = await createWebhook({ name: "hook", url: url.href, events: ["changelog.published"] }, url);
+      await db.exec("INSERT INTO changelog_entries (title,author_name) VALUES ('Release','Staff')");
+      await announceChangelog();
+      await deliverAnnouncements();
+      const sent = calls;
+      await updateWebhook(row.id, { name: "renamed" });
+      assert.equal(await queued(), 1);
+      await updateWebhook(row.id, off);
+      assert.equal(await queued(), 0);
+      await updateWebhook(row.id, on);
+      await deliverAnnouncements();
+      assert.equal(calls, sent);
+      await db.exec("DELETE FROM webhooks");
+    }
+  `),
+);
