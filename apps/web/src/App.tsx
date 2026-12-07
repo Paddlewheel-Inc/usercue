@@ -118,7 +118,9 @@ export function App() {
 
   return (
     <>
-      <PageBoundary path={path}>
+      {/* Remounts the page when someone signs in or out, so open editors drop what the last
+          person typed instead of showing it, or saving it again as a draft, after sign-out. */}
+      <PageBoundary key={me.user?.id ?? "signed-out"} path={path}>
         <Suspense
           fallback={<div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />}
         >
