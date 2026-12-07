@@ -233,18 +233,20 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
                 />
               )}
               <div className="flex items-center gap-1">
-                <Checkbox
-                  checked={field.required}
-                  onChange={(required) => patch(field.key, { required })}
-                >
-                  Required
-                </Checkbox>
-                <Checkbox
-                  checked={field.staffOnly}
-                  onChange={(staffOnly) => patch(field.key, { staffOnly })}
-                >
-                  Only staff can see answers
-                </Checkbox>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Checkbox
+                    checked={field.required}
+                    onChange={(required) => patch(field.key, { required })}
+                  >
+                    Required
+                  </Checkbox>
+                  <Checkbox
+                    checked={field.staffOnly}
+                    onChange={(staffOnly) => patch(field.key, { staffOnly })}
+                  >
+                    Only staff can see answers
+                  </Checkbox>
+                </div>
                 <div className="flex-1" />
                 <button
                   type="button"
