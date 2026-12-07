@@ -164,8 +164,14 @@ export const oauthProviders = new Hono<AppEnv>()
       const hash = secret ? hashSecret(secret) : existing!.secret_hash;
       const enabled = body.enabled ? 1 : 0;
       const allowSignup = body.allowSignup ? 1 : 0;
-      if (allowSignup === 1 && existing?.allow_signup !== 1) {
-        // new team accounts get the Staff role, so this follows the same rules as inviting staff
+      // While a provider is enabled with team sign-up, anyone it lets sign in becomes Staff, and the
+      // client ID decides who that is (one company's tenant or any account). So turning sign-up on,
+      // re-enabling a provider that has it, or pointing one at another app follows the same rules
+      // as inviting staff.
+      const signupWasOpen = existing?.enabled === 1 && existing.allow_signup === 1;
+      const signupOpens =
+        enabled === 1 && allowSignup === 1 && (!signupWasOpen || existing?.client_id !== clientId);
+      if (signupOpens || (allowSignup === 1 && existing?.allow_signup !== 1)) {
         const actor = c.get("user");
         const staff = parsePermissions(
           (await rolePermissions.get(await staffRoleId()))?.permissions ?? null,
