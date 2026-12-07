@@ -47,5 +47,7 @@ export async function saveSecuritySettings(patch: Partial<SecuritySettings>) {
 }
 
 export async function isOwnerAccount(user: SessionUser | null | undefined): Promise<boolean> {
-  return Boolean(user && !user.suspended && (await hasOwnerRole(user.roles)));
+  return Boolean(
+    user && !user.suspended && !user.twoFactorRequired && (await hasOwnerRole(user.roles)),
+  );
 }

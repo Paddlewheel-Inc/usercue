@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { randomToken } from "./middleware";
+import { isActiveOwner } from "./primary-owner";
 import { hashSecret } from "./secret";
 
 export const RESET_TTL = 60 * 60;
@@ -61,7 +62,7 @@ export async function lookupReset(token: string) {
     id: row.id,
     userId: row.user_id,
     email: row.email ?? "",
-    byOwner: row.created_by !== null,
+    byOwner: row.created_by !== null && (await isActiveOwner(row.created_by)),
     staff: (JSON.parse(row.permissions ?? "[]") as string[]).includes("dashboard"),
   };
 }
