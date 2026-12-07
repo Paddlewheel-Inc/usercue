@@ -14,6 +14,8 @@ const KEYS: Record<LiveArea, string[]> = {
     "triage",
     "changelog",
     "notifications",
+    "reports",
+    "report-count",
   ],
   changelog: ["changelog", "post", "notifications"],
   tags: ["tags", "posts", "post"],
@@ -21,6 +23,7 @@ const KEYS: Record<LiveArea, string[]> = {
   workflow: ["workflow", "posts", "post", "counts"],
   tasks: ["tasks", "task", "notifications"],
   "staff-page": ["staff-page", "me"],
+  reports: ["reports", "report-count", "notifications"],
 };
 
 export function useLiveUpdates() {

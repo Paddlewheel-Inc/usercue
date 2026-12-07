@@ -23,7 +23,9 @@ const perAddress = new Map<string, number>();
 
 export function staffOnlyChange(path: string): boolean {
   const rest = path.replace(/^\/api(\/v1)?\//, "");
-  return rest.startsWith("tasks") || /^posts\/\d+\/notes(\/|$)/.test(rest);
+  return (
+    rest.startsWith("tasks") || rest.startsWith("reports") || /^posts\/\d+\/notes(\/|$)/.test(rest)
+  );
 }
 
 export function sameHostOrigin(origin: string | null, host: string | null): boolean {

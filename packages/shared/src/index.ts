@@ -152,6 +152,7 @@ export const LIVE_AREAS = [
   "workflow",
   "tasks",
   "staff-page",
+  "reports",
 ] as const;
 export type LiveArea = (typeof LIVE_AREAS)[number];
 

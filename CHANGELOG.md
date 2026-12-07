@@ -4,6 +4,7 @@
 
 - Email in with IMAP now uses the imapflow and mailparser libraries to talk to the mail server and read messages, so it copes with more servers and message formats. Settings stay the same.
 - Two-factor setup in Account now shows a QR code to scan with an authenticator app. The setup key is still there to type in by hand.
+- The Reports page and its count in the sidebar update as soon as someone reports or resolves something, for staff only. When live updates are off they still check every minute.
 - The API can list, count, and resolve open reports, and create new ones, with the same permissions as the Reports page. Suspending an author from a report now happens in one step and follows the same owner protection as Settings, Users.
 - Staff can add preview links, like a staging site or a beta build, to a suggestion and show them to followers and voters or to everyone. Invite to test notifies followers and voters in the app and by email, asking them to try it and say whether it solves their problem. Each suggestion also has a Progress timeline that lists its status changes, linked GitHub work, previews, and when it shipped.
 - Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.

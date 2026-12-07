@@ -82,7 +82,7 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 
 ## Live updates
 
-`/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, and `staff-page`. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
+`/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, `staff-page`, and `reports`. Changes to `tasks`, team notes, and `reports` only go to sockets signed in as staff. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
 
 ## Captchas
 

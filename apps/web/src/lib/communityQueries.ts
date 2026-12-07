@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReportReason } from "@usercue/shared";
 import { api, unwrap } from "./api";
+import { useMe } from "./queries";
 
 const POST_KEYS = ["posts", "post", "counts", "post-authors"];
 
@@ -24,20 +25,33 @@ export function useReportContent() {
   });
 }
 
-export const useReports = (enabled = true) =>
-  useQuery({
+const FALLBACK_POLL_MS = 60_000;
+const LIVE_SAFETY_POLL_MS = 10 * 60_000;
+
+function useReportPoll() {
+  const { data: me } = useMe();
+  return me?.liveUpdates ? LIVE_SAFETY_POLL_MS : FALLBACK_POLL_MS;
+}
+
+export function useReports(enabled = true) {
+  const refetchInterval = useReportPoll();
+  return useQuery({
     queryKey: ["reports"],
     queryFn: () => unwrap(api.reports.$get()),
     enabled,
+    refetchInterval,
   });
+}
 
-export const useReportCount = (enabled = true) =>
-  useQuery({
+export function useReportCount(enabled = true) {
+  const refetchInterval = useReportPoll();
+  return useQuery({
     queryKey: ["report-count"],
     queryFn: () => unwrap(api.reports.count.$get()),
     enabled,
-    refetchInterval: 60_000,
+    refetchInterval,
   });
+}
 
 export function useResolveReport() {
   const refresh = useRefresh();

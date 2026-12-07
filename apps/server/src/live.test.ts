@@ -72,6 +72,34 @@ test("keeps staff-only changes off the public live channel", () => {
   expect(staffOnlyChange("/api/posts/12/notes/3")).toBe(true);
   expect(staffOnlyChange("/api/posts/12/comments")).toBe(false);
   expect(staffOnlyChange("/api/posts")).toBe(false);
+  expect(staffOnlyChange("/api/reports")).toBe(true);
+  expect(staffOnlyChange("/api/v1/reports/resolve")).toBe(true);
+  expect(liveArea("/api/reports/resolve")).toBe("reports");
+});
+
+test("never sends report changes to public sockets", async () => {
+  const app = new Hono()
+    .use(announceChanges)
+    .post("/api/reports", (c) => c.json({ ok: true }, 201))
+    .post("/api/v1/reports/resolve", (c) => c.json({ ok: true }))
+    .post("/api/changelog", (c) => c.json({ ok: true }, 201));
+  const server = Bun.serve({ port: 0, fetch: serveLive(app.fetch), websocket: liveSocket });
+  try {
+    const socket = new WebSocket(new URL(LIVE_PATH, server.url.href.replace("http", "ws")));
+    const message = new Promise<string>((resolve) => {
+      socket.onmessage = (event) => resolve(String(event.data));
+    });
+    await new Promise((resolve) => {
+      socket.onopen = resolve;
+    });
+    await fetch(new URL("/api/reports", server.url), { method: "POST" });
+    await fetch(new URL("/api/v1/reports/resolve", server.url), { method: "POST" });
+    await fetch(new URL("/api/changelog", server.url), { method: "POST" });
+    expect(JSON.parse(await message)).toEqual({ area: "changelog" });
+    socket.close();
+  } finally {
+    server.stop(true);
+  }
 });
 
 test("only accepts live connections from the same host", () => {
