@@ -81,12 +81,14 @@ function ReplyForm({
           ]}
         />
       </div>
-      <Editor
-        value={body}
-        onChange={setBody}
-        placeholder="Reply posted when a suggestion gets this tag"
-        maxLength={LIMITS.comment}
-      />
+      <div className="rounded-2xl bg-hover/60 px-3 pt-2.5 pb-2 transition-colors focus-within:bg-hover">
+        <Editor
+          value={body}
+          onChange={setBody}
+          placeholder="Reply posted when a suggestion gets this tag"
+          maxLength={LIMITS.comment}
+        />
+      </div>
       <div className="flex items-center gap-2">
         <ErrorText error={error} />
         <div className="flex-1" />
