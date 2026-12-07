@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import { withDatabase } from "../test/database";
+import { staffSession, withDatabase } from "../test/database";
 
 test.skipIf(!process.env.TEST_DATABASE_URL)(
   "shipped notifications commit once for the whole audience",
@@ -52,4 +52,53 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(retries[0].body, retries[1].body);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM announcement_deliveries").get()).n, 0);
   `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a status change and a changelog announcement for the same suggestion do not deadlock",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    import { announceChangelog } from "./apps/server/src/announce";
+    await db.exec("UPDATE workspace SET changelog_enabled = 1; INSERT INTO workflow_statuses (id,name,icon,color,category,position) VALUES ('shipped','Shipped','default','#10b981','complete',5)");
+    const board = await db.query("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas') RETURNING id").get();
+    const post = await db.query("INSERT INTO posts (board_id,title,author_name,status) VALUES (?,'Done','Staff','complete') RETURNING id").get(board.id);
+    const entry = await db.query("INSERT INTO changelog_entries (title,author_name) VALUES ('Release','Staff') RETURNING id").get();
+    await db.query("INSERT INTO changelog_posts (entry_id,post_id) VALUES (?,?)").run(entry.id, post.id);
+    const waiting = db.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = current_setting('application_name') AND cardinality(pg_blocking_pids(pid)) > 0");
+    const blocked = async (count) => {
+      let n = 0;
+      for (let i = 0; i < 200 && n < count; i++) {
+        n = (await waiting.get()).n;
+        if (n < count) await Bun.sleep(5);
+      }
+      assert.ok(n >= count, count + " transactions are waiting");
+    };
+    const locked = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    // Holding the editor's row pauses the status change after it has locked the post.
+    const holder = db.transaction(async () => {
+      await db.query("SELECT id FROM users WHERE email = 'staff@example.test' FOR UPDATE").get();
+      locked.resolve();
+      await release.promise;
+    });
+    await locked.promise;
+    let work;
+    try {
+      const edit = app.request("/api/posts/" + post.id, { method: "PATCH", headers, body: JSON.stringify({ status: "shipped" }) });
+      await blocked(1);
+      const announced = announceChangelog("https://example.test");
+      await blocked(2);
+      work = Promise.all([edit, announced]);
+    } finally {
+      release.resolve();
+      await holder;
+    }
+    const [response] = await work;
+    assert.equal(response.status, 200);
+    const saved = await db.query("SELECT (SELECT announced_at IS NOT NULL FROM changelog_entries) AS announced, (SELECT count(*)::int FROM post_notices) AS notices").get();
+    assert.deepEqual(saved, { announced: true, notices: 1 });
+  `,
+    ),
 );

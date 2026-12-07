@@ -5,9 +5,11 @@ import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 import { notifyVotersEnabled } from "./workspace";
 
+// Lock the post before claiming its notice, the order a status edit uses. The notice's foreign key
+// takes this same lock, and taking it after the insert let the two paths deadlock.
 const findShipped = db.query<{ title: string; status_name: string }>(
   `SELECT p.title, s.name AS status_name FROM posts p JOIN workflow_statuses s ON s.id = p.status
-   WHERE p.id = ? AND s.category = 'complete'`,
+   WHERE p.id = ? AND s.category = 'complete' FOR KEY SHARE OF p`,
 );
 const claimNotice = db.query<{ post_id: number }>(
   "INSERT INTO post_notices (post_id, kind) VALUES (?, 'shipped') ON CONFLICT DO NOTHING RETURNING post_id",
