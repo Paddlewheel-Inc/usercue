@@ -63,10 +63,12 @@ export function PostDevelopment({
   postId,
   status,
   canTriage,
+  canShip,
 }: {
   postId: number;
   status: string;
   canTriage: boolean;
+  canShip: boolean;
 }) {
   const { data } = usePostGithub(postId);
   if (!data) return null;
@@ -74,7 +76,7 @@ export function PostDevelopment({
   return (
     <section className="flex flex-col gap-2">
       <DevelopmentHeader postId={postId} count={data.links.length} canTriage={canTriage} />
-      {canTriage && data.shippable && (
+      {canTriage && canShip && data.shippable && (
         <ShipPrompt postId={postId} status={status} links={data.links} />
       )}
       <ul className="-mx-1.5 flex flex-col">
