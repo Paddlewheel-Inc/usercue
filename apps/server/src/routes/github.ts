@@ -20,7 +20,7 @@ import {
   saveGithubWebhookSecret,
   verifyGithubSignature,
 } from "../github";
-import { type AppEnv, randomToken, rateLimit, requirePermission } from "../middleware";
+import { type AppEnv, clientIp, randomToken, rateLimit, requirePermission } from "../middleware";
 import { fixedWindow } from "../request-limit";
 import { hasPermission } from "../roles";
 import { hasVoted } from "../voting";
@@ -340,11 +340,12 @@ export const github = new Hono<AppEnv>()
 
 const allowWebhook = fixedWindow(300, 60);
 
-export const githubWebhook = new Hono().post(
+export const githubWebhook = new Hono<AppEnv>().post(
   "/webhook",
   bodyLimit({ maxSize: 1024 * 1024 }),
   async (c) => {
-    if (!allowWebhook("github")) return c.json({ error: "Too many requests" }, 429);
+    // counted per address, so unsigned requests from one place can't block GitHub's deliveries
+    if (!allowWebhook(clientIp(c) ?? "github")) return c.json({ error: "Too many requests" }, 429);
     const secret = await githubWebhookSecret();
     if (!secret) return c.json({ error: "Not found" }, 404);
     const body = await c.req.text();
