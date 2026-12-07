@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { AUTH_PROVIDERS, type AuthProviderId } from "@usercue/shared";
 import type { Context } from "hono";
-import { jobOrigin } from "./origin";
+import { jobOrigin, trustedRequestOrigin } from "./origin";
 import { fetchIntegration } from "./transport";
 
 export const PROVIDER_IDS = AUTH_PROVIDERS;
@@ -59,7 +59,11 @@ export function codeChallenge(verifier: string): string {
 }
 
 export function publicOrigin(c: Context): string {
-  return jobOrigin() || new URL(c.req.url).origin;
+  const configured = jobOrigin();
+  if (configured) return configured;
+  const user = c.get("user") as { staff?: boolean } | null | undefined;
+  const staff = Boolean(user?.staff) && !c.get("apiKeyId");
+  return trustedRequestOrigin(new URL(c.req.url).origin, staff);
 }
 
 export function redirectUrl(origin: string, provider: AuthProviderId): string {
@@ -215,7 +219,7 @@ export async function exchangeCode(
       : null;
   return {
     subject: String(user.sub ?? user.id),
-    name: String(user.name || email || "google"),
+    name: String(user.name || user.given_name || address?.split("@")[0] || "Google user"),
     email,
     avatarUrl: textField(user.picture),
   };
