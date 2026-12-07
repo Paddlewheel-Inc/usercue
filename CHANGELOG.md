@@ -11,6 +11,7 @@
 - A board can show as a form that lists its fields as questions and builds the post title and text from the answers.
 - Boards can set the shortest and longest title and description, and mark fields as required. The form shows what is missing before anyone posts, and the server checks it too. Posting rules can now apply to a single board.
 - Unsent posts and comments are saved in the browser and come back when you return, with an option to discard them.
+- Staff can link suggestions to GitHub issues, pull requests, and releases. Links can be public or staff only, show the live title and state, and a merged pull request or published release offers a one-click Mark as shipped. After shipping, voters can say whether it solved their problem, and staff see the answers apart from the status. An optional token and webhook are in Settings → Integrations.
 - API keys can be limited to a list of IP addresses or CIDR ranges, IPv4 or IPv6. Requests from other addresses are refused.
 
 ## [1.3.9]

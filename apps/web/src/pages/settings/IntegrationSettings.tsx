@@ -20,12 +20,14 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from "../../lib/queries";
+import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
 
 export function IntegrationSettings() {
   return (
     <div className="flex flex-col gap-10">
       <WebhookSettings />
+      <GithubSettings />
       <InboundSettings />
       <AiSettings />
       <EmbedSettings />

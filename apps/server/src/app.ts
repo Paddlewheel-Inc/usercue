@@ -12,6 +12,7 @@ import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { customize } from "./routes/customize";
 import { icons } from "./routes/icons";
+import { github, githubPosts, githubWebhook } from "./routes/github";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { links } from "./routes/links";
@@ -38,6 +39,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/boards", boards)
   .route("/boards", boardForms)
   .route("/posts", triage)
+  .route("/posts", githubPosts)
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", settings)
@@ -61,6 +63,7 @@ const api = new Hono<AppEnv>()
   .route("/boards", boards)
   .route("/boards", boardForms)
   .route("/posts", triage)
+  .route("/posts", githubPosts)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
@@ -78,7 +81,8 @@ const api = new Hono<AppEnv>()
   .route("/integrations", integrations)
   .route("/customize", customize)
   .route("/icons", icons)
-  .route("/links", links);
+  .route("/links", links)
+  .route("/github", github);
 
 const isEmbedPath = (path: string) => path === "/embed" || path.startsWith("/embed/");
 
@@ -95,6 +99,7 @@ export const app = new Hono()
   )
   .use("/api/*", announceChanges)
   .route("/api/inbound", inbound)
+  .route("/api/github", githubWebhook)
   .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
   .route("/api", api)

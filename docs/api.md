@@ -26,6 +26,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`), `priority`, `q` (task or parent title), `title` (the task's own title, exact matches first), and `subtasks=false` (top-level only). `limit` defaults to 200 and accepts 1–200. `offset` starts at zero. `/tasks/counts` returns total, open, overdue, and blocked counts for the same filters. |
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
+| `GET /api/v1/posts/:id/github` | none | GitHub issues, pull requests, and releases linked to a post, with their title and state. Keys without `dashboard` only see public links. Staff with `manage_posts` also get the validation tally. |
+| `POST /api/v1/posts/:id/github` | `manage_posts` | Link `{ "url": "https://github.com/org/repo/pull/12", "public": false }`. `PATCH /api/v1/posts/:id/github/:linkId` changes `public`, `DELETE` removes the link, and `POST /api/v1/posts/:id/github/refresh` checks GitHub again. |
 
 Workflow statuses (`POST` and `PATCH /api/v1/workflow`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
 
@@ -120,6 +122,16 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
   return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 ```
+
+## GitHub
+
+Staff can link a suggestion to GitHub issues, pull requests, and releases by pasting their URL. Each link is staff only unless you make it public. UserCue reads the title and state from GitHub's REST API and keeps them for ten minutes. If GitHub is slow or down, the post still loads with the last known state.
+
+Public repositories work without setup. For private repositories or higher rate limits, add a read-only token in **Settings → Integrations → GitHub**. It is stored encrypted, like other integration secrets.
+
+When a linked pull request is merged or a linked release is published, staff see **Mark as shipped** on the post. Nothing ships on its own. After a post is shipped, people who voted for it, and its author, are asked **Does this solve your problem?** with Yes, Partly, or Not yet and an optional comment. Staff see the answers next to the post, apart from its status.
+
+To update links as soon as they change, create a webhook secret in the same settings card and add a GitHub webhook pointing at `/api/github/webhook` with content type `application/json`. Choose the Issues, Pull requests, and Releases events. Requests without a valid `X-Hub-Signature-256` signature are refused.
 
 ## Zapier and Make
 

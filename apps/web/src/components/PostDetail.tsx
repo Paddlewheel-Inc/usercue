@@ -26,6 +26,7 @@ import { Editor } from "./Editor";
 import { Check, More, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
+import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostTasks } from "./PostTasks";
 import { RichText } from "./RichText";
 import { Select } from "./Select";
@@ -117,6 +118,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
             </Link>
           )}
 
+          <PostValidation postId={post.id} />
+
           {merging && (
             <MergePanel
               postId={post.id}
@@ -149,6 +152,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2">
+          <PostDevelopment postId={post.id} status={post.status} canTriage={canTriage} />
           {canTriage && <PostTasks postId={post.id} title={post.title} />}
           {canTriage && <TeamNotes post={post} />}
           <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
