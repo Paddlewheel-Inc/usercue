@@ -464,7 +464,7 @@ async function resolveLinkedPosts(input: {
 }
 
 function moderates(user: { permissions: Permission[]; suspended: boolean }) {
-  return !user.suspended && hasPermission(user.permissions, "manage_posts");
+  return !user.suspended && hasPermission(user.permissions, "delete_posts");
 }
 
 function serializeComment(row: CommentRow, viewer: { id: number; staff: boolean } | null) {
