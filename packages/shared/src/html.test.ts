@@ -43,3 +43,39 @@ describe("strikethrough html", () => {
     expect(sanitizeHtml('<s onclick="x()" style="color:red">old</s>')).toBe("<s>old</s>");
   });
 });
+
+describe("attribute escaping", () => {
+  const payload = `<p><a href="mailto:x"href='mailto:y"onmouseover="location=\`https://youtu.be/dQw4w9WgXcQ\`"style="position:fixed;inset:0;"x="'>go</a></p>`;
+
+  async function attributes(html: string) {
+    const found: string[][] = [];
+    await new HTMLRewriter()
+      .on("a, img", {
+        element(el) {
+          found.push([...el.attributes].map(([name]) => name));
+        },
+      })
+      .transform(new Response(html))
+      .text();
+    return found;
+  }
+
+  test("a quote inside a mailto href cannot open new attributes", async () => {
+    const tags = await attributes(sanitizeHtml(payload));
+    expect(tags).toEqual([["href", "target", "rel"]]);
+  });
+
+  test("sanitizing twice stays safe", async () => {
+    const tags = await attributes(sanitizeHtml(sanitizeHtml(payload)));
+    expect(tags).toEqual([["href", "target", "rel"]]);
+  });
+
+  test("escapes quotes and angle brackets in href", async () => {
+    const html = sanitizeHtml(`<a href='mailto:a"b&d'>x</a><img src="https://e.test/a" alt="q">`);
+    expect(html).toContain('href="mailto:a&quot;b&amp;d"');
+    expect(await attributes(html)).toEqual([
+      ["href", "target", "rel"],
+      ["src", "alt"],
+    ]);
+  });
+});
