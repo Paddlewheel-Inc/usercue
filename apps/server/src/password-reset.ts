@@ -39,12 +39,16 @@ const pruneExpired = db.query("DELETE FROM password_resets WHERE expires_at < ?"
 
 const now = () => Math.floor(Date.now() / 1000);
 
-export async function createResetToken(userId: number, createdBy: number | null) {
+export async function createResetToken(
+  userId: number,
+  createdBy: number | null,
+  ttl: number = RESET_TTL,
+) {
   const token = randomToken(32);
   await db.transaction(async () => {
     await pruneExpired.run(now() - RESET_TTL);
     await clearPending.run(userId);
-    await insertReset.run(hashSecret(token), userId, createdBy, now() + RESET_TTL);
+    await insertReset.run(hashSecret(token), userId, createdBy, now() + ttl);
   });
   return token;
 }

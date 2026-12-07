@@ -1,7 +1,12 @@
 import { type FormEvent, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, ErrorText } from "../../components/ui";
-import { useBackupStatus, useRestoreBackup } from "../../lib/backupQueries";
+import {
+  useBackupStatus,
+  useEmailSetupLinks,
+  useRestoreBackup,
+  useSetupLinks,
+} from "../../lib/backupQueries";
 
 const COUNT_LABELS: Record<string, [string, string]> = {
   posts: ["request", "requests"],
@@ -40,6 +45,7 @@ export function BackupSettings() {
 
   return (
     <div className="flex flex-col gap-10">
+      {status.passwords.pending > 0 && <RestoredAccounts passwords={status.passwords} />}
       <section className="flex flex-col gap-3">
         <SectionHead title="Download a backup">
           One file with your boards, requests, comments, votes, tags, workflow, changelog, tasks,
@@ -134,5 +140,90 @@ function RestoreBackup({ empty, counts }: { empty: boolean; counts: Record<strin
         </button>
       </div>
     </form>
+  );
+}
+
+function csvCell(value: string) {
+  return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+function downloadCsv(name: string, rows: string[][]) {
+  const text = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function RestoredAccounts({
+  passwords,
+}: {
+  passwords: { pending: number; emailed: number; canEmail: boolean };
+}) {
+  const email = useEmailSetupLinks();
+  const links = useSetupLinks();
+  const { pending, emailed, canEmail } = passwords;
+  const sent = email.data;
+
+  function download() {
+    links.mutate(undefined, {
+      onSuccess: (data) =>
+        downloadCsv("usercue-password-links.csv", [
+          ["Name", "Email", "Link"],
+          ...data.links.map((item) => [item.name, item.email, item.url]),
+        ]),
+    });
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-accent-soft px-4 py-3.5">
+      <SectionHead title="Restored accounts need a password">
+        {pending} {pending === 1 ? "person" : "people"} from the backup can’t sign in until they set
+        a password, because passwords are never in backups. People who sign in with a connected
+        account don’t need one.
+        {emailed > 0 && ` ${emailed} already got an email.`}
+      </SectionHead>
+      {canEmail ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-primary h-8 px-3"
+            disabled={email.isPending}
+            onClick={() => email.mutate()}
+          >
+            {email.isPending ? "Sending…" : "Email reset links"}
+          </button>
+          <span className="text-[12px] text-muted">
+            Each link works once, for 7 days. Sending again replaces earlier links.
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-primary h-8 px-3"
+            disabled={links.isPending}
+            onClick={download}
+          >
+            {links.isPending ? "Creating links…" : "Download reset links"}
+          </button>
+          <span className="text-[12px] text-muted">
+            Email is not set up, so share each link yourself. Each works once, for 7 days.
+            Downloading again replaces earlier links.
+          </span>
+        </div>
+      )}
+      {sent && (
+        <p className="text-[12px] text-muted">
+          Sent {sent.sent}.
+          {sent.limited > 0 &&
+            ` ${sent.limited} waiting because of the email limit. Try again later.`}
+          {sent.failed > 0 && ` ${sent.failed} could not be sent.`}
+        </p>
+      )}
+      <ErrorText error={email.error ?? links.error} />
+    </section>
   );
 }

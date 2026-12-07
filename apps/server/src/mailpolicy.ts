@@ -292,3 +292,14 @@ export async function emailPolicySnapshot() {
     held: (await countHeld.get())?.n ?? 0,
   };
 }
+
+export async function sendWithinLimit(
+  send: () => Promise<{ sent: boolean; error?: string }>,
+): Promise<"sent" | "limit" | "failed"> {
+  const slot = await reserveSlot();
+  if (slot === null) return "limit";
+  const result = await send().catch(() => ({ sent: false }));
+  if (result.sent) return "sent";
+  await deleteSend.run(slot);
+  return "failed";
+}

@@ -1200,6 +1200,12 @@ const MIGRATE = `
 
   ALTER TABLE board_fields ADD COLUMN IF NOT EXISTS staff_only INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS include_imported INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE IF NOT EXISTS restored_password_setup (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    emailed_at BIGINT,
+    created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
+  );
 `;
 
 function ident(name: string): string {

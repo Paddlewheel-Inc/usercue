@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { join } from "node:path";
 import { version } from "../../../package.json";
 import { db } from "./db";
+import { noteRestoredAccounts } from "./restoreAccess";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
 import { uploadsDir } from "./routes/uploads";
 import type { ZipFile } from "./zip";
@@ -13,6 +14,7 @@ export const BACKUP_TABLES = [
   "roles",
   "users",
   "user_roles",
+  "oauth_accounts",
   "custom_icons",
   "site_links",
   "workflow_statuses",
@@ -347,6 +349,7 @@ export async function restoreBackup(
       id = row.id;
     }
     await addUserRole(id, await ownerRoleId());
+    await noteRestoredAccounts(id);
     await db
       .query(
         `INSERT INTO sessions (id, user_id, expires_at)

@@ -38,15 +38,26 @@ const escapeHtml = (value: string) =>
     (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch,
   );
 
-export async function sendResetEmail(to: string, url: string) {
+const RESET_COPY = {
+  subject: "Reset your password",
+  heading: "Reset your password",
+  intro:
+    "Use this link within an hour to choose a new password. It works once. If you did not ask for this, you can ignore this email.",
+};
+
+export async function sendResetEmail(
+  to: string,
+  url: string,
+  copy: { subject: string; heading: string; intro: string } = RESET_COPY,
+) {
   const link = escapeHtml(url);
   return sendEmail({
     to,
-    subject: "Reset your password",
+    subject: copy.subject,
     html: `<div style="font-family:ui-sans-serif,system-ui,sans-serif;max-width:440px;margin:0 auto;padding:32px 8px;color:#18181b">
-  <p style="font-size:16px;font-weight:600;margin:0 0 8px">Reset your password</p>
+  <p style="font-size:16px;font-weight:600;margin:0 0 8px">${escapeHtml(copy.heading)}</p>
   <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">
-    Use this link within an hour to choose a new password. It works once. If you did not ask for this, you can ignore this email.
+    ${escapeHtml(copy.intro)}
   </p>
   <p style="margin:0 0 24px">
     <a href="${link}" style="display:inline-block;background:#ff2b87;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:999px">

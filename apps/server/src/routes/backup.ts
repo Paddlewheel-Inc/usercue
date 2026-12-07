@@ -13,6 +13,15 @@ import {
   uploadStats,
 } from "../backup";
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
+import { publicOrigin } from "../oauth";
+import { emailOrigin } from "../origin";
+import {
+  canEmailSetupLinks,
+  emailSetupLinks,
+  passwordSetupSummary,
+  SETUP_LINK_TTL,
+  setupLinks,
+} from "../restoreAccess";
 import { hasOwnerRole, hasPermission } from "../roles";
 import { createZip, isZip, readZip, ZipError } from "../zip";
 
@@ -34,9 +43,13 @@ export const backup = new Hono<AppEnv>()
   .get("/status", requirePermission("manage_settings"), async (c) => {
     const user = c.get("user");
     const counts = await contentCounts(user?.id ?? null);
+    const canManage = Boolean(user && (await hasOwnerRole(user.roles)));
     return c.json({
       version: BACKUP_VERSION,
-      canManage: Boolean(user && (await hasOwnerRole(user.roles))),
+      canManage,
+      passwords: canManage
+        ? await passwordSetupSummary(emailOrigin(publicOrigin(c)))
+        : { pending: 0, emailed: 0, canEmail: false },
       empty: Object.values(counts).every((n) => n === 0),
       counts,
       uploads: uploadStats(),
@@ -111,4 +124,38 @@ export const backup = new Hono<AppEnv>()
         throw error;
       }
     },
-  );
+  )
+  .post("/password-setup/email", rateLimit(3, 60), requireOwner, async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin || !(await canEmailSetupLinks(origin))) {
+      return c.json({ error: "Email is not set up, so download the links instead." }, 400);
+    }
+    const result = await emailSetupLinks(origin, user.id);
+    await recordAudit(
+      c,
+      "backup.password_links_emailed",
+      `Emailed password links to ${result.sent} restored ${result.sent === 1 ? "account" : "accounts"}`,
+    );
+    return c.json({ ...result, ...(await passwordSetupSummary(origin)) });
+  })
+
+  .post("/password-setup/links", rateLimit(5, 60), requireOwner, async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    const origin = emailOrigin(publicOrigin(c));
+    if (!origin) {
+      return c.json(
+        { error: "Set the workspace address with PUBLIC_URL before creating reset links." },
+        503,
+      );
+    }
+    const links = await setupLinks(origin, user.id);
+    await recordAudit(
+      c,
+      "backup.password_links_created",
+      `Created password links for ${links.length} restored ${links.length === 1 ? "account" : "accounts"}`,
+    );
+    return c.json({ links, expiresIn: SETUP_LINK_TTL });
+  });
