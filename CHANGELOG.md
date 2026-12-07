@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0]
+
 - On the task board, Finished now shows or hides the Done column, and a new Cancelled button does the same for cancelled tasks.
 - Roles have four new permissions under Posts: View development, View previews, View tasks on posts, and View team notes. They control what staff see on a suggestion, and View team notes also covers AI assist. Roles and API keys with Dashboard get all four, so nothing changes until you turn one off in Settings.
 - On a suggestion, staff see Development, Try it, Tasks, and Team notes collapsed. Select a heading to open it.
