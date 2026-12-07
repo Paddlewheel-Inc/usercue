@@ -23,12 +23,13 @@ export const env = {
   smtpPass: process.env.SMTP_PASS ?? "",
   smtpFrom: process.env.SMTP_FROM ?? process.env.POSTBOUND_FROM ?? "",
   smtpSecure: process.env.SMTP_SECURE === "true",
-  recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY ?? process.env.VITE_RECAPTCHA_SITE_KEY ?? "",
+  // an empty new name (as copied from .env.example) still falls back to the older one
+  recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY || process.env.VITE_RECAPTCHA_SITE_KEY || "",
   recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY ?? "",
   hcaptchaSiteKey: process.env.HCAPTCHA_SITE_KEY ?? "",
   hcaptchaSecretKey: process.env.HCAPTCHA_SECRET_KEY ?? "",
   captchaProvider: (process.env.CAPTCHA_PROVIDER ?? "").trim().toLowerCase(),
-  captchaActions: (process.env.CAPTCHA_ACTIONS ?? process.env.RECAPTCHA_ACTIONS ?? "")
+  captchaActions: (process.env.CAPTCHA_ACTIONS || process.env.RECAPTCHA_ACTIONS || "")
     .split(",")
     .map((action) => action.trim())
     .filter(Boolean),
