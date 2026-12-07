@@ -1,4 +1,4 @@
-import { LIMITS, stripHtml } from "@usercue/shared";
+import { type BoardVisibility, LIMITS, stripHtml } from "@usercue/shared";
 import { db } from "./db";
 import { inboundAllowList, recipientAllowed } from "./inboundfilter";
 import { createIntakePost } from "./intake";
@@ -47,11 +47,18 @@ const releaseEmail = db.query("DELETE FROM inbound_emails WHERE email_id = ?");
 const findUser = db.query<{ suspended: number }>(
   "SELECT suspended FROM users WHERE lower(email) = ?",
 );
-const findBoardBySlug = db.query<{ id: number; name: string }>(
-  "SELECT id, name FROM boards WHERE slug = ?",
+interface BoardRow {
+  id: number;
+  slug: string;
+  name: string;
+  visibility: BoardVisibility;
+}
+
+const findBoardBySlug = db.query<BoardRow>(
+  "SELECT id, slug, name, visibility FROM boards WHERE slug = ?",
 );
-const firstBoard = db.query<{ id: number; name: string }>(
-  "SELECT id, name FROM boards ORDER BY id LIMIT 1",
+const firstBoard = db.query<BoardRow>(
+  "SELECT id, slug, name, visibility FROM boards ORDER BY id LIMIT 1",
 );
 
 const recentBySender = new Map<string, number[]>();
@@ -144,9 +151,19 @@ function outcome(ok: boolean, message: string): InboundActivity {
   return { at: Math.floor(Date.now() / 1000), ok, message };
 }
 
-export async function ingest(email: ReceivedEmail): Promise<InboundActivity> {
+// Postgres refuses text with NUL characters, which a crafted message can carry
+const withoutNul = (value: string | null | undefined) => value?.replaceAll("\u0000", "");
+
+export async function ingest(received: ReceivedEmail): Promise<InboundActivity> {
+  const email: ReceivedEmail = {
+    from: withoutNul(received.from),
+    to: received.to?.map((address) => address.replaceAll("\u0000", "")),
+    subject: withoutNul(received.subject),
+    text: withoutNul(received.text),
+    html: withoutNul(received.html),
+  };
   if (!recipientAllowed(email.to ?? [], await inboundAllowList())) {
-    return outcome(false, "Ignored a message sent to an address that is not on the allow list.");
+    return outcome(false, "Ignored a message sent to an address that is not an accepted address.");
   }
   const sender = parseSender(email.from ?? "");
   if (!sender) return outcome(false, "Ignored a message with no readable sender address.");
@@ -183,8 +200,9 @@ export async function ingest(email: ReceivedEmail): Promise<InboundActivity> {
     title,
     body: textToHtml(body),
     status: "open",
-    board: "",
+    board: board.slug,
     boardName: board.name,
+    boardVisibility: board.visibility,
     authorName,
     voteCount: 1,
     commentCount: 0,

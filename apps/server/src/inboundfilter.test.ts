@@ -39,7 +39,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("email in ignores addresses off the 
     const mail = (to) => ingest({ from: "Ada <ada@example.test>", to: [to], subject: "Hello", text: "Body" });
     const ignored = await mail("sales@example.com");
     assert.equal(ignored.ok, false);
-    assert.match(ignored.message, /allow list/);
+    assert.match(ignored.message, /accepted address/);
     assert.equal((await mail("feedback@example.com")).ok, true);
     assert.equal((await mail("ideas@example.com")).ok, true);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM posts").get()).n, 2);
