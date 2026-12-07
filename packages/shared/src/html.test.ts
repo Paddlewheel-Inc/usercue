@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isEmptyHtml, sanitizeHtml } from "./html";
+import { isEmptyHtml, sanitizeHtml, stripHtml } from "./html";
 
 const clip = `<video src="/api/uploads/clip.mp4" controls playsinline preload="metadata" contenteditable="false"></video>`;
 
@@ -78,4 +78,35 @@ describe("attribute escaping", () => {
       ["src", "alt"],
     ]);
   });
+});
+
+describe("escaped attribute values", () => {
+  test("a link with & keeps one level of escaping however often it is cleaned", () => {
+    const once = sanitizeHtml('<a href="https://shop.example/s?q=red&amp;page=2">shop</a>');
+    expect(once).toContain('href="https://shop.example/s?q=red&amp;page=2"');
+    expect(sanitizeHtml(sanitizeHtml(once))).toBe(once);
+  });
+
+  test("alt text keeps one level of escaping", () => {
+    const once = sanitizeHtml('<img src="/api/uploads/a.png" alt="Tom &amp; Jerry">');
+    expect(once).toContain('alt="Tom &amp; Jerry"');
+    expect(sanitizeHtml(once)).toBe(once);
+  });
+
+  test("escaped javascript links are still dropped", () => {
+    for (const href of [
+      "jav&#x61;script:alert(1)",
+      "&#106;avascript:alert(1)",
+      "java&#9;script:alert(1)",
+      "javascript&#58;alert(1)",
+      "javascript&colon;alert(1)",
+    ]) {
+      expect(sanitizeHtml(`<a href="${href}">x</a>`)).not.toContain("href");
+    }
+  });
+});
+
+test("plain text keeps entities people typed", () => {
+  expect(stripHtml("<p>Use &amp;lt;b&amp;gt; tags</p>")).toBe("Use &lt;b&gt; tags");
+  expect(stripHtml("<p>&quot;Quoted&quot; &amp; it&#39;s fine</p>")).toBe(`"Quoted" & it's fine`);
 });
