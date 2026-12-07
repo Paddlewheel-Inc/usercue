@@ -303,6 +303,14 @@ export function TaskBrowser({
             >
               Finished
             </Toggle>
+            {board && (
+              <Toggle
+                pressed={prefs.cancelled}
+                onClick={() => onChange({ cancelled: !prefs.cancelled })}
+              >
+                Cancelled
+              </Toggle>
+            )}
             {!compact && (
               <Toggle
                 pressed={prefs.subtasks}
@@ -319,7 +327,8 @@ export function TaskBrowser({
         <div className="min-h-0 flex-1 pt-1">
           <TaskBoard
             tasks={tasks}
-            showCancelled={prefs.finished}
+            showDone={prefs.finished}
+            showCancelled={prefs.cancelled}
             creating={create.isPending}
             error={create.error}
             onCreate={(title, status, done) => add(title, { status }, done)}
