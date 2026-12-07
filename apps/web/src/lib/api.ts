@@ -1,6 +1,6 @@
 import type { AppType } from "@usercue/server";
 import type { ApiKeyExpiry, Permission } from "@usercue/shared";
-import type { InferResponseType } from "hono/client";
+import type { InferRequestType, InferResponseType } from "hono/client";
 import { hc } from "hono/client";
 import { visitorHeaders } from "./visitor";
 
@@ -20,6 +20,9 @@ export type Task = InferResponseType<typeof api.tasks.$get, 200>[number];
 export type TaskDetail = InferResponseType<(typeof api.tasks)[":id"]["$get"], 200>;
 export type TaskActivity = TaskDetail["activity"][number];
 export type Board = InferResponseType<typeof api.boards.$get, 200>[number];
+type BoardFormRoute = (typeof api.boards)[":slug"]["form"];
+export type BoardForm = InferResponseType<BoardFormRoute["$get"], 200>;
+export type BoardFormInput = InferRequestType<BoardFormRoute["$put"]>["json"];
 export type StaffPage = InferResponseType<(typeof api)["staff-page"]["$get"], 200>;
 export type StaffProfile = StaffPage["entries"][number];
 export type StaffPageManage = InferResponseType<(typeof api)["staff-page"]["manage"]["$get"], 200>;

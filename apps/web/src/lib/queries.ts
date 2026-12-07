@@ -27,6 +27,7 @@ import {
   type AuthProvider,
   api,
   apiKeys,
+  type BoardFormInput,
   type Post,
   type PostDetail,
   unwrap,
@@ -164,8 +165,9 @@ export function useCreatePost() {
   return useMutation({
     mutationFn: (body: {
       board: string;
-      title: string;
+      title?: string;
       body: string;
+      fields?: Record<string, string | number | boolean | null>;
       name?: string;
       tagIds?: number[];
       captchaToken?: string;
@@ -616,6 +618,23 @@ export function useDeleteBoard() {
   });
 }
 
+export const useBoardForm = (slug: string | undefined) =>
+  useQuery({
+    queryKey: ["boards", slug, "form"],
+    queryFn: () => unwrap(api.boards[":slug"].form.$get({ param: { slug: slug ?? "" } })),
+    enabled: Boolean(slug),
+    staleTime: 60_000,
+  });
+
+export function useSaveBoardForm(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: BoardFormInput) =>
+      unwrap(api.boards[":slug"].form.$put({ param: { slug }, json })),
+    onSuccess: (saved) => qc.setQueryData(["boards", slug, "form"], saved),
+  });
+}
+
 export function useWipeBoard() {
   const qc = useQueryClient();
   return useMutation({
@@ -682,8 +701,12 @@ export const useRules = () =>
 export function useCreateRule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { title: string; body: string; tagId: number | null }) =>
-      unwrap(api.rules.$post({ json })),
+    mutationFn: (json: {
+      title: string;
+      body: string;
+      tagId: number | null;
+      boardId: number | null;
+    }) => unwrap(api.rules.$post({ json })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
   });
 }
@@ -699,6 +722,7 @@ export function useUpdateRule() {
       title?: string;
       body?: string;
       tagId?: number | null;
+      boardId?: number | null;
     }) => unwrap(api.rules[":id"].$patch({ param: { id: String(id) }, json })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
   });

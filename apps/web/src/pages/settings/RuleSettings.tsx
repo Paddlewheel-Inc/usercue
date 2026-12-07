@@ -5,6 +5,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { ErrorText } from "../../components/ui";
 import {
+  useBoards,
   useCreateRule,
   useDeleteRule,
   useRules,
@@ -14,6 +15,7 @@ import {
 } from "../../lib/queries";
 
 type Tag = { id: number; name: string; color: string };
+type BoardRef = { id: number; name: string };
 
 const ALL = "all";
 
@@ -21,11 +23,27 @@ interface RuleDraft {
   title: string;
   body: string;
   tagId: number | null;
+  boardId: number | null;
+}
+
+function scopeOf(draft: { tagId: number | null; boardId: number | null }) {
+  if (draft.tagId !== null) return `tag:${draft.tagId}`;
+  if (draft.boardId !== null) return `board:${draft.boardId}`;
+  return ALL;
+}
+
+function fromScope(scope: string) {
+  const [kind, id] = scope.split(":");
+  return {
+    tagId: kind === "tag" ? Number(id) : null,
+    boardId: kind === "board" ? Number(id) : null,
+  };
 }
 
 function RuleForm({
   initial,
   tags,
+  boards,
   submitLabel,
   pending,
   error,
@@ -34,6 +52,7 @@ function RuleForm({
 }: {
   initial: RuleDraft;
   tags: Tag[];
+  boards: BoardRef[];
   submitLabel: string;
   pending: boolean;
   error: Error | null;
@@ -42,11 +61,11 @@ function RuleForm({
 }) {
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
-  const [scope, setScope] = useState(initial.tagId === null ? ALL : String(initial.tagId));
+  const [scope, setScope] = useState(scopeOf(initial));
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    onSubmit({ title, body, tagId: scope === ALL ? null : Number(scope) });
+    onSubmit({ title, body, ...fromScope(scope) });
   }
 
   return (
@@ -75,8 +94,12 @@ function RuleForm({
           onChange={setScope}
           options={[
             { value: ALL, label: "Every suggestion" },
+            ...boards.map((board) => ({
+              value: `board:${board.id}`,
+              label: `${board.name} board`,
+            })),
             ...tags.map((tag) => ({
-              value: String(tag.id),
+              value: `tag:${tag.id}`,
               label: tag.name,
               icon: (
                 <span
@@ -106,6 +129,7 @@ function RuleForm({
 function RuleRow({
   rule,
   tags,
+  boards,
   editing,
   pending,
   onEdit,
@@ -114,8 +138,9 @@ function RuleRow({
   onDelete,
   error,
 }: {
-  rule: { id: number; title: string; body: string; tagId: number | null };
+  rule: { id: number; title: string; body: string; tagId: number | null; boardId: number | null };
   tags: Tag[];
+  boards: BoardRef[];
   editing: boolean;
   pending: boolean;
   error: Error | null;
@@ -125,6 +150,7 @@ function RuleRow({
   onDelete: () => void;
 }) {
   const tag = tags.find((item) => item.id === rule.tagId);
+  const board = boards.find((item) => item.id === rule.boardId);
 
   if (editing) {
     return (
@@ -132,6 +158,7 @@ function RuleRow({
         <RuleForm
           initial={rule}
           tags={tags}
+          boards={boards}
           submitLabel="Save"
           pending={pending}
           error={error}
@@ -154,7 +181,7 @@ function RuleRow({
                 style={{ background: tagColorHex(tag.color) }}
               />
             )}
-            {tag ? tag.name : "Every suggestion"}
+            {tag ? tag.name : board ? `${board.name} board` : "Every suggestion"}
           </span>
         </p>
         {rule.body && (
@@ -180,6 +207,7 @@ function RuleRow({
 export function RuleSettings() {
   const { data: rules = [], isLoading } = useRules();
   const { data: tags = [] } = useTags();
+  const { data: boards = [] } = useBoards();
   const { data: settings } = useSettings();
   const create = useCreateRule();
   const update = useUpdateRule();
@@ -194,13 +222,14 @@ export function RuleSettings() {
       <section className="flex flex-col gap-4">
         <SectionHead title="Suggestion rules">
           People have to agree to these before they can post a suggestion. Add rules for every
-          suggestion, or rules that only show up when someone picks a particular tag. Team members
-          and API keys skip them.
+          suggestion, or rules that only show up on one board or when someone picks a particular
+          tag. Team members and API keys skip them.
         </SectionHead>
         <RuleForm
           key={formKey}
-          initial={{ title: "", body: "", tagId: null }}
+          initial={{ title: "", body: "", tagId: null, boardId: null }}
           tags={tags}
+          boards={boards}
           submitLabel="Add rule"
           pending={create.isPending}
           error={create.error}
@@ -226,6 +255,7 @@ export function RuleSettings() {
                 key={rule.id}
                 rule={rule}
                 tags={tags}
+                boards={boards}
                 editing={editing === rule.id}
                 pending={update.isPending || remove.isPending}
                 error={update.variables?.id === rule.id ? update.error : null}

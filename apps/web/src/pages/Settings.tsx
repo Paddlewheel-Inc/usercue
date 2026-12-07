@@ -32,6 +32,7 @@ import {
   Key,
   LinkIcon,
   ListChecks,
+  ListView,
   Lock,
   More,
   Palette,
@@ -82,6 +83,7 @@ import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
+import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
@@ -130,6 +132,13 @@ const TABS = [
     href: "/admin/settings/rules",
     label: "Rules",
     icon: ListChecks,
+    group: "workspace",
+  },
+  {
+    id: "post-forms",
+    href: "/admin/settings/post-forms",
+    label: "Post forms",
+    icon: ListView,
     group: "workspace",
   },
   {
@@ -229,7 +238,7 @@ export function Settings() {
     ) {
       return can(me, "manage_settings");
     }
-    if (tab.id === "danger") return can(me, "manage_boards");
+    if (tab.id === "danger" || tab.id === "post-forms") return can(me, "manage_boards");
     if (tab.id === "users") return can(me, "manage_users");
     if (tab.id === "api-keys") return can(me, "dashboard");
     return can(me, "manage_roles");
@@ -294,6 +303,8 @@ export function Settings() {
               <TagsSettings />
             ) : tab === "rules" ? (
               <RuleSettings />
+            ) : tab === "post-forms" ? (
+              <BoardFormSettings />
             ) : tab === "staff-page" ? (
               <StaffPageSettings />
             ) : tab === "analytics" ? (
