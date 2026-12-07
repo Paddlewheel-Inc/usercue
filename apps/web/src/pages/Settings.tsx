@@ -1045,12 +1045,14 @@ function ImageSlot({
   fallback,
   field,
   preview,
+  template,
 }: {
   label: string;
   value: string | null | undefined;
   fallback: string;
   field: BrandingImage;
   preview: (src: string) => ReactNode;
+  template?: string;
 }) {
   const save = useSaveBranding();
   const input = useRef<HTMLInputElement>(null);
@@ -1104,6 +1106,11 @@ function ImageSlot({
             >
               Use default
             </button>
+          )}
+          {template && (
+            <a href={template} className="btn-quiet inline-flex h-7 items-center px-2.5" download>
+              Download template
+            </a>
           )}
         </div>
       </div>
@@ -1245,13 +1252,14 @@ function BrandingSettings() {
         <SectionHead title="Link preview">
           The image shown when someone shares a link to the board in chat or on social media. Posts
           get their own card. Changelog updates can set a custom image, or use an automatic card.
-          1200 by 630 works best.
+          1200 by 630 works best. You can edit the template and export it as PNG or JPEG.
         </SectionHead>
         <ImageSlot
           label="Image"
           value={data.shareImageUrl}
           fallback={SITE_DEFAULTS.shareImageUrl}
           field="shareImageUrl"
+          template="/link-preview-template.svg"
           preview={(src) => (
             <span className="inline-flex aspect-[1200/630] w-40 overflow-hidden rounded-xl bg-hover">
               <img src={src} alt="" className="size-full object-cover" />

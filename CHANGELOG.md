@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Owners can download a template for the link preview image in Settings, Branding, edit it, and upload it as PNG or JPEG.
 - Email in with IMAP now uses the imapflow and mailparser libraries to talk to the mail server and read messages, so it copes with more servers and message formats. Settings stay the same.
 - Two-factor setup in Account now shows a QR code to scan with an authenticator app. The setup key is still there to type in by hand.
 - When owner approval is on, every active owner gets an in-app notification and an email when a staff change waits for approval, with a link to Settings, Security. Owners see the number of waiting requests on the Settings link and the Security tab. The email can be turned off under Settings, Notifications.
