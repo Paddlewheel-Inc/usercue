@@ -127,7 +127,8 @@ export function AutoReplySettings() {
       <section className="flex flex-col gap-4">
         <SectionHead title="Auto-replies">
           Post a reply as a team member when a suggestion gets a tag, either when it is created or
-          when the tag is added later. Each reply is posted once per suggestion.
+          when the tag is added later. Each reply is posted once per suggestion. Imported posts only
+          get a reply when you turn that on for it, and their authors are notified like anyone else.
         </SectionHead>
         {tags.length === 0 ? (
           <p className="text-[12px] text-muted">Add a tag under Settings, Tags first.</p>
@@ -194,13 +195,24 @@ export function AutoReplySettings() {
                     <div className="text-[13px] leading-5">
                       <RichText html={reply.body} />
                     </div>
-                    <Checkbox
-                      checked={reply.enabled}
-                      disabled={update.isPending}
-                      onChange={(enabled) => update.mutate({ id: reply.id, enabled })}
-                    >
-                      On
-                    </Checkbox>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <Checkbox
+                        checked={reply.enabled}
+                        disabled={update.isPending}
+                        onChange={(enabled) => update.mutate({ id: reply.id, enabled })}
+                      >
+                        On
+                      </Checkbox>
+                      <Checkbox
+                        checked={reply.includeImported}
+                        disabled={update.isPending}
+                        onChange={(includeImported) =>
+                          update.mutate({ id: reply.id, includeImported })
+                        }
+                      >
+                        Also reply to imported posts
+                      </Checkbox>
+                    </div>
                   </div>
                   <button
                     type="button"

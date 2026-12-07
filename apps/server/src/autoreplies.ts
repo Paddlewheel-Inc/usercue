@@ -21,6 +21,7 @@ const pendingReplies = db.query<PendingReply>(
    JOIN post_tags pt ON pt.tag_id = r.tag_id AND pt.post_id = $post
    JOIN users u ON u.id = r.author_id
    WHERE r.enabled = 1 AND u.suspended = 0
+     AND ($imported::int = 0 OR r.include_imported = 1)
      AND NOT EXISTS (SELECT 1 FROM auto_reply_posts ap WHERE ap.reply_id = r.id AND ap.post_id = $post)
    ORDER BY r.id`,
 );
@@ -62,10 +63,14 @@ function postReply(postId: number, reply: PendingReply) {
   });
 }
 
-export async function runAutoReplies(postId: number, origin: string): Promise<number[]> {
+export async function runAutoReplies(
+  postId: number,
+  origin: string,
+  options: { imported?: boolean } = {},
+): Promise<number[]> {
   const posted: number[] = [];
   try {
-    const pending = await pendingReplies.all({ post: postId });
+    const pending = await pendingReplies.all({ post: postId, imported: options.imported ? 1 : 0 });
     for (const reply of pending) {
       if (!hasPermission(parsePermissions(reply.permissions), "dashboard")) continue;
       if (isEmptyHtml(reply.body)) continue;

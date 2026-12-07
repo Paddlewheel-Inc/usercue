@@ -17,13 +17,14 @@ interface ReplyRow {
   author_avatar: string | null;
   body: string;
   enabled: number;
+  include_imported: number;
   sent: number;
   created_at: number;
 }
 
 const listReplies = db.query<ReplyRow>(
   `SELECT r.id, r.tag_id, t.name AS tag_name, t.color AS tag_color, r.author_id,
-          u.name AS author_name, u.avatar_url AS author_avatar, r.body, r.enabled, r.created_at,
+          u.name AS author_name, u.avatar_url AS author_avatar, r.body, r.enabled, r.include_imported, r.created_at,
           (SELECT COUNT(*)::int FROM auto_reply_posts ap WHERE ap.reply_id = r.id) AS sent
    FROM auto_replies r
    JOIN tags t ON t.id = r.tag_id
@@ -46,12 +47,15 @@ const findReply = db.query<{
   author_id: number;
   body: string;
   enabled: number;
-}>("SELECT id, tag_id, author_id, body, enabled FROM auto_replies WHERE id = ?");
+  include_imported: number;
+}>("SELECT id, tag_id, author_id, body, enabled, include_imported FROM auto_replies WHERE id = ?");
 const insertReply = db.query<{ id: number }>(
-  "INSERT INTO auto_replies (tag_id, author_id, body, enabled) VALUES (?, ?, ?, ?) RETURNING id",
+  `INSERT INTO auto_replies (tag_id, author_id, body, enabled, include_imported)
+   VALUES (?, ?, ?, ?, ?) RETURNING id`,
 );
 const updateReply = db.query(
-  "UPDATE auto_replies SET tag_id = ?, author_id = ?, body = ?, enabled = ? WHERE id = ?",
+  `UPDATE auto_replies SET tag_id = ?, author_id = ?, body = ?, enabled = ?, include_imported = ?
+   WHERE id = ?`,
 );
 const deleteReply = db.query("DELETE FROM auto_replies WHERE id = ?");
 
@@ -75,6 +79,7 @@ const serialize = (row: ReplyRow) => ({
   author: { id: row.author_id, name: row.author_name, avatarUrl: row.author_avatar || null },
   body: row.body,
   enabled: row.enabled === 1,
+  includeImported: row.include_imported === 1,
   sent: row.sent,
   createdAt: row.created_at,
 });
@@ -111,13 +116,20 @@ export const autoReplies = new Hono<AppEnv>()
         authorId: positiveId,
         body: replyBody,
         enabled: v.optional(v.boolean(), true),
+        includeImported: v.optional(v.boolean(), false),
       }),
     ),
     async (c) => {
       const input = c.req.valid("json");
       const checked = await validate(input);
       if ("error" in checked) return c.json({ error: checked.error }, 400);
-      await insertReply.get(input.tagId, input.authorId, checked.body, input.enabled ? 1 : 0);
+      await insertReply.get(
+        input.tagId,
+        input.authorId,
+        checked.body,
+        input.enabled ? 1 : 0,
+        input.includeImported ? 1 : 0,
+      );
       await recordAudit(c, "auto_reply.created", `Added an auto-reply for “${checked.tag.name}”`);
       return c.json(await payload(), 201);
     },
@@ -133,6 +145,7 @@ export const autoReplies = new Hono<AppEnv>()
         authorId: v.optional(positiveId),
         body: v.optional(replyBody),
         enabled: v.optional(v.boolean()),
+        includeImported: v.optional(v.boolean()),
       }),
     ),
     async (c) => {
@@ -147,11 +160,13 @@ export const autoReplies = new Hono<AppEnv>()
       });
       if ("error" in checked) return c.json({ error: checked.error }, 400);
       const enabled = patch.enabled ?? current.enabled === 1;
+      const includeImported = patch.includeImported ?? current.include_imported === 1;
       await updateReply.run(
         patch.tagId ?? current.tag_id,
         patch.authorId ?? current.author_id,
         checked.body,
         enabled ? 1 : 0,
+        includeImported ? 1 : 0,
         id,
       );
       await recordAudit(

@@ -61,3 +61,34 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "auto-replies reach imported posts only when turned on",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    globalThis.fetch = async () => Response.json({});
+    await db.exec("UPDATE workspace SET customer_tags = 1");
+    await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
+    await db.exec("INSERT INTO tags (name,color) VALUES ('Bug','red')");
+    const bug = (await db.query("SELECT id FROM tags WHERE name = 'Bug'").get()).id;
+    const staffId = (await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get()).id;
+    const call = (path, method = "GET", body) =>
+      app.request("http://localhost/api" + path, { method, headers, body: body && JSON.stringify(body) });
+    const created = await (await call("/auto-replies", "POST", { tagId: bug, authorId: staffId, body: "<p>Thanks</p>" })).json();
+    assert.equal(created.replies[0].includeImported, false);
+    const row = (title) => ({ title, body: "", status: "open", board: "Ideas", authorName: "", authorEmail: "", votes: 0, createdAt: null, tags: ["Bug"] });
+    const replies = (title) => db.query("SELECT c.id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.title = ?").all(title);
+    const send = (rows, importId) => call("/integrations/import/posts", "POST", { rows, importId, offset: 0 });
+    assert.equal((await send([row("Old one")], "a")).status, 200);
+    assert.equal((await replies("Old one")).length, 0);
+    const patched = await (await call("/auto-replies/" + created.replies[0].id, "PATCH", { includeImported: true })).json();
+    assert.equal(patched.replies[0].includeImported, true);
+    await send([row("Old two")], "b");
+    assert.equal((await replies("Old two")).length, 1);
+    assert.equal((await replies("Old one")).length, 0);
+    const fresh = await (await call("/posts", "POST", { board: "ideas", title: "New", tagIds: [bug] })).json();
+    assert.equal((await replies("New")).length, 1);
+  `),
+  30000,
+);

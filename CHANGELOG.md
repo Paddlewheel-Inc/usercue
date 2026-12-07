@@ -11,6 +11,7 @@
 - Boards can be hidden in Settings, Board access. A board can be open to everyone, to signed-in members, or to chosen roles. Staff always see every board. Existing boards stay public.
 - Staff who can edit posts can make a post staff only or limit it to chosen roles, from the post or when they create it. Hidden posts show a lock and stay out of lists, counts, search, the roadmap, the changelog, profiles, link previews, and notifications for everyone else.
 - Workflow statuses can be private. A post keeps its public status and can carry one private status, such as Investigating, that only staff see and can filter by.
+- Each auto-reply has an Also reply to imported posts option, off by default. When it is on, posts brought in by an import that carry the reply's tag get the reply too.
 - Imports can fill in board fields. In Settings, Import, pick a board, match its fields to columns, and the answers are saved on the imported posts after a check against each field type. Rows without a board go to the picked board.
 - On boards shown as a form, answers already written into the post title or text are no longer repeated in the answers block below it.
 - Board fields can be marked Only staff can see answers in Settings, Post forms. Those answers are shown to staff and to the signed-in person who posted, and are hidden from everyone else on the post, in the API, and in the embed. Form titles and text leave them out. Staff-configured webhooks still include them.

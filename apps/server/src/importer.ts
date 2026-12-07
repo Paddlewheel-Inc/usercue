@@ -1,4 +1,5 @@
 import { type BoardField, checkFieldValue, guessCategory, LIMITS } from "@usercue/shared";
+import { runAutoReplies } from "./autoreplies";
 import { boardFields } from "./boardForm";
 import { db } from "./db";
 import { createIntakePost } from "./intake";
@@ -24,6 +25,7 @@ export interface ImportedPost {
 
 export interface ImportOptions {
   board?: string;
+  origin?: string;
 }
 
 const CHECKED = new Set(["yes", "y", "true", "1", "x", "on", "checked"]);
@@ -187,6 +189,9 @@ export async function importPosts(
     else {
       created += 1;
       invalidAnswers += answers.invalid;
+      if (tags.length && options.origin) {
+        await runAutoReplies(id, options.origin, { imported: true });
+      }
     }
   }
   return { created, skipped, invalidAnswers };

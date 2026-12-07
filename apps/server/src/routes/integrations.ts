@@ -12,6 +12,7 @@ import { AUDIT_KIND_IDS, listAudit, recordAudit } from "../audit";
 import { db } from "../db";
 import { importPosts } from "../importer";
 import { type AppEnv, requirePermission } from "../middleware";
+import { publicOrigin } from "../oauth";
 import {
   countWebhooks,
   createWebhook,
@@ -151,7 +152,7 @@ export const integrations = new Hono<AppEnv>()
       if (board && !(await boardExists.get(board))) {
         return c.json({ error: "Board not found" }, 404);
       }
-      return c.json(await importPosts(rows, importId, offset, { board }));
+      return c.json(await importPosts(rows, importId, offset, { board, origin: publicOrigin(c) }));
     },
   )
 

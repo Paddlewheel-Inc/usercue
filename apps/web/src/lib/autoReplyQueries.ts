@@ -8,6 +8,7 @@ export interface AutoReplyDraft {
   authorId: number;
   body: string;
   enabled?: boolean;
+  includeImported?: boolean;
 }
 
 export function useAutoReplies() {

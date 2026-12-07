@@ -1199,6 +1199,7 @@ const MIGRATE = `
   CREATE INDEX IF NOT EXISTS posts_private_status ON posts(private_status) WHERE private_status IS NOT NULL;
 
   ALTER TABLE board_fields ADD COLUMN IF NOT EXISTS staff_only INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS include_imported INTEGER NOT NULL DEFAULT 0;
 `;
 
 function ident(name: string): string {
