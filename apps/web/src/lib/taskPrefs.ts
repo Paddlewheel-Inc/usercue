@@ -11,6 +11,7 @@ export interface TaskPrefs {
   group: TaskGroup;
   priority: TaskPriority | "";
   finished: boolean;
+  cancelled: boolean;
   subtasks: boolean;
   q: string;
 }
@@ -23,6 +24,7 @@ const DEFAULTS: TaskPrefs = {
   group: "status",
   priority: "",
   finished: false,
+  cancelled: false,
   subtasks: true,
   q: "",
 };

@@ -7,23 +7,27 @@ import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
 import { TASK_DRAG_TYPE, TaskCard, TaskStatusIcon } from "./work";
 
-const COLUMNS: TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
+const COLUMNS: TaskStatus[] = ["todo", "in_progress", "blocked", "done", "cancelled"];
 const DONE_LIMIT = 12;
 
 export function TaskBoard({
   tasks,
+  showDone,
   showCancelled,
   onCreate,
   creating,
   error,
 }: {
   tasks: Task[];
+  showDone: boolean;
   showCancelled: boolean;
   onCreate: (title: string, status: TaskStatus, done: () => void) => void;
   creating: boolean;
   error: Error | null;
 }) {
-  const columns = showCancelled ? [...COLUMNS, "cancelled" as const] : COLUMNS;
+  const columns = COLUMNS.filter(
+    (status) => (status !== "done" || showDone) && (status !== "cancelled" || showCancelled),
+  );
   return (
     <div className="flex h-full items-start gap-3 overflow-x-auto px-6 pb-6 sm:px-8">
       {columns.map((status) => {
