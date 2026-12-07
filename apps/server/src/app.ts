@@ -6,6 +6,7 @@ import { announceChanges } from "./live";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
+import { boardForms } from "./routes/boardForms";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
@@ -35,6 +36,7 @@ const publicApi = new Hono<AppEnv>()
   .use("*", requireApiKey)
   .route("/workflow", workflow)
   .route("/boards", boards)
+  .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", posts)
   .route("/tags", tags)
@@ -57,6 +59,7 @@ const api = new Hono<AppEnv>()
   .route("/captcha", captcha)
   .route("/workflow", workflow)
   .route("/boards", boards)
+  .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", posts)
   .route("/changelog", changelog)

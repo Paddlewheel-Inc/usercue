@@ -1,9 +1,11 @@
 import { vValidator } from "@hono/valibot-validator";
 import {
+  FIELD_LIMITS,
   isDateOnly,
   isEmptyHtml,
   LIMITS,
   PRIORITY_LEVELS,
+  requirementProblem,
   SORTS,
   STAFF_SORTS,
   STATUSES,
@@ -15,6 +17,13 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
+import {
+  fieldValuesSql,
+  loadBoardForm,
+  preparePost,
+  readPostFields,
+  saveFieldValues,
+} from "../boardForm";
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
 import { notifyMentions } from "../mentions";
@@ -85,14 +94,24 @@ const listQuery = v.object({
   offset: v.optional(numberParam(0, 2_147_483_647), "0"),
 });
 
+const fieldAnswer = v.nullable(
+  v.union([v.pipe(v.string(), v.maxLength(FIELD_LIMITS.longText + 100)), v.number(), v.boolean()]),
+);
+
 const createPost = v.object({
   board: v.string(),
-  title: text(LIMITS.title),
+  title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(LIMITS.title))),
   body: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(LIMITS.body)), ""),
   name: v.optional(text(LIMITS.name)),
   tagIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))),
   captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
   acceptedRuleIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), []),
+  fields: v.optional(
+    v.pipe(
+      v.record(v.pipe(v.string(), v.regex(/^\d{1,10}$/)), fieldAnswer),
+      v.check((value) => Object.keys(value).length <= FIELD_LIMITS.count, "Too many fields"),
+    ),
+  ),
 });
 
 const updatePost = v.object({
@@ -135,6 +154,7 @@ const POST_COLUMNS = `
     JOIN tags t ON t.id = pt.tag_id
     WHERE pt.post_id = p.id
   ), '[]'::jsonb) AS tags,
+  ${fieldValuesSql("p.id")} AS fields,
   CASE WHEN ${votedSql("p.id")} THEN 1 ELSE 0 END AS voted`;
 
 type PostListRow = PostRow & {
@@ -146,6 +166,7 @@ type PostListRow = PostRow & {
   assignee_name: string | null;
   assignee_avatar: string | null;
   tags: unknown;
+  fields: unknown;
   voted: 0 | 1 | boolean;
 };
 
@@ -157,7 +178,10 @@ const listPosts = db.query<PostListRow>(`
   WHERE ($board::text IS NULL OR b.slug = $board)
     AND ($status::text IS NULL OR p.status = $status)
     AND ($category::text IS NULL OR p.status IN (SELECT id FROM workflow_statuses WHERE category = $category))
-    AND ($q::text IS NULL OR p.title LIKE $q ESCAPE '\\' OR p.body LIKE $q ESCAPE '\\')
+    AND ($q::text IS NULL OR p.title LIKE $q ESCAPE '\\' OR p.body LIKE $q ESCAPE '\\'
+      OR ($fieldSearch::int = 1 AND EXISTS (
+        SELECT 1 FROM post_field_values fv WHERE fv.post_id = p.id AND fv.value LIKE $q ESCAPE '\\'
+      )))
     AND ($tags::text IS NULL OR EXISTS (
       SELECT 1 FROM post_tags pt
       WHERE pt.post_id = p.id
@@ -322,6 +346,7 @@ const serialize = (row: PostListRow) => ({
   boardName: row.board_name,
   voted: row.voted === 1 || row.voted === true,
   tags: readTags(row.tags),
+  fields: readPostFields(row.fields),
   assignee: row.assignee_id
     ? {
         id: row.assignee_id,
@@ -479,6 +504,7 @@ export const posts = new Hono<AppEnv>()
       status: status ?? null,
       category: category ?? null,
       q: q ? escapeLike(q) : null,
+      fieldSearch: staff ? 1 : 0,
       tags: tagIds.length ? JSON.stringify(tagIds) : null,
       tagCount: tagIds.length,
       tagMode: tagIds.length > 1 ? tagMode : "any",
@@ -523,6 +549,7 @@ export const posts = new Hono<AppEnv>()
       tagIds: rawTagIds,
       captchaToken,
       acceptedRuleIds,
+      fields,
     } = c.req.valid("json");
     const team = c.get("user");
     const identity = c.get("identity");
@@ -546,24 +573,44 @@ export const posts = new Hono<AppEnv>()
       }
     }
 
-    if (!c.get("apiKeyId") && !team?.staff) {
+    const form = await loadBoardForm(board);
+    if (!form) return c.json({ error: "Board not found" }, 404);
+
+    const exempt = Boolean(c.get("apiKeyId") || team?.staff);
+    if (!exempt) {
       const accepted = new Set(acceptedRuleIds);
-      const missing = (await requiredRuleIds(tagIds)).some((ruleId) => !accepted.has(ruleId));
+      const missing = (await requiredRuleIds(tagIds, form.boardId)).some(
+        (ruleId) => !accepted.has(ruleId),
+      );
       if (missing) return c.json({ error: "Agree to the suggestion rules before posting." }, 400);
     }
 
-    const boardRow = await boardBySlug.get(board);
-    if (!boardRow) return c.json({ error: "Board not found" }, 404);
+    const prepared = preparePost(form, { title, body, fields }, { enforceRequired: !exempt });
+    if (!prepared.ok) return c.json({ error: prepared.error }, 400);
+    const finalBody = sanitizeHtml(prepared.body ?? body ?? "");
+    if (finalBody.length > LIMITS.body) {
+      return c.json({ error: "The answers are too long to fit in one post." }, 400);
+    }
+    if (!exempt) {
+      const unmet = requirementProblem(
+        form.requirements,
+        prepared.title,
+        form.form ? null : finalBody,
+        form.template,
+      );
+      if (unmet) return c.json({ error: unmet }, 400);
+    }
 
     const created = await db.transaction(async () => {
       const post = await insertPost.get(
-        boardRow.id,
-        title,
-        sanitizeHtml(body ?? ""),
+        form.boardId,
+        prepared.title,
+        finalBody,
         author,
         team?.id ?? null,
       );
       if (!post) return undefined;
+      await saveFieldValues(post.id, prepared.values);
       for (const tagId of tagIds) await insertPostTag.run(post.id, tagId);
       await changeVote(post.id, c.get("visitorId"), team?.id ?? null);
       await insertStatusChange.run(post.id, "open", team?.id ?? null, author);

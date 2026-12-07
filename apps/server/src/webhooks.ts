@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { stripHtml, WEBHOOK_EVENT_IDS, WEBHOOK_LIMITS, type WebhookEvent } from "@usercue/shared";
+import {
+  type PostFieldValue,
+  stripHtml,
+  WEBHOOK_EVENT_IDS,
+  WEBHOOK_LIMITS,
+  type WebhookEvent,
+} from "@usercue/shared";
 import { db } from "./db";
 import { randomToken } from "./middleware";
 import { decryptSecret, encryptSecret } from "./secret";
@@ -222,6 +228,7 @@ export interface PostSummary {
   voteCount: number;
   commentCount: number;
   createdAt: number;
+  fields?: PostFieldValue[];
 }
 
 export function webhookPost(origin: string, post: PostSummary) {
@@ -236,6 +243,11 @@ export function webhookPost(origin: string, post: PostSummary) {
     voteCount: post.voteCount,
     commentCount: post.commentCount,
     createdAt: post.createdAt,
+    fields: (post.fields ?? []).map((field) => ({
+      id: field.id,
+      label: field.label,
+      value: field.value,
+    })),
     url: `${origin}/post/${post.id}`,
   };
 }

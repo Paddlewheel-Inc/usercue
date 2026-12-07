@@ -4,6 +4,7 @@ export type Status = string;
 export * from "./changelog";
 export * from "./entitlements";
 export * from "./icons";
+export * from "./fields";
 export * from "./importing";
 export * from "./markdown";
 export * from "./priority";
