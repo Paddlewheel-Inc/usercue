@@ -22,6 +22,24 @@ const copyAutoReplies = db.query(
    SELECT reply_id, ?::int, comment_id, created_at FROM auto_reply_posts WHERE post_id = ?
    ON CONFLICT DO NOTHING`,
 );
+const sharedReplies = `
+  FROM auto_reply_posts s
+  JOIN auto_reply_posts t ON t.reply_id = s.reply_id AND t.post_id = $target::int
+  WHERE s.post_id = $source::int AND s.comment_id IS NOT NULL AND t.comment_id IS NOT NULL`;
+const reparentDuplicateReplies = db.query(
+  `UPDATE comments c SET parent_id = d.keep
+   FROM (SELECT s.comment_id AS drop, t.comment_id AS keep ${sharedReplies}) d
+   WHERE c.parent_id = d.drop`,
+);
+const deleteDuplicateReplies = db.query(
+  `DELETE FROM comments c WHERE c.id IN (SELECT s.comment_id ${sharedReplies})`,
+);
+const adoptReplyComments = db.query(
+  `UPDATE auto_reply_posts t SET comment_id = s.comment_id
+   FROM auto_reply_posts s
+   WHERE s.post_id = $source::int AND t.post_id = $target::int AND s.reply_id = t.reply_id
+     AND t.comment_id IS NULL AND s.comment_id IS NOT NULL`,
+);
 const lockPosts = db.query<{ id: number }>(
   "SELECT id FROM posts WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
 );
@@ -60,6 +78,9 @@ export function mergePosts(sourceId: number, targetId: number) {
     await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);
     await copyFollowers.run(targetId, sourceId);
+    await reparentDuplicateReplies.run({ source: sourceId, target: targetId });
+    await deleteDuplicateReplies.run({ source: sourceId, target: targetId });
+    await adoptReplyComments.run({ source: sourceId, target: targetId });
     await copyAutoReplies.run(targetId, sourceId);
     await moveComments.run(targetId, sourceId);
     await moveNotes.run(targetId, sourceId);

@@ -48,7 +48,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const merged = await call("/posts/" + first.id + "/merge", "POST", { targetId: second.id });
     assert.equal(merged.status, 200);
-    assert.equal((await replies(second.id)).length, 2);
+    assert.equal((await replies(second.id)).length, 1);
 
     await call("/auto-replies/" + list.replies[0].id, "PATCH", { enabled: false });
     const third = await (await call("/posts", "POST", { board: "ideas", title: "Off", tagIds: [bug] }, readerHeaders)).json();
