@@ -3,6 +3,7 @@ import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
+import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { jobOrigin } from "./origin";
 
 const TICK_MS = 60_000;
@@ -29,6 +30,7 @@ async function tick() {
     await Promise.all([
       attempt("Announcement deliveries", deliverAnnouncements),
       attempt("Weekly digest", () => runDigest()),
+      attempt("Held email summaries", flushHeldEmails),
     ]);
     if (Date.now() - lastArchive >= ARCHIVE_EVERY_MS) {
       lastArchive = Date.now();
@@ -39,6 +41,7 @@ async function tick() {
     if (Date.now() - lastPrune >= PRUNE_EVERY_MS) {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);
+      await attempt("Email usage cleanup", pruneEmailSends);
     }
   } finally {
     running = false;

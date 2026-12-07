@@ -259,6 +259,10 @@ export async function sendDigestEmail(options: {
   accountUrl: string;
   unsubscribe: UnsubscribeLinks;
   sections: DigestSection[];
+  subject?: string;
+  heading?: string;
+  intro?: string;
+  action?: string;
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
   if (!url) return { sent: false, error: "Invalid link" };
@@ -281,12 +285,12 @@ export async function sendDigestEmail(options: {
     .join("\n  ");
   return sendEmail({
     to: options.to,
-    subject: `Your weekly ${site} digest`,
+    subject: options.subject ? plainSubject(options.subject) : `Your weekly ${site} digest`,
     html: emailPage({
-      heading: `This week on ${escapeHtml(site)}`,
-      intro: "Here is what changed since the last digest.",
+      heading: escapeHtml(options.heading ?? `This week on ${site}`),
+      intro: escapeHtml(options.intro ?? "Here is what changed since the last digest."),
       body,
-      action: { label: "Open the workspace", url },
+      action: { label: options.action ?? "Open the workspace", url },
       footer: preferencesFooter(options.accountUrl, options.unsubscribe),
     }),
     unsubscribe: options.unsubscribe,

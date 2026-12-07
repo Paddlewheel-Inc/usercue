@@ -10,7 +10,7 @@ import {
   safeHttpUrl,
   sendEmail,
 } from "./mail";
-import { emailKindEnabled } from "./mailpolicy";
+import { sendNotice } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 import { workflowName } from "./workflow";
@@ -207,9 +207,22 @@ export async function deliverNoticeEmail(userId: number, body: string) {
   const person = await recipient.get(userId);
   if (!person || !(await notifyVotersEnabled()) || !(await emailEnabled())) return;
   const notice = JSON.parse(body) as NoticeBody;
-  if (!(await emailKindEnabled(notice.kind))) return;
-  const result = await sendNoticeEmail(person.email, userId, notice);
-  if (!result.sent) throw new Error(result.error || "Email provider did not accept the message");
+  const result = await sendNotice({
+    kind: notice.kind,
+    userId,
+    item: {
+      title: notice.title,
+      url: `${notice.origin}${notice.path}`,
+      note:
+        notice.kind === "status"
+          ? `Moved to ${notice.statusName ?? ""}`
+          : `${notice.actorName ?? "The team"} replied`,
+    },
+    send: () => sendNoticeEmail(person.email, userId, notice),
+  });
+  if (result.outcome === "failed") {
+    throw new Error(result.error || "Email provider did not accept the message");
+  }
 }
 
 export function noticeSubject(notice: NoticeBody): string {

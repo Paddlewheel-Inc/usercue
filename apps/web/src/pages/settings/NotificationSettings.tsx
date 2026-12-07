@@ -4,7 +4,7 @@ import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 import { ChatSettings } from "./ChatSettings";
-import { EmailTypeSettings } from "./EmailPolicySettings";
+import { EmailLimitSettings, EmailTypeSettings } from "./EmailPolicySettings";
 import { EmailSettings } from "./EmailSettings";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
@@ -20,6 +20,7 @@ export function NotificationSettings() {
     <div className="flex flex-col gap-10">
       <EmailSettings />
       <EmailTypeSettings />
+      <EmailLimitSettings />
       <VoterAlerts />
       <DigestSettings />
       <ChatSettings />

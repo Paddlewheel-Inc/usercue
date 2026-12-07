@@ -48,3 +48,77 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "emails over the limit are held and sent as one summary per person",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { env } from "./apps/server/src/env";
+    import { deliverAnnouncements } from "./apps/server/src/deliveries";
+    import { queueShipped } from "./apps/server/src/shipping";
+    import { flushHeldEmails } from "./apps/server/src/mailpolicy";
+    const sent = [];
+    globalThis.fetch = async (url, options) => {
+      sent.push(JSON.parse(options.body));
+      return Response.json({ id: "ok" });
+    };
+    env.postboundApiKey = "fixture"; env.postboundFrom = "staff@example.test";
+    await db.exec("UPDATE workspace SET postbound_enabled = 1");
+    const saved = await app.request("/api/settings/email-policy", {
+      method: "PATCH", headers, body: JSON.stringify({ limits: { hourly: 1 } }),
+    });
+    assert.deepEqual((await saved.json()).limits, { hourly: 1, daily: 0 });
+    const bad = await app.request("/api/settings/email-policy", { method: "PATCH", headers, body: JSON.stringify({ limits: { hourly: -1 } }) });
+    assert.equal(bad.status, 400);
+
+    const board = await db.query("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas') RETURNING id").get();
+    const posts = [];
+    for (const title of ["One", "Two"]) {
+      posts.push((await db.query("INSERT INTO posts (board_id,title,author_name,status) VALUES (?,?,'Staff','complete') RETURNING id").get(board.id, title)).id);
+    }
+    for (const name of ["ada", "bob"]) {
+      const user = await db.query("INSERT INTO users (name,email) VALUES (?, ?) RETURNING id").get(name, name + "@example.test");
+      for (const post of posts) await db.query("INSERT INTO votes (post_id,voter_id,user_id) VALUES (?, ?, ?)").run(post, name, user.id);
+    }
+    for (const post of posts) await db.transaction(() => queueShipped(post, "https://example.test"));
+    await deliverAnnouncements();
+    assert.equal(sent.length, 1);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM held_emails").get()).n, 3);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM announcement_deliveries").get()).n, 0);
+
+    await flushHeldEmails();
+    assert.equal(sent.length, 1);
+    await db.exec("UPDATE held_emails SET created_at = NOW() - INTERVAL '2 hours'");
+    await flushHeldEmails();
+    assert.equal(sent.length, 1);
+    await db.exec("UPDATE email_sends SET sent_at = NOW() - INTERVAL '2 hours'");
+    await flushHeldEmails();
+    assert.equal(sent.length, 2);
+    await db.exec("UPDATE email_sends SET sent_at = NOW() - INTERVAL '2 hours'");
+    await flushHeldEmails();
+    assert.equal(sent.length, 3);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM held_emails").get()).n, 0);
+    const summaries = sent.slice(1);
+    assert.deepEqual(summaries.map((mail) => mail.to).sort(), ["ada@example.test", "bob@example.test"]);
+    const counts = summaries.map((mail) => mail.subject).sort();
+    assert.deepEqual(counts, ["1 update from UserCue", "2 updates from UserCue"]);
+    const big = summaries.find((mail) => mail.subject.startsWith("2"));
+    assert.ok(big.html.includes("/post/" + posts[0]) && big.html.includes("/post/" + posts[1]));
+    assert.ok(big.html.includes("/unsubscribe/"));
+
+    await app.request("/api/settings/email-policy", { method: "PATCH", headers, body: JSON.stringify({ limits: { hourly: 0, daily: 3 } }) });
+    await db.exec("UPDATE email_sends SET sent_at = NOW() - INTERVAL '3 hours'");
+    const third = (await db.query("INSERT INTO posts (board_id,title,author_name,status) VALUES (?,'Three','Staff','complete') RETURNING id").get(board.id)).id;
+    await db.query("INSERT INTO votes (post_id,voter_id,user_id) SELECT ?, name, id FROM users WHERE name = 'ada'").run(third);
+    await db.transaction(() => queueShipped(third, "https://example.test"));
+    await deliverAnnouncements();
+    assert.equal(sent.length, 3);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM held_emails").get()).n, 1);
+    await app.request("/api/settings/email-policy", { method: "PATCH", headers, body: JSON.stringify({ limits: { daily: 0 } }) });
+    await flushHeldEmails();
+    assert.equal(sent.length, 4);
+    assert.equal(sent[3].subject, "1 update from UserCue");
+  `),
+  30000,
+);

@@ -2,7 +2,7 @@ import { LIMITS, parseMentionIds, parseRoleMentionIds, stripHtml } from "@usercu
 import { db } from "./db";
 import { addNotification } from "./inbox";
 import { sendMentionEmail } from "./mail";
-import { emailKindEnabled } from "./mailpolicy";
+import { emailKindEnabled, sendNotice } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 
@@ -122,13 +122,20 @@ async function deliver(options: MentionOptions): Promise<void> {
     if (sent >= MAX_EMAILS_PER_COMMENT) break;
     if (!recipient.email || !allowEmail(userId)) continue;
     sent += 1;
-    await sendMentionEmail({
-      to: recipient.email,
-      authorName: options.authorName,
-      title: options.title,
-      url,
-      accountUrl: `${origin}/account`,
-      unsubscribe: unsubscribeLinks(origin, userId, "updates"),
+    const email = recipient.email;
+    await sendNotice({
+      kind: "mention",
+      userId,
+      item: { title: options.title, url, note: `${options.authorName} mentioned you` },
+      send: () =>
+        sendMentionEmail({
+          to: email,
+          authorName: options.authorName,
+          title: options.title,
+          url,
+          accountUrl: `${origin}/account`,
+          unsubscribe: unsubscribeLinks(origin, userId, "updates"),
+        }),
     });
   }
 }

@@ -2,7 +2,7 @@ import { db } from "./db";
 import { followAudienceSql } from "./followers";
 import { KEEP_PER_USER } from "./inbox";
 import { emailEnabled, sendShippedEmail } from "./mail";
-import { emailKindEnabled } from "./mailpolicy";
+import { sendNotice } from "./mailpolicy";
 import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 import { notifyVotersEnabled } from "./workspace";
@@ -55,15 +55,23 @@ const recipient = db.query<{ email: string }>(
 export async function deliverShippedEmail(userId: number, postId: number, body: string) {
   const voter = await recipient.get(userId);
   if (!voter || !(await notifyVotersEnabled()) || !(await emailEnabled())) return;
-  if (!(await emailKindEnabled("shipped"))) return;
   const { origin, title, statusName } = JSON.parse(body);
-  const result = await sendShippedEmail({
-    to: voter.email,
-    title,
-    statusName,
-    url: `${origin}/post/${postId}`,
-    accountUrl: `${origin}/account`,
-    unsubscribe: unsubscribeLinks(origin, userId, "updates"),
+  const url = `${origin}/post/${postId}`;
+  const result = await sendNotice({
+    kind: "shipped",
+    userId,
+    item: { title, url, note: `Moved to ${statusName}` },
+    send: () =>
+      sendShippedEmail({
+        to: voter.email,
+        title,
+        statusName,
+        url,
+        accountUrl: `${origin}/account`,
+        unsubscribe: unsubscribeLinks(origin, userId, "updates"),
+      }),
   });
-  if (!result.sent) throw new Error(result.error || "Email provider did not accept the message");
+  if (result.outcome === "failed") {
+    throw new Error(result.error || "Email provider did not accept the message");
+  }
 }

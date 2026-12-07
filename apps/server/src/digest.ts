@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { type DigestSection, emailEnabled, sendDigestEmail } from "./mail";
-import { emailKindEnabled } from "./mailpolicy";
+import { emailKindEnabled, noteEmailSent } from "./mailpolicy";
 import { jobOrigin } from "./origin";
 import { hasPermission, parsePermissions, userPermissionsSql } from "./roles";
 import { unsubscribeLinks } from "./unsubscribe";
@@ -127,6 +127,8 @@ export async function runDigest(now = new Date()): Promise<void> {
       accountUrl: `${origin}/account`,
       unsubscribe: unsubscribeLinks(origin, recipient.id, "digest"),
       sections,
-    }).catch(() => undefined);
+    })
+      .then((result) => (result.sent ? noteEmailSent() : undefined))
+      .catch(() => undefined);
   }
 }
