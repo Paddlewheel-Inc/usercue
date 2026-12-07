@@ -1,4 +1,5 @@
-import { guessCategory, LIMITS } from "@usercue/shared";
+import { type BoardField, checkFieldValue, guessCategory, LIMITS } from "@usercue/shared";
+import { boardFields } from "./boardForm";
 import { db } from "./db";
 import { createIntakePost } from "./intake";
 import { clip, textToHtml } from "./text";
@@ -18,9 +19,37 @@ export interface ImportedPost {
   votes: number;
   createdAt: number | null;
   tags: string[];
+  fields?: Record<string, string>;
+}
+
+export interface ImportOptions {
+  board?: string;
+}
+
+const CHECKED = new Set(["yes", "y", "true", "1", "x", "on", "checked"]);
+const UNCHECKED = new Set(["no", "n", "false", "0", "off", "unchecked"]);
+
+export function importAnswer(
+  field: BoardField,
+  raw: string,
+): { ok: true; value: string | null } | { ok: false } {
+  const text = raw.trim();
+  if (!text) return { ok: true, value: null };
+  let input: string | boolean = text;
+  if (field.kind === "checkbox") {
+    const key = text.toLowerCase();
+    if (UNCHECKED.has(key)) return { ok: true, value: null };
+    if (!CHECKED.has(key)) return { ok: false };
+    input = true;
+  } else if (field.kind === "select") {
+    input = field.options.find((option) => option.toLowerCase() === text.toLowerCase()) ?? text;
+  }
+  const check = checkFieldValue({ ...field, required: false }, input);
+  return check.ok ? { ok: true, value: check.value } : { ok: false };
 }
 
 const listBoards = db.query<{ id: number }>("SELECT id FROM boards ORDER BY id LIMIT 1");
+const findBoard = db.query<{ id: number }>("SELECT id FROM boards WHERE slug = ?");
 const upsertBoard = db.query<{ id: number }>(
   `INSERT INTO boards (slug, name) VALUES (?, ?)
    ON CONFLICT (slug) DO UPDATE SET name = boards.name
@@ -43,12 +72,38 @@ const slugify = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export async function importPosts(rows: ImportedPost[], importId?: string, offset = 0) {
+export async function importPosts(
+  rows: ImportedPost[],
+  importId?: string,
+  offset = 0,
+  options: ImportOptions = {},
+) {
   const workflow = await listPublicWorkflow.all();
   const boardIds = new Map<string, number>();
   const tagIds = new Map<string, number>();
   const userIds = new Map<string, number | null>();
-  const fallbackBoard = (await listBoards.get())?.id ?? null;
+  const chosenBoard = options.board ? ((await findBoard.get(options.board))?.id ?? null) : null;
+  const fallbackBoard = chosenBoard ?? (await listBoards.get())?.id ?? null;
+  const fieldsByBoard = new Map<number, BoardField[]>();
+
+  const answersFor = async (boardId: number, raw: Record<string, string> | undefined) => {
+    const values: { fieldId: number; value: string }[] = [];
+    let invalid = 0;
+    if (!raw || !Object.keys(raw).length) return { values, invalid };
+    let fields = fieldsByBoard.get(boardId);
+    if (!fields) {
+      fields = await boardFields(boardId);
+      fieldsByBoard.set(boardId, fields);
+    }
+    for (const field of fields) {
+      const text = raw[String(field.id)];
+      if (text === undefined) continue;
+      const answer = importAnswer(field, text);
+      if (!answer.ok) invalid += 1;
+      else if (answer.value !== null) values.push({ fieldId: field.id, value: answer.value });
+    }
+    return { values, invalid };
+  };
 
   const resolveStatus = (label: string): string => {
     const text = label.trim().toLowerCase();
@@ -95,6 +150,7 @@ export async function importPosts(rows: ImportedPost[], importId?: string, offse
 
   let created = 0;
   let skipped = 0;
+  let invalidAnswers = 0;
   for (const [index, row] of rows.entries()) {
     const title = clip(row.title, LIMITS.title);
     const boardId = await resolveBoard(row.board);
@@ -111,6 +167,7 @@ export async function importPosts(rows: ImportedPost[], importId?: string, offse
       const id = await resolveTag(name);
       if (id !== null && !tags.includes(id)) tags.push(id);
     }
+    const answers = await answersFor(boardId, row.fields);
     const id = await createIntakePost(
       {
         boardId,
@@ -122,11 +179,15 @@ export async function importPosts(rows: ImportedPost[], importId?: string, offse
         createdAt: row.createdAt ?? undefined,
         tagIds: tags,
         importedVotes: row.votes,
+        fieldValues: answers.values,
       },
       importId ? { importId, number: offset + index } : undefined,
     );
     if (id === null) skipped += 1;
-    else created += 1;
+    else {
+      created += 1;
+      invalidAnswers += answers.invalid;
+    }
   }
-  return { created, skipped };
+  return { created, skipped, invalidAnswers };
 }

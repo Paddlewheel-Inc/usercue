@@ -1,12 +1,18 @@
 import { guessMapping, IMPORT_LIMITS, type Mapping, readTable, type Table } from "@usercue/shared";
 import { sha256 } from "hash-wasm";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Select } from "./Select";
 import { ErrorText } from "./ui";
 
 interface Outcome {
   imported: number;
   skipped: number;
+  invalid?: number;
+}
+
+export interface ExtraField {
+  key: string;
+  label: string;
 }
 
 interface ImportTableProps<F extends string, R> {
@@ -14,10 +20,24 @@ interface ImportTableProps<F extends string, R> {
   labels: Record<F, string>;
   required: NoInfer<F>;
   noun: string;
-  toRow: (values: Record<F, string>) => R | null;
+  toRow: (values: Record<F, string>, extra: Record<string, string>) => R | null;
+  extraFields?: ExtraField[];
+  extraTitle?: ReactNode;
   weigh?: (row: R) => number;
   send: (rows: R[], importId: string, offset: number) => Promise<Outcome>;
   onFinished: (imported: number) => void;
+}
+
+const simplify = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+function invalidNote(count: number) {
+  return count === 1
+    ? "Left 1 field answer empty because it did not fit the field type."
+    : `Left ${count.toLocaleString()} field answers empty because they did not fit the field type.`;
 }
 
 function batches<R>(rows: R[], weigh: (row: R) => number): R[][] {
@@ -47,10 +67,13 @@ export function ImportTable<F extends string, R>({
   weigh = () => 0,
   send,
   onFinished,
+  extraFields = [],
+  extraTitle,
 }: ImportTableProps<F, R>) {
   const input = useRef<HTMLInputElement>(null);
   const [table, setTable] = useState<Table | null>(null);
   const [mapping, setMapping] = useState<Mapping<F> | null>(null);
+  const [extraMapping, setExtraMapping] = useState<Record<string, string | null>>({});
   const [error, setError] = useState<Error | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -58,6 +81,7 @@ export function ImportTable<F extends string, R>({
   function reset() {
     setTable(null);
     setMapping(null);
+    setExtraMapping({});
     setError(null);
     setProgress(null);
     setOutcome(null);
@@ -78,31 +102,54 @@ export function ImportTable<F extends string, R>({
     }
   }
 
+  const extraColumn = (key: string): string | null => {
+    if (key in extraMapping) return extraMapping[key] ?? null;
+    if (!table || !mapping) return null;
+    const used = new Set(Object.values(mapping).filter(Boolean));
+    const label = extraFields.find((field) => field.key === key)?.label ?? "";
+    const guess = guessMapping(
+      table.headers.filter((header) => !used.has(header)),
+      { [key]: [simplify(label)] } as Record<string, readonly string[]>,
+    );
+    return guess[key] ?? null;
+  };
+
   function convert(): R[] {
     if (!table || !mapping) return [];
     const keys = Object.keys(fields) as F[];
+    const extraColumns = extraFields.flatMap((field) => {
+      const column = extraColumn(field.key);
+      return column ? [[field.key, column] as const] : [];
+    });
     return table.rows.flatMap((row) => {
       const values = Object.fromEntries(
         keys.map((key) => [key, mapping[key] ? (row[mapping[key]] ?? "") : ""]),
       ) as Record<F, string>;
-      const converted = toRow(values);
+      const extra = Object.fromEntries(
+        extraColumns.map(([key, column]) => [key, row[column] ?? ""]),
+      );
+      const converted = toRow(values, extra);
       return converted ? [converted] : [];
     });
   }
 
   async function run() {
     const rows = convert();
-    const total = { imported: 0, skipped: (table?.rows.length ?? 0) - rows.length };
+    const total = { imported: 0, skipped: (table?.rows.length ?? 0) - rows.length, invalid: 0 };
     setError(null);
     setProgress({ done: 0, total: rows.length });
     try {
-      const importId = await sha256(JSON.stringify([table, mapping]));
+      const extraColumns = Object.fromEntries(
+        extraFields.map((field) => [field.key, extraColumn(field.key)]),
+      );
+      const importId = await sha256(JSON.stringify([table, mapping, extraColumns]));
       let offset = 0;
       for (const batch of batches(rows, weigh)) {
         const result = await send(batch, importId, offset);
         offset += batch.length;
         total.imported += result.imported;
         total.skipped += result.skipped;
+        total.invalid += result.invalid ?? 0;
         setProgress((current) => current && { ...current, done: current.done + batch.length });
       }
       setOutcome(total);
@@ -161,6 +208,25 @@ export function ImportTable<F extends string, R>({
               </div>
             ))}
           </div>
+          {extraTitle}
+          {extraFields.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {extraFields.map((field) => (
+                <div key={field.key} className="flex flex-col gap-1.5">
+                  <span className="px-1 text-[11px] text-muted">{field.label}</span>
+                  <Select
+                    label={field.label}
+                    value={extraColumn(field.key) ?? ""}
+                    options={options}
+                    disabled={running}
+                    onChange={(value) =>
+                      setExtraMapping((current) => ({ ...current, [field.key]: value || null }))
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <button type="button" className="btn-quiet" disabled={running} onClick={reset}>
               Cancel
@@ -185,6 +251,7 @@ export function ImportTable<F extends string, R>({
           <p className="flex-1 text-[13px]">
             Imported {outcome.imported.toLocaleString()} {noun}
             {outcome.skipped > 0 && `, skipped ${outcome.skipped.toLocaleString()}`}.
+            {outcome.invalid ? ` ${invalidNote(outcome.invalid)}` : null}
           </p>
           <button type="button" className="btn-quiet" onClick={reset}>
             Done

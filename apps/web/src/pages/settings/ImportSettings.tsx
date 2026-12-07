@@ -1,4 +1,5 @@
 import {
+  FIELD_LIMITS,
   IMPORT_LIMITS,
   LIMITS,
   POST_IMPORT_FIELDS,
@@ -6,9 +7,17 @@ import {
   parseTimestamp,
   splitList,
 } from "@usercue/shared";
+import { useState } from "react";
 import { ImportTable } from "../../components/ImportTable";
 import { SectionHead } from "../../components/SectionHead";
-import { type ImportPostRow, useFinishImport, useImportPosts } from "../../lib/queries";
+import { Select } from "../../components/Select";
+import {
+  type ImportPostRow,
+  useBoardForm,
+  useBoards,
+  useFinishImport,
+  useImportPosts,
+} from "../../lib/queries";
 
 const POST_LABELS = {
   title: "Title",
@@ -25,6 +34,10 @@ const POST_LABELS = {
 export function ImportSettings() {
   const importPosts = useImportPosts();
   const finish = useFinishImport();
+  const { data: boards = [] } = useBoards();
+  const [board, setBoard] = useState("");
+  const { data: form } = useBoardForm(board || undefined);
+  const boardFields = board && form?.board === board ? form.fields : [];
 
   return (
     <section className="flex flex-col gap-3">
@@ -38,7 +51,31 @@ export function ImportSettings() {
         fields={POST_IMPORT_FIELDS}
         labels={POST_LABELS}
         weigh={(row: ImportPostRow) => row.votes}
-        toRow={(values): ImportPostRow | null => {
+        extraFields={boardFields.map((field) => ({ key: String(field.id), label: field.label }))}
+        extraTitle={
+          <div className="flex flex-col gap-1.5 border-t pt-3">
+            <span className="px-1 text-[11px] text-muted">Board fields</span>
+            <Select
+              label="Board for fields"
+              value={board}
+              onChange={setBoard}
+              options={[
+                { value: "", label: "Don’t fill in board fields" },
+                ...boards.map((item) => ({ value: item.slug, label: item.name })),
+              ]}
+            />
+            {board && (
+              <p className="px-1 text-[12px] text-muted">
+                {boardFields.length
+                  ? "Rows without a board go to this board. Answers are saved on posts that land here, checked against each field’s type. Leave a field on Not in file to keep it empty."
+                  : form
+                    ? "This board has no fields. Rows without a board still go here."
+                    : "Loading…"}
+              </p>
+            )}
+          </div>
+        }
+        toRow={(values, extra): ImportPostRow | null => {
           const title = values.title.trim().slice(0, LIMITS.title);
           if (!title) return null;
           return {
@@ -53,11 +90,30 @@ export function ImportSettings() {
             tags: splitList(values.tags)
               .slice(0, 20)
               .map((tag) => tag.slice(0, 80)),
+            ...(Object.keys(extra).length
+              ? {
+                  fields: Object.fromEntries(
+                    Object.entries(extra).map(([key, value]) => [
+                      key,
+                      value.slice(0, FIELD_LIMITS.longText + 100),
+                    ]),
+                  ),
+                }
+              : {}),
           };
         }}
         send={async (rows, importId, offset) => {
-          const result = await importPosts.mutateAsync({ rows, importId, offset });
-          return { imported: result.created, skipped: result.skipped };
+          const result = await importPosts.mutateAsync({
+            rows,
+            importId,
+            offset,
+            board: board || undefined,
+          });
+          return {
+            imported: result.created,
+            skipped: result.skipped,
+            invalid: result.invalidAnswers,
+          };
         }}
         onFinished={(count) => finish.mutate(count)}
       />

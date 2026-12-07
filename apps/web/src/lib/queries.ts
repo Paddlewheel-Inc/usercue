@@ -375,12 +375,17 @@ export type ImportPostRow = {
   votes: number;
   createdAt: number | null;
   tags: string[];
+  fields?: Record<string, string>;
 };
 
 export function useImportPosts() {
   return useMutation({
-    mutationFn: (json: { rows: ImportPostRow[]; importId: string; offset: number }) =>
-      unwrap(api.integrations.import.posts.$post({ json })),
+    mutationFn: (json: {
+      rows: ImportPostRow[];
+      importId: string;
+      offset: number;
+      board?: string;
+    }) => unwrap(api.integrations.import.posts.$post({ json })),
   });
 }
 

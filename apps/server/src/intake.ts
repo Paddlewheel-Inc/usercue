@@ -11,6 +11,7 @@ export interface IntakePost {
   tagIds?: number[];
   voterId?: string;
   importedVotes?: number;
+  fieldValues?: { fieldId: number; value: string }[];
 }
 
 const insertPost = db.query<{ id: number }>(
@@ -34,6 +35,9 @@ const insertVote = db.query(
 const insertImportedVotes = db.query(
   `INSERT INTO votes (post_id, voter_id)
    SELECT $post::int, 'import:' || $post::int || ':' || n FROM generate_series(1, $count::int) AS n`,
+);
+const insertFieldValue = db.query(
+  "INSERT INTO post_field_values (post_id, field_id, value) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
 );
 const syncVotes = db.query(
   "UPDATE posts SET vote_count = (SELECT COUNT(*)::int FROM votes WHERE post_id = ?) WHERE id = ?",
@@ -74,6 +78,9 @@ export function createIntakePost(post: IntakePost, row?: { importId: string; num
     if (post.voterId) await insertVote.run(id, post.voterId, post.authorId);
     if (post.importedVotes) {
       await insertImportedVotes.run({ post: id, count: post.importedVotes });
+    }
+    for (const item of post.fieldValues ?? []) {
+      await insertFieldValue.run(id, item.fieldId, item.value);
     }
     await syncVotes.run(id, id);
     return id;

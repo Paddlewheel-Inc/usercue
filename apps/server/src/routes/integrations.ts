@@ -1,8 +1,15 @@
 import { vValidator } from "@hono/valibot-validator";
-import { IMPORT_LIMITS, LIMITS, WEBHOOK_EVENT_IDS, WEBHOOK_LIMITS } from "@usercue/shared";
+import {
+  FIELD_LIMITS,
+  IMPORT_LIMITS,
+  LIMITS,
+  WEBHOOK_EVENT_IDS,
+  WEBHOOK_LIMITS,
+} from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { AUDIT_KIND_IDS, listAudit, recordAudit } from "../audit";
+import { db } from "../db";
 import { importPosts } from "../importer";
 import { type AppEnv, requirePermission } from "../middleware";
 import {
@@ -17,6 +24,7 @@ import {
 } from "../webhooks";
 
 const MAX_AUDIT_PAGE = 100;
+const boardExists = db.query<{ id: number }>("SELECT id FROM boards WHERE slug = ?");
 const MAX_ROW_VOTES = IMPORT_LIMITS.votes;
 
 const positiveInt = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -44,6 +52,15 @@ const postRow = v.object({
   votes: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_ROW_VOTES)),
   createdAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4_102_444_800))),
   tags: v.pipe(v.array(v.pipe(v.string(), v.maxLength(80))), v.maxLength(20)),
+  fields: v.optional(
+    v.pipe(
+      v.record(
+        v.pipe(v.string(), v.regex(/^\d{1,10}$/)),
+        v.pipe(v.string(), v.maxLength(FIELD_LIMITS.longText + 100)),
+      ),
+      v.check((value) => Object.keys(value).length <= FIELD_LIMITS.count, "Too many fields"),
+    ),
+  ),
 });
 
 export const integrations = new Hono<AppEnv>()
@@ -122,15 +139,19 @@ export const integrations = new Hono<AppEnv>()
           0,
         ),
         rows: v.pipe(v.array(postRow), v.minLength(1), v.maxLength(IMPORT_LIMITS.batch)),
+        board: v.optional(v.pipe(v.string(), v.maxLength(80))),
       }),
     ),
     async (c) => {
-      const { rows, importId, offset } = c.req.valid("json");
+      const { rows, importId, offset, board } = c.req.valid("json");
       const votes = rows.reduce((sum, row) => sum + row.votes, 0);
       if (votes > IMPORT_LIMITS.votes) {
         return c.json({ error: "That batch has too many votes. Send fewer rows at a time." }, 400);
       }
-      return c.json(await importPosts(rows, importId, offset));
+      if (board && !(await boardExists.get(board))) {
+        return c.json({ error: "Board not found" }, 404);
+      }
+      return c.json(await importPosts(rows, importId, offset, { board }));
     },
   )
 
