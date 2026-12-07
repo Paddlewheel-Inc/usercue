@@ -12,6 +12,7 @@ import { IconPreview } from "../components/CustomIcons";
 import {
   Archive,
   ArrowUpRight,
+  Flag,
   Gear,
   Heart,
   Inbox,
@@ -33,6 +34,7 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { Avatar, Empty, RoleStack } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
+import { useReportCount } from "../lib/communityQueries";
 import { useSiteLinks } from "../lib/customize";
 import {
   can,
@@ -50,7 +52,7 @@ import {
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts } from "../lib/workQueries";
 
-export type WorkArea = "tasks";
+export type WorkArea = "tasks" | "reports";
 
 const href = filterHref;
 
@@ -120,6 +122,8 @@ function Sidebar({
 }) {
   const { data: me } = useMe();
   const { data: mine } = useTaskCounts({ person: "me", status: "open" });
+  const moderator = can(me, "manage_posts");
+  const { data: reportCount } = useReportCount(moderator);
   const away = dashboard || settings || Boolean(work);
   const { data: boards = [] } = useBoards();
   const { statuses } = useWorkflow();
@@ -169,6 +173,15 @@ function Sidebar({
           <SidebarLink to="/admin/tasks" active={work === "tasks"} count={mine?.open ?? 0}>
             <Tasks className={work === "tasks" ? "text-accent" : "text-faint"} /> My tasks
           </SidebarLink>
+          {moderator && (
+            <SidebarLink
+              to="/admin/reports"
+              active={work === "reports"}
+              count={reportCount?.open ?? 0}
+            >
+              <Flag className={work === "reports" ? "text-accent" : "text-faint"} /> Reports
+            </SidebarLink>
+          )}
         </Section>
 
         <Section title="The pile">

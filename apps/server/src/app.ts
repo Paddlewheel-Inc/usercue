@@ -27,6 +27,7 @@ import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { profiles } from "./routes/profiles";
+import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
 import { security } from "./routes/security";
 import { settings } from "./routes/settings";
@@ -86,6 +87,7 @@ const api = new Hono<AppEnv>()
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)
+  .route("/reports", reports)
   .route("/community", community)
   .route("/og", og)
   .route("/settings", settings)

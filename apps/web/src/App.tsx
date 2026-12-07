@@ -33,6 +33,9 @@ const Settings = lazy(() =>
   import("./pages/Settings").then((module) => ({ default: module.Settings })),
 );
 const Tasks = lazy(() => import("./pages/Tasks").then((module) => ({ default: module.Tasks })));
+const Reports = lazy(() =>
+  import("./pages/Reports").then((module) => ({ default: module.Reports })),
+);
 
 class PageBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
   state = { failed: false };
@@ -175,6 +178,15 @@ export function App() {
             <Route path="/admin/tasks/:id?">
               {me.user?.staff ? (
                 <Tasks />
+              ) : me.user ? (
+                <Redirect to="/" />
+              ) : (
+                <Redirect to="/login" />
+              )}
+            </Route>
+            <Route path="/admin/reports">
+              {me.user?.staff ? (
+                <Reports />
               ) : me.user ? (
                 <Redirect to="/" />
               ) : (

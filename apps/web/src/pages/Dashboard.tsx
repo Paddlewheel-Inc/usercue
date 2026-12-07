@@ -2,6 +2,7 @@ import type { Status } from "@usercue/shared";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowUp, Comment, Heart } from "../components/icons";
+import { ReportsNotice } from "../components/ReportsNotice";
 import { Avatar, TagChip } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import { TaskRow } from "../components/work";
@@ -79,6 +80,8 @@ function DashboardHome() {
             </Link>
           </div>
         </header>
+
+        <ReportsNotice />
 
         <Pipeline counts={tally} total={total} />
 

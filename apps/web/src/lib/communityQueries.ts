@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReportReason } from "@usercue/shared";
 import { api, unwrap } from "./api";
 
 const POST_KEYS = ["posts", "post", "counts", "post-authors"];
@@ -7,6 +8,47 @@ function useRefresh() {
   const qc = useQueryClient();
   return (keys: string[]) =>
     Promise.all(keys.map((key) => qc.invalidateQueries({ queryKey: [key] })));
+}
+
+export function useReportContent() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (json: {
+      postId: number;
+      commentId?: number | null;
+      reason: ReportReason;
+      details?: string;
+      captchaToken?: string;
+    }) => unwrap(api.reports.$post({ json })),
+    onSuccess: () => refresh(["reports", "report-count"]),
+  });
+}
+
+export const useReports = (enabled = true) =>
+  useQuery({
+    queryKey: ["reports"],
+    queryFn: () => unwrap(api.reports.$get()),
+    enabled,
+  });
+
+export const useReportCount = (enabled = true) =>
+  useQuery({
+    queryKey: ["report-count"],
+    queryFn: () => unwrap(api.reports.count.$get()),
+    enabled,
+    refetchInterval: 60_000,
+  });
+
+export function useResolveReport() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (json: {
+      postId: number;
+      commentId: number | null;
+      action: "dismiss" | "delete" | "resolve";
+    }) => unwrap(api.reports.resolve.$post({ json })),
+    onSuccess: () => refresh(["reports", "report-count", ...POST_KEYS]),
+  });
 }
 
 export function usePinPost(id: number) {
@@ -37,7 +79,7 @@ export const useCommunitySettings = (enabled = true) =>
 export function useSaveCommunitySettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { autoArchiveDays?: number }) =>
+    mutationFn: (json: { autoArchiveDays?: number; reportNotify?: boolean }) =>
       unwrap(api.community.settings.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["community-settings"], data),
   });

@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { ANCHOR_EVENT } from "../lib/anchor";
 import { timeAgo } from "../lib/format";
 import { useNotifications, useReadNotifications } from "../lib/queries";
-import { Bell, Check } from "./icons";
+import { Bell, Check, Flag } from "./icons";
 import { Avatar } from "./ui";
 
 interface Spot {
@@ -141,6 +141,10 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
                           <Check width={14} height={14} />
                         </span>
+                      ) : item.kind === "report" ? (
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-500/10 text-rose-600">
+                          <Flag width={14} height={14} />
+                        </span>
                       ) : (
                         <Avatar name={item.actorName} src={item.actorAvatar} size="md" />
                       )}
@@ -150,6 +154,12 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                             <>
                               <span className="font-medium">{item.title}</span>
                               <span className="text-muted"> is now {item.excerpt}</span>
+                            </>
+                          ) : item.kind === "report" ? (
+                            <>
+                              <span className="font-medium">New report</span>
+                              <span className="text-muted"> on </span>
+                              <span className="font-medium">{item.title}</span>
                             </>
                           ) : item.kind === "task" ? (
                             <>

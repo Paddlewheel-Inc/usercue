@@ -113,6 +113,23 @@ function ModerationSection() {
     <>
       <section className="flex flex-col gap-3">
         <div>
+          <h2 className="text-[13px] font-medium">Reports</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Anyone who can comment can report a suggestion or comment. Staff who manage posts review
+            them under Reports.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.reportNotify}
+          disabled={save.isPending}
+          onChange={(reportNotify) => save.mutate({ reportNotify })}
+        >
+          Notify people who manage posts when something is reported
+        </Checkbox>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
           <h2 className="text-[13px] font-medium">Auto-archive</h2>
           <p className="mt-1 text-[12px] text-muted">
             Archive suggestions a set number of days after they reach a complete or closed status.

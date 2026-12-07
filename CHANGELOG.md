@@ -24,6 +24,7 @@
 - Names on suggestions and comments open a public profile with that person’s suggestions, comments, roles, and a few stats. People can hide their profile in Account, which leaves only their name. Email addresses are never shown.
 - Staff can pin up to five suggestions to the top of a board. Boards can show posting guidelines, written in Markdown, above the new suggestion form.
 - Workspaces can archive suggestions a set number of days after they are completed or closed. Archived suggestions leave the boards and roadmap, keep working links, and stay available to staff under Archived. Staff can also archive and restore a suggestion by hand. This is off by default.
+- Anyone who can comment can report a suggestion or comment. Staff who manage posts review open reports in the dashboard and can dismiss them, delete the content, or suspend the author. Moderators can also get an in-app notification for new reports.
 
 ## [1.3.9]
 

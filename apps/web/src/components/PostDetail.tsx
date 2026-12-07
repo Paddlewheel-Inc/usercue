@@ -24,11 +24,12 @@ import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
-import { Archive, Check, More, Pin, Plus, Trash } from "./icons";
+import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostTasks } from "./PostTasks";
+import { ReportDialog, useCanReport } from "./ReportDialog";
 import { RichText } from "./RichText";
 import { Select } from "./Select";
 import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
@@ -51,6 +52,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const archive = useArchivePost(id);
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const canReport = useCanReport(post?.authorId);
   useCommentAnchor(Boolean(post));
 
   const moved = post !== undefined && post.id !== id;
@@ -78,6 +81,17 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               </h1>
               <div className="flex shrink-0 items-center gap-1 pt-1.5">
                 <ShareButton url={`${window.location.origin}/post/${post.id}`} />
+                {!canTriage && !canDelete && canReport && (
+                  <button
+                    type="button"
+                    className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
+                    aria-label="Report"
+                    title="Report"
+                    onClick={() => setReporting(true)}
+                  >
+                    <Flag />
+                  </button>
+                )}
                 {(canEdit || canDelete) && (
                   <PostMenu
                     pinned={post.pinned}
@@ -150,6 +164,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
           )}
 
           <PostValidation postId={post.id} />
+          {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
 
           {merging && (
             <MergePanel
@@ -639,6 +654,8 @@ function CommentItem({
   const { data: me } = useMe();
   const remove = useDeleteComment(postId);
   const canDelete = can(me, "delete_posts") && !me?.user?.suspended;
+  const canReport = useCanReport(comment.authorId) && !can(me, "delete_posts");
+  const [reporting, setReporting] = useState(false);
 
   return (
     <div id={`comment-${comment.id}`} className="group flex scroll-mt-24 gap-3 rounded-xl">
@@ -663,6 +680,7 @@ function CommentItem({
         </div>
         <div className="mt-1 flex items-center gap-1 text-[12px]">
           <CommentAction active={active} onClick={onReply} label="Reply" />
+          {canReport && <CommentAction label="Report" onClick={() => setReporting(true)} />}
           {canDelete && (
             <CommentAction
               danger
@@ -678,6 +696,13 @@ function CommentItem({
           )}
         </div>
         <ErrorText error={remove.error} />
+        {reporting && (
+          <ReportDialog
+            postId={postId}
+            commentId={comment.id}
+            onClose={() => setReporting(false)}
+          />
+        )}
       </div>
     </div>
   );
