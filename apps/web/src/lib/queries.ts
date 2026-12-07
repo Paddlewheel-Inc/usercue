@@ -33,6 +33,7 @@ import {
   type PostDetail,
   unwrap,
 } from "./api";
+import { clearAllDrafts } from "./drafts";
 import { type CachedRows, mapRows, usePagedList } from "./pagination";
 import { withStepUp } from "./stepUp";
 
@@ -1244,6 +1245,7 @@ export function useAuth() {
     logout: useMutation({
       mutationFn: () => unwrap(api.auth.logout.$post()),
       onSuccess: () => {
+        clearAllDrafts();
         qc.setQueryData(["me"], (current) =>
           current ? { ...current, user: null, identity: null } : current,
         );

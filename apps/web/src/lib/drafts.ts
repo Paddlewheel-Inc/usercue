@@ -45,6 +45,16 @@ export function clearDraft(key: string) {
   } catch {}
 }
 
+// on sign-out, so the next person on a shared computer doesn't see unsent posts and comments
+export function clearAllDrafts() {
+  const store = storage();
+  if (!store) return;
+  try {
+    const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
+    for (const key of keys) if (key?.startsWith(PREFIX)) store.removeItem(key);
+  } catch {}
+}
+
 export function useDraft<T>({
   key,
   value,
