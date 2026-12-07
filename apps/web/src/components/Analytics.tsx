@@ -12,6 +12,9 @@ declare global {
 
 const SCRIPT_ID = "usercue-ga";
 
+// pages whose address holds a one-time token, plus staff and embedded pages, are never measured
+const UNTRACKED = /^\/(?:admin|embed|join|reset-password|unsubscribe)(?:\/|$)/;
+
 function disable(id: string, value: boolean) {
   (window as unknown as Record<string, unknown>)[`ga-disable-${id}`] = value;
 }
@@ -55,17 +58,17 @@ export function Analytics() {
   const id = me?.analyticsId ?? null;
   const staff = Boolean(me?.user?.staff);
   const granted = Boolean(id) && consent === "granted" && !staff;
-  const tracked = granted && !location.startsWith("/admin") && !location.startsWith("/embed");
+  const tracked = granted && !UNTRACKED.test(location);
 
   useEffect(() => {
     if (!id) return;
-    if (granted) {
+    if (tracked) {
       load(id);
       return;
     }
     disable(id, true);
-    clearCookies();
-  }, [id, granted]);
+    if (!granted) clearCookies();
+  }, [id, granted, tracked]);
 
   useEffect(() => {
     if (!tracked) return;
