@@ -3,6 +3,7 @@ import { priorityScore } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
+import { runAutoReplies } from "../autoreplies";
 import { db } from "../db";
 import { mergePosts } from "../merge";
 import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middleware";
@@ -155,6 +156,7 @@ export const triage = new Hono<AppEnv>()
         targetTitle: target.title,
         url: `${origin}/post/${target.id}`,
       });
+      await runAutoReplies(targetId, origin);
       return c.json({ targetId });
     },
   );

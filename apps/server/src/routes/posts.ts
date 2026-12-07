@@ -26,6 +26,7 @@ import {
   readPostFields,
   saveFieldValues,
 } from "../boardForm";
+import { runAutoReplies } from "../autoreplies";
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
 import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
@@ -674,6 +675,7 @@ export const posts = new Hono<AppEnv>()
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post));
     void emitWebhook("post.created", webhookPost(origin, serialize(post)));
+    if (tagIds.length) await runAutoReplies(created.id, origin);
     return c.json(serialize(post), 201);
   })
 
@@ -946,6 +948,7 @@ export const posts = new Hono<AppEnv>()
         return status;
       });
       if (!previous) return c.json({ error: "Not found" }, 404);
+      if (tagIds?.length) await runAutoReplies(id, publicOrigin(c));
 
       const post = await getPost.get({
         id,

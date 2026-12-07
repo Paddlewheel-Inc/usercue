@@ -17,6 +17,11 @@ const copyFollowers = db.query(
    SELECT ?::int, user_id, following, source, created_at FROM post_followers WHERE post_id = ?
    ON CONFLICT (post_id, user_id) DO NOTHING`,
 );
+const copyAutoReplies = db.query(
+  `INSERT INTO auto_reply_posts (reply_id, post_id, comment_id, created_at)
+   SELECT reply_id, ?::int, comment_id, created_at FROM auto_reply_posts WHERE post_id = ?
+   ON CONFLICT DO NOTHING`,
+);
 const lockPosts = db.query<{ id: number }>(
   "SELECT id FROM posts WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
 );
@@ -55,6 +60,7 @@ export function mergePosts(sourceId: number, targetId: number) {
     await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);
     await copyFollowers.run(targetId, sourceId);
+    await copyAutoReplies.run(targetId, sourceId);
     await moveComments.run(targetId, sourceId);
     await moveNotes.run(targetId, sourceId);
     await moveEntries.run(targetId, sourceId);

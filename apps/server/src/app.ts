@@ -8,6 +8,7 @@ import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
 import { backup } from "./routes/backup";
 import { boardForms } from "./routes/boardForms";
+import { autoReplies } from "./routes/autoReplies";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
@@ -96,6 +97,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", settings)
   .route("/security", security)
   .route("/tags", tags)
+  .route("/auto-replies", autoReplies)
   .route("/rules", rules)
   .route("/staff-page", staffPage)
   .route("/uploads", uploads)

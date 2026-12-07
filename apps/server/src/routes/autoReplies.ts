@@ -1,0 +1,172 @@
+import { vValidator } from "@hono/valibot-validator";
+import { isEmptyHtml, LIMITS, sanitizeHtml } from "@usercue/shared";
+import { Hono } from "hono";
+import * as v from "valibot";
+import { recordAudit } from "../audit";
+import { db } from "../db";
+import { type AppEnv, requirePermission } from "../middleware";
+import { hasPermission, parsePermissions, userPermissionsSql } from "../roles";
+
+interface ReplyRow {
+  id: number;
+  tag_id: number;
+  tag_name: string;
+  tag_color: string;
+  author_id: number;
+  author_name: string;
+  author_avatar: string | null;
+  body: string;
+  enabled: number;
+  sent: number;
+  created_at: number;
+}
+
+const listReplies = db.query<ReplyRow>(
+  `SELECT r.id, r.tag_id, t.name AS tag_name, t.color AS tag_color, r.author_id,
+          u.name AS author_name, u.avatar_url AS author_avatar, r.body, r.enabled, r.created_at,
+          (SELECT COUNT(*)::int FROM auto_reply_posts ap WHERE ap.reply_id = r.id) AS sent
+   FROM auto_replies r
+   JOIN tags t ON t.id = r.tag_id
+   JOIN users u ON u.id = r.author_id
+   ORDER BY lower(t.name), r.id`,
+);
+const listStaff = db.query<{
+  id: number;
+  name: string;
+  avatar_url: string | null;
+  permissions: string | null;
+}>(
+  `SELECT u.id, u.name, u.avatar_url, ${userPermissionsSql("u.id")} AS permissions
+   FROM users u WHERE u.suspended = 0 ORDER BY lower(u.name), u.id`,
+);
+const findTag = db.query<{ id: number; name: string }>("SELECT id, name FROM tags WHERE id = ?");
+const findReply = db.query<{
+  id: number;
+  tag_id: number;
+  author_id: number;
+  body: string;
+  enabled: number;
+}>("SELECT id, tag_id, author_id, body, enabled FROM auto_replies WHERE id = ?");
+const insertReply = db.query<{ id: number }>(
+  "INSERT INTO auto_replies (tag_id, author_id, body, enabled) VALUES (?, ?, ?, ?) RETURNING id",
+);
+const updateReply = db.query(
+  "UPDATE auto_replies SET tag_id = ?, author_id = ?, body = ?, enabled = ? WHERE id = ?",
+);
+const deleteReply = db.query("DELETE FROM auto_replies WHERE id = ?");
+
+const idParam = v.object({
+  id: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
+});
+const positiveId = v.pipe(v.number(), v.integer(), v.minValue(1));
+const replyBody = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LIMITS.comment));
+
+const canManage = requirePermission("manage_settings");
+
+async function staffAccounts() {
+  return (await listStaff.all())
+    .filter((row) => hasPermission(parsePermissions(row.permissions), "dashboard"))
+    .map((row) => ({ id: row.id, name: row.name, avatarUrl: row.avatar_url || null }));
+}
+
+const serialize = (row: ReplyRow) => ({
+  id: row.id,
+  tag: { id: row.tag_id, name: row.tag_name, color: row.tag_color },
+  author: { id: row.author_id, name: row.author_name, avatarUrl: row.author_avatar || null },
+  body: row.body,
+  enabled: row.enabled === 1,
+  sent: row.sent,
+  createdAt: row.created_at,
+});
+
+async function payload() {
+  return {
+    replies: (await listReplies.all()).map(serialize),
+    authors: await staffAccounts(),
+  };
+}
+
+async function validate(input: { tagId: number; authorId: number; body: string }) {
+  const tag = await findTag.get(input.tagId);
+  if (!tag) return { error: "Unknown tag." } as const;
+  if (!(await staffAccounts()).some((person) => person.id === input.authorId)) {
+    return { error: "Pick an active staff account to post as." } as const;
+  }
+  const body = sanitizeHtml(input.body);
+  if (isEmptyHtml(body)) return { error: "Write the reply first." } as const;
+  return { tag, body } as const;
+}
+
+export const autoReplies = new Hono<AppEnv>()
+  .use(canManage)
+
+  .get("/", async (c) => c.json(await payload()))
+
+  .post(
+    "/",
+    vValidator(
+      "json",
+      v.object({
+        tagId: positiveId,
+        authorId: positiveId,
+        body: replyBody,
+        enabled: v.optional(v.boolean(), true),
+      }),
+    ),
+    async (c) => {
+      const input = c.req.valid("json");
+      const checked = await validate(input);
+      if ("error" in checked) return c.json({ error: checked.error }, 400);
+      await insertReply.get(input.tagId, input.authorId, checked.body, input.enabled ? 1 : 0);
+      await recordAudit(c, "auto_reply.created", `Added an auto-reply for “${checked.tag.name}”`);
+      return c.json(await payload(), 201);
+    },
+  )
+
+  .patch(
+    "/:id",
+    vValidator("param", idParam),
+    vValidator(
+      "json",
+      v.object({
+        tagId: v.optional(positiveId),
+        authorId: v.optional(positiveId),
+        body: v.optional(replyBody),
+        enabled: v.optional(v.boolean()),
+      }),
+    ),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const patch = c.req.valid("json");
+      const current = await findReply.get(id);
+      if (!current) return c.json({ error: "Not found" }, 404);
+      const checked = await validate({
+        tagId: patch.tagId ?? current.tag_id,
+        authorId: patch.authorId ?? current.author_id,
+        body: patch.body ?? current.body,
+      });
+      if ("error" in checked) return c.json({ error: checked.error }, 400);
+      const enabled = patch.enabled ?? current.enabled === 1;
+      await updateReply.run(
+        patch.tagId ?? current.tag_id,
+        patch.authorId ?? current.author_id,
+        checked.body,
+        enabled ? 1 : 0,
+        id,
+      );
+      await recordAudit(
+        c,
+        "auto_reply.updated",
+        `Changed the auto-reply for “${checked.tag.name}”`,
+      );
+      return c.json(await payload());
+    },
+  )
+
+  .delete("/:id", vValidator("param", idParam), async (c) => {
+    const { id } = c.req.valid("param");
+    if (!(await findReply.get(id))) return c.json({ error: "Not found" }, 404);
+    await deleteReply.run(id);
+    await recordAudit(c, "auto_reply.deleted", "Removed an auto-reply");
+    return c.json(await payload());
+  });

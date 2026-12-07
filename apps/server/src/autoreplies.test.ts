@@ -1,0 +1,63 @@
+import { test } from "bun:test";
+import { staffSession, withDatabase } from "../test/database";
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "auto-replies post once when a suggestion gets their tag",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { sessionKey } from "./apps/server/src/secret";
+    globalThis.fetch = async () => Response.json({});
+    await db.exec("UPDATE workspace SET customer_tags = 1");
+    await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
+    const bug = (await db.query("INSERT INTO tags (name,color) VALUES ('Bug','red') RETURNING id").get()).id;
+    const other = (await db.query("INSERT INTO tags (name,color) VALUES ('Other','blue') RETURNING id").get()).id;
+    const staffId = (await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get()).id;
+    const reader = (await db.query("INSERT INTO users (name,email) VALUES ('Reader','reader@example.test') RETURNING id").get()).id;
+    const token = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,?)").run(sessionKey(token), reader, 4102444800);
+    const readerHeaders = { Cookie: "sid=" + token, "Content-Type": "application/json" };
+    const call = (path, method = "GET", body, as = headers) =>
+      app.request("http://localhost/api" + path, { method, headers: as, body: body && JSON.stringify(body) });
+
+    assert.equal((await call("/auto-replies", "GET", undefined, readerHeaders)).status, 403);
+    assert.equal((await call("/auto-replies", "POST", { tagId: bug, authorId: reader, body: "<p>Hi</p>" })).status, 400);
+    assert.equal((await call("/auto-replies", "POST", { tagId: bug, authorId: staffId, body: "<p><script>x</script></p>" })).status, 400);
+    const created = await call("/auto-replies", "POST", { tagId: bug, authorId: staffId, body: "<p>Thanks, we are <b>looking</b> into it.</p><script>alert(1)</script>" });
+    assert.equal(created.status, 201);
+    const list = await created.json();
+    assert.equal(list.replies.length, 1);
+    assert.ok(!list.replies[0].body.includes("script"));
+
+    const replies = (post) => db.query("SELECT author_id, is_team, body FROM comments WHERE post_id = ?").all(post);
+    const first = await (await call("/posts", "POST", { board: "ideas", title: "Crash", tagIds: [bug] }, readerHeaders)).json();
+    const firstReplies = await replies(first.id);
+    assert.equal(firstReplies.length, 1);
+    assert.equal(firstReplies[0].author_id, staffId);
+    assert.equal(firstReplies[0].is_team, 1);
+    assert.equal((await db.query("SELECT comment_count FROM posts WHERE id = ?").get(first.id)).comment_count, 1);
+    const notice = await db.query("SELECT kind FROM notifications WHERE user_id = ?").all(reader);
+    assert.deepEqual(notice.map((row) => row.kind), ["comment"]);
+
+    const second = await (await call("/posts", "POST", { board: "ideas", title: "Idea", tagIds: [other] }, readerHeaders)).json();
+    assert.equal((await replies(second.id)).length, 0);
+    await call("/posts/" + second.id, "PATCH", { tagIds: [other, bug] });
+    await call("/posts/" + second.id, "PATCH", { tagIds: [other] });
+    await call("/posts/" + second.id, "PATCH", { tagIds: [bug] });
+    assert.equal((await replies(second.id)).length, 1);
+
+    const merged = await call("/posts/" + first.id + "/merge", "POST", { targetId: second.id });
+    assert.equal(merged.status, 200);
+    assert.equal((await replies(second.id)).length, 2);
+
+    await call("/auto-replies/" + list.replies[0].id, "PATCH", { enabled: false });
+    const third = await (await call("/posts", "POST", { board: "ideas", title: "Off", tagIds: [bug] }, readerHeaders)).json();
+    assert.equal((await replies(third.id)).length, 0);
+    await call("/auto-replies/" + list.replies[0].id, "PATCH", { enabled: true });
+    await call("/posts/" + third.id, "PATCH", { tagIds: [bug] });
+    assert.equal((await replies(third.id)).length, 1);
+    const deleted = await call("/auto-replies/" + list.replies[0].id, "DELETE");
+    assert.equal((await deleted.json()).replies.length, 0);
+  `),
+  30000,
+);

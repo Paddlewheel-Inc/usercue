@@ -25,6 +25,7 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  Comment,
   Copy,
   Flag,
   Gear,
@@ -89,6 +90,7 @@ import { AuditSettings } from "./settings/AuditSettings";
 import { BackupSettings } from "./settings/BackupSettings";
 import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
+import { AutoReplySettings } from "./settings/AutoReplySettings";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { CommunitySettings } from "./settings/CommunitySettings";
 import { DangerSettings } from "./settings/DangerSettings";
@@ -134,6 +136,13 @@ const TABS = [
     group: "workspace",
   },
   { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "workspace" },
+  {
+    id: "auto-replies",
+    href: "/admin/settings/auto-replies",
+    label: "Auto-replies",
+    icon: Comment,
+    group: "workspace",
+  },
   {
     id: "rules",
     href: "/admin/settings/rules",
@@ -262,6 +271,7 @@ export function Settings() {
         "auth",
         "captchas",
         "rules",
+        "auto-replies",
         "analytics",
         "links",
       ].includes(tab.id)
@@ -338,6 +348,8 @@ export function Settings() {
               <BoardFormSettings />
             ) : tab === "community" ? (
               <CommunitySettings />
+            ) : tab === "auto-replies" ? (
+              <AutoReplySettings />
             ) : tab === "staff-page" ? (
               <StaffPageSettings />
             ) : tab === "analytics" ? (
