@@ -370,7 +370,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       user: workspace.smtp_host ? workspace.smtp_user : env.smtpUser,
       from: workspace.smtp_from || env.smtpFrom || null,
       secure: workspace.smtp_host ? workspace.smtp_secure === 1 : env.smtpSecure,
-      passConfigured: Boolean(workspace.smtp_pass_cipher || env.smtpPass),
+      passConfigured: Boolean(workspace.smtp_host ? workspace.smtp_pass_cipher : env.smtpPass),
       fromEnv: !workspace.smtp_host && Boolean(env.smtpHost || env.smtpFrom),
     },
     discord: {

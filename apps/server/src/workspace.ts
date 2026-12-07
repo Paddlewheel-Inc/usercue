@@ -283,6 +283,14 @@ const empty: WorkspaceRow = {
   slack_changelog_hash: "",
 };
 
+function urlOrigin(value: string): string {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value;
+  }
+}
+
 export function parseAssignmentMode(value: string | null | undefined): AssignmentMode {
   return ASSIGNMENT_MODES.find((mode) => mode === value) ?? "off";
 }
@@ -355,8 +363,15 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   if (patch.inboundEnabled !== undefined) columns.inbound_enabled = flag(patch.inboundEnabled);
   secret(patch.inboundSecret, "inbound_secret_cipher", "inbound_secret_hash");
   if (patch.aiEnabled !== undefined) columns.ai_enabled = flag(patch.aiEnabled);
-  if (patch.aiBaseUrl !== undefined)
-    columns.ai_base_url = patch.aiBaseUrl.trim().replace(/\/+$/, "");
+  if (patch.aiBaseUrl !== undefined) {
+    const baseUrl = patch.aiBaseUrl.trim().replace(/\/+$/, "");
+    columns.ai_base_url = baseUrl;
+    // the saved key is only ever sent to the provider it was saved for
+    if (urlOrigin(baseUrl) !== urlOrigin(current.ai_base_url) && !patch.aiApiKey?.trim()) {
+      columns.ai_key_cipher = "";
+      columns.ai_key_hash = "";
+    }
+  }
   if (patch.aiModel !== undefined) columns.ai_model = patch.aiModel.trim();
   secret(patch.aiApiKey, "ai_key_cipher", "ai_key_hash");
   if (patch.captchaPosts !== undefined) columns.captcha_posts = flag(patch.captchaPosts);
@@ -435,9 +450,13 @@ export async function saveWorkspace(patch: WorkspacePatch) {
   const smtpHost = patch.smtpHost !== undefined ? patch.smtpHost.trim() : current.smtp_host;
   const smtpPort = patch.smtpPort ?? current.smtp_port;
   const smtpUser = patch.smtpUser !== undefined ? patch.smtpUser.trim() : current.smtp_user;
+  // a saved password is only ever sent to the server and account it was saved for
+  const smtpMoved = smtpHost !== current.smtp_host || smtpUser !== current.smtp_user;
   const smtpPassCipher = patch.smtpPass?.trim()
     ? encryptSecret(patch.smtpPass.trim())
-    : current.smtp_pass_cipher;
+    : smtpMoved
+      ? ""
+      : current.smtp_pass_cipher;
   const smtpFrom = patch.smtpFrom !== undefined ? patch.smtpFrom.trim() : current.smtp_from;
   const smtpSecure =
     patch.smtpSecure === undefined ? current.smtp_secure : patch.smtpSecure ? 1 : 0;

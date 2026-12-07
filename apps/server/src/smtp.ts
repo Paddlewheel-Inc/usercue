@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { env } from "./env";
+import { isLoopbackHost } from "./imap";
 import { decryptSecret } from "./secret";
 import { hybridIntegrations, nodeHybridTls } from "./transport";
 import { getWorkspace } from "./workspace";
@@ -27,7 +28,12 @@ export async function smtpCredentials(): Promise<SmtpCredentials | null> {
     host,
     port: workspace.smtp_host ? workspace.smtp_port : env.smtpPort,
     user: workspace.smtp_host ? workspace.smtp_user : env.smtpUser,
-    pass: workspace.smtp_pass_cipher ? decryptSecret(workspace.smtp_pass_cipher) : env.smtpPass,
+    // the environment password only goes to the environment host
+    pass: workspace.smtp_host
+      ? workspace.smtp_pass_cipher
+        ? decryptSecret(workspace.smtp_pass_cipher)
+        : ""
+      : env.smtpPass,
     from,
     secure: workspace.smtp_host ? workspace.smtp_secure === 1 : env.smtpSecure,
   };
@@ -51,11 +57,14 @@ export async function sendSmtpEmail(input: {
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
 
   const deadline = AbortSignal.timeout(SEND_TIMEOUT_MS);
+  // never send a login in clear text because a server, or someone in between, left out STARTTLS
+  const signsIn = Boolean(credentials.user || credentials.pass);
   try {
     const transporter = nodemailer.createTransport({
       host: credentials.host,
       port: credentials.port,
       secure: credentials.secure,
+      requireTLS: signsIn && !credentials.secure && !isLoopbackHost(credentials.host),
       ...(hybridIntegrations && { requireTLS: true, tls: nodeHybridTls }),
       disableFileAccess: true,
       disableUrlAccess: true,

@@ -107,6 +107,11 @@ function AiSettings() {
             data.ai.keyHash ? "Leave blank to keep the current key" : "Optional for local models"
           }
         />
+        {data.ai.keyHash && (
+          <p className="px-1 text-[11px] text-faint">
+            Changing the base URL to another site clears the saved key.
+          </p>
+        )}
       </label>
       <Checkbox checked={enabled} onChange={setEnabled}>
         Turn on AI assist for your team
