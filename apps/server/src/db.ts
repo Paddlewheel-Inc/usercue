@@ -1135,6 +1135,12 @@ const MIGRATE = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   CREATE INDEX IF NOT EXISTS held_emails_user ON held_emails(user_id, created_at);
+
+  CREATE TABLE IF NOT EXISTS inbound_settings (
+    id                INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    allowed_addresses TEXT NOT NULL DEFAULT '[]'
+  );
+  INSERT INTO inbound_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 `;
 
 function ident(name: string): string {

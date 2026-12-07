@@ -183,7 +183,7 @@ Turn emails into posts with Postbound. Details live in **Settings → Integratio
 
 Email submissions appear under the sender’s display name as guest feedback. The Postbound signature authenticates the webhook delivery. A matching From address does not sign the sender in to a UserCue account.
 
-Mail to `board-slug@your-domain` goes to that board. Anything else goes to your first board. Your Postbound API key (under **Notifications**) is used to read the message body, so it needs full access.
+Mail to `board-slug@your-domain` goes to that board. Anything else goes to your first board. To accept only some addresses, list them under **Accepted addresses**, as full addresses or just the part before the @. Mail to other addresses is ignored. An empty list accepts every address. Your Postbound API key (under **Notifications**) is used to read the message body, so it needs full access.
 
 ## Embeds
 

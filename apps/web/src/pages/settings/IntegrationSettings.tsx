@@ -21,6 +21,7 @@ import {
   useWebhooks,
 } from "../../lib/queries";
 import { GithubSettings } from "./GithubSettings";
+import { EmailInFilter } from "./EmailInSettings";
 import { ImportSettings } from "./ImportSettings";
 
 export function IntegrationSettings() {
@@ -29,6 +30,7 @@ export function IntegrationSettings() {
       <WebhookSettings />
       <GithubSettings />
       <InboundSettings />
+      <EmailInFilter />
       <AiSettings />
       <EmbedSettings />
       <ImportSettings />

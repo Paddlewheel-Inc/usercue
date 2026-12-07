@@ -1,5 +1,6 @@
 import { LIMITS, stripHtml } from "@usercue/shared";
 import { db } from "./db";
+import { inboundAllowList, recipientAllowed } from "./inboundfilter";
 import { createIntakePost } from "./intake";
 import { postboundCredentials } from "./mail";
 import { cleanBody, cleanSubject, parseSender } from "./mailparse";
@@ -31,7 +32,7 @@ export function noteInbound(ok: boolean, message: string) {
   if (!ok) console.warn(`Email in: ${message}`);
 }
 
-interface ReceivedEmail {
+export interface ReceivedEmail {
   from?: string;
   to?: string[];
   subject?: string;
@@ -143,7 +144,10 @@ function outcome(ok: boolean, message: string): InboundActivity {
   return { at: Math.floor(Date.now() / 1000), ok, message };
 }
 
-async function ingest(email: ReceivedEmail): Promise<InboundActivity> {
+export async function ingest(email: ReceivedEmail): Promise<InboundActivity> {
+  if (!recipientAllowed(email.to ?? [], await inboundAllowList())) {
+    return outcome(false, "Ignored a message sent to an address that is not on the allow list.");
+  }
   const sender = parseSender(email.from ?? "");
   if (!sender) return outcome(false, "Ignored a message with no readable sender address.");
   if (!allowSender(sender.email)) {
