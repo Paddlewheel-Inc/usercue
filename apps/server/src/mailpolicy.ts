@@ -164,7 +164,10 @@ export async function sendNotice(options: {
     );
     return { outcome: "held" };
   }
-  const result = await options.send();
+  const result = await options.send().catch((error: unknown) => ({
+    sent: false,
+    error: error instanceof Error ? error.message : "Could not send",
+  }));
   if (result.sent) return { outcome: "sent" };
   await deleteSend.run(slot);
   return { outcome: "failed", error: result.error };
@@ -266,14 +269,14 @@ export async function flushHeldEmails(): Promise<void> {
     }));
     if (!result.sent) {
       await deleteSend.run(slot);
+      // put them back as new, so this person is tried again later without holding up everyone else
+      const retryAt = new Date().toISOString();
       await restoreHeld.run({
         user: holder.user_id,
-        items: JSON.stringify(
-          claimed.map((item) => ({ ...item, created_at: new Date(item.created_at).toISOString() })),
-        ),
+        items: JSON.stringify(claimed.map((item) => ({ ...item, created_at: retryAt }))),
       });
       console.error("Held email summary failed", result.error);
-      return;
+      continue;
     }
   }
 }
