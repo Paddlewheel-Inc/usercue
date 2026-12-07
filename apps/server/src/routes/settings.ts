@@ -74,7 +74,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { hashSecret } from "../secret";
-import { smtpConfigured } from "../smtp";
+import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { stepUpError } from "../two-factor";
 import { parseWebhookUrl } from "../webhooks";
 import {
@@ -371,7 +371,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       user: workspace.smtp_host ? workspace.smtp_user : env.smtpUser,
       from: workspace.smtp_from || env.smtpFrom || null,
       secure: workspace.smtp_host ? workspace.smtp_secure === 1 : env.smtpSecure,
-      passConfigured: Boolean(workspace.smtp_host ? workspace.smtp_pass_cipher : env.smtpPass),
+      passConfigured: smtpPasswordSource(workspace) !== null,
       fromEnv: !workspace.smtp_host && Boolean(env.smtpHost || env.smtpFrom),
     },
     discord: {
