@@ -101,9 +101,10 @@ function TwoFactorRule({ data }: { data: SecurityData }) {
       <div>
         <h2 className="text-[13px] font-medium">Two-factor sign-in</h2>
         <p className="mt-1 text-[12px] text-muted">
-          Anyone with a password can turn on an authenticator app in Account. Changing roles,
-          deleting boards, handing over primary ownership, and approving requests ask for a fresh
-          code, or the password when two-factor is off.
+          Anyone with a password can turn on an authenticator app in Account. Turning it on,
+          changing roles, inviting or removing staff, creating or changing API keys, deleting
+          boards, handing over primary ownership, and approving requests ask for a fresh code, or
+          the password when two-factor is off.
         </p>
       </div>
       <Checkbox
