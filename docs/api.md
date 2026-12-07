@@ -16,14 +16,13 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee` (staff keys only), `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, `trending` for the most votes in the last 14 days, plus `priority` for staff keys). Each post has `authorId` (`null` for guests). |
+| `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee` (staff keys only), `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, `trending` for the most votes in the last 14 days, plus `priority` for staff keys). With `board`, pinned posts come first. Each post has `pinned` and `authorId` (`null` for guests). |
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
 | `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
-| `PATCH /api/v1/posts/:id` | `manage_posts` | Change status, board, assignee, tags, `impact`, and `effort` (1 to 5). |
-
-| `POST /api/v1/posts` | none | Create a post. |
 | `PATCH /api/v1/posts/:id` | `change_post_status` or `manage_posts` | `change_post_status` covers status and assignee. `manage_posts` covers title, body, board, tags, `impact`, and `effort` (1 to 5). |
 | `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
+| `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
+| `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
 | `GET /api/v1/changelog` | none | Published changelog entries. |

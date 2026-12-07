@@ -160,7 +160,7 @@ const commentParam = v.object({
 const POST_COLUMNS = `
   p.id, p.title, p.body, p.status,
   p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at,
-  p.assignee_id,
+  p.assignee_id, p.pinned_at,
   b.slug AS board, b.name AS board_name,
   author.avatar_url AS author_avatar,
   ${userRolesSql("author.id")} AS author_roles,
@@ -177,6 +177,7 @@ const POST_COLUMNS = `
   CASE WHEN ${votedSql("p.id")} THEN 1 ELSE 0 END AS voted`;
 
 type PostListRow = PostRow & {
+  pinned_at: number | null;
   board: string;
   board_name: string;
   author_avatar: string | null;
@@ -220,6 +221,8 @@ const listPosts = db.query<PostListRow>(`
     AND ($createdBefore::bigint IS NULL OR p.created_at <= $createdBefore::bigint)
     AND p.vote_count >= $minVotes::int
   ORDER BY
+    CASE WHEN $pinFirst::int = 1 AND p.pinned_at IS NOT NULL THEN 0 ELSE 1 END,
+    CASE WHEN $pinFirst::int = 1 THEN p.pinned_at END ASC NULLS LAST,
     CASE WHEN $sort::text = 'top' THEN p.vote_count END DESC,
     CASE WHEN $sort::text = 'trending' THEN (
       SELECT COUNT(*) FROM votes tv
@@ -364,6 +367,7 @@ const serialize = (row: PostListRow) => ({
   authorId: row.author_id,
   authorAvatar: row.author_avatar || null,
   authorRoles: roleBadges(row.author_roles, row.author_role_perms),
+  pinned: row.pinned_at !== null,
   voteCount: row.vote_count,
   commentCount: row.comment_count,
   createdAt: row.created_at,
@@ -542,6 +546,7 @@ export const posts = new Hono<AppEnv>()
       createdAfter: dayStart(createdAfter),
       createdBefore: dayEnd(createdBefore),
       minVotes,
+      pinFirst: board ? 1 : 0,
       trendingSince: Math.floor(Date.now() / 1000) - TRENDING_DAYS * 86_400,
       sort,
       limit,

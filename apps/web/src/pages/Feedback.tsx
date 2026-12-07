@@ -8,6 +8,7 @@ import {
 } from "@usercue/shared";
 import { useDeferredValue, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
+import { BoardGuidelines } from "../components/BoardGuidelines";
 import { Search } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
@@ -81,6 +82,7 @@ export function Feedback() {
 
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
+  const current = boards.find((item) => item.slug === board);
 
   function update(patch: Record<string, string | undefined>) {
     const next = new URLSearchParams(rawSearch);
@@ -110,6 +112,7 @@ export function Feedback() {
   const { data: posts, isLoading } = page;
   return (
     <div className="flex flex-col gap-6">
+      {current?.guidelines && <BoardGuidelines markdown={current.guidelines} />}
       {board && <PostForm board={board} defaultOpen={compose} />}
 
       <div className="flex flex-col gap-3">

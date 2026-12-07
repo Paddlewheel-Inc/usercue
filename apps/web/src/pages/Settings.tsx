@@ -26,6 +26,7 @@ import {
   CheckSquare,
   ChevronDown,
   Copy,
+  Flag,
   Gear,
   History,
   IdCard,
@@ -89,6 +90,7 @@ import { BackupSettings } from "./settings/BackupSettings";
 import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
+import { CommunitySettings } from "./settings/CommunitySettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { IconSettings } from "./settings/IconSettings";
@@ -144,6 +146,13 @@ const TABS = [
     href: "/admin/settings/post-forms",
     label: "Post forms",
     icon: ListView,
+    group: "workspace",
+  },
+  {
+    id: "community",
+    href: "/admin/settings/community",
+    label: "Community",
+    icon: Flag,
     group: "workspace",
   },
   {
@@ -241,6 +250,7 @@ export function Settings() {
       return can(me, "manage_settings") || can(me, "manage_boards") || can(me, "manage_roles");
     }
     if (tab.id === "tags") return can(me, "manage_posts") || can(me, "manage_settings");
+    if (tab.id === "community") return can(me, "manage_settings") || can(me, "manage_boards");
     if (
       [
         "general",
@@ -326,6 +336,8 @@ export function Settings() {
               <RuleSettings />
             ) : tab === "post-forms" ? (
               <BoardFormSettings />
+            ) : tab === "community" ? (
+              <CommunitySettings />
             ) : tab === "staff-page" ? (
               <StaffPageSettings />
             ) : tab === "analytics" ? (

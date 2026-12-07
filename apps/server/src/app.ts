@@ -22,6 +22,7 @@ import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
+import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { profiles } from "./routes/profiles";
 import { rules } from "./routes/rules";
@@ -45,6 +46,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", postPins)
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", settings)
@@ -72,6 +74,7 @@ const api = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", postPins)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)

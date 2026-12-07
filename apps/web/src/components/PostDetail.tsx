@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
 import type { Comment } from "../lib/api";
+import { usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, timeAgo } from "../lib/format";
 import {
@@ -23,7 +24,7 @@ import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
-import { Check, More, Plus, Trash } from "./icons";
+import { Check, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { PostDevelopment, PostValidation } from "./PostGithub";
@@ -46,6 +47,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const vote = useVote();
   const update = useUpdatePost(id);
   const remove = useDeletePost(id);
+  const pin = usePinPost(id);
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   useCommentAnchor(Boolean(post));
@@ -77,6 +79,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 <ShareButton url={`${window.location.origin}/post/${post.id}`} />
                 {(canEdit || canDelete) && (
                   <PostMenu
+                    pinned={post.pinned}
+                    onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
                     onMerge={canEdit ? () => setMerging(true) : undefined}
                     onDelete={
                       canDelete
@@ -91,6 +95,17 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 )}
               </div>
             </div>
+            {post.pinned && (
+              <p className="flex flex-wrap items-center gap-1.5">
+                {post.pinned && (
+                  <span className="chip gap-1 text-accent-text">
+                    <Pin width={12} height={12} />
+                    Pinned
+                  </span>
+                )}
+              </p>
+            )}
+            <ErrorText error={pin.error} />
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
               <Avatar name={post.authorName} src={post.authorAvatar} size="sm" />
               <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
@@ -291,7 +306,17 @@ export function AuthorName({
   );
 }
 
-function PostMenu({ onMerge, onDelete }: { onMerge?: () => void; onDelete?: () => void }) {
+function PostMenu({
+  pinned,
+  onPin,
+  onMerge,
+  onDelete,
+}: {
+  pinned: boolean;
+  onPin?: () => void;
+  onMerge?: () => void;
+  onDelete?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -318,6 +343,20 @@ function PostMenu({ onMerge, onDelete }: { onMerge?: () => void; onDelete?: () =
       </button>
       {open && (
         <div role="menu" className="menu absolute right-0 z-30 mt-1.5 w-44">
+          {onPin && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item gap-2"
+              onClick={() => {
+                setOpen(false);
+                onPin();
+              }}
+            >
+              <Pin width={14} height={14} />
+              {pinned ? "Unpin" : "Pin to board"}
+            </button>
+          )}
           {onMerge && (
             <button
               type="button"

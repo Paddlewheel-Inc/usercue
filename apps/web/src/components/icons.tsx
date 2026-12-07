@@ -423,3 +423,13 @@ export const Chart = (p: P) => (
     <path d="M2.5 13.5h11M4.5 11V8M8 11V3.5M11.5 11V6" />
   </Icon>
 );
+export const Pin = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 2.5h4M6.8 2.5v4L4.5 9h7L9.2 6.5v-4M8 9v4.5" />
+  </Icon>
+);
+export const Flag = (p: P) => (
+  <Icon {...p}>
+    <path d="M3.5 14V2.5M3.5 3h8l-1.6 3 1.6 3h-8" />
+  </Icon>
+);

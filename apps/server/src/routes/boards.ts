@@ -1,4 +1,5 @@
 import { vValidator } from "@hono/valibot-validator";
+import { GUIDELINES_LIMIT } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -6,7 +7,12 @@ import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
 import { stepUpError } from "../two-factor";
 
-const listBoards = db.query<BoardRow>("SELECT id, slug, name, icon FROM boards ORDER BY id");
+const listBoards = db.query<BoardRow & { guidelines: string }>(
+  "SELECT id, slug, name, icon, guidelines FROM boards ORDER BY id",
+);
+const setGuidelines = db.query<BoardRow & { guidelines: string }>(
+  "UPDATE boards SET guidelines = ? WHERE slug = ? RETURNING id, slug, name, icon, guidelines",
+);
 const insertBoard = db.query<BoardRow>(
   "INSERT INTO boards (slug, name) VALUES (?, ?) RETURNING id, slug, name, icon",
 );
@@ -64,6 +70,24 @@ export const boards = new Hono<AppEnv>()
       const { name } = c.req.valid("json");
       const board = await renameBoard.get(name, slug);
       if (!board) return c.json({ error: "Board not found" }, 404);
+      return c.json(board);
+    },
+  )
+
+  .put(
+    "/:slug/guidelines",
+    requirePermission("manage_boards"),
+    vValidator("param", v.object({ slug: v.string() })),
+    vValidator(
+      "json",
+      v.object({ guidelines: v.pipe(v.string(), v.trim(), v.maxLength(GUIDELINES_LIMIT)) }),
+    ),
+    async (c) => {
+      const { slug } = c.req.valid("param");
+      const { guidelines } = c.req.valid("json");
+      const board = await setGuidelines.get(guidelines, slug);
+      if (!board) return c.json({ error: "Board not found" }, 404);
+      await recordAudit(c, "board.guidelines", `Updated posting guidelines for “${board.name}”`);
       return c.json(board);
     },
   )

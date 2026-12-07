@@ -1,6 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 
+const POST_KEYS = ["posts", "post", "counts", "post-authors"];
+
+function useRefresh() {
+  const qc = useQueryClient();
+  return (keys: string[]) =>
+    Promise.all(keys.map((key) => qc.invalidateQueries({ queryKey: [key] })));
+}
+
+export function usePinPost(id: number) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (pinned: boolean) =>
+      unwrap(api.posts[":id"].pin.$post({ param: { id: String(id) }, json: { pinned } })),
+    onSuccess: () => refresh(POST_KEYS),
+  });
+}
+
+export function useSaveGuidelines() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ slug, guidelines }: { slug: string; guidelines: string }) =>
+      unwrap(api.boards[":slug"].guidelines.$put({ param: { slug }, json: { guidelines } })),
+    onSuccess: () => refresh(["boards"]),
+  });
+}
+
 export const useProfile = (id: number | undefined) =>
   useQuery({
     queryKey: ["profile", id],
