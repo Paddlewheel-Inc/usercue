@@ -1,6 +1,7 @@
 import { vValidator } from "@hono/valibot-validator";
 import {
   HEALTH_VALUES,
+  isOpenTask,
   TASK_PRIORITIES,
   TASK_STATUSES,
   type TaskActivityKind,
@@ -527,27 +528,29 @@ export const tasks = new Hono<AppEnv>()
 
       let statusChanged = false;
       const created = await db.transaction(async () => {
+        const current = await lockTask.get(id);
+        if (!current) return null;
         const row = await insertActivity.get(id, user.id, user.name, "comment", body, "", "");
-        const status = input.status ?? task.status;
-        statusChanged = status !== task.status;
+        const status = input.status ?? current.status;
+        statusChanged = status !== current.status;
         if (statusChanged || input.health !== undefined) {
           await updateTask.run({
             id,
-            reason: task.blocked_reason,
-            title: task.title,
-            description: task.description,
+            reason: current.blocked_reason,
+            title: current.title,
+            description: current.description,
             status,
-            priority: task.priority,
-            health: input.health ?? task.health,
-            manager: task.manager_id,
-            due: task.due_date,
+            priority: current.priority,
+            health: input.health ?? current.health,
+            manager: current.manager_id,
+            due: current.due_date,
           });
         } else {
           await touchTask.run(id);
         }
         if (statusChanged) {
           await insertActivity.run(id, user.id, user.name, "status", "", status, "");
-          if (task.status === "blocked") await clearBlockers.run(id);
+          if (current.status === "blocked") await clearBlockers.run(id);
         }
         return row;
       });
@@ -587,7 +590,10 @@ export const tasks = new Hono<AppEnv>()
         const added = await addBlocker.get(id, blockerId);
         if (!added) return;
         await insertActivity.run(id, user.id, user.name, "blocker", blocker.title, "add", "");
-        if (task.status === "todo" || task.status === "in_progress") {
+        if (
+          isOpenTask(blocker.status) &&
+          (task.status === "todo" || task.status === "in_progress")
+        ) {
           await markBlocked.run(id);
           await insertActivity.run(id, user.id, user.name, "status", "", "blocked", "");
         } else {
