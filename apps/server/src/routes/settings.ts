@@ -487,7 +487,14 @@ async function canManageOwners(actor: SessionUser | null): Promise<boolean> {
   );
 }
 
+function beyondActor(actor: SessionUser | null, permissions: readonly Permission[]): boolean {
+  return !actor || permissions.some((permission) => !actor.permissions.includes(permission));
+}
+
 async function protectOwner(c: Context<AppEnv>, person: UserListRow, removingAccess: boolean) {
+  if (beyondActor(c.get("user"), parsePermissions(person.permissions))) {
+    return c.json({ error: "You can only manage accounts whose permissions you also have." }, 403);
+  }
   if (!(await hasOwnerRole(readRoles(person.roles)))) return;
   if (!(await canManageOwners(c.get("user")))) {
     return c.json({ error: "Only an owner can change another owner's account." }, 403);
@@ -1111,6 +1118,9 @@ export const settings = new Hono<AppEnv>()
         return c.json({ error: "This role's permissions are locked." }, 400);
       }
       const user = c.get("user");
+      if (beyondActor(user, parsePermissions(role.permissions))) {
+        return c.json({ error: "You can only edit roles whose permissions you also have." }, 403);
+      }
       if (body.permissions?.some((permission) => !user?.permissions.includes(permission))) {
         return c.json({ error: "Roles can only grant permissions assigned to your account." }, 403);
       }
@@ -1144,6 +1154,9 @@ export const settings = new Hono<AppEnv>()
       const role = await findRole.get(id);
       if (!role) return c.json({ error: "Role not found" }, 404);
       if (role.locked === 1) return c.json({ error: "This role cannot be deleted." }, 400);
+      if (beyondActor(c.get("user"), parsePermissions(role.permissions))) {
+        return c.json({ error: "You can only delete roles whose permissions you also have." }, 403);
+      }
       if ((await countRoleUsers(id)) > 0) {
         return c.json({ error: "Reassign users before deleting this role." }, 400);
       }
@@ -1164,6 +1177,13 @@ export const settings = new Hono<AppEnv>()
     ),
     async (c) => {
       const { email } = c.req.valid("json");
+      const staffRole = await findRole.get(await staffRoleId());
+      if (beyondActor(c.get("user"), parsePermissions(staffRole?.permissions ?? null))) {
+        return c.json(
+          { error: "You can only invite staff if you have every permission the Staff role has." },
+          403,
+        );
+      }
       const existing = await findUserByEmail.get(email);
       if (existing) {
         const person = await findPerson.get(existing.id);
