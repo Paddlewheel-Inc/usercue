@@ -20,6 +20,7 @@ import {
   useVote,
 } from "../lib/queries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
+import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
 import { Check, More, Plus, Trash } from "./icons";
@@ -98,6 +99,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               <RichText html={post.body} />
             </div>
           )}
+
+          <FieldValues fields={post.fields ?? []} />
 
           <PostTags
             tags={post.tags}

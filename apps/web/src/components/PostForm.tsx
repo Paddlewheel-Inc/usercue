@@ -1,16 +1,81 @@
-import { LIMITS, tagColorHex } from "@usercue/shared";
-import { type FormEvent, useRef, useState } from "react";
+import {
+  bodyLength,
+  buildFormTitle,
+  isEmptyHtml,
+  LIMITS,
+  type PostRequirements,
+  requirementProblem,
+  tagColorHex,
+  templateHtml,
+  titleLength,
+} from "@usercue/shared";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import type { BoardForm } from "../lib/api";
+import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName } from "../lib/format";
-import { useAuthMethods, useCreatePost, useMe, useRules, useTags } from "../lib/queries";
+import {
+  useAuthMethods,
+  useBoardForm,
+  useCreatePost,
+  useMe,
+  useRules,
+  useTags,
+} from "../lib/queries";
 import { isEmbedded } from "../lib/visitor";
+import { type Answers, answersPayload, FieldInput, missingAnswers } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
 import { OAuthButtons } from "./OAuthButtons";
 import { SimilarPosts } from "./SimilarPosts";
 import { Checkbox, ErrorText } from "./ui";
 
+interface PostDraft {
+  title: string;
+  body: string;
+  answers: Answers;
+}
+
+function lengthHint(label: string, length: number, min: number, max: number) {
+  if (!min && !max) return null;
+  const range =
+    min && max
+      ? `${min} to ${max} characters`
+      : min
+        ? `at least ${min} characters`
+        : `up to ${max} characters`;
+  const unmet = (min > 0 && length < min) || (max > 0 && length > max);
+  return { text: `${label} needs ${range}, ${length} so far`, unmet };
+}
+
+function Hint({ hint, show }: { hint: ReturnType<typeof lengthHint>; show: boolean }) {
+  if (!hint) return null;
+  return (
+    <p
+      className={`text-[11.5px] tabular-nums ${show && hint.unmet ? "text-amber-600" : "text-faint"}`}
+    >
+      {hint.text}
+    </p>
+  );
+}
+
 export function PostForm({ board, defaultOpen = false }: { board: string; defaultOpen?: boolean }) {
+  const { data: form, isError } = useBoardForm(board);
+  if (!form && !isError) return <div className="card h-12" aria-hidden />;
+  return <BoardPostForm key={board} board={board} form={form ?? null} defaultOpen={defaultOpen} />;
+}
+
+const NO_REQUIREMENTS: PostRequirements = { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0 };
+
+function BoardPostForm({
+  board,
+  form,
+  defaultOpen,
+}: {
+  board: string;
+  form: BoardForm | null;
+  defaultOpen: boolean;
+}) {
   const { data: me } = useMe();
   const { data: methods } = useAuthMethods();
   const create = useCreatePost();
@@ -20,8 +85,18 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   const { data: tags = [] } = useTags(allowTags);
   const { data: rules = [] } = useRules();
   const [open, setOpen] = useState(defaultOpen);
+  const fields = form?.fields ?? [];
+  const formMode = Boolean(form?.form && fields.length);
+  const titlePattern = formMode ? (form?.titlePattern.trim() ?? "") : "";
+  const requirements = form?.requirements ?? NO_REQUIREMENTS;
+  const startBody = useMemo(
+    () => (formMode ? "" : templateHtml(form?.template ?? "")),
+    [formMode, form?.template],
+  );
   const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(startBody);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState(getSavedName);
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [agreedTo, setAgreedTo] = useState("");
@@ -39,11 +114,78 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   const needsTag = requireTags && tagIds.length === 0;
   const applicableRules = user?.staff
     ? []
-    : rules.filter((rule) => rule.tagId === null || (allowTags && tagIds.includes(rule.tagId)));
+    : rules.filter(
+        (rule) =>
+          (rule.tagId === null || (allowTags && tagIds.includes(rule.tagId))) &&
+          (rule.boardId === null || rule.boardId === form?.boardId),
+      );
   const rulesKey = applicableRules.map((rule) => rule.id).join(",");
   const agreed = applicableRules.length === 0 || agreedTo === rulesKey;
+  const exempt = Boolean(user?.staff);
+  const finalTitle = titlePattern
+    ? buildFormTitle(titlePattern, fields, answers, LIMITS.title) || title
+    : title;
+  const missing = missingAnswers(fields, answers);
+  const unmet = requirementProblem(
+    requirements,
+    finalTitle,
+    formMode ? null : body,
+    form?.template ?? "",
+  );
+  const ready = exempt || (missing.length === 0 && !unmet && Boolean(finalTitle.trim()));
+  const titleHint = lengthHint(
+    "Title",
+    titleLength(finalTitle),
+    requirements.titleMin,
+    requirements.titleMax,
+  );
+  const bodyHint = formMode
+    ? null
+    : lengthHint(
+        "Description",
+        bodyLength(body, form?.template ?? ""),
+        requirements.bodyMin,
+        requirements.bodyMax,
+      );
   const canPost =
-    !mustSignIn && !suspended && !needsTag && agreed && (!captchaEnabled || Boolean(captchaToken));
+    !mustSignIn &&
+    !suspended &&
+    !needsTag &&
+    agreed &&
+    ready &&
+    (!captchaEnabled || Boolean(captchaToken));
+
+  const draft = useDraft<PostDraft>({
+    key: `post:${board}`,
+    value: { title, body, answers },
+    isEmpty: (value) =>
+      !value.title.trim() &&
+      (isEmptyHtml(value.body) || value.body === startBody) &&
+      Object.keys(answersPayload(fields, value.answers ?? {})).length === 0,
+    restore: (value) => {
+      setTitle(typeof value.title === "string" ? value.title : "");
+      setBody(typeof value.body === "string" && !formMode ? value.body : startBody);
+      setAnswers(value.answers && typeof value.answers === "object" ? value.answers : {});
+      setEditorKey((n) => n + 1);
+      setOpen(true);
+    },
+  });
+
+  function resetFields() {
+    setTitle("");
+    setBody(startBody);
+    setAnswers({});
+    setEditorKey((n) => n + 1);
+  }
+
+  function discardDraft() {
+    draft.clear();
+    resetFields();
+  }
+
+  function answer(id: number, value: string | boolean) {
+    setAnswers((current) => ({ ...current, [String(id)]: value }));
+  }
 
   function resetCaptcha() {
     captchaRef.current?.reset();
@@ -66,8 +208,9 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
     create.mutate(
       {
         board,
-        title,
-        body,
+        title: titlePattern ? title || undefined : title,
+        body: formMode ? "" : body,
+        fields: fields.length ? answersPayload(fields, answers) : undefined,
         name: author,
         tagIds: allowTags ? tagIds : undefined,
         acceptedRuleIds: applicableRules.length
@@ -77,8 +220,8 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
       },
       {
         onSuccess: (post) => {
-          setTitle("");
-          setBody("");
+          draft.clear();
+          resetFields();
           setTagIds([]);
           setAgreedTo("");
           resetCaptcha();
@@ -92,19 +235,107 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
 
   return (
     <form onSubmit={submit} className="card overflow-hidden">
-      <input
-        className="h-12 w-full bg-transparent px-4 text-[13px] outline-none placeholder:text-faint"
-        placeholder="Share an idea or report a problem…"
-        value={title}
-        maxLength={LIMITS.title}
-        onFocus={() => setOpen(true)}
-        onChange={(e) => setTitle(e.target.value)}
-        required
-      />
-      {open && <SimilarPosts text={title} />}
+      {formMode ? (
+        open ? (
+          <div className="flex h-12 items-center px-4 text-[13px] font-medium">
+            New post in {form?.boardName}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="flex h-12 w-full items-center px-4 text-left text-[13px] text-faint"
+            onClick={() => setOpen(true)}
+          >
+            Share an idea or report a problem…
+          </button>
+        )
+      ) : (
+        <input
+          className="h-12 w-full bg-transparent px-4 text-[13px] outline-none placeholder:text-faint"
+          placeholder="Share an idea or report a problem…"
+          value={title}
+          maxLength={LIMITS.title}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+        />
+      )}
+      {open && !formMode && <SimilarPosts text={title} />}
       {open && (
         <div className="flex animate-rise flex-col gap-3 px-4 pb-3">
-          <Editor value={body} onChange={setBody} maxLength={LIMITS.body} mentions />
+          {draft.restored && (
+            <p className="flex items-center gap-2 text-[12px] text-muted">
+              Draft restored
+              <button
+                type="button"
+                className="font-medium text-accent-text hover:underline"
+                onClick={discardDraft}
+              >
+                Discard
+              </button>
+            </p>
+          )}
+          {formMode ? (
+            <div className="flex flex-col gap-4">
+              {!titlePattern && (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="post-title" className="text-[12.5px] font-medium">
+                    Title<span className="text-rose-500"> *</span>
+                  </label>
+                  <input
+                    id="post-title"
+                    className="input"
+                    value={title}
+                    maxLength={LIMITS.title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                  />
+                  <Hint hint={titleHint} show={title.length > 0} />
+                </div>
+              )}
+              {fields.map((field) => (
+                <FieldInput
+                  key={field.id}
+                  field={field}
+                  value={answers[String(field.id)]}
+                  onChange={(value) => answer(field.id, value)}
+                />
+              ))}
+              {titlePattern && (
+                <div className="flex flex-col gap-0.5 rounded-xl bg-hover/60 px-3 py-2">
+                  <p className="text-[11.5px] text-faint">Title</p>
+                  <p className="text-[13px] font-medium">
+                    {finalTitle || <span className="text-faint">Built from your answers</span>}
+                  </p>
+                  <Hint hint={titleHint} show={Boolean(finalTitle)} />
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Hint hint={titleHint} show={title.length > 0} />
+              <Editor
+                key={editorKey}
+                value={body}
+                onChange={setBody}
+                maxLength={LIMITS.body}
+                mentions
+              />
+              <Hint hint={bodyHint} show={body !== startBody && !isEmptyHtml(body)} />
+              {fields.length > 0 && (
+                <div className="flex flex-col gap-3 border-t pt-3">
+                  {fields.map((field) => (
+                    <FieldInput
+                      key={field.id}
+                      field={field}
+                      value={answers[String(field.id)]}
+                      onChange={(value) => answer(field.id, value)}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
           {allowTags && tags.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <p className="text-[12px] text-muted">
