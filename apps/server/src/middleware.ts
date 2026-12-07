@@ -6,6 +6,7 @@ import { createMiddleware } from "hono/factory";
 import { isExpired } from "./apikey-expiry";
 import { db } from "./db";
 import { env } from "./env";
+import { noteStaffOrigin } from "./origin";
 import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
   hasPermission,
@@ -179,9 +180,11 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   const row = sid
     ? await findSession.get(sessionKey(sid), Math.floor(Date.now() / 1000))
     : undefined;
-  c.set("user", row ? toSessionUser(row) : null);
+  const user = row ? toSessionUser(row) : null;
+  c.set("user", user);
   c.set("apiKeyId", null);
   c.set("restrictedKey", false);
+  if (user?.staff) noteStaffOrigin(new URL(c.req.url).origin);
 
   const identity = (await findIdentity.get(visitorId)) ?? null;
   if (!row && identity) {
@@ -266,16 +269,28 @@ export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
 
 export const requireTeam = requirePermission("dashboard");
 
+export async function sessionIsStaff(token: string): Promise<boolean> {
+  if (!token) return false;
+  const row = await findSession.get(sessionKey(token), Math.floor(Date.now() / 1000));
+  if (!row) return false;
+  const user = toSessionUser(row);
+  return user.staff && !user.suspended;
+}
+
+export function clientIp(c: Context<AppEnv>): string | undefined {
+  const peer = c.env?.requestIP?.(c.req.raw)?.address;
+  return peer
+    ? clientAddress(peer, c.req.header("x-forwarded-for") ?? "", trustedProxies)
+    : undefined;
+}
+
 export function rateLimit(limit: number, windowSeconds: number): MiddlewareHandler<AppEnv> {
   const byIdentity = fixedWindow(limit, windowSeconds);
   const byAddress = fixedWindow(limit * 10, windowSeconds);
   return async (c, next) => {
     const user = c.get("user");
     const key = user ? `user:${user.id}` : `guest:${c.get("visitorId")}`;
-    const peer = c.env?.requestIP?.(c.req.raw)?.address;
-    const ip = peer
-      ? clientAddress(peer, c.req.header("x-forwarded-for") ?? "", trustedProxies)
-      : undefined;
+    const ip = clientIp(c);
     if ((!user && ip && !byAddress(ip)) || !byIdentity(key)) {
       c.header("Retry-After", String(windowSeconds));
       return c.json({ error: "Too many requests" }, 429);
@@ -283,3 +298,34 @@ export function rateLimit(limit: number, windowSeconds: number): MiddlewareHandl
     await next();
   };
 }
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function crossSiteWrite(
+  method: string,
+  headers: { site?: string; origin?: string; authorization?: string },
+  host: string,
+): boolean {
+  if (SAFE_METHODS.has(method.toUpperCase()) || headers.authorization) return false;
+  if (headers.site) return headers.site !== "same-origin" && headers.site !== "none";
+  if (!headers.origin) return false;
+  try {
+    return new URL(headers.origin).host !== host;
+  } catch {
+    return true;
+  }
+}
+
+export const sameOriginWrites = createMiddleware(async (c, next) => {
+  const blocked = crossSiteWrite(
+    c.req.method,
+    {
+      site: c.req.header("sec-fetch-site"),
+      origin: c.req.header("origin"),
+      authorization: c.req.header("authorization"),
+    },
+    c.req.header("host") ?? new URL(c.req.url).host,
+  );
+  if (blocked) return c.json({ error: "Cross-site request blocked" }, 403);
+  await next();
+});

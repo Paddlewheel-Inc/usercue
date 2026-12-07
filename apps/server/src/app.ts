@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT } from "./embed";
 import { announceChanges } from "./live";
-import { type AppEnv, identify, requireApiKey, toPublicUser } from "./middleware";
+import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
 import { auth } from "./routes/auth";
 import { boards } from "./routes/boards";
@@ -86,6 +86,7 @@ export const app = new Hono()
   )
   .use("/api/*", announceChanges)
   .route("/api/inbound", inbound)
+  .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
   .route("/api", api)
   .route("/uploads", uploadedFiles)
