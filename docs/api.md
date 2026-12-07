@@ -185,6 +185,10 @@ Email submissions appear under the sender’s display name as guest feedback. Th
 
 Mail to `board-slug@your-domain` goes to that board. Anything else goes to your first board. To accept only some addresses, list them under **Accepted addresses**, as full addresses or just the part before the @. Mail to other addresses is ignored. An empty list accepts every address. Your Postbound API key (under **Notifications**) is used to read the message body, so it needs full access.
 
+### Email in with IMAP
+
+Instead of Postbound, UserCue can read an existing mailbox over IMAP. Under **Settings → Integrations → Email in with IMAP**, add the server, port, encryption (TLS or STARTTLS), user name, password, and folder. UserCue checks the folder for unread mail on the interval you pick, turns each message into a post the same way as the webhook (including the accepted addresses list), and marks it as read. The password is encrypted with the same key as other saved secrets. With `INTEGRATION_TLS_KEY_EXCHANGE=hybrid-only`, IMAP connections use the same hybrid TLS settings as other integrations.
+
 ## Embeds
 
 ```html

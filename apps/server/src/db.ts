@@ -1141,6 +1141,19 @@ const MIGRATE = `
     allowed_addresses TEXT NOT NULL DEFAULT '[]'
   );
   INSERT INTO inbound_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_enabled INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_host TEXT NOT NULL DEFAULT '';
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_port INTEGER NOT NULL DEFAULT 993;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_security TEXT NOT NULL DEFAULT 'tls';
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_user TEXT NOT NULL DEFAULT '';
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_pass_cipher TEXT NOT NULL DEFAULT '';
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_folder TEXT NOT NULL DEFAULT 'INBOX';
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_interval INTEGER NOT NULL DEFAULT 5;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_polled_at BIGINT NOT NULL DEFAULT 0;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_last_at BIGINT;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_last_ok INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE inbound_settings ADD COLUMN IF NOT EXISTS imap_last_message TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

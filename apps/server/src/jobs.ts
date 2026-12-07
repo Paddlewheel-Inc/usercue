@@ -3,6 +3,7 @@ import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
+import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { jobOrigin } from "./origin";
 
@@ -31,6 +32,7 @@ async function tick() {
       attempt("Announcement deliveries", deliverAnnouncements),
       attempt("Weekly digest", () => runDigest()),
       attempt("Held email summaries", flushHeldEmails),
+      attempt("IMAP email in", () => runImapPoll()),
     ]);
     if (Date.now() - lastArchive >= ARCHIVE_EVERY_MS) {
       lastArchive = Date.now();

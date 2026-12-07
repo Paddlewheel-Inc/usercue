@@ -20,8 +20,8 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from "../../lib/queries";
+import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
-import { EmailInFilter } from "./EmailInSettings";
 import { ImportSettings } from "./ImportSettings";
 
 export function IntegrationSettings() {
@@ -30,6 +30,7 @@ export function IntegrationSettings() {
       <WebhookSettings />
       <GithubSettings />
       <InboundSettings />
+      <ImapSettings />
       <EmailInFilter />
       <AiSettings />
       <EmbedSettings />

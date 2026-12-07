@@ -35,7 +35,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("email in ignores addresses off the 
     await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
     const save = (allowedAddresses) => app.request("/api/settings/email-in", { method: "PATCH", headers, body: JSON.stringify({ allowedAddresses }) });
     assert.equal((await save(["not valid"])).status, 400);
-    assert.deepEqual(await (await save(["Feedback@Example.com", "ideas", "ideas"])).json(), { allowedAddresses: ["feedback@example.com", "ideas"] });
+    assert.deepEqual((await (await save(["Feedback@Example.com", "ideas", "ideas"])).json()).allowedAddresses, ["feedback@example.com", "ideas"]);
     const mail = (to) => ingest({ from: "Ada <ada@example.test>", to: [to], subject: "Hello", text: "Body" });
     const ignored = await mail("sales@example.com");
     assert.equal(ignored.ok, false);
