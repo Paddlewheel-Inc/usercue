@@ -30,6 +30,7 @@ import {
   IdCard,
   ImageIcon,
   Key,
+  LinkIcon,
   ListChecks,
   Lock,
   More,
@@ -86,6 +87,7 @@ import { DangerSettings } from "./settings/DangerSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
+import { LinkSettings } from "./settings/LinkSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
@@ -113,6 +115,13 @@ const TABS = [
     href: "/admin/settings/icons",
     label: "Icons",
     icon: ImageIcon,
+    group: "workspace",
+  },
+  {
+    id: "links",
+    href: "/admin/settings/links",
+    label: "Links",
+    icon: LinkIcon,
     group: "workspace",
   },
   { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "workspace" },
@@ -215,6 +224,7 @@ export function Settings() {
         "captchas",
         "rules",
         "analytics",
+        "links",
       ].includes(tab.id)
     ) {
       return can(me, "manage_settings");
@@ -278,6 +288,8 @@ export function Settings() {
               <BrandingSettings />
             ) : tab === "icons" ? (
               <IconSettings />
+            ) : tab === "links" ? (
+              <LinkSettings />
             ) : tab === "tags" ? (
               <TagsSettings />
             ) : tab === "rules" ? (

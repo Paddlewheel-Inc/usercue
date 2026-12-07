@@ -1,5 +1,7 @@
+import { type IconChoice, WORKFLOW_ICON_GROUPS, WORKFLOW_ICON_LABELS } from "@usercue/shared";
 import { Link } from "wouter";
 import { useCustomIcons } from "../lib/customize";
+import { WorkflowGlyph } from "./WorkflowIcon";
 
 export function CustomIconChoices({
   selected,
@@ -41,4 +43,56 @@ export function CustomIconChoices({
       )}
     </div>
   );
+}
+
+export function IconPicker({
+  value,
+  onPick,
+  disabled,
+}: {
+  value: string;
+  onPick: (icon: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {WORKFLOW_ICON_GROUPS.filter((group) => group.label !== "Original").map((group) => (
+        <div key={group.label} className="flex flex-col gap-2">
+          <span className="text-[10px] font-medium text-faint">{group.label}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {group.icons.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-label={WORKFLOW_ICON_LABELS[item]}
+                aria-pressed={value === item}
+                title={WORKFLOW_ICON_LABELS[item]}
+                disabled={disabled}
+                onClick={() => onPick(item)}
+                className={`inline-flex size-9 items-center justify-center rounded-xl border transition-colors ${value === item ? "border-accent-text/50 bg-accent-soft" : "border-transparent bg-hover/60 hover:bg-hover"}`}
+              >
+                <WorkflowGlyph icon={item} color="currentColor" size={18} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <CustomIconChoices selected={value} onPick={onPick} />
+      {value && (
+        <button
+          type="button"
+          className="btn-quiet h-7 w-fit px-2.5"
+          disabled={disabled}
+          onClick={() => onPick("")}
+        >
+          Remove icon
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function IconPreview({ icon, size = 18 }: { icon: string; size?: number }) {
+  if (!icon) return null;
+  return <WorkflowGlyph icon={icon as IconChoice} color="currentColor" size={size} />;
 }

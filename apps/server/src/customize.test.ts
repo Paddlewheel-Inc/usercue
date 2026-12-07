@@ -183,8 +183,10 @@ console.log(JSON.stringify({
   });
 });
 
-test.skipIf(!databaseUrl)("keeps a raster icon library for statuses, boards, and roles", async () => {
-  const result = await run(`
+test.skipIf(!databaseUrl)(
+  "keeps a raster icon library for statuses, boards, and roles",
+  async () => {
+    const result = await run(`
 const { memberRoleId } = await import("./apps/server/src/roles.ts");
 const member = await person("Member", await memberRoleId());
 const { Resvg } = await import("@resvg/resvg-js");
@@ -236,24 +238,90 @@ console.log(JSON.stringify({
   roleAfter: role.icon_url,
 }));
 `);
+    expect(result).toEqual({
+      memberAdd: 403,
+      svg: 400,
+      fake: 400,
+      huge: 400,
+      unknownStatus: 400,
+      added: 201,
+      again: 409,
+      memberList: 403,
+      listed: ["Leaf"],
+      status: [200, "/api/uploads/goodicon00000001.png"],
+      boardIcon: 200,
+      builtinBoard: "rocket",
+      badBoard: 400,
+      boardListed: "/api/uploads/goodicon00000001.png",
+      deleted: 200,
+      statusAfter: "default",
+      boardAfter: "",
+      roleAfter: "",
+    });
+  },
+);
+
+test.skipIf(!databaseUrl)("adds public and staff links with safe addresses only", async () => {
+  const result = await run(`
+const { memberRoleId } = await import("./apps/server/src/roles.ts");
+const member = await person("Member", await memberRoleId());
+const js = await call(owner, "POST", "/links", { label: "Bad", url: "javascript:alert(1)", placement: "public" });
+const data = await call(owner, "POST", "/links", { label: "Bad", url: "data:text/html,hi", placement: "public" });
+const creds = await call(owner, "POST", "/links", { label: "Bad", url: "https://user:pass@example.com", placement: "public" });
+const relative = await call(owner, "POST", "/links", { label: "Bad", url: "/admin", placement: "public" });
+const badIcon = await call(owner, "POST", "/links", { label: "Bad", url: "https://example.com", icon: "/api/uploads/nothere000000001.png", placement: "public" });
+const staffAdd = await call(staff, "POST", "/links", { label: "Docs", url: "https://docs.example.com", placement: "public" });
+const docs = await call(owner, "POST", "/links", { label: "Docs", url: "https://docs.example.com", icon: "rocket", placement: "public" });
+const wiki = await call(owner, "POST", "/links", { label: "Wiki", url: "http://wiki.example.com/team", placement: "staff" });
+const badPatch = await call(owner, "PATCH", "/links/" + docs.json.id, { url: "vbscript:x" });
+const renamed = await call(owner, "PATCH", "/links/" + docs.json.id, { label: "Help" });
+const reorderBad = await call(owner, "PUT", "/links/order", { ids: [wiki.json.id] });
+const reordered = await call(owner, "PUT", "/links/order", { ids: [wiki.json.id, docs.json.id] });
+const visitor = await call(null, "GET", "/links");
+const memberView = await call(member, "GET", "/links");
+const staffView = await call(staff, "GET", "/links");
+const memberManage = await call(member, "GET", "/links/manage");
+const removed = await call(owner, "DELETE", "/links/" + wiki.json.id);
+const afterDelete = await call(staff, "GET", "/links");
+console.log(JSON.stringify({
+  js: js.status,
+  data: data.status,
+  creds: creds.status,
+  relative: relative.status,
+  badIcon: badIcon.status,
+  staffAdd: staffAdd.status,
+  docs: [docs.status, docs.json.icon, docs.json.placement],
+  wiki: wiki.status,
+  badPatch: badPatch.status,
+  renamed: renamed.json.label,
+  reorderBad: reorderBad.status,
+  reordered: reordered.json.map((link) => link.label),
+  visitor: visitor.json.map((link) => link.label),
+  memberView: memberView.json.map((link) => link.label),
+  staffView: staffView.json.map((link) => link.label),
+  memberManage: memberManage.status,
+  removed: removed.status,
+  afterDelete: afterDelete.json.map((link) => link.label),
+}));
+`);
   expect(result).toEqual({
-    memberAdd: 403,
-    svg: 400,
-    fake: 400,
-    huge: 400,
-    unknownStatus: 400,
-    added: 201,
-    again: 409,
-    memberList: 403,
-    listed: ["Leaf"],
-    status: [200, "/api/uploads/goodicon00000001.png"],
-    boardIcon: 200,
-    builtinBoard: "rocket",
-    badBoard: 400,
-    boardListed: "/api/uploads/goodicon00000001.png",
-    deleted: 200,
-    statusAfter: "default",
-    boardAfter: "",
-    roleAfter: "",
+    js: 400,
+    data: 400,
+    creds: 400,
+    relative: 400,
+    badIcon: 400,
+    staffAdd: 403,
+    docs: [201, "rocket", "public"],
+    wiki: 201,
+    badPatch: 400,
+    renamed: "Help",
+    reorderBad: 400,
+    reordered: ["Wiki", "Help"],
+    visitor: ["Help"],
+    memberView: ["Help"],
+    staffView: ["Wiki", "Help"],
+    memberManage: 403,
+    removed: 200,
+    afterDelete: ["Help"],
   });
 });

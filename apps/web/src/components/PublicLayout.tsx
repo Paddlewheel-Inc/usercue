@@ -2,9 +2,10 @@ import { SITE_DEFAULTS } from "@usercue/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
-import { useSiteCustomization } from "../lib/customize";
+import { useSiteCustomization, useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
+import { IconPreview } from "./CustomIcons";
 import { ArrowUpRight, Close, Menu } from "./icons";
 import { NotificationBell } from "./NotificationBell";
 import { ThemeToggle } from "./ThemeToggle";
@@ -45,6 +46,28 @@ function NavLink({
     >
       {children}
     </Link>
+  );
+}
+
+function CustomNavLinks({ className = "" }: { className?: string }) {
+  const { data: links = [] } = useSiteLinks();
+  return (
+    <>
+      {links
+        .filter((link) => link.placement === "public")
+        .map((link) => (
+          <a
+            key={link.id}
+            href={link.url}
+            target="_blank"
+            rel="noreferrer"
+            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition-colors hover:bg-hover/70 hover:text-fg ${className}`}
+          >
+            <IconPreview icon={link.icon} size={13} />
+            {link.label}
+          </a>
+        ))}
+    </>
   );
 }
 
@@ -399,6 +422,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
             <NavLink href="/roadmap">Roadmap</NavLink>
             {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
             {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
+            <CustomNavLinks />
           </nav>
           <div className="flex-1" />
           <ThemeToggle />
@@ -443,6 +467,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
                 Staff
               </NavLink>
             )}
+            <CustomNavLinks className="h-9 text-[14px]" />
             {!me?.user && (
               <NavLink href="/signin" className="h-9 text-[14px]">
                 Sign in

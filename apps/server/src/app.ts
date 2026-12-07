@@ -13,6 +13,7 @@ import { customize } from "./routes/customize";
 import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
+import { links } from "./routes/links";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
@@ -73,7 +74,8 @@ const api = new Hono<AppEnv>()
   .route("/ai", ai)
   .route("/integrations", integrations)
   .route("/customize", customize)
-  .route("/icons", icons);
+  .route("/icons", icons)
+  .route("/links", links);
 
 const isEmbedPath = (path: string) => path === "/embed" || path.startsWith("/embed/");
 

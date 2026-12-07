@@ -24,6 +24,7 @@ const remove = db.query<{ url: string }>("DELETE FROM custom_icons WHERE id = ? 
 const resetStatuses = db.query("UPDATE workflow_statuses SET icon = 'default' WHERE icon = ?");
 const resetBoards = db.query("UPDATE boards SET icon = '' WHERE icon = ?");
 const resetRoles = db.query("UPDATE roles SET icon_url = '' WHERE icon_url = ?");
+const resetLinks = db.query("UPDATE site_links SET icon = '' WHERE icon = ?");
 const setBoard = db.query<{ id: number; slug: string; name: string; icon: string }>(
   "UPDATE boards SET icon = ? WHERE slug = ? RETURNING id, slug, name, icon",
 );
@@ -85,6 +86,7 @@ export async function deleteCustomIcon(id: number): Promise<boolean> {
     await resetStatuses.run(row.url);
     await resetBoards.run(row.url);
     await resetRoles.run(row.url);
+    await resetLinks.run(row.url);
     return true;
   });
 }

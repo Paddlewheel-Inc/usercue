@@ -76,3 +76,45 @@ export function useSetBoardIcon() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["boards"] }),
   });
 }
+
+export type SiteLinkFields = {
+  label: string;
+  url: string;
+  icon: string;
+  placement: "public" | "staff";
+};
+
+export const useSiteLinks = () =>
+  useQuery({
+    queryKey: ["links"],
+    queryFn: () => unwrap(api.links.$get()),
+    staleTime: 60_000,
+  });
+
+export const useManageLinks = () =>
+  useQuery({
+    queryKey: ["links", "manage"],
+    queryFn: () => unwrap(api.links.manage.$get()),
+  });
+
+function useLinkMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["links"] }),
+  });
+}
+
+export const useCreateLink = () =>
+  useLinkMutation((json: SiteLinkFields) => unwrap(api.links.$post({ json })));
+
+export const useUpdateLink = () =>
+  useLinkMutation(({ id, ...json }: Partial<SiteLinkFields> & { id: number }) =>
+    unwrap(api.links[":id"].$patch({ param: { id: String(id) }, json })),
+  );
+
+export const useDeleteLink = () =>
+  useLinkMutation((id: number) => unwrap(api.links[":id"].$delete({ param: { id: String(id) } })));
+
+export const useReorderLinks = () =>
+  useLinkMutation((ids: number[]) => unwrap(api.links.order.$put({ json: { ids } })));

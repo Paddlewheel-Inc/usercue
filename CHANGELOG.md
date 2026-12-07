@@ -5,6 +5,7 @@
 - Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.
 - Owners can upload a square PNG as the app icon in Settings, Branding. It is used when people install the site or add it to a home screen, scaled to each size the device needs. The install name now follows the workspace name.
 - Staff can upload their own small PNG, JPEG, or GIF icons in Settings, Icons, and pick them for workflow statuses, boards, and roles. Boards can also use a built-in icon, shown in the board tabs and the workspace sidebar. Deleting an icon puts anything using it back on its default.
+- Add shortcut links in Settings, Links. Public links appear in the site navigation, and staff links appear only in the workspace sidebar. Each link can have an icon, and visitors confirm before leaving for another site.
 
 ## [1.3.9]
 

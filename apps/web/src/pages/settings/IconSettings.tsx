@@ -1,11 +1,6 @@
-import {
-  CUSTOM_ICON_LIMITS,
-  type IconChoice,
-  WORKFLOW_ICON_GROUPS,
-  WORKFLOW_ICON_LABELS,
-} from "@usercue/shared";
+import { CUSTOM_ICON_LIMITS, type IconChoice } from "@usercue/shared";
 import { type FormEvent, useRef, useState } from "react";
-import { CustomIconChoices } from "../../components/CustomIcons";
+import { IconPicker } from "../../components/CustomIcons";
 import { Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { ErrorText } from "../../components/ui";
@@ -145,38 +140,7 @@ function BoardIconRow({ board }: { board: { slug: string; name: string; icon: st
       </div>
       {open && (
         <div className="flex flex-col gap-3 pl-11">
-          {WORKFLOW_ICON_GROUPS.filter((group) => group.label !== "Original").map((group) => (
-            <div key={group.label} className="flex flex-col gap-2">
-              <span className="text-[10px] font-medium text-faint">{group.label}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {group.icons.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-label={WORKFLOW_ICON_LABELS[item]}
-                    aria-pressed={board.icon === item}
-                    title={WORKFLOW_ICON_LABELS[item]}
-                    disabled={save.isPending}
-                    onClick={() => pick(item)}
-                    className={`inline-flex size-9 items-center justify-center rounded-xl border transition-colors ${board.icon === item ? "border-accent-text/50 bg-accent-soft" : "border-transparent bg-hover/60 hover:bg-hover"}`}
-                  >
-                    <WorkflowGlyph icon={item} color="currentColor" size={18} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <CustomIconChoices selected={board.icon} onPick={pick} />
-          {board.icon && (
-            <button
-              type="button"
-              className="btn-quiet h-7 w-fit px-2.5"
-              disabled={save.isPending}
-              onClick={() => pick("")}
-            >
-              Remove icon
-            </button>
-          )}
+          <IconPicker value={board.icon} onPick={pick} disabled={save.isPending} />
           <ErrorText error={save.error} />
         </div>
       )}

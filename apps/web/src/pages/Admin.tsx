@@ -8,7 +8,9 @@ import {
   useState,
 } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
+import { IconPreview } from "../components/CustomIcons";
 import {
+  ArrowUpRight,
   Gear,
   Heart,
   Inbox,
@@ -30,6 +32,7 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { Avatar, Empty, RoleStack } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
+import { useSiteLinks } from "../lib/customize";
 import {
   can,
   useAuth,
@@ -187,6 +190,8 @@ function Sidebar({
 
         <BoardsNav filter={filter} boards={boards} muted={away} />
 
+        <StaffLinks />
+
         <Section title="The shop">
           <SidebarLink to="/roadmap" active={false}>
             <Roadmap className="text-faint" /> Roadmap
@@ -226,6 +231,32 @@ function Sidebar({
         </div>
       </div>
     </aside>
+  );
+}
+
+function StaffLinks() {
+  const { data: links = [] } = useSiteLinks();
+  const staff = links.filter((link) => link.placement === "staff");
+  if (staff.length === 0) return null;
+  return (
+    <Section title="Links">
+      {staff.map((link) => (
+        <a
+          key={link.id}
+          href={link.url}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-8 items-center gap-2.5 rounded-xl px-2.5 text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg"
+        >
+          {link.icon ? (
+            <IconPreview icon={link.icon} size={14} />
+          ) : (
+            <ArrowUpRight width={14} height={14} className="text-faint" />
+          )}
+          <span className="truncate">{link.label}</span>
+        </a>
+      ))}
+    </Section>
   );
 }
 
