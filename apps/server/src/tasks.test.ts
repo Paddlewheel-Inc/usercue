@@ -55,3 +55,24 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("task filters and counts apply befor
   `,
   ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a title search skips parent titles and lists an exact match first",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    const parent = await db.query("INSERT INTO tasks (title,creator_name) VALUES ('Launch','Staff') RETURNING id").get();
+    await db.query("INSERT INTO tasks (title,creator_name,parent_id) SELECT 'Step ' || n, 'Staff', ?::int FROM generate_series(1,205) n").run(parent.id);
+    await db.exec("INSERT INTO tasks (title,creator_name) SELECT 'Launch plan ' || n, 'Staff' FROM generate_series(1,205) n");
+    const get = async (path) => {
+      const r = await app.request("/api/tasks" + path, { headers }); assert.equal(r.status, 200); return r.json();
+    };
+    const found = await get("?status=open&title=launch");
+    assert.equal(found.length, 200);
+    assert.equal(found[0].id, parent.id);
+    assert.ok(found.every(t => t.title.toLowerCase().includes("launch")));
+    assert.deepEqual(await get("/counts?title=launch"), { total: 206, open: 206, overdue: 0, blocked: 0 });
+  `,
+    ),
+);

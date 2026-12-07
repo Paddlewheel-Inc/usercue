@@ -8,6 +8,7 @@ export interface TaskFilters {
   priority?: TaskPriority;
   subtasks?: "true" | "false";
   q?: string;
+  title?: string;
   limit?: string;
   status?: TaskStatus | "open";
 }

@@ -21,7 +21,7 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
 | `GET /api/v1/changelog` | none | Published changelog entries. |
-| `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`), `priority`, `q` (task or parent title), and `subtasks=false` (top-level only). `limit` defaults to 200 and accepts 1–200. `offset` starts at zero. `/tasks/counts` returns total, open, overdue, and blocked counts for the same filters. |
+| `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`), `priority`, `q` (task or parent title), `title` (the task's own title, exact matches first), and `subtasks=false` (top-level only). `limit` defaults to 200 and accepts 1–200. `offset` starts at zero. `/tasks/counts` returns total, open, overdue, and blocked counts for the same filters. |
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
 

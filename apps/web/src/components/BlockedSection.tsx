@@ -104,7 +104,10 @@ function AddBlocker({ task }: { task: TaskDetail }) {
   const [query, setQuery] = useState("");
   const add = useAddBlocker();
   const create = useCreateTask();
-  const { data: open } = useTasks({ status: "open", q: query.trim() || undefined }, adding);
+  const { data: open, isPlaceholderData } = useTasks(
+    { status: "open", title: query.trim() || undefined },
+    adding,
+  );
   const waiting = new Set(task.blockedBy.map((item) => item.id));
   const term = query.trim();
   const needle = term.toLowerCase();
@@ -114,6 +117,8 @@ function AddBlocker({ task }: { task: TaskDetail }) {
   ).slice(0, 6);
   const exact = candidates.some((item) => item.title.toLowerCase() === needle);
   const pending = add.isPending || create.isPending;
+  // Until results for the current text arrive, an existing task of that name may not be listed yet.
+  const searching = open === undefined || isPlaceholderData;
 
   function close() {
     setAdding(false);
@@ -181,7 +186,7 @@ function AddBlocker({ task }: { task: TaskDetail }) {
             <button
               type="button"
               className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-hover/60"
-              disabled={pending}
+              disabled={pending || searching}
               onClick={createAndBlock}
             >
               <Plus className="text-accent-text" />

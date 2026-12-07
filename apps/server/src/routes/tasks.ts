@@ -29,6 +29,7 @@ import {
   serializeTask,
   TASK_ORDER,
   TASK_SELECT,
+  TASK_SORT,
   type TaskRow,
 } from "../work";
 import { listAssignableStaff } from "../workspace";
@@ -66,9 +67,13 @@ const taskFilter = `WHERE ($person::int IS NULL
      AND ($open::int = 0 OR t.status IN ('todo', 'in_progress', 'blocked'))
     AND ($priority::text IS NULL OR t.priority = $priority)
     AND ($roots::boolean = false OR t.parent_id IS NULL)
-    AND ($q::text IS NULL OR strpos(lower(t.title), lower($q)) > 0 OR strpos(lower(pt.title), lower($q)) > 0)`;
+    AND ($q::text IS NULL OR strpos(lower(t.title), lower($q)) > 0 OR strpos(lower(pt.title), lower($q)) > 0)
+    AND ($title::text IS NULL OR strpos(lower(t.title), lower($title)) > 0)`;
+// A title search lists an exact match first, so the page limit cannot hide a task of that name.
 const listTasks = db.query<TaskRow>(
-  `${TASK_SELECT} ${taskFilter} ${TASK_ORDER} LIMIT $limit::int OFFSET $offset::int`,
+  `${TASK_SELECT} ${taskFilter}
+   ORDER BY CASE WHEN lower(t.title) = lower($title::text) THEN 0 ELSE 1 END, ${TASK_SORT}
+   LIMIT $limit::int OFFSET $offset::int`,
 );
 const countTasks = db.query<{ total: number; open: number; overdue: number; blocked: number }>(
   `SELECT count(*)::int AS total,
@@ -212,6 +217,7 @@ const listQuery = v.object({
   status: v.optional(v.picklist([...TASK_STATUSES, "open"])),
   priority: v.optional(v.picklist(TASK_PRIORITIES)),
   q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300))),
+  title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300))),
   subtasks: v.optional(v.picklist(["true", "false"])),
   limit: v.optional(
     v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(200)),
@@ -224,7 +230,7 @@ const listQuery = v.object({
 });
 
 function listParams(
-  { person, status, priority, q, subtasks, limit, offset }: v.InferOutput<typeof listQuery>,
+  { person, status, priority, q, title, subtasks, limit, offset }: v.InferOutput<typeof listQuery>,
   userId: number,
 ) {
   return {
@@ -234,6 +240,7 @@ function listParams(
     open: status === "open" ? 1 : 0,
     priority: priority ?? null,
     q: q || null,
+    title: title || null,
     roots: subtasks === "false",
     limit,
     offset,
