@@ -90,6 +90,12 @@ const acceptInvite = db.query<{ id: number }>(
 
 const needsSetup = async () => ((await userCount.get())?.n ?? 0) === 0;
 
+let dummyHash: Promise<string> | null = null;
+const dummyPasswordHash = () => {
+  dummyHash ??= Bun.password.hash(crypto.randomUUID());
+  return dummyHash;
+};
+
 export const auth = new Hono<AppEnv>()
   .get("/me", async (c) => {
     const user = c.get("user");
@@ -231,12 +237,13 @@ export const auth = new Hono<AppEnv>()
     const captchaFailure = await checkCaptcha(c, "login", captchaToken);
     if (captchaFailure) return captchaFailure;
     const user = await findUser.get(email);
+    // check a password even when there is no account, so the answer takes as long either way
+    const matches = await Bun.password.verify(
+      password,
+      user?.password_hash || (await dummyPasswordHash()),
+    );
 
-    if (
-      !user ||
-      !user.password_hash ||
-      !(await Bun.password.verify(password, user.password_hash))
-    ) {
+    if (!user || !user.password_hash || !matches) {
       return c.json({ error: "Invalid email or password" }, 401);
     }
 

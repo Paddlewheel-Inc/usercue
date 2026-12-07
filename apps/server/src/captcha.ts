@@ -10,7 +10,7 @@ import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
 import type { Payload } from "altcha-lib/types";
 import type { Context } from "hono";
 import { env } from "./env";
-import type { AppEnv } from "./middleware";
+import { type AppEnv, clientIp } from "./middleware";
 import { decryptSecret, deriveSecret } from "./secret";
 import { fetchIntegration } from "./transport";
 import { getWorkspace, type WorkspaceRow } from "./workspace";
@@ -251,11 +251,6 @@ export async function verifyAltcha(token: unknown, used = altchaUsed): Promise<v
   if (!verified || !id || !used.setIfAbsent(id, true)) {
     throw new CaptchaError("Captcha check failed. Try again.");
   }
-}
-
-function clientIp(c: Context<AppEnv>): string | undefined {
-  const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || c.req.header("cf-connecting-ip")?.trim() || undefined;
 }
 
 export async function enforceCaptcha(
