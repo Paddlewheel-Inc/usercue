@@ -4,6 +4,10 @@ import { decryptSecret } from "./secret";
 import { hybridIntegrations, nodeHybridTls } from "./transport";
 import { getWorkspace } from "./workspace";
 
+// Well inside the five-minute lease on a queued delivery, so a claimed email has been sent or
+// cancelled before another worker can claim it again.
+const SEND_TIMEOUT_MS = 60_000;
+
 export interface SmtpCredentials {
   host: string;
   port: number;
@@ -46,6 +50,7 @@ export async function sendSmtpEmail(input: {
   const credentials = await smtpCredentials();
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
 
+  const deadline = AbortSignal.timeout(SEND_TIMEOUT_MS);
   try {
     const transporter = nodemailer.createTransport({
       host: credentials.host,
@@ -65,9 +70,11 @@ export async function sendSmtpEmail(input: {
       subject: input.subject,
       html: input.html,
       headers: input.headers,
+      signal: deadline,
     });
     return { sent: true };
   } catch (error) {
+    if (deadline.aborted) return { sent: false, error: "The mail server took too long to respond" };
     const message = error instanceof Error ? error.message : "Could not send the email";
     return { sent: false, error: message };
   }

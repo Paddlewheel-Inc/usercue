@@ -11,6 +11,8 @@ interface Delivery {
   attempts: number;
 }
 
+// The lease has to outlast the slowest send. SMTP gives up after 60 seconds, Postbound after 15, and
+// a webhook after two 8-second attempts, so no delivery is still in flight when its claim lapses.
 const claim = db.query<Delivery>(
   `UPDATE announcement_deliveries SET attempts = attempts + 1, available_at = now() + interval '5 minutes'
    WHERE id = (SELECT id FROM announcement_deliveries WHERE available_at <= now()
