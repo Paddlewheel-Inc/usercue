@@ -32,15 +32,16 @@ function VoterAlerts() {
 
   return (
     <section className="flex flex-col gap-3">
-      <SectionHead title="Voter alerts">
-        Let people know when something they backed makes progress.
+      <SectionHead title="Follower alerts">
+        Let people know when something they follow makes progress. Authors, voters, and commenters
+        follow a suggestion automatically and can unfollow it.
       </SectionHead>
       <Checkbox
         checked={data.notifyVoters}
         disabled={save.isPending}
         onChange={(notifyVoters) => save.mutate({ notifyVoters })}
       >
-        Tell voters when a request they backed ships
+        Tell followers about status changes, team replies, and shipped work
       </Checkbox>
       <ErrorText error={save.error} />
     </section>

@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { followAudienceSql } from "./followers";
 import { KEEP_PER_USER } from "./inbox";
 import { emailEnabled, sendShippedEmail } from "./mail";
 import { emailOrigin } from "./origin";
@@ -14,8 +15,7 @@ const findShipped = db.query<{ title: string; status_name: string }>(
 const claimNotice = db.query<{ post_id: number }>(
   "INSERT INTO post_notices (post_id, kind) VALUES (?, 'shipped') ON CONFLICT DO NOTHING RETURNING post_id",
 );
-const audience = `FROM users u WHERE u.suspended = 0
-  AND EXISTS (SELECT 1 FROM votes v WHERE v.post_id = $post AND v.user_id = u.id)`;
+const audience = `FROM users u WHERE ${followAudienceSql("$post::int")}`;
 const notifyAudience = db.query(
   `INSERT INTO notifications (user_id, kind, actor_name, title, excerpt, path)
    SELECT u.id, 'shipped', '', $title, $status, $path ${audience}`,

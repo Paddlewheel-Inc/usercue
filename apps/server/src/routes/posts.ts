@@ -28,6 +28,7 @@ import {
 } from "../boardForm";
 import { checkCaptcha } from "../captcha";
 import { type CommentRow, db, type PostRow } from "../db";
+import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
 import {
@@ -658,6 +659,7 @@ export const posts = new Hono<AppEnv>()
       await saveFieldValues(post.id, prepared.values);
       for (const tagId of tagIds) await insertPostTag.run(post.id, tagId);
       await changeVote(post.id, c.get("visitorId"), team?.id ?? null);
+      await autoFollow(post.id, team?.id ?? null, "author");
       await insertStatusChange.run(post.id, "open", team?.id ?? null, author);
       return post;
     });
@@ -717,6 +719,7 @@ export const posts = new Hono<AppEnv>()
       );
     }
 
+    await noteVoteChange(id, user?.id ?? null, result.voted);
     return c.json({ voteCount: result.voteCount, voted: result.voted });
   })
 
@@ -778,6 +781,7 @@ export const posts = new Hono<AppEnv>()
         team?.staff ? team.roles : [],
       );
       if (!row) return c.json({ error: "Could not create comment" }, 500);
+      await autoFollow(id, team?.id ?? null, "comment");
       const origin = publicOrigin(c);
       const meta = await findPostMeta.get(id);
       if (meta) {
@@ -813,7 +817,20 @@ export const posts = new Hono<AppEnv>()
           authorName: author,
           authorId: team?.id ?? null,
           authorStaff: Boolean(team?.staff),
-        });
+        }).then(() =>
+          team?.staff
+            ? notifyStaffComment({
+                postId: id,
+                commentId: row.id,
+                html: clean,
+                title: meta.title,
+                authorId: team.id,
+                authorName: author,
+                authorAvatar: team.avatarUrl,
+                origin,
+              })
+            : undefined,
+        );
       }
       return c.json(serializeComment(row), 201);
     },
@@ -904,6 +921,12 @@ export const posts = new Hono<AppEnv>()
           await insertStatusChange.run(id, patch.status, actor?.id ?? null, actor?.name ?? "Team");
           await clearArchive.run(id);
           await queueShipped(id, publicOrigin(c));
+          await queueStatusNotice(
+            id,
+            patch.status,
+            { id: actor?.id ?? null, name: actor?.name ?? "Team", avatar: actor?.avatarUrl },
+            publicOrigin(c),
+          );
           if (
             mode === "auto" &&
             (await findWorkflowStatus.get(patch.status))?.category === "planned" &&

@@ -12,6 +12,11 @@ const copyTags = db.query(
    SELECT ?::int, tag_id FROM post_tags WHERE post_id = ?
    ON CONFLICT DO NOTHING`,
 );
+const copyFollowers = db.query(
+  `INSERT INTO post_followers (post_id, user_id, following, source, created_at)
+   SELECT ?::int, user_id, following, source, created_at FROM post_followers WHERE post_id = ?
+   ON CONFLICT (post_id, user_id) DO NOTHING`,
+);
 const lockPosts = db.query<{ id: number }>(
   "SELECT id FROM posts WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
 );
@@ -49,6 +54,7 @@ export function mergePosts(sourceId: number, targetId: number) {
     await copyTasks.run(targetId, sourceId);
     await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);
+    await copyFollowers.run(targetId, sourceId);
     await moveComments.run(targetId, sourceId);
     await moveNotes.run(targetId, sourceId);
     await moveEntries.run(targetId, sourceId);

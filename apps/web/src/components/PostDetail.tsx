@@ -24,6 +24,7 @@ import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
+import { FollowButton } from "./FollowButton";
 import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { OAuthButtons } from "./OAuthButtons";
@@ -80,6 +81,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 {post.title}
               </h1>
               <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                <FollowButton postId={post.id} />
                 <ShareButton url={`${window.location.origin}/post/${post.id}`} />
                 {!canTriage && !canDelete && canReport && (
                   <button

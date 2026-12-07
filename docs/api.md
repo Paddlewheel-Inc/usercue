@@ -24,6 +24,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
 | `POST /api/v1/posts/:id/archive` | `manage_posts` | Archive or restore with `{ "archived": true }`. Archived posts keep their links. |
 | `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |
+| `GET /api/v1/posts/:id/follow` | none | Whether the key's owner follows the post. |
+| `POST /api/v1/posts/:id/follow` | none | Follow a post as the key's owner. `DELETE` unfollows it. Followers get status changes, team replies, and shipped notices. |
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
 | `GET /api/v1/changelog` | none | Published changelog entries. |

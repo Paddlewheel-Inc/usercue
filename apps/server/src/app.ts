@@ -15,6 +15,7 @@ import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { github, githubPosts, githubWebhook } from "./routes/github";
 import { icons } from "./routes/icons";
+import { follows } from "./routes/follows";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { links } from "./routes/links";
@@ -51,6 +52,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", githubPosts)
   .route("/posts", postPins)
   .route("/posts", postArchive)
+  .route("/posts", follows)
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", settings)
@@ -80,6 +82,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", githubPosts)
   .route("/posts", postPins)
   .route("/posts", postArchive)
+  .route("/posts", follows)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)

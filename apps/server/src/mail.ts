@@ -129,7 +129,7 @@ export async function sendInviteEmail(
   });
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -138,7 +138,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function safeHttpUrl(value: string): string | null {
+export function safeHttpUrl(value: string): string | null {
   try {
     const url = new URL(value);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
@@ -148,7 +148,7 @@ function safeHttpUrl(value: string): string | null {
   }
 }
 
-function plainSubject(value: string): string {
+export function plainSubject(value: string): string {
   return value
     .replace(/[\r\n\u0000-\u001f\u007f]/g, " ")
     .trim()
@@ -192,7 +192,7 @@ export interface DigestSection {
   items: { title: string; url: string; note: string }[];
 }
 
-function emailPage(options: {
+export function emailPage(options: {
   heading: string;
   intro: string;
   body?: string;

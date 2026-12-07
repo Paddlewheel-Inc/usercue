@@ -1085,6 +1085,16 @@ const MIGRATE = `
     ON reports(reporter_key, post_id, COALESCE(comment_id, 0));
   CREATE INDEX IF NOT EXISTS reports_status ON reports(status, created_at DESC, id DESC);
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS report_notify INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE IF NOT EXISTS post_followers (
+    post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    following  INTEGER NOT NULL DEFAULT 1,
+    source     TEXT NOT NULL DEFAULT 'manual',
+    created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT),
+    PRIMARY KEY (post_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS post_followers_user ON post_followers(user_id);
 `;
 
 function ident(name: string): string {

@@ -155,6 +155,17 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                               <span className="font-medium">{item.title}</span>
                               <span className="text-muted"> is now {item.excerpt}</span>
                             </>
+                          ) : item.kind === "status" ? (
+                            <>
+                              <span className="font-medium">{item.title}</span>
+                              <span className="text-muted"> moved to {item.excerpt}</span>
+                            </>
+                          ) : item.kind === "comment" ? (
+                            <>
+                              <span className="font-medium">{item.actorName}</span>
+                              <span className="text-muted"> replied on </span>
+                              <span className="font-medium">{item.title}</span>
+                            </>
                           ) : item.kind === "report" ? (
                             <>
                               <span className="font-medium">New report</span>
@@ -187,11 +198,14 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                             </>
                           )}
                         </span>
-                        {item.kind !== "shipped" && item.kind !== "task" && item.excerpt && (
-                          <span className="mt-0.5 line-clamp-2 block text-[12px] leading-4 text-muted">
-                            {item.excerpt}
-                          </span>
-                        )}
+                        {item.kind !== "shipped" &&
+                          item.kind !== "task" &&
+                          item.kind !== "status" &&
+                          item.excerpt && (
+                            <span className="mt-0.5 line-clamp-2 block text-[12px] leading-4 text-muted">
+                              {item.excerpt}
+                            </span>
+                          )}
                         <span className="mt-1 block text-[11px] text-faint">
                           {timeAgo(item.createdAt)}
                         </span>
