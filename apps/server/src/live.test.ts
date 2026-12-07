@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
 import { LIVE_PATH } from "@usercue/shared";
 import { Hono } from "hono";
-import { announceChanges, liveArea, liveSocket, serveLive } from "./live";
+import {
+  announceChanges,
+  liveArea,
+  liveSocket,
+  sameHostOrigin,
+  serveLive,
+  staffOnlyChange,
+} from "./live";
 
 test("maps changed paths to the area to refetch", () => {
   expect(liveArea("/api/posts/3/comments")).toBe("posts");
@@ -37,7 +44,7 @@ test("tells open sockets about successful changes only", async () => {
 });
 
 test("sends a burst of changes once, then once more after it", async () => {
-  const app = new Hono().use(announceChanges).post("/api/tasks", (c) => c.json({ ok: true }));
+  const app = new Hono().use(announceChanges).post("/api/boards", (c) => c.json({ ok: true }));
   const server = Bun.serve({ port: 0, fetch: serveLive(app.fetch), websocket: liveSocket });
   try {
     const socket = new WebSocket(new URL(LIVE_PATH, server.url.href.replace("http", "ws")));
@@ -46,14 +53,30 @@ test("sends a burst of changes once, then once more after it", async () => {
     await new Promise((resolve) => {
       socket.onopen = resolve;
     });
-    for (let i = 0; i < 5; i++) await fetch(new URL("/api/tasks", server.url), { method: "POST" });
+    for (let i = 0; i < 5; i++) await fetch(new URL("/api/boards", server.url), { method: "POST" });
     await Bun.sleep(1300);
     expect(messages).toEqual([
-      JSON.stringify({ area: "tasks" }),
-      JSON.stringify({ area: "tasks" }),
+      JSON.stringify({ area: "boards" }),
+      JSON.stringify({ area: "boards" }),
     ]);
     socket.close();
   } finally {
     server.stop(true);
   }
+});
+
+test("keeps staff-only changes off the public live channel", () => {
+  expect(staffOnlyChange("/api/tasks")).toBe(true);
+  expect(staffOnlyChange("/api/tasks/4/comments")).toBe(true);
+  expect(staffOnlyChange("/api/posts/12/notes")).toBe(true);
+  expect(staffOnlyChange("/api/posts/12/notes/3")).toBe(true);
+  expect(staffOnlyChange("/api/posts/12/comments")).toBe(false);
+  expect(staffOnlyChange("/api/posts")).toBe(false);
+});
+
+test("only accepts live connections from the same host", () => {
+  expect(sameHostOrigin(null, "feedback.example.com")).toBe(true);
+  expect(sameHostOrigin("https://feedback.example.com", "feedback.example.com")).toBe(true);
+  expect(sameHostOrigin("https://evil.example", "feedback.example.com")).toBe(false);
+  expect(sameHostOrigin("null", "feedback.example.com")).toBe(false);
 });
