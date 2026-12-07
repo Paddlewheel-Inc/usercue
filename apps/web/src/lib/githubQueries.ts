@@ -14,7 +14,11 @@ export const usePostGithub = (postId: number) =>
 
 function useRefresh(postId: number) {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: key(postId) });
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: key(postId) }),
+      qc.invalidateQueries({ queryKey: ["post", postId, "progress"] }),
+    ]);
 }
 
 export function useAddGithubLink(postId: number) {
