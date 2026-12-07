@@ -57,6 +57,7 @@ function ReportCard({ report }: { report: Report }) {
   const [showAll, setShowAll] = useState(false);
   const target = { postId: report.postId, commentId: report.commentId };
   const href = `/admin/requests/${report.postId}${report.commentId ? `#comment-${report.commentId}` : ""}`;
+  const canDelete = can(me, "delete_posts");
   const canSuspend = Boolean(report.authorId) && can(me, "manage_users") && !report.authorSuspended;
   const busy = resolve.isPending || suspend.isPending;
   const entries = showAll ? report.entries : report.entries.slice(0, 3);
@@ -135,19 +136,21 @@ function ReportCard({ report }: { report: Report }) {
         >
           Dismiss
         </button>
-        <button
-          type="button"
-          className="btn-ghost h-8 px-3 text-rose-600"
-          disabled={busy}
-          onClick={() => {
-            const what = report.kind === "comment" ? "comment and its replies" : "suggestion";
-            if (confirm(`Delete this ${what}? This can't be undone.`)) {
-              resolve.mutate({ ...target, action: "delete" });
-            }
-          }}
-        >
-          Delete {report.kind === "comment" ? "comment" : "suggestion"}
-        </button>
+        {canDelete && (
+          <button
+            type="button"
+            className="btn-ghost h-8 px-3 text-rose-600"
+            disabled={busy}
+            onClick={() => {
+              const what = report.kind === "comment" ? "comment and its replies" : "suggestion";
+              if (confirm(`Delete this ${what}? This can't be undone.`)) {
+                resolve.mutate({ ...target, action: "delete" });
+              }
+            }}
+          >
+            Delete {report.kind === "comment" ? "comment" : "suggestion"}
+          </button>
+        )}
         {canSuspend && report.authorId && (
           <button
             type="button"

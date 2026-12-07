@@ -13,6 +13,7 @@ import {
   listOpenReports,
   resolveReports,
 } from "../reports";
+import { hasPermission } from "../roles";
 import { guestsAllowed } from "../workspace";
 
 const id = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(2_147_483_647));
@@ -81,6 +82,8 @@ export const reports = new Hono<AppEnv>()
       if (!found) return c.json({ error: "Not found" }, 404);
       const actor = c.get("user");
       if (action === "delete") {
+        if (!actor || !hasPermission(actor.permissions, "delete_posts"))
+          return c.json({ error: "Forbidden" }, 403);
         await resolveReports(target, "actioned", actor?.id ?? null);
         if (target.commentId) {
           await db.transaction(async () => {
