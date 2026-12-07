@@ -30,6 +30,10 @@
 - Merging suggestions keeps their linked tasks, including tasks already linked to both suggestions.
 - Keep guest posts and comments under their original names when the server restarts. Existing account links are preserved.
 
+## [1.3.8]
+
+- Fix a security issue where a crafted link in a suggestion or comment could run script in the viewer's browser. Update as soon as you can.
+
 ## [1.3.7]
 
 - Show new suggestions, comments, votes, reactions, and other changes in real time, without reloading. This uses a WebSocket at `/api/live`. A reverse proxy in front of UserCue has to allow WebSocket upgrades on that path, or you can turn it off with `LIVE_UPDATES=false`.

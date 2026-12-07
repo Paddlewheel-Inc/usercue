@@ -44,6 +44,15 @@ export function isEmptyHtml(html: string): boolean {
   return stripHtml(html).length === 0;
 }
 
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function escapeLabel(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -156,18 +165,23 @@ function rawAttrs(raw: string) {
 function attrsFor(tag: string, raw: string): string {
   if (tag !== "a" && tag !== "img") return "";
   let out = "";
+  const seen = new Set<string>();
   for (const { name, value } of rawAttrs(raw)) {
+    if (seen.has(name)) continue;
+    seen.add(name);
     if (tag === "a" && name === "href") {
       const href = safeHref(value);
-      if (href && isPostHref(href)) out += ` href="${href}"`;
-      else if (href) out += ` href="${href}" target="_blank" rel="nofollow noopener noreferrer"`;
+      if (href && isPostHref(href)) out += ` href="${escapeAttr(href)}"`;
+      else if (href) {
+        out += ` href="${escapeAttr(href)}" target="_blank" rel="nofollow noopener noreferrer"`;
+      }
     }
     if (tag === "img" && name === "src") {
       const src = safeSrc(value);
-      if (src) out += ` src="${src}"`;
+      if (src) out += ` src="${escapeAttr(src)}"`;
     }
     if (tag === "img" && name === "alt") {
-      out += ` alt="${value.replace(/"/g, "&quot;").slice(0, 200)}"`;
+      out += ` alt="${escapeAttr(value.slice(0, 200))}"`;
     }
     if (tag === "img" && name === "width" && /^\d{1,4}$/.test(value.trim())) {
       const width = Number(value);
@@ -187,7 +201,7 @@ function videoTag(raw: string, lead: boolean): string | null {
     if (name === "contenteditable" && value.trim() === "false") locked = true;
   }
   if (!src) return null;
-  let attrs = ` src="${src}" playsinline`;
+  let attrs = ` src="${escapeAttr(src)}" playsinline`;
   if (preload) attrs += ' preload="metadata"';
   if (locked) attrs += ' contenteditable="false"';
   if (lead) attrs += " data-lead";
