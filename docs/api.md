@@ -8,6 +8,8 @@ curl -H "Authorization: Bearer uc_..." https://feedback.example.com/api/v1/posts
 
 Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never expire. Once a key passes its expiry, requests with it return `401` with `API key expired`. Its owner can set a new expiry from **Edit** in Settings → API keys. A key can only do what its permissions allow. `GET /api/v1/me` returns the key's identity, which is handy for checking a connection.
 
+A key can also be limited to IP addresses or CIDR ranges, IPv4 or IPv6 (for example `203.0.113.7`, `10.0.0.0/8`, or `2001:db8::/32`). Add them under **Allowed IP addresses** when you create or edit the key, or send `allowedIps` to `POST /api/settings/api-keys` or `PATCH /api/settings/api-keys/:id`. Requests from any other address return `403`. An empty list allows any address. Behind a reverse proxy, the address comes from `X-Forwarded-For` only when the proxy is listed in `TRUSTED_PROXY_IPS`, the same rule rate limits use.
+
 Scoped and expiring keys can perform their assigned operations until expiry. Manage credentials from a staff session or with a non-expiring key that has all of its owner's permissions.
 
 ## Useful endpoints

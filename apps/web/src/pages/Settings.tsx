@@ -441,6 +441,43 @@ function ApiKeyPermissionPicker({
 
 const EXPIRING_SOON = 3 * 24 * 60 * 60;
 
+function ipLines(value: string) {
+  return value
+    .split(/[\s,]+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function AllowedIpsField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="px-1 text-[11px] text-muted">Allowed IP addresses</span>
+      <textarea
+        className="input h-auto min-h-20 resize-none rounded-2xl py-2.5 font-mono text-[12px] leading-5"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        rows={3}
+        spellCheck={false}
+        autoComplete="off"
+        placeholder={"203.0.113.7\n10.0.0.0/8\n2001:db8::/32"}
+      />
+      <span className="px-1 text-[11px] text-faint">
+        One address or CIDR range per line. Requests from anywhere else get a 403. Leave empty to
+        allow any address.
+      </span>
+    </label>
+  );
+}
+
 function ApiKeysSettings() {
   const { data: keys, isLoading, error } = useApiKeys();
   const create = useCreateApiKey();
@@ -456,6 +493,8 @@ function ApiKeysSettings() {
   const [editingKeyId, setEditingKeyId] = useState<number | null>(null);
   const [editingPermissions, setEditingPermissions] = useState<Permission[]>([]);
   const [createdKey, setCreatedKey] = useState<{ name: string; value: string } | null>(null);
+  const [allowedIps, setAllowedIps] = useState("");
+  const [editingIps, setEditingIps] = useState("");
   const accountPermissions = me?.user?.permissions ?? [];
   const seeAll = can(me, "manage_settings");
 
@@ -467,12 +506,18 @@ function ApiKeysSettings() {
   function submit(e: FormEvent) {
     e.preventDefault();
     create.mutate(
-      { name: name.trim(), permissions: selectedPermissions, expiry },
+      {
+        name: name.trim(),
+        permissions: selectedPermissions,
+        expiry,
+        allowedIps: ipLines(allowedIps),
+      },
       {
         onSuccess: (result) => {
           setName("");
           setSelectedPermissions([]);
           setExpiry("never");
+          setAllowedIps("");
           setCreationStep("name");
           setCreatedKey({ name: result.name, value: result.key });
           create.reset();
@@ -485,6 +530,7 @@ function ApiKeysSettings() {
   function startEditingPermissions(key: ApiKey) {
     setEditingKeyId(key.id);
     setEditingExpiry("keep");
+    setEditingIps(key.allowedIps.join("\n"));
     setEditingPermissions(
       key.permissions.filter((permission) => accountPermissions.includes(permission)),
     );
@@ -496,6 +542,7 @@ function ApiKeysSettings() {
         id: keyId,
         permissions: editingPermissions,
         expiry: editingExpiry === "keep" ? undefined : editingExpiry,
+        allowedIps: ipLines(editingIps),
       },
       {
         onSuccess: () => {
@@ -581,6 +628,11 @@ function ApiKeysSettings() {
                 selected={selectedPermissions}
                 accountPermissions={accountPermissions}
                 onChange={setSelectedPermissions}
+                disabled={create.isPending}
+              />
+              <AllowedIpsField
+                value={allowedIps}
+                onChange={setAllowedIps}
                 disabled={create.isPending}
               />
               <div className="flex justify-between gap-2">
@@ -724,6 +776,11 @@ function ApiKeysSettings() {
                         <span className="text-[11px] text-faint">No additional permissions</span>
                       )}
                     </p>
+                    {key.allowedIps.length > 0 && (
+                      <p className="mt-1.5 text-[11px] text-faint">
+                        Only from {key.allowedIps.join(", ")}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     {key.ownerId === me?.user?.id && (
@@ -787,6 +844,11 @@ function ApiKeysSettings() {
                       selected={editingPermissions}
                       accountPermissions={accountPermissions}
                       onChange={setEditingPermissions}
+                      disabled={updateKey.isPending}
+                    />
+                    <AllowedIpsField
+                      value={editingIps}
+                      onChange={setEditingIps}
                       disabled={updateKey.isPending}
                     />
                     <div className="flex justify-end">

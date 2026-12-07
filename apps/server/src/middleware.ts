@@ -6,6 +6,7 @@ import { createMiddleware } from "hono/factory";
 import { isExpired } from "./apikey-expiry";
 import { db } from "./db";
 import { env } from "./env";
+import { ipAllowed, readIpRules } from "./ip-allow";
 import { noteStaffOrigin } from "./origin";
 import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
@@ -106,6 +107,7 @@ interface ApiKeySessionRow extends SessionRow {
   api_key_id: number;
   api_key_permissions: string;
   api_key_expires_at: number | null;
+  api_key_allowed_ips: string;
 }
 
 const findApiKeySession = db.query<ApiKeySessionRow>(
@@ -114,7 +116,8 @@ const findApiKeySession = db.query<ApiKeySessionRow>(
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
           r.name AS role_name, r.icon_url AS role_icon,
-          k.permissions AS api_key_permissions, k.expires_at AS api_key_expires_at
+          k.permissions AS api_key_permissions, k.expires_at AS api_key_expires_at,
+          k.allowed_ips AS api_key_allowed_ips
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    LEFT JOIN roles r ON r.id = u.role_id
@@ -214,6 +217,9 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
     const row = await findApiKeySession.get(hashSecret(token));
     if (!row) return c.json({ error: "Invalid API key" }, 401);
     if (isExpired(row.api_key_expires_at)) return c.json({ error: "API key expired" }, 401);
+    if (!ipAllowed(clientIp(c), readIpRules(row.api_key_allowed_ips))) {
+      return c.json({ error: "This API key can't be used from this IP address." }, 403);
+    }
 
     const owner = toSessionUser(row);
     const permissions = parsePermissions(row.api_key_permissions).filter((permission) =>

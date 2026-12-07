@@ -25,6 +25,7 @@ import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
 import { inboundActivity } from "../inbound";
+import { IP_RULE_LIMIT, parseIpRules, readIpRules } from "../ip-allow";
 import {
   emailEnabled,
   emailTestActivity,
@@ -82,6 +83,12 @@ import {
 } from "../workspace";
 
 const INVITE_TTL = 60 * 60 * 24 * 7;
+const allowedIpsInput = v.pipe(
+  v.array(v.pipe(v.string(), v.maxLength(64))),
+  v.maxLength(IP_RULE_LIMIT, `Add up to ${IP_RULE_LIMIT} addresses or ranges.`),
+);
+const ipRuleError = (value: string) =>
+  `“${value}” is not an IP address or CIDR range, like 203.0.113.7 or 2001:db8::/32.`;
 const countEnabledProviders = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_providers WHERE enabled = 1",
 );
@@ -96,6 +103,7 @@ interface ApiKeyRow {
   last_modified_at: number;
   last_used_at: number | null;
   expires_at: number | null;
+  allowed_ips: string;
 }
 
 interface ApiKeyListRow extends ApiKeyRow {
@@ -105,7 +113,7 @@ interface ApiKeyListRow extends ApiKeyRow {
 
 const listApiKeys = db.query<ApiKeyListRow>(
   `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
-          k.expires_at, u.name AS created_by_name, u.avatar_url AS created_by_avatar
+          k.expires_at, k.allowed_ips, u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    WHERE k.user_id = ?
@@ -113,23 +121,26 @@ const listApiKeys = db.query<ApiKeyListRow>(
 );
 const listAllApiKeys = db.query<ApiKeyListRow>(
   `SELECT k.id, k.user_id, k.name, k.permissions, k.created_at, k.last_modified_at, k.last_used_at,
-          k.expires_at, u.name AS created_by_name, u.avatar_url AS created_by_avatar
+          k.expires_at, k.allowed_ips, u.name AS created_by_name, u.avatar_url AS created_by_avatar
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    ORDER BY k.created_at DESC, k.id DESC`,
 );
 const insertApiKey = db.query<ApiKeyRow>(
-  `INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions, expires_at)
-   VALUES (?, ?, ?, '', ?, ?::bigint)
-   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at`,
+  `INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions, expires_at, allowed_ips)
+   VALUES (?, ?, ?, '', ?, ?::bigint, ?)
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
+             allowed_ips`,
 );
 const updateApiKey = db.query<ApiKeyRow>(
   `UPDATE api_keys
    SET permissions = COALESCE(?::text, permissions),
        expires_at = CASE WHEN ?::int = 1 THEN ?::bigint ELSE expires_at END,
+       allowed_ips = COALESCE(?::text, allowed_ips),
        last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ? AND user_id = ?
-   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at`,
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
+             allowed_ips`,
 );
 const deleteApiKey = db.query<{ id: number }>(
   "DELETE FROM api_keys WHERE id = ? AND user_id = ? RETURNING id",
@@ -152,6 +163,7 @@ function serializeApiKey(
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     expired: isExpired(row.expires_at),
+    allowedIps: readIpRules(row.allowed_ips),
     createdBy,
   };
 }
@@ -568,13 +580,16 @@ export const settings = new Hono<AppEnv>()
         name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LIMITS.name)),
         permissions: v.optional(v.array(v.picklist(PERMISSIONS)), []),
         expiry: v.optional(v.picklist(API_KEY_EXPIRIES), "never"),
+        allowedIps: v.optional(allowedIpsInput, []),
       }),
     ),
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-      const { name, permissions: requestedPermissions, expiry } = c.req.valid("json");
+      const { name, permissions: requestedPermissions, expiry, allowedIps } = c.req.valid("json");
+      const ipRules = parseIpRules(allowedIps);
+      if (!ipRules.ok) return c.json({ error: ipRuleError(ipRules.invalid) }, 400);
       const permissions = [...new Set(requestedPermissions)];
       if (permissions.some((permission) => !user.permissions.includes(permission))) {
         return c.json(
@@ -589,6 +604,7 @@ export const settings = new Hono<AppEnv>()
         hashSecret(key),
         JSON.stringify(permissions),
         expiryFrom(expiry),
+        JSON.stringify(ipRules.rules),
       );
       if (!row) throw new Error("API key insert did not return a row");
       await recordAudit(
@@ -627,6 +643,7 @@ export const settings = new Hono<AppEnv>()
       v.object({
         permissions: v.optional(v.array(v.picklist(PERMISSIONS))),
         expiry: v.optional(v.picklist(API_KEY_EXPIRIES)),
+        allowedIps: v.optional(allowedIpsInput),
       }),
     ),
     async (c) => {
@@ -635,9 +652,15 @@ export const settings = new Hono<AppEnv>()
       if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
       const { id } = c.req.valid("param");
       const body = c.req.valid("json");
-      if (body.permissions === undefined && body.expiry === undefined) {
+      if (
+        body.permissions === undefined &&
+        body.expiry === undefined &&
+        body.allowedIps === undefined
+      ) {
         return c.json({ error: "Nothing to update." }, 400);
       }
+      const ipRules = body.allowedIps === undefined ? null : parseIpRules(body.allowedIps);
+      if (ipRules && !ipRules.ok) return c.json({ error: ipRuleError(ipRules.invalid) }, 400);
       const permissions = body.permissions ? [...new Set(body.permissions)] : null;
       if (permissions?.some((permission) => !user.permissions.includes(permission))) {
         return c.json(
@@ -649,6 +672,7 @@ export const settings = new Hono<AppEnv>()
         permissions ? JSON.stringify(permissions) : null,
         body.expiry === undefined ? 0 : 1,
         body.expiry === undefined ? null : expiryFrom(body.expiry),
+        ipRules?.ok ? JSON.stringify(ipRules.rules) : null,
         id,
         user.id,
       );

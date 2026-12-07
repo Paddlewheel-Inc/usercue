@@ -937,6 +937,8 @@ const MIGRATE = `
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS body_min INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS body_max INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE suggestion_rules ADD COLUMN IF NOT EXISTS board_id INTEGER REFERENCES boards(id) ON DELETE CASCADE;
+
+  ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS allowed_ips TEXT NOT NULL DEFAULT '[]';
 `;
 
 function ident(name: string): string {

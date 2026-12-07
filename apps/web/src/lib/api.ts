@@ -43,9 +43,16 @@ export class ApiError extends Error {
 
 export const apiKeys = {
   list: () => unwrap(api.settings["api-keys"].$get()),
-  create: (body: { name: string; permissions: Permission[]; expiry: ApiKeyExpiry }) =>
-    unwrap(api.settings["api-keys"].$post({ json: body })),
-  update: (id: number, json: { permissions?: Permission[]; expiry?: ApiKeyExpiry }) =>
+  create: (body: {
+    name: string;
+    permissions: Permission[];
+    expiry: ApiKeyExpiry;
+    allowedIps: string[];
+  }) => unwrap(api.settings["api-keys"].$post({ json: body })),
+  update: (
+    id: number,
+    json: { permissions?: Permission[]; expiry?: ApiKeyExpiry; allowedIps?: string[] },
+  ) =>
     unwrap(
       api.settings["api-keys"][":id"].$patch({
         param: { id: String(id) },

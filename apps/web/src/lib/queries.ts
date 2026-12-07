@@ -70,8 +70,12 @@ export const useApiKeys = () =>
 export function useCreateApiKey() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; permissions: Permission[]; expiry: ApiKeyExpiry }) =>
-      apiKeys.create(body),
+    mutationFn: (body: {
+      name: string;
+      permissions: Permission[];
+      expiry: ApiKeyExpiry;
+      allowedIps: string[];
+    }) => apiKeys.create(body),
     gcTime: 0,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
@@ -87,6 +91,7 @@ export function useUpdateApiKey() {
       id: number;
       permissions?: Permission[];
       expiry?: ApiKeyExpiry;
+      allowedIps?: string[];
     }) => apiKeys.update(id, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
