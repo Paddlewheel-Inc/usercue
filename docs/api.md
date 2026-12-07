@@ -16,7 +16,7 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee`, `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, plus `priority` for staff keys). |
+| `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee` (staff keys only), `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, `trending` for the most votes in the last 14 days, plus `priority` for staff keys). |
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
 | `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
 | `PATCH /api/v1/posts/:id` | `manage_posts` | Change status, board, assignee, tags, `impact`, and `effort` (1 to 5). |

@@ -23,9 +23,10 @@ export const STATUS_LABELS: Record<Status, string> = {
   closed: "Closed",
 };
 
-export const SORTS = ["top", "new", "discussed", "priority"] as const;
+export const SORTS = ["top", "new", "discussed", "trending", "priority"] as const;
 export type Sort = (typeof SORTS)[number];
 export const STAFF_SORTS: readonly Sort[] = ["priority"];
+export const TRENDING_DAYS = 14;
 
 export const VOTE_LIMIT_MAX = 100;
 export const VOTE_LIMIT_CODE = "vote_limit";

@@ -8,7 +8,13 @@ export interface ExtraFilters {
   author?: string;
   createdAfter?: string;
   createdBefore?: string;
+  minVotes?: string;
 }
+
+const MIN_VOTE_OPTIONS = ["", "3", "5", "10", "25", "50"].map((value) => ({
+  value,
+  label: value ? `${value}+ votes` : "Any votes",
+}));
 
 export function TagFilter({
   filter,
@@ -98,7 +104,7 @@ export function PostFilterExtras({
   return (
     <div className="flex flex-col gap-2">
       <TagFilter filter={filter} onChange={onChange} />
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         {authorAsText ? (
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium text-faint">Author</span>
@@ -118,6 +124,15 @@ export function PostFilterExtras({
             onChange={(author) => onChange({ author: author || undefined })}
           />
         )}
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-faint">Minimum votes</span>
+          <Select
+            label="Minimum votes"
+            value={filter.minVotes ?? ""}
+            options={MIN_VOTE_OPTIONS}
+            onChange={(minVotes) => onChange({ minVotes: minVotes || undefined })}
+          />
+        </div>
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium text-faint">From</span>
           <input

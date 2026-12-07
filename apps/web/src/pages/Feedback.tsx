@@ -1,6 +1,13 @@
-import type { IconChoice, Sort, Status } from "@usercue/shared";
+import {
+  type IconChoice,
+  isDateOnly,
+  SORTS,
+  type Sort,
+  STAFF_SORTS,
+  type Status,
+} from "@usercue/shared";
 import { useDeferredValue, useState } from "react";
-import { Link, useParams, useSearch } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { Search } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
@@ -15,26 +22,82 @@ import { useWorkflow } from "../lib/workflow";
 const SORT_OPTIONS: { value: Sort; label: string }[] = [
   { value: "top", label: "Top" },
   { value: "new", label: "New" },
+  { value: "trending", label: "Trending" },
   { value: "discussed", label: "Discussed" },
 ];
+
+const EXTRA_KEYS = [
+  "tag",
+  "tagMode",
+  "author",
+  "createdAfter",
+  "createdBefore",
+  "minVotes",
+] as const;
+
+function readExtras(params: URLSearchParams): ExtraFilters {
+  const read = (key: string) => params.get(key)?.trim() || undefined;
+  const date = (key: string) => {
+    const value = read(key);
+    return value && isDateOnly(value) ? value : undefined;
+  };
+  const tag = read("tag");
+  const minVotes = read("minVotes");
+  return {
+    tag: tag && /^\d+(,\d+){0,7}$/.test(tag) ? tag : undefined,
+    tagMode: params.get("tagMode") === "all" ? "all" : undefined,
+    author: read("author")?.slice(0, 60),
+    createdAfter: date("createdAfter"),
+    createdBefore: date("createdBefore"),
+    minVotes: minVotes && /^\d{1,6}$/.test(minVotes) ? minVotes : undefined,
+  };
+}
+
+function readSort(value: string | null): Sort {
+  const sort = SORTS.find((item) => item === value);
+  return sort && !STAFF_SORTS.includes(sort) ? sort : "top";
+}
 
 export function Feedback() {
   const { statuses } = useWorkflow();
   const params = useParams<{ board?: string }>();
   const { data: boards = [] } = useBoards();
-  const [sort, setSort] = useState<Sort>("top");
-  const [status, setStatus] = useState<Status | undefined>();
+  const [location, navigate] = useLocation();
+  const rawSearch = useSearch();
+  const query = new URLSearchParams(rawSearch);
+  const sort = readSort(query.get("sort"));
+  const status = query.get("status")?.slice(0, 80) || undefined;
+  const extras = readExtras(query);
   const [search, setSearch] = useState("");
-  const [extras, setExtras] = useState<ExtraFilters>({});
-  const [showExtras, setShowExtras] = useState(false);
+  const extraCount = [
+    extras.tag,
+    extras.author,
+    extras.createdAfter,
+    extras.createdBefore,
+    extras.minVotes,
+  ].filter(Boolean).length;
+  const [showExtras, setShowExtras] = useState(extraCount > 0);
   const q = useDeferredValue(search.trim());
-  const extraCount = [extras.tag, extras.author, extras.createdAfter, extras.createdBefore].filter(
-    Boolean,
-  ).length;
 
-  const query = new URLSearchParams(useSearch());
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
+
+  function update(patch: Record<string, string | undefined>) {
+    const next = new URLSearchParams(rawSearch);
+    next.delete("new");
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.get("sort") === "top") next.delete("sort");
+    const text = next.toString();
+    navigate(`${location}${text ? `?${text}` : ""}`, { replace: true });
+  }
+
+  const setStatus = (value: string | undefined) => update({ status: value });
+  const setSort = (value: Sort) => update({ sort: value });
+  const setExtras = (patch: Partial<ExtraFilters>) => update(patch);
+  const clearExtras = () => update(Object.fromEntries(EXTRA_KEYS.map((key) => [key, undefined])));
   const { data: counts } = useCounts(board);
   const page = usePostPages({
     board,
@@ -75,25 +138,23 @@ export function Feedback() {
           <Filter active={!status} onClick={() => setStatus(undefined)}>
             All
           </Filter>
-          {statuses
-            .filter((s) => s.category !== "closed")
-            .map((item) => {
-              const s = item.id;
-              return (
-                <Filter
-                  key={s}
-                  active={status === s}
-                  onClick={() => setStatus(status === s ? undefined : s)}
-                  count={counts?.[s]}
-                >
-                  {item.name}
-                </Filter>
-              );
-            })}
+          {statuses.map((item) => {
+            const s = item.id;
+            return (
+              <Filter
+                key={s}
+                active={status === s}
+                onClick={() => setStatus(status === s ? undefined : s)}
+                count={counts?.[s]}
+              >
+                {item.name}
+              </Filter>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-52 flex-1">
             <Search className="absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
             <input
               className="input pl-9"
@@ -132,7 +193,7 @@ export function Feedback() {
           {extraCount > 0 && (
             <button
               type="button"
-              onClick={() => setExtras({})}
+              onClick={clearExtras}
               className="text-[13px] text-muted hover:text-fg"
             >
               Clear
@@ -140,12 +201,7 @@ export function Feedback() {
           )}
         </div>
         {showExtras && (
-          <PostFilterExtras
-            filter={extras}
-            onChange={(patch) => setExtras((current) => ({ ...current, ...patch }))}
-            board={board}
-            authorAsText
-          />
+          <PostFilterExtras filter={extras} onChange={setExtras} board={board} authorAsText />
         )}
         <VoteBudget />
       </div>
