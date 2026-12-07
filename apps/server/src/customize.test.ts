@@ -62,20 +62,17 @@ async function run(body: string): Promise<Record<string, unknown>> {
   try {
     const url = new URL(databaseUrl as string);
     url.searchParams.set("options", `-csearch_path=${schema}`);
-    const child = Bun.spawn(
-      [process.execPath, "-e", `${prelude}\n${body}\nprocess.exit(0);`],
-      {
-        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-        env: {
-          ...process.env,
-          DATABASE_URL: url.toString(),
-          DATA_DIR: dataDir,
-          USERCUE_PLAN_FILE: join(dataDir, "plan.json"),
-        },
-        stdout: "pipe",
-        stderr: "pipe",
+    const child = Bun.spawn([process.execPath, "-e", `${prelude}\n${body}\nprocess.exit(0);`], {
+      cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+      env: {
+        ...process.env,
+        DATABASE_URL: url.toString(),
+        DATA_DIR: dataDir,
+        USERCUE_PLAN_FILE: join(dataDir, "plan.json"),
       },
-    );
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const output = await new Response(child.stdout).text();
     const error = await new Response(child.stderr).text();
     if ((await child.exited) !== 0) throw new Error(`Script failed: ${error}`);
@@ -123,5 +120,65 @@ console.log(JSON.stringify({
     downgradedRequested: true,
     downgradedAllowed: false,
     turnOff: 200,
+  });
+});
+
+test.skipIf(!databaseUrl)("serves a manifest and resized app icons from a square png", async () => {
+  const result = await run(`
+const { Resvg } = await import("@resvg/resvg-js");
+const { pngSize } = await import("./apps/server/src/appIcon.ts");
+const png = (w, h) => new Resvg('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><rect width="100%" height="100%" fill="#f00"/></svg>').render().asPng();
+writeFileSync(join(uploads, "squareicon000001.png"), png(256, 256));
+writeFileSync(join(uploads, "wideicon00000001.png"), png(400, 200));
+writeFileSync(join(uploads, "tinyicon00000001.png"), png(64, 64));
+writeFileSync(join(uploads, "fakeicon00000001.png"), "not a png");
+const before = await call(null, "GET", "/customize/manifest.webmanifest");
+const fallback = await app.request("/api/customize/app-icon/192.png");
+const wide = await call(owner, "PUT", "/customize/app-icon", { url: "/api/uploads/wideicon00000001.png" });
+const tiny = await call(owner, "PUT", "/customize/app-icon", { url: "/api/uploads/tinyicon00000001.png" });
+const fake = await call(owner, "PUT", "/customize/app-icon", { url: "/api/uploads/fakeicon00000001.png" });
+const svg = await call(owner, "PUT", "/customize/app-icon", { url: "/api/uploads/squareicon000001.svg" });
+const staffSave = await call(staff, "PUT", "/customize/app-icon", { url: "/api/uploads/squareicon000001.png" });
+const saved = await call(owner, "PUT", "/customize/app-icon", { url: "/api/uploads/squareicon000001.png" });
+const after = await call(null, "GET", "/customize/manifest.webmanifest");
+const icon = await app.request("/api/customize/app-icon/512.png?v=" + saved.json.version);
+const touch = await app.request("/api/customize/app-icon/180.png");
+const bad = await app.request("/api/customize/app-icon/64.png");
+const big = pngSize(new Uint8Array(await icon.arrayBuffer()));
+const small = pngSize(new Uint8Array(await touch.arrayBuffer()));
+console.log(JSON.stringify({
+  beforeName: before.json.name,
+  beforeIcon: before.json.icons[0].src,
+  beforeType: before.type,
+  fallback: [fallback.status, fallback.headers.get("location")],
+  wide: wide.status,
+  tiny: tiny.status,
+  fake: fake.status,
+  svg: svg.status,
+  staffSave: staffSave.status,
+  saved: saved.status,
+  afterIcons: after.json.icons.map((item) => item.src.split("?")[0]),
+  big,
+  bigCache: icon.headers.get("cache-control"),
+  small,
+  bad: bad.status,
+}));
+`);
+  expect(result).toEqual({
+    beforeName: "UserCue",
+    beforeIcon: "/pwa-192x192.png",
+    beforeType: "application/manifest+json; charset=utf-8",
+    fallback: [302, "/pwa-192x192.png"],
+    wide: 400,
+    tiny: 400,
+    fake: 400,
+    svg: 400,
+    staffSave: 403,
+    saved: 200,
+    afterIcons: ["/api/customize/app-icon/192.png", "/api/customize/app-icon/512.png"],
+    big: { width: 512, height: 512 },
+    bigCache: "public, max-age=31536000, immutable",
+    small: { width: 180, height: 180 },
+    bad: 404,
   });
 });

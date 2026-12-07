@@ -886,6 +886,7 @@ const MIGRATE = `
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_staff_page"]'::jsonb;
 
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS hide_branding INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS pwa_icon_url TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

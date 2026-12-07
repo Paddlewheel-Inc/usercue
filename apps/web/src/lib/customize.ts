@@ -24,3 +24,17 @@ export function useSaveBrandingVisibility() {
     },
   });
 }
+
+export const useAppIcon = () =>
+  useQuery({
+    queryKey: ["customize", "app-icon"],
+    queryFn: () => unwrap(api.customize["app-icon"].$get()),
+  });
+
+export function useSaveAppIcon() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (url: string) => unwrap(api.customize["app-icon"].$put({ json: { url } })),
+    onSuccess: (data) => qc.setQueryData(["customize", "app-icon"], data),
+  });
+}

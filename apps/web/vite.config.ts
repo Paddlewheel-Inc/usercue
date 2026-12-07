@@ -38,28 +38,7 @@ export default defineConfig(({ mode }) => {
           "pwa-512x512.png",
           "maskable-512x512.png",
         ],
-        manifest: {
-          name: "UserCue",
-          short_name: "UserCue",
-          description:
-            "Collect feedback, prioritize with your team, and keep customers in the loop from one place.",
-          start_url: "/",
-          scope: "/",
-          display: "standalone",
-          background_color: "#f3efe8",
-          theme_color: "#050403",
-          lang: "en",
-          icons: [
-            { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-            { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
-            {
-              src: "/maskable-512x512.png",
-              sizes: "512x512",
-              type: "image/png",
-              purpose: "maskable",
-            },
-          ],
-        },
+        manifest: false,
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
           globIgnores: ["**/staff-*.js", "**/node_modules/**/*"],

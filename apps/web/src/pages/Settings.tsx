@@ -76,6 +76,7 @@ import {
 } from "../lib/queries";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
+import { AppIconSettings } from "./settings/AppIconSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
@@ -1062,6 +1063,8 @@ function BrandingSettings() {
           )}
         />
       </section>
+
+      <AppIconSettings />
 
       <section className="flex flex-col gap-3">
         <SectionHead title="Link preview">

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.
+- Owners can upload a square PNG as the app icon in Settings, Branding. It is used when people install the site or add it to a home screen, scaled to each size the device needs. The install name now follows the workspace name.
 
 ## [1.3.9]
 
