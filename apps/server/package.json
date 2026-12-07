@@ -17,6 +17,8 @@
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
     "hono": "^4.13.23",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.2",
     "nodemailer": "^10.6.4",
     "satori": "^0.64.3",
     "valibot": "^1.1.0"

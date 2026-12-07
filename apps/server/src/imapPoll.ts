@@ -1,7 +1,15 @@
+import type { ImapFlow } from "imapflow";
 import { db } from "./db";
-import { IMAP_SECURITY, ImapClient, ImapError, type ImapSecurity } from "./imap";
+import {
+  closeImap,
+  IMAP_SECURITY,
+  ImapError,
+  type ImapSecurity,
+  imapError,
+  openImap,
+} from "./imap";
 import { ingest, noteInbound } from "./inbound";
-import { parseMessage } from "./mime";
+import { parseMessage } from "./mailparse";
 import { decryptSecret, encryptSecret, hashSecret } from "./secret";
 
 const MESSAGES_PER_POLL = 25;
@@ -139,25 +147,44 @@ async function openMailbox(config: MailboxConfig) {
   if (!config.host || !config.user || !config.pass) {
     throw new ImapError("Add the IMAP server, user name, and password first.");
   }
-  const client = new ImapClient(config);
+  const client = await openImap(config);
   try {
-    await client.connect();
-    const selected = await client.select(config.folder);
-    return { client, ...selected };
+    const mailbox = await client.mailboxOpen(config.folder);
+    return { client, uidValidity: String(mailbox.uidValidity ?? 0) };
   } catch (error) {
-    await client.close();
-    throw error;
+    await closeImap(client);
+    throw imapError(error);
   }
+}
+
+async function searchUnseen(client: ImapFlow): Promise<number[]> {
+  const found = await client.search({ seen: false }, { uid: true });
+  if (!found) throw new ImapError("The mail server refused the search for unread messages");
+  return [...found].sort((a, b) => a - b);
+}
+
+async function fetchMessage(client: ImapFlow, uid: number): Promise<Buffer | null> {
+  const message = await client
+    .fetchOne(String(uid), { source: { start: 0, maxLength: MAX_MESSAGE_BYTES } }, { uid: true })
+    .catch((error) => {
+      throw imapError(error);
+    });
+  return message ? (message.source ?? null) : null;
+}
+
+async function markSeen(client: ImapFlow, uid: number): Promise<void> {
+  const stored = await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+  if (!stored) throw new ImapError("The mail server refused to mark a message as read");
 }
 
 export async function testMailbox(patch: MailboxPatch = {}) {
   const config = await mailboxConfig(patch);
   const { client } = await openMailbox(config);
   try {
-    const unseen = await client.searchUnseen();
+    const unseen = await searchUnseen(client);
     return { unseen: unseen.length };
   } finally {
-    await client.close();
+    await closeImap(client);
   }
 }
 
@@ -169,25 +196,25 @@ function errorText(error: unknown): string {
 
 export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
   let result = { ok: true, message: "No new messages." };
-  let client: ImapClient | null = null;
+  let client: ImapFlow | null = null;
   try {
     const config = await mailboxConfig();
     const opened = await openMailbox(config);
     client = opened.client;
-    const uids = (await client.searchUnseen()).slice(0, MESSAGES_PER_POLL);
+    const uids = (await searchUnseen(client)).slice(0, MESSAGES_PER_POLL);
     const scope = `${config.host}:${config.port}:${config.user}:${config.folder}:${opened.uidValidity}`;
     let created = 0;
     let ignored = 0;
     for (const uid of uids) {
       const id = `imap:${hashSecret(`${scope}:${uid}`).slice(0, 48)}`;
       if (!(await claimEmail.get(id))) {
-        await client.markSeen(uid);
+        await markSeen(client, uid);
         continue;
       }
       try {
-        const raw = await client.fetchMessage(uid, MAX_MESSAGE_BYTES);
+        const raw = await fetchMessage(client, uid);
         if (raw) {
-          const parsed = parseMessage(raw);
+          const parsed = await parseMessage(raw);
           const outcome = await ingest(parsed);
           noteInbound(outcome.ok, outcome.message);
           if (outcome.ok) created++;
@@ -197,7 +224,7 @@ export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
         await releaseEmail.run(id);
         throw error;
       }
-      await client.markSeen(uid);
+      await markSeen(client, uid);
     }
     if (uids.length) {
       result = {
@@ -209,7 +236,7 @@ export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
     result = { ok: false, message: errorText(error) };
     noteInbound(false, `IMAP: ${result.message}`);
   } finally {
-    await client?.close();
+    await closeImap(client);
   }
   await recordResult.run(result.ok ? 1 : 0, result.message);
   return result;

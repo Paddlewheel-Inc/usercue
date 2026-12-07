@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { staffSession, withDatabase } from "../test/database";
 import { startFakeImap } from "../test/imapServer";
-import { ImapClient } from "./imap";
-import { parseMessage } from "./mime";
+import { closeImap, openImap } from "./imap";
+import { parseMessage } from "./mailparse";
 
 const multipart = [
   "From: =?UTF-8?B?w4lsaXNl?= <elise@example.test>",
@@ -29,8 +29,8 @@ const multipart = [
 ].join("\r\n");
 
 describe("parseMessage", () => {
-  test("reads headers, encoded words, and both text parts", () => {
-    const parsed = parseMessage(Buffer.from(multipart, "utf8"));
+  test("reads headers, encoded words, and both text parts", async () => {
+    const parsed = await parseMessage(Buffer.from(multipart, "utf8"));
     expect(parsed.from).toBe("Élise <elise@example.test>");
     expect(parsed.subject).toBe("Café mode");
     expect(parsed.messageId).toBe("abc@example.test");
@@ -39,11 +39,11 @@ describe("parseMessage", () => {
       "other@example.com",
       "ideas@example.com",
     ]);
-    expect(parsed.text).toBe("Please add café mode.\r\nThanks");
+    expect(parsed.text).toBe("Please add café mode.\nThanks");
     expect(parsed.html).toBe("<p>Please add café mode.</p>");
   });
 
-  test("skips attachments and handles a plain message", () => {
+  test("skips attachments and handles a plain message", async () => {
     const raw = [
       "From: a@example.test",
       "To: b@example.test",
@@ -61,19 +61,19 @@ describe("parseMessage", () => {
       "body",
       "--x--",
     ].join("\r\n");
-    expect(parseMessage(raw).text).toBe("body");
-    expect(parseMessage("Subject: Plain\r\n\r\nJust text").text).toBe("Just text");
+    expect((await parseMessage(raw)).text).toBe("body");
+    expect((await parseMessage("Subject: Plain\r\n\r\nJust text")).text).toBe("Just text");
   });
 });
 
-describe("ImapClient", () => {
+describe("openImap", () => {
   test("logs in with a literal password and marks messages seen", async () => {
     const server = await startFakeImap({
       user: "inbox@example.com",
       pass: 'pässword "quoted"',
       messages: [{ uid: 7, raw: multipart }],
     });
-    const client = new ImapClient({
+    const client = await openImap({
       host: "127.0.0.1",
       port: server.port,
       security: "none",
@@ -81,28 +81,63 @@ describe("ImapClient", () => {
       pass: 'pässword "quoted"',
     });
     try {
-      await client.connect();
-      expect(await client.select("INBOX")).toEqual({ uidValidity: "42" });
-      expect(await client.searchUnseen()).toEqual([7]);
-      const raw = await client.fetchMessage(7, 1024 * 1024);
-      expect(raw?.toString("utf8")).toBe(multipart);
-      await client.markSeen(7);
-      expect(await client.searchUnseen()).toEqual([]);
+      const mailbox = await client.mailboxOpen("INBOX");
+      expect(String(mailbox.uidValidity)).toBe("42");
+      expect(await client.search({ seen: false }, { uid: true })).toEqual([7]);
+      const message = await client.fetchOne(
+        "7",
+        { source: { start: 0, maxLength: 1024 * 1024 } },
+        { uid: true },
+      );
+      expect(message && message.source?.toString("utf8")).toBe(multipart);
+      expect(await client.messageFlagsAdd("7", ["\\Seen"], { uid: true })).toBe(true);
+      expect(await client.search({ seen: false }, { uid: true })).toEqual([]);
     } finally {
-      await client.close();
+      await closeImap(client);
+      await server.close();
+    }
+    expect(server.commands.at(-1)).toBe("LOGOUT");
+  });
+
+  test("reports a refused sign-in", async () => {
+    const server = await startFakeImap({ user: "a", pass: "b", messages: [] });
+    try {
+      await expect(
+        openImap({ host: "127.0.0.1", port: server.port, security: "none", user: "a", pass: "c" }),
+      ).rejects.toThrow("AUTHENTICATIONFAILED");
+    } finally {
       await server.close();
     }
   });
 
   test("refuses unencrypted connections to other hosts", async () => {
-    const client = new ImapClient({
-      host: "imap.example.com",
-      port: 143,
-      security: "none",
-      user: "a",
-      pass: "b",
-    });
-    await expect(client.connect()).rejects.toThrow("only allowed for a server on this machine");
+    await expect(
+      openImap({
+        host: "imap.example.com",
+        port: 143,
+        security: "none",
+        user: "a",
+        pass: "b",
+      }),
+    ).rejects.toThrow("only allowed for a server on this machine");
+  });
+
+  test("requires STARTTLS when the server does not offer it", async () => {
+    const server = await startFakeImap({ user: "a", pass: "b", messages: [] });
+    try {
+      await expect(
+        openImap({
+          host: "localhost",
+          port: server.port,
+          security: "starttls",
+          user: "a",
+          pass: "b",
+        }),
+      ).rejects.toThrow();
+      expect(server.commands.some((command) => command.startsWith("LOGIN"))).toBe(false);
+    } finally {
+      await server.close();
+    }
   });
 });
 

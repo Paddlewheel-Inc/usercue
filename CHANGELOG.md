@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Email in with IMAP now uses the imapflow and mailparser libraries to talk to the mail server and read messages, so it copes with more servers and message formats. Settings stay the same.
 - Two-factor setup in Account now shows a QR code to scan with an authenticator app. The setup key is still there to type in by hand.
 - Pro and self-hosted workspaces can hide the UserCue branding in Settings, Branding. The footer drops the UserCue and Paddlewheel links, the header uses the workspace name, and invite emails name the workspace. The option turns itself off if the plan no longer includes it.
 - Owners can upload a square PNG as the app icon in Settings, Branding. It is used when people install the site or add it to a home screen, scaled to each size the device needs. The install name now follows the workspace name.
