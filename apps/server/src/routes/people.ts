@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { db } from "../db";
 import { type AppEnv, rateLimit } from "../middleware";
+import { publicName } from "../text";
 
 interface PersonRow {
   id: number;
@@ -45,7 +46,7 @@ export const people = new Hono<AppEnv>().get("/", rateLimit(60, 60), async (c) =
   return c.json({
     people: rows.map((row) => ({
       id: row.id,
-      name: row.name,
+      name: publicName(row.name),
       avatarUrl: row.avatar_url || null,
     })),
     roles: roleRows.map((row) => ({

@@ -15,6 +15,10 @@ export function textToHtml(text: string): string {
   return sanitizeHtml(paragraphs.join("").slice(0, LIMITS.body));
 }
 
+export function publicName(name: string): string {
+  return name.replace(/(\S+)@\S+\.\S+/g, "$1").trim() || "Team member";
+}
+
 export function clip(value: string, max: number): string {
   return value.trim().slice(0, max);
 }

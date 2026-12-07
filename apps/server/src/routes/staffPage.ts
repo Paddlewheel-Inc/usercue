@@ -6,6 +6,7 @@ import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
 import { hasPermission, userPermissionsSql } from "../roles";
+import { publicName } from "../text";
 import { setStaffPageEnabled, staffPageEnabled } from "../workspace";
 
 const id = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -108,7 +109,6 @@ const cleanBio = (html: string) => {
 };
 
 // some OAuth providers fall back to the email address as the account name
-const publicName = (name: string) => (/\S+@\S+\.\S+/.test(name) ? "Team member" : name);
 
 const hiddenReason = (row: EntryRow) =>
   row.suspended === 1 ? "Suspended" : row.team ? null : "No team access";
