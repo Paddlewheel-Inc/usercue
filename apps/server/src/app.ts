@@ -67,6 +67,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/staff-page", staffPage)
   .route("/auth", oauthProviders)
   .route("/backup", backup)
+  .route("/reports", reports)
   .get("/me", (c) => {
     const user = c.get("user");
     return user ? c.json(toPublicUser(user)) : c.json({ error: "Unauthorized" }, 401);

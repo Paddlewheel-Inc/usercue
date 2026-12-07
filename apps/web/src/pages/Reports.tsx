@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Empty, ErrorText } from "../components/ui";
 import { useReports, useResolveReport } from "../lib/communityQueries";
 import { timeAgo } from "../lib/format";
-import { can, useMe, useUpdateWorkspaceUser } from "../lib/queries";
+import { can, useMe } from "../lib/queries";
 import { AdminShell } from "./Admin";
 
 export function Reports() {
@@ -53,13 +53,12 @@ type Report = NonNullable<ReturnType<typeof useReports>["data"]>[number];
 function ReportCard({ report }: { report: Report }) {
   const { data: me } = useMe();
   const resolve = useResolveReport();
-  const suspend = useUpdateWorkspaceUser();
   const [showAll, setShowAll] = useState(false);
   const target = { postId: report.postId, commentId: report.commentId };
   const href = `/admin/requests/${report.postId}${report.commentId ? `#comment-${report.commentId}` : ""}`;
   const canDelete = can(me, "delete_posts");
   const canSuspend = Boolean(report.authorId) && can(me, "manage_users") && !report.authorSuspended;
-  const busy = resolve.isPending || suspend.isPending;
+  const busy = resolve.isPending;
   const entries = showAll ? report.entries : report.entries.slice(0, 3);
 
   return (
@@ -159,16 +158,13 @@ function ReportCard({ report }: { report: Report }) {
             onClick={() => {
               if (!report.authorId) return;
               if (!confirm(`Suspend ${report.authorName}? They will be signed out.`)) return;
-              suspend.mutate(
-                { id: report.authorId, suspended: true },
-                { onSuccess: () => resolve.mutate({ ...target, action: "resolve" }) },
-              );
+              resolve.mutate({ ...target, action: "suspend" });
             }}
           >
             Suspend author
           </button>
         )}
-        <ErrorText error={resolve.error ?? suspend.error} />
+        <ErrorText error={resolve.error} />
       </div>
     </li>
   );

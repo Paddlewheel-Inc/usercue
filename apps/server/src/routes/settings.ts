@@ -475,7 +475,7 @@ const uploadUrl = v.pipe(
   ),
 );
 
-function manageAccounts(permission: Permission) {
+export function manageAccounts(permission: Permission) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const actor = c.get("user");
     if (!actor) return c.json({ error: "Unauthorized" }, 401);

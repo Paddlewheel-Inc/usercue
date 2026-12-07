@@ -1,5 +1,6 @@
 import { vValidator } from "@hono/valibot-validator";
 import { LIMITS, REPORT_LIMITS, REPORT_REASONS } from "@usercue/shared";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -15,6 +16,7 @@ import {
 } from "../reports";
 import { hasPermission } from "../roles";
 import { guestsAllowed } from "../workspace";
+import { findPerson, manageAccounts, protectOwner } from "./settings";
 
 const id = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(2_147_483_647));
 
@@ -30,7 +32,7 @@ const createBody = v.object({
 const resolveBody = v.object({
   postId: id,
   commentId: v.optional(v.nullable(id)),
-  action: v.picklist(["dismiss", "delete", "resolve"]),
+  action: v.picklist(["dismiss", "delete", "suspend", "resolve"]),
 });
 
 const removePost = db.query("DELETE FROM posts WHERE id = ?");
@@ -38,6 +40,41 @@ const removeComment = db.query("DELETE FROM comments WHERE id = ? AND post_id = 
 const recountComments = db.query(
   "UPDATE posts SET comment_count = (SELECT COUNT(*)::int FROM comments WHERE post_id = ?) WHERE id = ?",
 );
+
+const setSuspended = db.query("UPDATE users SET suspended = 1 WHERE id = ?");
+const endSessions = db.query("DELETE FROM sessions WHERE user_id = ?");
+const guardAccounts = manageAccounts("manage_users");
+
+async function suspendAuthor(
+  c: Context<AppEnv>,
+  authorId: number | null,
+  onSuspended: () => Promise<void>,
+): Promise<Response> {
+  if (authorId === null) return c.json({ error: "Guests can't be suspended." }, 400);
+  let result: Response | undefined;
+  const denied = await guardAccounts(c, async () => {
+    const person = await findPerson.get(authorId);
+    if (!person) {
+      result = c.json({ error: "User not found" }, 404);
+      return;
+    }
+    if (c.get("user")?.id === authorId) {
+      result = c.json({ error: "You cannot change your own account here." }, 400);
+      return;
+    }
+    const blocked = await protectOwner(c, person, true);
+    if (blocked) {
+      result = blocked;
+      return;
+    }
+    await setSuspended.run(authorId);
+    await endSessions.run(authorId);
+    await onSuspended();
+    await recordAudit(c, "user.updated", `Updated ${person.name}: suspended`);
+    result = c.json({ ok: true });
+  });
+  return denied ?? result ?? c.json({ error: "Forbidden" }, 403);
+}
 
 export const reports = new Hono<AppEnv>()
   .post("/", rateLimit(10, 60), vValidator("json", createBody), async (c) => {
@@ -100,6 +137,11 @@ export const reports = new Hono<AppEnv>()
           await recordAudit(c, "post.deleted", `Deleted reported post “${found.title}”`);
         }
         return c.json({ ok: true });
+      }
+      if (action === "suspend") {
+        return suspendAuthor(c, found.author_id, async () => {
+          await resolveReports(target, "actioned", actor?.id ?? null);
+        });
       }
       const status = action === "dismiss" ? "dismissed" : "actioned";
       const changed = await resolveReports(target, status, actor?.id ?? null);

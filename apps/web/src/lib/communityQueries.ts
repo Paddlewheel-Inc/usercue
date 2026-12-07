@@ -45,9 +45,9 @@ export function useResolveReport() {
     mutationFn: (json: {
       postId: number;
       commentId: number | null;
-      action: "dismiss" | "delete" | "resolve";
+      action: "dismiss" | "delete" | "suspend";
     }) => unwrap(api.reports.resolve.$post({ json })),
-    onSuccess: () => refresh(["reports", "report-count", ...POST_KEYS]),
+    onSuccess: () => refresh(["reports", "report-count", "settings-users", ...POST_KEYS]),
   });
 }
 
