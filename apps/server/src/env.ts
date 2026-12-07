@@ -1,7 +1,14 @@
+function megabytes(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  const mb = value && Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 4000) : fallback;
+  return Math.floor(mb * 1_000_000);
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? "postgres://usercue:usercue@localhost:5432/usercue",
   dataDir: process.env.DATA_DIR ?? "data",
+  restoreMaxBytes: megabytes(process.env.RESTORE_MAX_MB, 2048),
   cookieSecure: process.env.COOKIE_SECURE === "true",
   liveUpdates: process.env.LIVE_UPDATES !== "false",
   production: process.env.NODE_ENV === "production",

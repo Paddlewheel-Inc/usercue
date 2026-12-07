@@ -3,6 +3,7 @@ import { MAX_REQUEST_BYTES } from "@usercue/shared";
 import type { Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { app } from "./app";
+import { limitBodies } from "./bodyLimit";
 import { initDb } from "./db";
 import { env } from "./env";
 import { startJobs } from "./jobs";
@@ -79,8 +80,10 @@ if (env.production) {
 
 export default {
   port: env.port,
-  // bodies are read into memory, so keep a hard cap just above the largest upload
-  maxRequestBodySize: MAX_REQUEST_BYTES,
-  fetch: serveLive(app.fetch),
+  maxRequestBodySize: Math.max(MAX_REQUEST_BYTES, env.restoreMaxBytes),
+  fetch: limitBodies(serveLive(app.fetch), {
+    normal: MAX_REQUEST_BYTES,
+    large: env.restoreMaxBytes,
+  }),
   websocket: liveSocket,
 };

@@ -12,9 +12,12 @@ import {
   restoreBackup,
   uploadStats,
 } from "../backup";
+import { BodyTooLarge } from "../bodyLimit";
+import { env } from "../env";
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { publicOrigin } from "../oauth";
 import { emailOrigin } from "../origin";
+import { discard, type SavedBody, saveBody } from "../requestFile";
 import {
   canEmailSetupLinks,
   emailSetupLinks,
@@ -23,9 +26,19 @@ import {
   setupLinks,
 } from "../restoreAccess";
 import { hasOwnerRole, hasPermission } from "../roles";
-import { createZip, isZip, readZip, ZipError } from "../zip";
+import {
+  extractZipEntry,
+  fileSource,
+  isZip,
+  listZip,
+  saveZipEntry,
+  ZipError,
+  type ZipSource,
+  zipStream,
+} from "../zip";
 
-const MAX_RESTORE_BYTES = 512 * 1024 * 1024;
+const tooLarge = (max: number) =>
+  `The backup is larger than ${Math.floor(max / 1_000_000)} MB, the most this server restores. Raise RESTORE_MAX_MB to allow more.`;
 
 const requireOwner = createMiddleware<AppEnv>(async (c, next) => {
   const user = c.get("user");
@@ -73,11 +86,11 @@ export const backup = new Hono<AppEnv>()
         c.header("Content-Disposition", `attachment; filename="usercue-backup-${stamp()}.json"`);
         return c.json(document);
       }
-      const zip = createZip([
-        { name: "backup.json", data: new TextEncoder().encode(JSON.stringify(document)) },
+      const zip = zipStream([
+        { name: "backup.json", read: () => new TextEncoder().encode(JSON.stringify(document)) },
         ...files,
       ]);
-      return c.body(zip as Uint8Array<ArrayBuffer>, 200, {
+      return c.body(zip, 200, {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="usercue-backup-${stamp()}.zip"`,
       });
@@ -92,19 +105,30 @@ export const backup = new Hono<AppEnv>()
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
-      const bytes = new Uint8Array(await c.req.arrayBuffer());
-      if (!bytes.length) return c.json({ error: "Choose a backup file to restore." }, 400);
+      const max = env.restoreMaxBytes;
+      const declared = Number(c.req.header("content-length") ?? "0");
+      if (declared > max) return c.json({ error: tooLarge(max) }, 413);
+      let saved: SavedBody | null = null;
       try {
+        saved = await saveBody(c.req.raw, max);
+        if (!saved.size) return c.json({ error: "Choose a backup file to restore." }, 400);
         let raw: string;
-        let files: ReturnType<typeof readZip> = [];
-        if (isZip(bytes)) {
-          const entries = readZip(bytes, MAX_RESTORE_BYTES);
+        let files: ZipSource[] = [];
+        const source = fileSource(saved.fd);
+        if (isZip(source.read(0, 4))) {
+          const entries = listZip(source, max * 2);
           const manifest = entries.find((entry) => entry.name === "backup.json");
           if (!manifest) throw new BackupError("The zip archive has no backup.json.");
-          raw = new TextDecoder().decode(manifest.data);
-          files = entries.filter((entry) => entry !== manifest);
+          raw = new TextDecoder().decode(extractZipEntry(source, manifest));
+          files = entries
+            .filter((entry) => entry !== manifest)
+            .map((entry) => ({
+              name: entry.name,
+              read: () => extractZipEntry(source, entry),
+              saveTo: (path: string) => saveZipEntry(source, entry, path),
+            }));
         } else {
-          raw = new TextDecoder().decode(bytes);
+          raw = new TextDecoder().decode(source.read(0, saved.size));
         }
         let parsed: unknown;
         try {
@@ -119,12 +143,16 @@ export const backup = new Hono<AppEnv>()
         });
         return c.json({ ok: true as const, rows: result.rows, uploads: result.uploads });
       } catch (error) {
+        if (error instanceof BodyTooLarge) return c.json({ error: tooLarge(max) }, 413);
         if (error instanceof BackupError) return c.json({ error: error.message }, error.status);
         if (error instanceof ZipError) return c.json({ error: error.message }, 400);
         throw error;
+      } finally {
+        if (saved) discard(saved);
       }
     },
   )
+
   .post("/password-setup/email", rateLimit(3, 60), requireOwner, async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "Unauthorized" }, 401);

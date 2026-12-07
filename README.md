@@ -166,6 +166,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `DATABASE_URL` | local Postgres | Postgres connection string when running the app directly. Set `USERCUE_DATABASE_URL` to override the bundled database in Docker Compose |
 | `DATABASE_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires a TLS-enabled PostgreSQL endpoint with a trusted certificate and X25519MLKEM768. The client verifies the hostname and refuses plaintext |
 | `DATA_DIR` | `data` | Uploaded images, and the generated key file when `SECRET_KEY` is empty |
+| `RESTORE_MAX_MB` | `2048` | Largest backup file an owner can restore, in MB. Restores are written to `DATA_DIR/tmp` while they load, so leave that much free space. Other requests keep their normal limit |
 | `INTEGRATION_TLS_KEY_EXCHANGE` | `auto` | `hybrid-only` requires TLS 1.3 and X25519MLKEM768 for outgoing OAuth, CAPTCHA, AI, email, and webhook requests. SMTP must offer implicit TLS or STARTTLS. Endpoints with incompatible settings fail to connect |
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
 | `SECRET_KEY` | empty | Encrypts OAuth client secrets and webhook URLs |

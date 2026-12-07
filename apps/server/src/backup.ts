@@ -5,7 +5,7 @@ import { db } from "./db";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
 import { uploadsDir } from "./routes/uploads";
-import type { ZipFile } from "./zip";
+import type { ZipSource } from "./zip";
 
 export const BACKUP_FORMAT = "usercue-backup";
 export const BACKUP_VERSION = 1;
@@ -178,9 +178,10 @@ export async function exportBackup(includeUploads: boolean) {
     tables,
     uploads,
   };
-  const files: ZipFile[] = uploads.map((name) => ({
+  const files: ZipSource[] = uploads.map((name) => ({
     name: `uploads/${name}`,
-    data: readFileSync(join(uploadsDir(), name)),
+    read: () => readFileSync(join(uploadsDir(), name)),
+    path: join(uploadsDir(), name),
   }));
   return { document, files };
 }
@@ -248,7 +249,7 @@ interface Restorer {
 
 export async function restoreBackup(
   doc: BackupDocument,
-  options: { userId: number; replace: boolean; files?: ZipFile[] },
+  options: { userId: number; replace: boolean; files?: ZipSource[] },
 ) {
   const restorer = await db
     .query<Restorer>("SELECT email, name, password_hash, avatar_url FROM users WHERE id = ?")
@@ -387,7 +388,9 @@ export async function restoreBackup(
     for (const file of files) {
       const name = file.name.startsWith("uploads/") ? file.name.slice("uploads/".length) : "";
       if (!UPLOAD_NAME.test(name)) continue;
-      writeFileSync(join(dir, name), file.data);
+      const target = join(dir, name);
+      if (file.saveTo) await file.saveTo(target);
+      else writeFileSync(target, await file.read());
       restoredUploads++;
     }
   }
