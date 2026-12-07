@@ -34,6 +34,8 @@ export interface SessionUser {
   hasPassword: boolean;
   emailUpdates: boolean;
   emailDigest: boolean;
+  twoFactor: boolean;
+  twoFactorRequired: boolean;
 }
 
 export interface VisitorIdentity {
@@ -84,14 +86,17 @@ interface SessionRow {
   roles: unknown;
   role_name: string | null;
   role_icon: string | null;
+  totp_enabled?: number;
+  require_two_factor?: number;
 }
 
 const findSession = db.query<SessionRow, [string, number]>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.role_id, u.suspended,
-          u.email_updates, u.email_digest,
+          u.email_updates, u.email_digest, u.totp_enabled,
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
-          r.name AS role_name, r.icon_url AS role_icon
+          r.name AS role_name, r.icon_url AS role_icon,
+          (SELECT w.require_two_factor_staff FROM workspace w WHERE w.id = 1) AS require_two_factor
    FROM sessions s
    JOIN users u ON u.id = s.user_id
    LEFT JOIN roles r ON r.id = u.role_id
@@ -143,6 +148,8 @@ export function toPublicUser(user: SessionUser) {
     hasPassword: user.hasPassword,
     emailUpdates: user.emailUpdates,
     emailDigest: user.emailDigest,
+    twoFactor: user.twoFactor,
+    twoFactorRequired: user.twoFactorRequired,
   };
 }
 
@@ -163,7 +170,17 @@ function toSessionUser(row: SessionRow): SessionUser {
     hasPassword: row.has_password === 1,
     emailUpdates: row.email_updates === 1,
     emailDigest: row.email_digest === 1,
+    twoFactor: row.totp_enabled === 1,
+    twoFactorRequired: false,
   };
+}
+
+function toBrowserUser(row: SessionRow): SessionUser {
+  const user = toSessionUser(row);
+  if (row.require_two_factor !== 1 || !user.staff || !user.hasPassword || user.twoFactor) {
+    return user;
+  }
+  return { ...user, permissions: [], staff: false, twoFactorRequired: true };
 }
 
 export const identify = createMiddleware<AppEnv>(async (c, next) => {
@@ -183,7 +200,7 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   const row = sid
     ? await findSession.get(sessionKey(sid), Math.floor(Date.now() / 1000))
     : undefined;
-  const user = row ? toSessionUser(row) : null;
+  const user = row ? toBrowserUser(row) : null;
   c.set("user", user);
   c.set("apiKeyId", null);
   c.set("restrictedKey", false);
@@ -279,7 +296,7 @@ export async function sessionIsStaff(token: string): Promise<boolean> {
   if (!token) return false;
   const row = await findSession.get(sessionKey(token), Math.floor(Date.now() / 1000));
   if (!row) return false;
-  const user = toSessionUser(row);
+  const user = toBrowserUser(row);
   return user.staff && !user.suspended;
 }
 

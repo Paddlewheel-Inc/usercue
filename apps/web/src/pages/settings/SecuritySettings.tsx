@@ -9,6 +9,7 @@ export function SecuritySettings() {
 
   return (
     <div className="flex flex-col gap-10">
+      <TwoFactorRule data={data} />
       <PasswordResets data={data} />
       <PrimaryOwner data={data} />
     </div>
@@ -20,6 +21,33 @@ type SecurityData = NonNullable<ReturnType<typeof useSecurity>["data"]>;
 function OwnerNote({ data }: { data: SecurityData }) {
   if (data.isOwner) return null;
   return <p className="text-[12px] text-faint">Only an owner can change this.</p>;
+}
+
+function TwoFactorRule({ data }: { data: SecurityData }) {
+  const save = useSaveSecurity();
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Two-factor sign-in</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          Anyone with a password can turn on an authenticator app in Account. Changing roles and
+          deleting boards ask for a fresh code, or the password when two-factor is off.
+        </p>
+      </div>
+      <Checkbox
+        checked={data.requireTwoFactorStaff}
+        disabled={!data.isOwner || save.isPending}
+        onChange={(requireTwoFactorStaff) => save.mutate({ requireTwoFactorStaff })}
+      >
+        Require two-factor for staff
+      </Checkbox>
+      <p className="pl-7 text-[12px] leading-5 text-muted">
+        Staff who sign in with a password must set it up before they can open the dashboard.
+      </p>
+      <OwnerNote data={data} />
+      <ErrorText error={save.error} />
+    </section>
+  );
 }
 
 function PasswordResets({ data }: { data: SecurityData }) {

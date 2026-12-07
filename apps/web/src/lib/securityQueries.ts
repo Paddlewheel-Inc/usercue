@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
+import { withStepUp } from "./stepUp";
 
 export const useSecurity = (enabled = true) =>
   useQuery({
@@ -12,7 +13,7 @@ export function useTransferPrimaryOwner() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (userId: number) =>
-      unwrap(api.security["primary-owner"].$post({ json: { userId } })),
+      withStepUp(() => unwrap(api.security["primary-owner"].$post({ json: { userId } }))),
     onSuccess: (data) => {
       qc.setQueryData(["security"], data);
       return qc.invalidateQueries({ queryKey: ["settings-users"] });
@@ -23,7 +24,8 @@ export function useTransferPrimaryOwner() {
 export function useSaveSecurity() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { staffResetNeedsOwner?: boolean }) => unwrap(api.security.$patch({ json })),
+    mutationFn: (json: { staffResetNeedsOwner?: boolean; requireTwoFactorStaff?: boolean }) =>
+      unwrap(api.security.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["security"], data),
   });
 }
@@ -59,5 +61,58 @@ export function useCompleteReset(token: string) {
   return useMutation({
     mutationFn: (password: string) =>
       unwrap(api.auth.password.reset[":token"].$post({ param: { token }, json: { password } })),
+  });
+}
+
+export const useTwoFactor = (enabled = true) =>
+  useQuery({
+    queryKey: ["two-factor"],
+    queryFn: () => unwrap(api.auth["two-factor"].$get()),
+    enabled,
+  });
+
+export function useStartTwoFactor() {
+  return useMutation({
+    mutationFn: () => unwrap(api.auth["two-factor"].setup.$post()),
+  });
+}
+
+export function useEnableTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => unwrap(api.auth["two-factor"].enable.$post({ json: { code } })),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["two-factor"] }),
+        qc.invalidateQueries({ queryKey: ["me"] }),
+      ]),
+  });
+}
+
+export function useDisableTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => unwrap(api.auth["two-factor"].disable.$post({ json: { code } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["two-factor"], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+export function useNewRecoveryCodes() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      unwrap(api.auth["two-factor"]["recovery-codes"].$post({ json: { code } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["two-factor"] }),
+  });
+}
+
+export function useTwoFactorLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => unwrap(api.auth.login["two-factor"].$post({ json: { code } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
 }

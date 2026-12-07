@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { stepUpError } from "../two-factor";
 
 const listBoards = db.query<BoardRow>("SELECT id, slug, name, icon FROM boards ORDER BY id");
 const insertBoard = db.query<BoardRow>(
@@ -91,6 +92,8 @@ export const boards = new Hono<AppEnv>()
     requirePermission("manage_boards"),
     vValidator("param", v.object({ slug: v.string() })),
     async (c) => {
+      const stale = await stepUpError(c);
+      if (stale) return stale;
       const { slug } = c.req.valid("param");
       const board = await deleteBoard.get(slug);
       if (!board) return c.json({ error: "Board not found" }, 404);

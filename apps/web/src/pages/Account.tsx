@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Check } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
+import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { Avatar, Checkbox, ErrorText } from "../components/ui";
 import { uploadImage } from "../lib/api";
 import {
@@ -125,6 +126,7 @@ export function Account() {
           </button>
         </div>
       </form>
+      <TwoFactorSettings />
       <EmailPreferences />
       <ConnectedAccounts />
     </div>

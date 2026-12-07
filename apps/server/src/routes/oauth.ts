@@ -25,7 +25,7 @@ import {
 import { emailOrigin } from "../origin";
 import { memberRoleId, staffRoleId } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
-import { startSession } from "../session";
+import { beginSignIn } from "../two-factor";
 import { oauthOnly } from "../workspace";
 
 interface ProviderRow {
@@ -398,7 +398,9 @@ export const oauth = new Hono<AppEnv>()
       if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
       const avatar = profile.avatarUrl ?? "";
       await applyProfile.run(profile.name, avatar, avatar, userId);
-      if (!(await startSession(c, userId))) return fail(c, next, "Sign-in unavailable.");
+      const outcome = await beginSignIn(c, userId);
+      if (outcome === "blocked") return fail(c, next, "Sign-in unavailable.");
+      if (outcome === "challenge") return c.redirect("/login?twoFactor=1");
       await saveIdentity(
         c.get("visitorId"),
         provider,

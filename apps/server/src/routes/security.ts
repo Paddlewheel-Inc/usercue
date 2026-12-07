@@ -18,6 +18,7 @@ import { createResetToken, RESET_TTL, resetUrl } from "../password-reset";
 import { isActiveOwner, listOwners, primaryOwnerId, setPrimaryOwner } from "../primary-owner";
 import { hasOwnerRole } from "../roles";
 import { isOwnerAccount, saveSecuritySettings, securitySettings } from "../security-settings";
+import { stepUpError } from "../two-factor";
 import { sendResetEmail } from "./password";
 import { findPerson, protectOwner } from "./settings";
 
@@ -49,7 +50,13 @@ export const security = new Hono<AppEnv>()
   .patch(
     "/",
     requireUser,
-    vValidator("json", v.object({ staffResetNeedsOwner: v.optional(v.boolean()) })),
+    vValidator(
+      "json",
+      v.object({
+        staffResetNeedsOwner: v.optional(v.boolean()),
+        requireTwoFactorStaff: v.optional(v.boolean()),
+      }),
+    ),
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
@@ -57,6 +64,12 @@ export const security = new Hono<AppEnv>()
         return c.json({ error: "Only an owner can change security settings." }, 403);
       }
       const patch = c.req.valid("json");
+      if (patch.requireTwoFactorStaff && user.hasPassword && !user.twoFactor) {
+        return c.json(
+          { error: "Turn on two-factor for your own account first, in Account settings." },
+          400,
+        );
+      }
       await saveSecuritySettings(patch);
       await recordAudit(
         c,
@@ -113,6 +126,8 @@ export const security = new Hono<AppEnv>()
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       const { userId } = c.req.valid("json");
+      const stale = await stepUpError(c);
+      if (stale) return stale;
       const outcome = await db.transaction(async () => {
         await lockWorkspace.get();
         if ((await primaryOwnerId()) !== user.id) return "not-primary" as const;

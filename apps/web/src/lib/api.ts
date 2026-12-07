@@ -36,6 +36,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
+    readonly method?: string,
   ) {
     super(message);
   }
@@ -101,8 +103,13 @@ export async function unwrap<R extends JsonResponse>(response: Promise<R>): Prom
   const res = await response;
   const body = await res.json();
   if (!res.ok) {
-    const message = (body as { error?: string } | null)?.error ?? "Something went wrong";
-    throw new ApiError(message, res.status);
+    const detail = body as { error?: string; code?: string; method?: string } | null;
+    throw new ApiError(
+      detail?.error ?? "Something went wrong",
+      res.status,
+      detail?.code,
+      detail?.method,
+    );
   }
   return body as Success<R>;
 }

@@ -33,6 +33,7 @@ import {
   unwrap,
 } from "./api";
 import { type CachedRows, mapRows, usePagedList } from "./pagination";
+import { withStepUp } from "./stepUp";
 
 export type { AuthProvider };
 
@@ -612,7 +613,8 @@ export function useRenameBoard() {
 export function useDeleteBoard() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (slug: string) => unwrap(api.boards[":slug"].$delete({ param: { slug } })),
+    mutationFn: (slug: string) =>
+      withStepUp(() => unwrap(api.boards[":slug"].$delete({ param: { slug } }))),
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["boards"] }),
@@ -1085,7 +1087,9 @@ export function useUpdateWorkspaceUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...json }: { id: number; suspended?: boolean; roleIds?: number[] }) =>
-      unwrap(api.settings.users[":id"].$patch({ param: { id: String(id) }, json })),
+      withStepUp(() =>
+        unwrap(api.settings.users[":id"].$patch({ param: { id: String(id) }, json })),
+      ),
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["settings-users"] }),
@@ -1198,8 +1202,8 @@ export function useAuth() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["me"] });
   return {
     login: useMutation({
-      mutationFn: (json: { email: string; password: string; captchaToken?: string }) =>
-        unwrap(api.auth.login.$post({ json })),
+      mutationFn: async (json: { email: string; password: string; captchaToken?: string }) =>
+        (await unwrap(api.auth.login.$post({ json }))) as { ok: boolean; twoFactor?: boolean },
       onSuccess: refresh,
     }),
     setup: useMutation({

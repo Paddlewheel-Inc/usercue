@@ -13,6 +13,7 @@ import { setPrimaryOwner } from "../primary-owner";
 import { ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
+import { beginSignIn } from "../two-factor";
 import {
   analyticsMeasurementId,
   assignmentMode,
@@ -239,9 +240,10 @@ export const auth = new Hono<AppEnv>()
       return c.json({ error: "Invalid email or password" }, 401);
     }
 
-    if (!(await startSession(c, user.id, user.password_hash)))
-      return c.json({ error: "Sign-in unavailable" }, 403);
-    return c.json({ ok: true });
+    const outcome = await beginSignIn(c, user.id, user.password_hash);
+    if (outcome === "blocked") return c.json({ error: "Sign-in unavailable" }, 403);
+    if (outcome === "challenge") return c.json({ ok: false as const, twoFactor: true as const });
+    return c.json({ ok: true as const, twoFactor: false as const });
   })
 
   .post("/logout", async (c) => {

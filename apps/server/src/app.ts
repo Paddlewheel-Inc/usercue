@@ -30,6 +30,7 @@ import { staffPage } from "./routes/staffPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { triage } from "./routes/triage";
+import { twoFactor } from "./routes/twoFactor";
 import { unsubscribe } from "./routes/unsubscribe";
 import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
@@ -63,6 +64,7 @@ const api = new Hono<AppEnv>()
   .route("/auth", auth)
   .route("/auth", oauth)
   .route("/auth", password)
+  .route("/auth", twoFactor)
   .route("/captcha", captcha)
   .route("/workflow", workflow)
   .route("/boards", boards)

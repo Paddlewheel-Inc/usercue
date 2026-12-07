@@ -73,6 +73,7 @@ import {
 } from "../roles";
 import { hashSecret } from "../secret";
 import { smtpConfigured } from "../smtp";
+import { stepUpError } from "../two-factor";
 import { parseWebhookUrl } from "../webhooks";
 import {
   getWorkspace,
@@ -991,6 +992,10 @@ export const settings = new Hono<AppEnv>()
         return c.json({ error: "You cannot change your own account here." }, 400);
 
       const body = c.req.valid("json");
+      if (body.roleIds !== undefined) {
+        const stale = await stepUpError(c);
+        if (stale) return stale;
+      }
       let targetRoles: RoleRow[] | undefined;
       if (body.roleIds !== undefined) {
         if (!actor || !hasPermission(actor.permissions, "manage_roles")) {

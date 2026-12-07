@@ -4,6 +4,7 @@ import { Analytics } from "./components/Analytics";
 import { CookieNotice } from "./components/CookieNotice";
 import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
 import { PublicLayout } from "./components/PublicLayout";
+import { StepUpDialog } from "./components/StepUpDialog";
 import { applyAccent } from "./lib/accent";
 import { useLiveUpdates } from "./lib/live";
 import { useMe } from "./lib/queries";
@@ -105,6 +106,10 @@ export function App() {
         </Route>
       </Switch>
     );
+  }
+
+  if (me.user?.twoFactorRequired && path.startsWith("/admin")) {
+    return <Redirect to="/account" />;
   }
 
   return (
@@ -241,6 +246,7 @@ export function App() {
         </Suspense>
       </PageBoundary>
       <Analytics />
+      <StepUpDialog />
       <CookieNotice />
       <ExternalLinkNotice />
     </>

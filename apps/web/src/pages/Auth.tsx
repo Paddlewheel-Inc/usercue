@@ -15,7 +15,9 @@ import { OAuthButtons } from "../components/OAuthButtons";
 import { Logo } from "../components/PublicLayout";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { ErrorText } from "../components/ui";
+import { ApiError } from "../lib/api";
 import { useAuth, useAuthMethods, useMe } from "../lib/queries";
+import { useTwoFactorLogin } from "../lib/securityQueries";
 
 function Field({
   icon,
@@ -44,7 +46,9 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const { data: me } = useMe();
   const { data: methods, isFetched } = useAuthMethods();
   const [, navigate] = useLocation();
-  const oauthError = new URLSearchParams(useSearch()).get("error");
+  const search = new URLSearchParams(useSearch());
+  const oauthError = search.get("error");
+  const [twoFactor, setTwoFactor] = useState(search.get("twoFactor") === "1" && mode === "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -87,7 +91,14 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
       login.mutate(
         { email, password, captchaToken: token },
         {
-          onSuccess: () => navigate("/admin"),
+          onSuccess: (result) => {
+            if (result.twoFactor) {
+              setPassword("");
+              setTwoFactor(true);
+              return;
+            }
+            navigate("/admin");
+          },
           onError: resetCaptcha,
         },
       );
@@ -106,6 +117,10 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
       : forceOAuth
         ? "Use a connected account to continue."
         : `Sign in to manage ${siteName}.`;
+
+  if (twoFactor) {
+    return <TwoFactorStep onDone={() => navigate("/admin")} onCancel={() => setTwoFactor(false)} />;
+  }
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
@@ -304,6 +319,70 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
           </Link>
         )}
       </div>
+    </div>
+  );
+}
+
+function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const verify = useTwoFactorLogin();
+  const [code, setCode] = useState("");
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    verify.mutate(code.trim(), {
+      onSuccess: onDone,
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 410) onCancel();
+      },
+    });
+  }
+
+  return (
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
+      <div className="absolute top-4 right-4 z-10">
+        <ThemeToggle />
+      </div>
+      <form onSubmit={submit} className="flex w-full max-w-[22rem] animate-in flex-col gap-3">
+        <div className="mb-5 flex flex-col items-center gap-5 text-center">
+          <Logo wordmark={false} large />
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">Two-factor check</h1>
+            <p className="mt-1.5 text-[13px] leading-5 text-balance text-muted">
+              Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+            </p>
+          </div>
+        </div>
+        <Field icon={<Key width={15} height={15} />}>
+          <input
+            className={`${FIELD} font-mono tracking-widest`}
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoComplete="one-time-code"
+            inputMode="text"
+            autoFocus
+            maxLength={20}
+            required
+          />
+        </Field>
+        <ErrorText error={verify.error} />
+        <button
+          type="submit"
+          className="btn-primary mt-2 h-9 w-full gap-1 text-sm"
+          disabled={verify.isPending || code.trim().length < 6}
+        >
+          {verify.isPending ? "Checking…" : "Verify"}
+          {!verify.isPending && <ChevronRight width={14} height={14} />}
+        </button>
+        <button
+          type="button"
+          className="inline-flex items-center justify-center gap-1 text-[12px] text-muted transition-colors hover:text-fg"
+          onClick={onCancel}
+        >
+          <ChevronLeft width={12} height={12} />
+          Use a different account
+        </button>
+      </form>
     </div>
   );
 }
