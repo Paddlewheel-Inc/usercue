@@ -7,6 +7,7 @@ import {
   useStartTwoFactor,
   useTwoFactor,
 } from "../lib/securityQueries";
+import { QrCode } from "./QrCode";
 import { CopyField, ErrorText } from "./ui";
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
@@ -180,9 +181,10 @@ export function TwoFactorSettings() {
         <div className="flex flex-col gap-3">
           <ol className="flex list-decimal flex-col gap-1 pl-5 text-[12px] text-muted">
             <li>Open your authenticator app and add an account.</li>
-            <li>Enter this key, or open the link on the phone that has the app.</li>
+            <li>Scan this code, enter the key, or open the link on the phone that has the app.</li>
             <li>Type the 6-digit code it shows.</li>
           </ol>
+          <QrCode value={start.data.uri} label="Two-factor setup QR code" />
           <CopyField label="Setup key" value={start.data.secret} />
           <a href={start.data.uri} className="w-fit px-1 text-[12px] text-accent-text underline">
             Open in authenticator app
