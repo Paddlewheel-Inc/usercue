@@ -1,0 +1,62 @@
+import { test } from "bun:test";
+import { staffSession, withDatabase } from "../test/database";
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a recap counts one person's year and hides posts they can no longer see",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    import { sessionKey } from "./apps/server/src/secret";
+    const at = (iso) => Math.floor(Date.parse(iso) / 1000);
+    const member = await db.query("INSERT INTO users (name, email) VALUES ('Ada', 'ada@example.test') RETURNING id").get();
+    const other = await db.query("INSERT INTO users (name, email) VALUES ('Bo', 'bo@example.test') RETURNING id").get();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey("ada-token"), member.id, at("2099-01-01"));
+    const ada = { Cookie: "sid=ada-token" };
+    const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+    const post = (title, author, created, status = "open", visibility = "public") =>
+      db.query("INSERT INTO posts (board_id, title, author_name, author_id, created_at, status, visibility) VALUES (?, ?, 'x', ?, ?, ?, ?) RETURNING id")
+        .get(board.id, title, author, at(created), status, visibility);
+    const dark = await post("Dark mode", member.id, "2025-03-02T10:00:00Z", "complete");
+    const secret = await post("Secret plan", member.id, "2025-07-09T10:00:00Z", "complete", "roles");
+    await post("Old idea", member.id, "2024-05-01T10:00:00Z");
+    const others = await post("Export", other.id, "2025-03-20T10:00:00Z");
+    const vote = (postId, userId, created) =>
+      db.query("INSERT INTO votes (post_id, voter_id, user_id, created_at) VALUES (?, ?, ?, ?)").run(postId, "u" + userId + "-" + postId, userId, at(created));
+    await vote(dark.id, other.id, "2025-03-03T10:00:00Z");
+    await vote(dark.id, member.id, "2025-03-02T10:00:00Z");
+    await vote(others.id, member.id, "2025-03-21T10:00:00Z");
+    await vote(dark.id, null, "2026-01-02T10:00:00Z");
+    await db.query("INSERT INTO comments (post_id, author_name, author_id, body, created_at) VALUES (?, 'Ada', ?, 'Yes', ?)").run(others.id, member.id, at("2025-03-22T10:00:00Z"));
+    const change = (postId, created) =>
+      db.query("INSERT INTO status_changes (post_id, status, actor_name, created_at) VALUES (?, 'complete', 'Staff', ?)").run(postId, at(created));
+    await change(dark.id, "2025-11-30T10:00:00Z");
+    await change(secret.id, "2025-12-01T10:00:00Z");
+    await db.exec("UPDATE posts SET vote_count = (SELECT COUNT(*) FROM votes WHERE post_id = posts.id)");
+
+    const res = await app.request("/api/recap?year=2025", { headers: ada });
+    assert.equal(res.status, 200);
+    const recap = await res.json();
+    assert.ok(recap.years.includes(2025) && recap.years.includes(2024));
+    assert.equal(recap.year, 2025);
+    assert.equal(recap.posts, 2);
+    assert.equal(recap.votesCast, 2);
+    assert.equal(recap.votesReceived, 1);
+    assert.equal(recap.comments, 1);
+    assert.equal(recap.shipped, 2);
+    assert.deepEqual(recap.shippedPosts, [{ id: dark.id, title: "Dark mode" }]);
+    assert.equal(recap.topPost.title, "Dark mode");
+    assert.equal(recap.topBoard.name, "Ideas");
+    assert.equal(recap.busiestMonth, 3);
+    assert.deepEqual(recap.community, { posts: 2, shipped: 1, people: 2 });
+
+    assert.equal((await app.request("/api/recap?year=1999", { headers: ada })).status, 404);
+    assert.equal((await app.request("/api/recap?year=2025")).status, 401);
+
+    await app.request("/api/community/settings", { method: "PATCH", headers, body: JSON.stringify({ recapEnabled: false }) });
+    assert.equal((await app.request("/api/recap?year=2025", { headers: ada })).status, 404);
+    assert.equal((await (await app.request("/api/auth/me", { headers: ada })).json()).recapEnabled, false);
+  `,
+    ),
+  30000,
+);

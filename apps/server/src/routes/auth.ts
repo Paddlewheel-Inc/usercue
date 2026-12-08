@@ -12,6 +12,7 @@ import { errorPages } from "../errorPages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { noteStaffOrigin } from "../origin";
 import { setPrimaryOwner } from "../primary-owner";
+import { recapEnabled } from "../recap";
 import { ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -132,6 +133,7 @@ export const auth = new Hono<AppEnv>()
       customCss: (await customCssState()).version,
       season: await seasonalTheme(),
       statusPageEnabled: await statusPageEnabled(),
+      recapEnabled: await recapEnabled(),
     });
   })
 

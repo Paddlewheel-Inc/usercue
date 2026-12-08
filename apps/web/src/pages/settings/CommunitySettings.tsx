@@ -130,6 +130,23 @@ function ModerationSection() {
 
       <section className="flex flex-col gap-3">
         <div>
+          <h2 className="text-[13px] font-medium">Year in review</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Signed-in people can see a private recap of each year: what they suggested, the votes
+            they got, and what shipped. A link appears in the account menu in December and January.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.recapEnabled}
+          disabled={save.isPending}
+          onChange={(recapEnabled) => save.mutate({ recapEnabled })}
+        >
+          Offer a yearly recap
+        </Checkbox>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
           <h2 className="text-[13px] font-medium">Auto-archive</h2>
           <p className="mt-1 text-[12px] text-muted">
             Archive suggestions a set number of days after they reach a complete or closed status.

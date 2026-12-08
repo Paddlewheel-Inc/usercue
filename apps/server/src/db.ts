@@ -1289,6 +1289,8 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS status_page INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS status_page_title TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS status_page_intro TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS recap_enabled INTEGER NOT NULL DEFAULT 1;
 `;
 
 function ident(name: string): string {

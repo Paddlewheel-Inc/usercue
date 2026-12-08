@@ -4,6 +4,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
 import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
+import { recapYearNow } from "../lib/recap";
 import { SeasonContext, setSeasonalHidden, useSeasonState } from "../lib/season";
 import { useTheme } from "../lib/theme";
 import { CustomCss } from "./CustomCss";
@@ -345,6 +346,7 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const user = me?.user;
+  const recapYear = recapYearNow();
 
   useEffect(() => {
     if (!open) return;
@@ -408,6 +410,16 @@ function AccountMenu() {
             >
               Account
             </Link>
+            {me?.recapEnabled && recapYear !== null && (
+              <Link
+                href={`/recap/${recapYear}`}
+                role="menuitem"
+                className="inline-flex h-7 w-full items-center justify-center rounded-full bg-accent-soft text-[12px] font-medium text-accent-text transition-colors hover:bg-accent-soft/70"
+                onClick={() => setOpen(false)}
+              >
+                Your {recapYear} recap
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"

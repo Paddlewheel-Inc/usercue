@@ -118,6 +118,10 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 | `PATCH /api/v1/staff-page/entries/order` | `dashboard` and `manage_staff_page` | Reorder one group with `groupId` (`null` for no group) and every entry id in `ids`. |
 | `PATCH /api/v1/staff-page/entries/:id/bio` | `dashboard` | Change the bio of the key owner's own entry with `{ "bio": "<p>Hello</p>" }`. |
 
+## Year in review
+
+`GET /api/recap?year=2026` returns the signed-in person's recap for a calendar year (UTC). It needs a session, not an API key. It includes `years` with activity, counts (`posts`, `votesCast`, `votesReceived`, `comments`, `shipped`), `shippedPosts`, `topPost`, `topBoard`, `busiestMonth` (1 to 12), and `community` totals. Posts the person can no longer see are counted but never named. It returns `404` for a year without activity, or when recaps are turned off in Settings → Community.
+
 ## Status
 
 `GET /api/status` reports whether the instance is up, for uptime monitors, chat bots, and status pages. It needs no key or session, any site can read it (`Access-Control-Allow-Origin: *`), and it is never cached. The result is worked out at most once every five seconds.

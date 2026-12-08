@@ -93,8 +93,11 @@ export const useCommunitySettings = (enabled = true) =>
 export function useSaveCommunitySettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { autoArchiveDays?: number; reportNotify?: boolean }) =>
-      unwrap(api.community.settings.$patch({ json })),
+    mutationFn: (json: {
+      autoArchiveDays?: number;
+      reportNotify?: boolean;
+      recapEnabled?: boolean;
+    }) => unwrap(api.community.settings.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["community-settings"], data),
   });
 }

@@ -33,6 +33,7 @@ import { posts } from "./routes/posts";
 import { postVisibility } from "./routes/postVisibility";
 import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
+import { recap } from "./routes/recap";
 import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
 import { security } from "./routes/security";
@@ -118,6 +119,7 @@ const api = new Hono<AppEnv>()
   .route("/rules", rules)
   .route("/staff-page", staffPage)
   .route("/status-page", statusPage)
+  .route("/recap", recap)
   .route("/uploads", uploads)
   .route("/views", views)
   .route("/ai", ai)

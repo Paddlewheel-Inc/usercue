@@ -19,6 +19,7 @@ import { NotFound } from "./pages/NotFound";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
 import { Profile } from "./pages/Profile";
+import { Recap } from "./pages/Recap";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
 import { StatusPage } from "./pages/Status";
@@ -257,6 +258,11 @@ export function App() {
             <Route path="/staff">
               <Public wide>
                 <Staff />
+              </Public>
+            </Route>
+            <Route path="/recap/:year?">
+              <Public>
+                <Recap />
               </Public>
             </Route>
             <Route path="/status">
