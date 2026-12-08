@@ -53,21 +53,27 @@ export function EmailTemplateSettings() {
   ];
   const set = (field: EmailTemplateField, value: string) =>
     setFields((current) => ({ ...current, [field]: value }));
-  const pick = (field: EmailTemplateField) => fields[field].trim() || info.defaults[field];
-  const fill = (text: string) => fillTemplate(text, EMAIL_SAMPLE_VALUES);
+  const defaults =
+    kind === "invite" && data.watermark
+      ? { ...info.defaults, subject: "You're invited to a UserCue workspace" }
+      : info.defaults;
+  const sample =
+    kind === "shipped" ? { ...EMAIL_SAMPLE_VALUES, status: "Complete" } : EMAIL_SAMPLE_VALUES;
+  const pick = (field: EmailTemplateField) => fields[field].trim() || defaults[field];
+  const fill = (text: string) => fillTemplate(text, sample);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     save.mutate(
       { kind, template: fields },
-      { onSuccess: () => toast({ message: `${info.label} email saved.` }) },
+      { onSuccess: () => toast({ message: "Email template saved." }) },
     );
   }
 
   function reset() {
     save.mutate(
       { kind, template: BLANK },
-      { onSuccess: () => toast({ message: `${info.label} email reset.` }) },
+      { onSuccess: () => toast({ message: "Email template reset." }) },
     );
   }
 
@@ -84,7 +90,10 @@ export function EmailTemplateSettings() {
           value: id,
           label: EMAIL_TEMPLATE_INFO[id].label,
         }))}
-        onChange={(value) => setKind(value as EmailTemplateKind)}
+        onChange={(value) => {
+          if (changed && !confirm("Discard your changes to this email?")) return;
+          setKind(value as EmailTemplateKind);
+        }}
       />
       <p className="px-1 text-[12px] text-muted">{info.when}</p>
       <div className="flex flex-wrap gap-1.5 px-1">
@@ -116,7 +125,7 @@ export function EmailTemplateSettings() {
             className="input"
             value={fields[field.id]}
             maxLength={EMAIL_TEMPLATE_LIMITS[field.id]}
-            placeholder={info.defaults[field.id]}
+            placeholder={defaults[field.id]}
             onChange={(e) => set(field.id, e.target.value)}
           />
         </label>
@@ -128,7 +137,7 @@ export function EmailTemplateSettings() {
           rows={3}
           value={fields.message}
           maxLength={EMAIL_TEMPLATE_LIMITS.message}
-          placeholder={info.defaults.message}
+          placeholder={defaults.message}
           onChange={(e) => set("message", e.target.value)}
         />
       </label>
@@ -157,8 +166,8 @@ export function EmailTemplateSettings() {
       </div>
       {data.watermark && (
         <p className="px-1 text-[11px] text-faint">
-          Customised emails end with a small “Sent with UserCue” line. Hide UserCue branding in
-          Branding to remove it.
+          Customised emails end with a small “Sent with UserCue” line. To remove it, turn on Hide
+          UserCue branding in Settings, Branding.
         </p>
       )}
 

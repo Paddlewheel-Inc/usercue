@@ -55,7 +55,7 @@ export const emailTemplates = new Hono<AppEnv>()
         const list = unknown.map((name) => `{${name}}`).join(", ");
         return c.json(
           {
-            error: `${EMAIL_TEMPLATE_INFO[kind].label} emails can't use ${list}. Use ${EMAIL_TEMPLATE_INFO[
+            error: `This email can't use ${list}. It can use ${EMAIL_TEMPLATE_INFO[
               kind
             ].placeholders
               .map((name) => `{${name}}`)
@@ -70,8 +70,8 @@ export const emailTemplates = new Hono<AppEnv>()
         c,
         "settings.updated",
         reset
-          ? `Reset the ${EMAIL_TEMPLATE_INFO[kind].label.toLowerCase()} email`
-          : `Changed the ${EMAIL_TEMPLATE_INFO[kind].label.toLowerCase()} email`,
+          ? `Reset the “${EMAIL_TEMPLATE_INFO[kind].label}” email template`
+          : `Changed the “${EMAIL_TEMPLATE_INFO[kind].label}” email template`,
       );
       return c.json(await snapshot());
     },

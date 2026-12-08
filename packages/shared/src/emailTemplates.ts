@@ -44,19 +44,19 @@ export const EMAIL_TEMPLATE_INFO: Record<
   },
   shipped: {
     label: "Shipped",
-    when: "Sent to voters when a suggestion they voted for reaches a complete status.",
+    when: "Sent to followers and voters when a suggestion reaches a complete status.",
     placeholders: ["site", "post", "status"],
     defaults: {
       sender: "",
       subject: "{status}: {post}",
       heading: "{status}: {post}",
-      message: "A suggestion you follow just moved to {status}.",
+      message: "A suggestion you follow moved to {status}.",
       button: "See the update",
     },
   },
   mention: {
     label: "Mentions",
-    when: "Sent when someone mentions a person in a comment.",
+    when: "Sent to people mentioned in a comment.",
     placeholders: ["site", "post", "actor"],
     defaults: {
       sender: "",

@@ -84,8 +84,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(withSenderName("noreply@example.test", "   "), "noreply@example.test");
 
     const audit = await db.query("SELECT summary FROM audit_log ORDER BY id").all();
-    assert.ok(audit.some((row) => row.summary === "Changed the status changes email"));
-    assert.ok(audit.some((row) => row.summary === "Reset the status changes email"));
+    assert.ok(audit.some((row) => row.summary === "Changed the “Status changes” email template"));
+    assert.ok(audit.some((row) => row.summary === "Reset the “Status changes” email template"));
   `),
   30000,
 );
