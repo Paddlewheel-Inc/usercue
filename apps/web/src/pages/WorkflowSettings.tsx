@@ -144,13 +144,28 @@ function StatusEditor({
           </span>
         </span>
       </Checkbox>
+      {!status && !secret && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] text-muted">Stage</span>
+          <Select
+            label="Stage"
+            value={category}
+            options={STATUSES.map((item) => ({ value: item, label: STATUS_LABELS[item] ?? item }))}
+            onChange={setCategory}
+          />
+          <span className="text-[11px] text-muted">
+            Sets what the status means, for example when a suggestion counts as shipped. Planned
+            statuses also follow your assignment settings.
+          </span>
+        </div>
+      )}
       {!secret && (
         <div className="flex flex-col gap-3">
           <Checkbox checked={onRoadmap} onChange={setRoadmapChoice}>
             <span className="flex flex-col gap-0.5">
               <span>Show on the roadmap</span>
               <span className="text-[11px] text-muted">
-                Posts with this status get their own column on the public roadmap.
+                This status gets its own column on the public roadmap.
               </span>
             </span>
           </Checkbox>
@@ -169,21 +184,6 @@ function StatusEditor({
               </span>
             </label>
           )}
-        </div>
-      )}
-      {!status && !secret && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] text-muted">Stage</span>
-          <Select
-            label="Stage"
-            value={category}
-            options={STATUSES.map((item) => ({ value: item, label: STATUS_LABELS[item] ?? item }))}
-            onChange={setCategory}
-          />
-          <span className="text-[11px] text-muted">
-            Sets what the status means, for example when a suggestion counts as shipped. Planned
-            statuses also follow your assignment settings.
-          </span>
         </div>
       )}
       <ErrorText error={save.error} />
@@ -258,6 +258,7 @@ function RoadmapPageSettings() {
       { onSuccess: () => toast({ message: "Roadmap page saved." }) },
     );
   }
+  if (!data) return null;
   return (
     <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
       <div>

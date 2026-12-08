@@ -1,4 +1,4 @@
-import { roadmapHint, type Status } from "@usercue/shared";
+import { ROADMAP_DEFAULTS, roadmapHint, type Status } from "@usercue/shared";
 import { Link } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
@@ -7,7 +7,7 @@ import { PrivateMarker, privacyLabel } from "../components/Visibility";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
-import { useCounts, usePostPages, useVote } from "../lib/queries";
+import { can, useCounts, useMe, usePostPages, useVote } from "../lib/queries";
 import { useRoadmapPage, useWorkflow } from "../lib/workflow";
 
 function hueFor(name: string): number {
@@ -101,21 +101,32 @@ const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3"];
 export function Roadmap() {
   const { statuses } = useWorkflow();
   const { data: page } = useRoadmapPage();
+  const { data: me } = useMe();
+  const intro = page ? page.intro : ROADMAP_DEFAULTS.intro;
   const lanes = statuses.filter((item) => item.roadmap);
   const scroll = lanes.length > 3;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">{page?.title ?? "Roadmap"}</h2>
-          {page?.intro && <p className="mt-1 text-muted">{page.intro}</p>}
+        <div className={page ? undefined : "invisible"}>
+          <h2 className="text-lg font-semibold tracking-tight">
+            {page?.title ?? ROADMAP_DEFAULTS.title}
+          </h2>
+          {intro && <p className="mt-1 text-muted">{intro}</p>}
         </div>
         <Link href="/?new=1" className="btn-primary">
           <Plus /> New
         </Link>
       </div>
       {lanes.length === 0 ? (
-        <p className="py-10 text-center text-xs text-faint">Nothing on the roadmap yet</p>
+        <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-faint">
+          <p>Nothing on the roadmap yet</p>
+          {can(me, "manage_settings") && (
+            <Link href="/admin/settings/workflow" className="text-accent-text hover:underline">
+              Choose roadmap statuses in Settings, Workflow
+            </Link>
+          )}
+        </div>
       ) : (
         <div
           className={
