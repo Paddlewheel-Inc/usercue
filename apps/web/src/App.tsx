@@ -1,3 +1,4 @@
+import { ERROR_PAGE_DEFAULTS } from "@usercue/shared";
 import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Analytics } from "./components/Analytics";
@@ -14,6 +15,7 @@ import { Account } from "./pages/Account";
 import { AuthPage } from "./pages/Auth";
 import { Feedback } from "./pages/Feedback";
 import { JoinPage } from "./pages/Join";
+import { NotFound } from "./pages/NotFound";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
 import { Profile } from "./pages/Profile";
@@ -37,7 +39,14 @@ const Reports = lazy(() =>
   import("./pages/Reports").then((module) => ({ default: module.Reports })),
 );
 
-class PageBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
+type PageBoundaryProps = {
+  children: ReactNode;
+  path: string;
+  title: string;
+  message: string;
+};
+
+class PageBoundary extends Component<PageBoundaryProps, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -51,8 +60,15 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
   render() {
     if (this.state.failed) {
       return (
-        <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
-          <p>{navigator.onLine ? "Couldn’t load this page." : "Reconnect to open this page."}</p>
+        <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
+          <p>
+            {navigator.onLine
+              ? this.props.title || ERROR_PAGE_DEFAULTS.errorTitle
+              : "Reconnect to open this page."}
+          </p>
+          {navigator.onLine && this.props.message && (
+            <p className="max-w-sm whitespace-pre-line text-muted">{this.props.message}</p>
+          )}
           <button type="button" className="btn-ghost" onClick={() => window.location.reload()}>
             Try again
           </button>
@@ -118,7 +134,12 @@ export function App() {
 
   return (
     <>
-      <PageBoundary key={me.user?.id ?? "signed-out"} path={path}>
+      <PageBoundary
+        key={me.user?.id ?? "signed-out"}
+        path={path}
+        title={me.errorPages.error.title}
+        message={me.errorPages.error.message}
+      >
         <Suspense
           fallback={<div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />}
         >
@@ -258,7 +279,13 @@ export function App() {
               </Public>
             </Route>
             <Route>
-              <Redirect to="/" />
+              {me.errorPages.notFound.enabled ? (
+                <Public>
+                  <NotFound />
+                </Public>
+              ) : (
+                <Redirect to="/" />
+              )}
             </Route>
           </Switch>
         </Suspense>

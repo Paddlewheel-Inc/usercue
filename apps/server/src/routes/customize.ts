@@ -1,5 +1,5 @@
 import { vValidator } from "@hono/valibot-validator";
-import { PLAN_FEATURE_META } from "@usercue/shared";
+import { ERROR_PAGE_LIMITS, PLAN_FEATURE_META } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import {
@@ -15,8 +15,12 @@ import {
 import { recordAudit } from "../audit";
 import { brandingState, saveBrandingHidden } from "../customize";
 import { currentPlan } from "../entitlements";
+import { errorPages, saveErrorPages } from "../errorPages";
 import { type AppEnv, requirePermission } from "../middleware";
 import { workspaceBranding } from "../workspace";
+
+const title = v.pipe(v.string(), v.trim(), v.maxLength(ERROR_PAGE_LIMITS.title));
+const message = v.pipe(v.string(), v.trim(), v.maxLength(ERROR_PAGE_LIMITS.message));
 
 async function brandingSnapshot() {
   const state = await brandingState();
@@ -58,6 +62,25 @@ export const customize = new Hono<AppEnv>()
         hidden ? "Hid UserCue branding" : "Showed UserCue branding",
       );
       return c.json(await brandingSnapshot());
+    },
+  )
+
+  .get("/error-pages", async (c) => c.json(await errorPages()))
+
+  .put(
+    "/error-pages",
+    requirePermission("manage_branding"),
+    vValidator(
+      "json",
+      v.object({
+        notFound: v.object({ enabled: v.boolean(), title, message }),
+        error: v.object({ title, message }),
+      }),
+    ),
+    async (c) => {
+      const pages = await saveErrorPages(c.req.valid("json"));
+      await recordAudit(c, "branding.updated", "Changed the error pages");
+      return c.json(pages);
     },
   )
 

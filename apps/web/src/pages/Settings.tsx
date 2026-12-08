@@ -95,6 +95,7 @@ import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { CommunitySettings } from "./settings/CommunitySettings";
 import { DangerSettings } from "./settings/DangerSettings";
+import { ErrorPageSettings } from "./settings/ErrorPageSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
@@ -1338,6 +1339,8 @@ function BrandingSettings() {
           onSelect={(accent) => save.mutate({ accent })}
         />
       </section>
+
+      <ErrorPageSettings />
 
       <BrandingVisibility />
     </div>

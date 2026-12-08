@@ -111,3 +111,25 @@ export const useDeleteLink = () =>
 
 export const useReorderLinks = () =>
   useLinkMutation((ids: number[]) => unwrap(api.links.order.$put({ json: { ids } })));
+
+type ErrorPagesInput = {
+  notFound: { enabled: boolean; title: string; message: string };
+  error: { title: string; message: string };
+};
+
+export const useErrorPages = () =>
+  useQuery({
+    queryKey: ["customize", "error-pages"],
+    queryFn: () => unwrap(api.customize["error-pages"].$get()),
+  });
+
+export function useSaveErrorPages() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: ErrorPagesInput) => unwrap(api.customize["error-pages"].$put({ json })),
+    onSuccess: (data) => {
+      qc.setQueryData(["customize", "error-pages"], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}

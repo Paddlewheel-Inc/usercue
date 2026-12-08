@@ -1253,6 +1253,12 @@ const MIGRATE = `
   ALTER TABLE workflow_statuses ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS roadmap_title TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS roadmap_intro TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS not_found_page INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS not_found_title TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS not_found_message TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS error_title TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS error_message TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

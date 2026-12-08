@@ -322,6 +322,15 @@ export const SITE_DEFAULTS = {
 
 export const SITE_LIMITS = { name: 60, description: 200 } as const;
 
+export const ERROR_PAGE_DEFAULTS = {
+  notFoundTitle: "Page not found",
+  notFoundMessage:
+    "This page doesn’t exist or has moved. Check the address, or head back to the board.",
+  errorTitle: "Couldn’t load this page.",
+} as const;
+
+export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
+
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];
 

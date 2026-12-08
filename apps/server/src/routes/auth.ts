@@ -8,6 +8,7 @@ import { brandingHidden } from "../customize";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
+import { errorPages } from "../errorPages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { noteStaffOrigin } from "../origin";
 import { setPrimaryOwner } from "../primary-owner";
@@ -126,6 +127,7 @@ export const auth = new Hono<AppEnv>()
       siteName: branding.name,
       faviconUrl: branding.faviconUrl,
       hideBranding: await brandingHidden(),
+      errorPages: await errorPages(),
     });
   })
 
