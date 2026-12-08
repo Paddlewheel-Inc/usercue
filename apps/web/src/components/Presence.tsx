@@ -20,7 +20,8 @@ export function usePresence(ids: (number | null | undefined)[]): ReadonlySet<num
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
-  return data ? new Set(data.online) : NONE;
+  // A disabled query keeps its last answer, so check the setting here too.
+  return me?.onlineIndicators && data ? new Set(data.online) : NONE;
 }
 
 export function useOnline(id: number | null | undefined) {
