@@ -12,6 +12,7 @@ export * from "./importing";
 export * from "./linkify";
 export * from "./markdown";
 export * from "./priority";
+export * from "./projectManagement";
 export * from "./seasons";
 export * from "./similar";
 export * from "./tasks";

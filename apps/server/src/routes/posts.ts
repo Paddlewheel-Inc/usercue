@@ -48,6 +48,7 @@ import {
 } from "../middleware";
 import { notifyComment, notifyNewPost, notifyStatusChange } from "../notify";
 import { publicOrigin } from "../oauth";
+import { pmPostCreated, pmStatusChanged } from "../pm";
 import { fixedWindow } from "../request-limit";
 import {
   hasPermission,
@@ -791,6 +792,7 @@ export const posts = new Hono<AppEnv>()
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post, GUEST));
     void emitWebhook("post.created", webhookPost(origin, serialize(post, "all")));
+    void pmPostCreated(post.id, origin);
     if (tagIds.length) await runAutoReplies(created.id, origin);
     return c.json(serialize(post, viewer), 201);
   })
@@ -1077,6 +1079,7 @@ export const posts = new Hono<AppEnv>()
         const origin = publicOrigin(c);
         const summary = serialize(post, "all");
         void notifyStatusChange(origin, summary, actor?.name ?? "Team");
+        void pmStatusChanged(id, patch.status, origin);
         void emitWebhook("post.status_changed", {
           ...webhookPost(origin, summary),
           previousStatus: previous.status,

@@ -6,6 +6,7 @@ import { postboundCredentials } from "./mail";
 import { cleanBody, cleanSubject, parseSender } from "./mailparse";
 import { notifyNewPost } from "./notify";
 import { jobOrigin } from "./origin";
+import { pmPostCreated } from "./pm";
 import { decryptSecret, hashSecret } from "./secret";
 import { clip, textToHtml } from "./text";
 import { fetchIntegration } from "./transport";
@@ -208,6 +209,7 @@ export async function ingest(received: ReceivedEmail): Promise<InboundActivity> 
     createdAt: Math.floor(Date.now() / 1000),
   };
   void notifyNewPost(origin, post);
+  void pmPostCreated(post.id, origin);
   void emitWebhook("post.created", webhookPost(origin, post));
   return created;
 }

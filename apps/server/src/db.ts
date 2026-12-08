@@ -1349,6 +1349,27 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_bot_hash TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_guild_id TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS discord_role_sync INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS pm_connection (
+    id              INTEGER PRIMARY KEY CHECK (id = 1),
+    provider        TEXT NOT NULL DEFAULT '',
+    enabled         INTEGER NOT NULL DEFAULT 0,
+    secret_cipher   TEXT NOT NULL DEFAULT '',
+    secret_hash     TEXT NOT NULL DEFAULT '',
+    config          TEXT NOT NULL DEFAULT '{}',
+    create_mode     TEXT NOT NULL DEFAULT 'manual',
+    create_statuses TEXT NOT NULL DEFAULT '[]',
+    status_map      TEXT NOT NULL DEFAULT '{}',
+    last_error      TEXT NOT NULL DEFAULT '',
+    last_error_at   BIGINT
+  );
+  CREATE TABLE IF NOT EXISTS pm_links (
+    post_id     INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    provider    TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    key         TEXT NOT NULL DEFAULT '',
+    url         TEXT NOT NULL DEFAULT '',
+    created_at  BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
+  );
   CREATE TABLE IF NOT EXISTS discord_role_links (
     discord_role_id TEXT PRIMARY KEY,
     discord_name    TEXT NOT NULL DEFAULT '',

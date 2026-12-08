@@ -24,12 +24,14 @@ import { DiscordRoleSettings } from "./DiscordRoleSettings";
 import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
+import { ProjectManagementSettings } from "./ProjectManagementSettings";
 
 export function IntegrationSettings() {
   return (
     <div className="flex flex-col gap-10">
       <WebhookSettings />
       <GithubSettings />
+      <ProjectManagementSettings />
       <DiscordRoleSettings />
       <InboundSettings />
       <ImapSettings />

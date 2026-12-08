@@ -39,6 +39,7 @@ import { postVisibility } from "./routes/postVisibility";
 import { presence } from "./routes/presence";
 import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
+import { postCards, projectManagement } from "./routes/projectManagement";
 import { recap } from "./routes/recap";
 import { postReleases, releases } from "./routes/releases";
 import { reports } from "./routes/reports";
@@ -111,6 +112,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", follows)
   .route("/posts", postVisibility)
   .route("/posts", postReleases)
+  .route("/posts", postCards)
   .route("/posts", posts)
   .route("/releases", releases)
   .route("/changelog", changelog)
@@ -121,6 +123,7 @@ const api = new Hono<AppEnv>()
   .route("/onboarding", onboarding)
   .route("/presence", presence)
   .route("/discord-roles", discordRoles)
+  .route("/project-management", projectManagement)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)

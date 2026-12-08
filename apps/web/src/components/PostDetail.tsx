@@ -31,6 +31,7 @@ import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { DeletePostDialog, MessageDialog } from "./MessageDialog";
 import { OAuthButtons } from "./OAuthButtons";
+import { CardRow } from "./PostCard";
 import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostPreviews } from "./PostPreviews";
 import { PostProgress } from "./PostProgress";
@@ -387,6 +388,7 @@ function Properties({
         </PropertyRow>
       )}
       <ReleaseRow postId={post.id} canStatus={canStatus} />
+      <CardRow postId={post.id} />
       {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />
     </div>
