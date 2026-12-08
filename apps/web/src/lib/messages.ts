@@ -4,8 +4,14 @@ import { can, useMe } from "./queries";
 
 const KEY = ["messages"] as const;
 
+// Keyed by person, so signing in as someone else never shows the last person's messages.
 export function useMessages(enabled = true) {
-  return useQuery({ queryKey: KEY, queryFn: () => unwrap(api.messages.$get()), enabled });
+  const { data: me } = useMe();
+  return useQuery({
+    queryKey: [...KEY, me?.user?.id ?? null],
+    queryFn: () => unwrap(api.messages.$get()),
+    enabled: enabled && Boolean(me?.user),
+  });
 }
 
 function useInvalidate() {
