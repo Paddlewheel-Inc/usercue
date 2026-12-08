@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import time
@@ -5,7 +6,7 @@ import unittest
 
 from usercue import verify_webhook
 
-SECRET = "whsec_dGVzdC1zZWNyZXQtZm9yLXdlYmhvb2tz"
+SECRET = "whsec_" + base64.b64encode(b"test-secret-for-webhooks").decode("ascii")
 BODY = (
     '{"id":"6f1c0b7e","event":"post.status_changed","createdAt":"2026-11-09T18:20:00.000Z",'
     '"data":{"id":12,"title":"Café ✓ dark mode","status":"planned"}}'

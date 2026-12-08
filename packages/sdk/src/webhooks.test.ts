@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { signWebhook } from "../../../apps/server/src/signatures";
 import { verifyWebhook } from "./webhooks.js";
 
-const secret = "whsec_dGVzdC1zZWNyZXQtZm9yLXdlYmhvb2tz";
+const secret = `whsec_${btoa("test-secret-for-webhooks")}`;
 const body = JSON.stringify({
   id: "6f1c0b7e",
   event: "post.status_changed",
