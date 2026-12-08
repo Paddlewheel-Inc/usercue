@@ -1,13 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 
-export const useSiteCustomization = () =>
-  useQuery({
-    queryKey: ["customize", "site"],
-    queryFn: () => unwrap(api.customize.site.$get()),
-    staleTime: 60_000,
-  });
-
 export const useBrandingVisibility = () =>
   useQuery({
     queryKey: ["customize", "branding"],
@@ -20,7 +13,7 @@ export function useSaveBrandingVisibility() {
     mutationFn: (hidden: boolean) => unwrap(api.customize.branding.$patch({ json: { hidden } })),
     onSuccess: (data) => {
       qc.setQueryData(["customize", "branding"], data);
-      return qc.invalidateQueries({ queryKey: ["customize", "site"] });
+      return qc.invalidateQueries({ queryKey: ["me"] });
     },
   });
 }

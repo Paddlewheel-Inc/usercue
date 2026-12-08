@@ -4,6 +4,7 @@ import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { aiAvailable } from "../ai";
 import { captchaSettings, checkCaptcha } from "../captcha";
+import { brandingHidden } from "../customize";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
@@ -124,6 +125,7 @@ export const auth = new Hono<AppEnv>()
       logoDarkUrl: logos.dark,
       siteName: branding.name,
       faviconUrl: branding.faviconUrl,
+      hideBranding: await brandingHidden(),
     });
   })
 

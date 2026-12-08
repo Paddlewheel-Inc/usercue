@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Pages now open with the workspace color and branding, instead of showing the UserCue ones for a moment.
 - When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
 
 ## [1.4.0]

@@ -163,6 +163,15 @@ export function injectMeta(base: string, tags: string): string {
   return `${tags}\n${cleaned}`;
 }
 
+export function injectAccent(base: string, accent: string): string {
+  const custom = isHexColor(accent) ? accent.toLowerCase() : null;
+  return base.replace(/<html([^>]*?) style="([^"]*)"/i, (_, attributes, style) =>
+    custom
+      ? `<html${attributes} data-accent="custom" style="${style}; --accent-custom: ${custom}"`
+      : `<html${attributes} data-accent="${escapeHtml(accent)}" style="${style}"`,
+  );
+}
+
 type Font = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" };
 
 let fontsPromise: Promise<Font[]> | null = null;
