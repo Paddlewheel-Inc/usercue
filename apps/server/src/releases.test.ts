@@ -60,6 +60,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(typeof shipped.json.releasedAt, "number");
     assert.equal(shipped.json.description, "");
 
+    const old = await call("POST", "/releases", { name: "v1.0", targetDate: "2026-01-10", released: true });
+    await db.query("UPDATE releases SET released_at = 1700000000 WHERE id = ?").run(old.json.id);
+    const ordered = (await call("GET", "/releases")).json.releases.map((r) => r.name);
+    assert.equal(ordered.at(-1), "v1.0");
+    await call("DELETE", "/releases/" + old.json.id);
+
     assert.equal((await call("DELETE", "/releases/" + next.json.id)).status, 200);
     const cleared = await db.query("SELECT release_id FROM posts WHERE id = ?").get(dark.id);
     assert.equal(cleared.release_id, null);

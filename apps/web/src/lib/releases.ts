@@ -65,9 +65,14 @@ const day = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
   timeZone: "UTC",
 });
+const localDay = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 export function releaseWhen(release: { targetDate: string | null; releasedAt: number | null }) {
-  if (release.releasedAt) return `Released ${day.format(release.releasedAt * 1000)}`;
+  if (release.releasedAt) return `Released ${localDay.format(release.releasedAt * 1000)}`;
   if (release.targetDate)
     return `Planned for ${day.format(new Date(`${release.targetDate}T00:00:00Z`))}`;
   return "Planned";

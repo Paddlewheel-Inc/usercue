@@ -135,9 +135,8 @@ export function ReleaseSettings() {
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-3">
         <SectionHead title="Releases">
-          Group suggestions into versions so people can see what’s coming next and what shipped
-          where. Plan a suggestion for a release from its Release field. The public timeline is at{" "}
-          <Link href="/releases">/releases</Link>.
+          Group suggestions into versions. Plan a suggestion for a release from its Release field.
+          The public timeline is at <Link href="/releases">/releases</Link>.
         </SectionHead>
         <Checkbox
           checked={data.enabled}

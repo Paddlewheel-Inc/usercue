@@ -36,7 +36,9 @@ const RELEASE_SELECT = `
 
 const listRows = db.query<ReleaseRow>(
   `${RELEASE_SELECT}
-   ORDER BY (r.released_at IS NOT NULL), r.target_date NULLS LAST, r.released_at DESC, r.id`,
+   ORDER BY (r.released_at IS NOT NULL),
+     CASE WHEN r.released_at IS NULL THEN r.target_date END NULLS LAST,
+     r.released_at DESC, r.id`,
 );
 const findRow = db.query<ReleaseRow>(`${RELEASE_SELECT} WHERE r.id = ?`);
 const countRows = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM releases");
