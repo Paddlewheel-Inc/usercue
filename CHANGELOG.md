@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
+
 ## [1.4.0]
 
 - On the task board, Finished now shows or hides the Done column, and a new Cancelled button does the same for cancelled tasks.

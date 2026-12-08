@@ -46,6 +46,7 @@ import { unsubscribe } from "./routes/unsubscribe";
 import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
+import { SecretKeyError } from "./secret";
 import { versionRoutes } from "./version";
 import { guardPostPaths } from "./visibility";
 
@@ -147,6 +148,16 @@ export const app = new Hono()
   .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
+    if (err instanceof SecretKeyError) {
+      console.error(err.message);
+      return c.json(
+        {
+          error:
+            "A saved secret can't be read because the encryption key changed. Save it again in Settings.",
+        },
+        500,
+      );
+    }
     console.error(err);
     return c.json({ error: "Internal server error" }, 500);
   });

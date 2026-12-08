@@ -57,6 +57,15 @@ export function encryptSecret(value: string): string {
   return Buffer.concat([iv, tag, enc]).toString("base64url");
 }
 
+export class SecretKeyError extends Error {
+  constructor() {
+    super(
+      "Could not read a saved secret. SECRET_KEY or DATA_DIR/.secret has changed since it was saved. Restore the old key, or save the secret again in Settings.",
+    );
+    this.name = "SecretKeyError";
+  }
+}
+
 export function decryptSecret(payload: string): string {
   const buf = Buffer.from(payload, "base64url");
   const header = IV_BYTES + TAG_BYTES;
@@ -66,7 +75,11 @@ export function decryptSecret(payload: string): string {
   const enc = buf.subarray(header);
   const decipher = createDecipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
   decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
+  try {
+    return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
+  } catch {
+    throw new SecretKeyError();
+  }
 }
 
 export function deriveSecret(label: string): string {

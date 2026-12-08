@@ -25,7 +25,14 @@ import {
 } from "../oauth";
 import { emailOrigin } from "../origin";
 import { hasPermission, memberRoleId, parsePermissions, staffRoleId } from "../roles";
-import { decryptSecret, encryptSecret, hashSecret, signPayload, verifyPayload } from "../secret";
+import {
+  decryptSecret,
+  encryptSecret,
+  hashSecret,
+  SecretKeyError,
+  signPayload,
+  verifyPayload,
+} from "../secret";
 import { beginSignIn } from "../two-factor";
 import { oauthOnly } from "../workspace";
 
@@ -437,6 +444,14 @@ export const oauth = new Hono<AppEnv>()
       );
       return c.redirect(next === "admin" ? "/admin" : "/");
     } catch (e) {
+      if (e instanceof SecretKeyError) {
+        console.error(`Sign-in with ${provider}: ${e.message}`);
+        return fail(
+          c,
+          next,
+          "This sign-in method needs setting up again. Ask your workspace administrator to save its client secret again.",
+        );
+      }
       console.error(e);
       return fail(c, next, "Could not complete sign-in.");
     }

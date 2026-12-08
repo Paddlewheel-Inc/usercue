@@ -68,3 +68,17 @@ test("existing AES-GCM settings need the full authentication tag", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a changed key gives a clear error instead of a crypto failure", async () => {
+  const first = mkdtempSync(join(tmpdir(), "usercue-old-key-"));
+  const second = mkdtempSync(join(tmpdir(), "usercue-new-key-"));
+  try {
+    const saved = await worker(first, 'console.log(encryptSecret("client secret"));');
+    await expect(worker(second, `decryptSecret(${JSON.stringify(saved)});`)).rejects.toThrow(
+      "SECRET_KEY or DATA_DIR/.secret has changed",
+    );
+  } finally {
+    rmSync(first, { recursive: true, force: true });
+    rmSync(second, { recursive: true, force: true });
+  }
+});
