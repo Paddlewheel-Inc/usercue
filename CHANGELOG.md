@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [1.4.2]
+
 - Opening a post's .json address in a browser that has visited the site before now shows the JSON, instead of the site showing Post not found.
+
 ## [1.4.1]
 
 - Every post is also available as JSON by adding .json to its address, such as /post/12.json. It returns the same data as /api/posts/12 with the same visibility rules, so tools and AI agents can read a post without parsing the page. Post pages link to it in their HTML.
