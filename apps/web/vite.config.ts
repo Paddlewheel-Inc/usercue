@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
               },
             },
           ],
-          navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/embed\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/embed\//, /^\/post\/\d+\.json(?:\?|$)/],
         },
         devOptions: {
           enabled: env.PWA_DEV === "true",
