@@ -5,7 +5,8 @@ import { useCommentAnchor } from "../lib/anchor";
 import type { Comment } from "../lib/api";
 import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
-import { getSavedName, saveName, timeAgo } from "../lib/format";
+import { getSavedName, saveName, shortDate, timeAgo } from "../lib/format";
+import { useCanMessage } from "../lib/messages";
 import {
   can,
   useAddComment,
@@ -28,11 +29,14 @@ import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
 import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
+import { DeletePostDialog, MessageDialog } from "./MessageDialog";
 import { OAuthButtons } from "./OAuthButtons";
+import { CardRow } from "./PostCard";
 import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostPreviews } from "./PostPreviews";
 import { PostProgress } from "./PostProgress";
 import { PostTasks } from "./PostTasks";
+import { PresenceContext, useOnline, usePresence } from "./Presence";
 import { ReportDialog, useCanReport } from "./ReportDialog";
 import { RichText } from "./RichText";
 import { Select } from "./Select";
@@ -58,7 +62,14 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [messaging, setMessaging] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const canReport = useCanReport(post?.authorId);
+  const canMessage = useCanMessage();
+  const presence = usePresence([
+    post?.authorId,
+    ...(post?.comments ?? []).map((comment) => comment.authorId),
+  ]);
   useCommentAnchor(Boolean(post));
 
   const moved = post !== undefined && post.id !== id;
@@ -74,163 +85,196 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const canStatus = can(me, "change_post_status");
   const canDelete = can(me, "delete_posts");
   const canTriage = canEdit || canStatus;
+  const messageable = post.authorId != null && post.authorId !== me?.user?.id;
 
   return (
-    <article className="@container animate-in">
-      <div className="grid gap-x-14 gap-y-8 @2xl:grid-cols-[minmax(0,1fr)_14.5rem] @2xl:grid-rows-[auto_1fr]">
-        <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
-          <header className="flex flex-col gap-3">
-            <div className="flex items-start gap-3">
-              <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight">
-                {post.title}
-              </h1>
-              <div className="flex shrink-0 items-center gap-1 pt-1.5">
-                <FollowButton postId={post.id} />
-                <ShareButton url={`${window.location.origin}/post/${post.id}`} />
-                {!canTriage && !canDelete && canReport && (
-                  <button
-                    type="button"
-                    className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
-                    aria-label="Report"
-                    title="Report"
-                    onClick={() => setReporting(true)}
-                  >
-                    <Flag />
-                  </button>
-                )}
-                {(canEdit || canDelete) && (
-                  <PostMenu
-                    pinned={post.pinned}
-                    archived={post.archived}
-                    onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
-                    onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
-                    onMerge={canEdit ? () => setMerging(true) : undefined}
-                    onDelete={
-                      canDelete
-                        ? () => {
-                            if (confirm("Delete this post and all its comments?")) {
-                              remove.mutate(undefined, { onSuccess: onDeleted });
-                            }
-                          }
-                        : undefined
-                    }
-                  />
-                )}
+    <PresenceContext.Provider value={presence}>
+      <article className="@container animate-in">
+        <div className="grid gap-x-14 gap-y-8 @2xl:grid-cols-[minmax(0,1fr)_14.5rem] @2xl:grid-rows-[auto_1fr]">
+          <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
+            <header className="flex flex-col gap-3">
+              <div className="flex items-start gap-3">
+                <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight">
+                  {post.title}
+                </h1>
+                <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                  <FollowButton postId={post.id} />
+                  <ShareButton url={`${window.location.origin}/post/${post.id}`} />
+                  {!canTriage && !canDelete && canReport && (
+                    <button
+                      type="button"
+                      className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
+                      aria-label="Report"
+                      title="Report"
+                      onClick={() => setReporting(true)}
+                    >
+                      <Flag />
+                    </button>
+                  )}
+                  {(canEdit || canDelete || (canMessage && messageable)) && (
+                    <PostMenu
+                      pinned={post.pinned}
+                      archived={post.archived}
+                      onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
+                      onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
+                      onMerge={canEdit ? () => setMerging(true) : undefined}
+                      onMessage={canMessage && messageable ? () => setMessaging(true) : undefined}
+                      onDelete={canDelete ? () => setDeleting(true) : undefined}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-            {(post.pinned || post.archived || privacyLabel(post)) && (
-              <p className="flex flex-wrap items-center gap-1.5">
-                <PrivateMarker post={post} chip />
-                {post.pinned && (
-                  <span className="chip gap-1 text-accent-text">
-                    <Pin width={12} height={12} />
-                    Pinned
-                  </span>
-                )}
-                {post.archived && (
-                  <span className="chip gap-1 text-muted">
-                    <Archive width={12} height={12} />
-                    Archived
-                  </span>
-                )}
+              {(post.pinned || post.archived || privacyLabel(post)) && (
+                <p className="flex flex-wrap items-center gap-1.5">
+                  <PrivateMarker post={post} chip />
+                  {post.pinned && (
+                    <span className="chip gap-1 text-accent-text">
+                      <Pin width={12} height={12} />
+                      Pinned
+                    </span>
+                  )}
+                  {post.archived && (
+                    <span className="chip gap-1 text-muted">
+                      <Archive width={12} height={12} />
+                      Archived
+                    </span>
+                  )}
+                </p>
+              )}
+              <ErrorText error={pin.error ?? archive.error} />
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                <Avatar
+                  name={post.authorName}
+                  src={post.authorAvatar}
+                  size="sm"
+                  online={post.authorId != null && presence.has(post.authorId)}
+                />
+                <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
+                <RoleStack roles={post.authorRoles} />
+                <span className="text-faint">·</span>
+                <span>{timeAgo(post.createdAt)}</span>
+                <span className="text-faint">·</span>
+                <span>{post.boardName}</span>
               </p>
+            </header>
+
+            {post.body && (
+              <div className="text-[15px] leading-7">
+                <RichText html={post.body} />
+              </div>
             )}
-            <ErrorText error={pin.error ?? archive.error} />
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-              <Avatar name={post.authorName} src={post.authorAvatar} size="sm" />
-              <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
-              <RoleStack roles={post.authorRoles} />
-              <span className="text-faint">·</span>
-              <span>{timeAgo(post.createdAt)}</span>
-              <span className="text-faint">·</span>
-              <span>{post.boardName}</span>
-            </p>
-          </header>
 
-          {post.body && (
-            <div className="text-[15px] leading-7">
-              <RichText html={post.body} />
-            </div>
-          )}
+            <FieldValues fields={post.fields ?? []} />
 
-          <FieldValues fields={post.fields ?? []} />
-
-          <PostTags
-            tags={post.tags}
-            canTriage={canEdit}
-            onChange={(tagIds) => update.mutate({ tagIds })}
-          />
-
-          {post.shippedIn && (
-            <Link
-              href={`/changelog/${post.shippedIn.id}`}
-              className="chip w-fit text-accent-text hover:bg-accent-soft"
-            >
-              Shipped in {post.shippedIn.title}
-            </Link>
-          )}
-
-          <PostValidation postId={post.id} />
-          {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
-
-          {merging && (
-            <MergePanel
-              postId={post.id}
-              onClose={() => setMerging(false)}
-              onMerged={(targetId) =>
-                navigate(
-                  location.startsWith("/admin")
-                    ? `/admin/requests/${targetId}${window.location.search}`
-                    : `/post/${targetId}`,
-                )
-              }
+            <PostTags
+              tags={post.tags}
+              canTriage={canEdit}
+              onChange={(tagIds) => update.mutate({ tagIds })}
             />
-          )}
-        </div>
 
-        <aside className="flex flex-col gap-6 @2xl:sticky @2xl:top-20 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:self-start">
-          {canTriage ? (
-            <Properties
-              post={post}
-              canEdit={canEdit}
-              canStatus={canStatus}
-              onVote={() => vote.mutate(post.id)}
-            />
-          ) : (
-            <>
-              <VoteButton
-                postId={post.id}
-                count={post.voteCount}
-                voted={post.voted}
-                onClick={() => vote.mutate(post.id)}
+            {post.shippedIn && (
+              <Link
+                href={`/changelog/${post.shippedIn.id}`}
+                className="chip w-fit text-accent-text hover:bg-accent-soft"
+              >
+                Shipped in {post.shippedIn.title}
+              </Link>
+            )}
+            {post.plannedIn && (
+              <span className="chip w-fit text-muted">
+                Planned for {post.plannedIn.title}
+                {post.plannedIn.scheduledFor !== null &&
+                  `, ${shortDate(post.plannedIn.scheduledFor)}`}
+              </span>
+            )}
+
+            <PostValidation postId={post.id} />
+            {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
+            {messaging && post.authorId != null && (
+              <MessageDialog
+                userId={post.authorId}
+                name={post.authorName}
+                post={{ id: post.id, title: post.title }}
+                onClose={() => setMessaging(false)}
               />
-              <StatusRoad current={post.status} />
-            </>
-          )}
-        </aside>
-
-        <div
-          key={post.id}
-          className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2"
-        >
-          <div className={can(me, "dashboard") ? "flex flex-col gap-3" : "contents"}>
-            <PostDevelopment
-              postId={post.id}
-              status={post.status}
-              canTriage={canEdit && can(me, "view_development")}
-              canShip={canStatus}
-            />
-            <PostPreviews postId={post.id} canTriage={canEdit && can(me, "view_previews")} />
-            <PostProgress postId={post.id} />
-            {can(me, "dashboard") && can(me, "view_tasks") && (
-              <PostTasks postId={post.id} title={post.title} />
             )}
-            {can(me, "dashboard") && can(me, "view_team_notes") && <TeamNotes post={post} />}
+            {deleting && (
+              <DeletePostDialog
+                authorName={post.authorName}
+                canExplain={messageable}
+                pending={remove.isPending}
+                error={remove.error}
+                onClose={() => setDeleting(false)}
+                onDelete={(reason) =>
+                  remove.mutate(reason || undefined, {
+                    onSuccess: () => {
+                      setDeleting(false);
+                      onDeleted?.();
+                    },
+                  })
+                }
+              />
+            )}
+
+            {merging && (
+              <MergePanel
+                postId={post.id}
+                onClose={() => setMerging(false)}
+                onMerged={(targetId) =>
+                  navigate(
+                    location.startsWith("/admin")
+                      ? `/admin/requests/${targetId}${window.location.search}`
+                      : `/post/${targetId}`,
+                  )
+                }
+              />
+            )}
           </div>
-          <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
+
+          <aside className="flex flex-col gap-6 @2xl:sticky @2xl:top-20 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:self-start">
+            {canTriage ? (
+              <Properties
+                post={post}
+                canEdit={canEdit}
+                canStatus={canStatus}
+                onVote={() => vote.mutate(post.id)}
+              />
+            ) : (
+              <>
+                <VoteButton
+                  postId={post.id}
+                  count={post.voteCount}
+                  voted={post.voted}
+                  onClick={() => vote.mutate(post.id)}
+                />
+                <StatusRoad current={post.status} />
+              </>
+            )}
+          </aside>
+
+          <div
+            key={post.id}
+            className="flex min-w-0 flex-col gap-10 @2xl:col-start-1 @2xl:row-start-2"
+          >
+            <div className={can(me, "dashboard") ? "flex flex-col gap-3" : "contents"}>
+              <PostDevelopment
+                postId={post.id}
+                status={post.status}
+                canTriage={canEdit && can(me, "view_development")}
+                canShip={canStatus}
+              />
+              <PostPreviews postId={post.id} canTriage={canEdit && can(me, "view_previews")} />
+              <PostProgress postId={post.id} />
+              {can(me, "dashboard") && can(me, "view_tasks") && (
+                <PostTasks postId={post.id} title={post.title} />
+              )}
+              {can(me, "dashboard") && can(me, "view_team_notes") && <TeamNotes post={post} />}
+            </div>
+            <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </PresenceContext.Provider>
   );
 }
 
@@ -348,6 +392,7 @@ function Properties({
           />
         </PropertyRow>
       )}
+      <CardRow postId={post.id} />
       {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />
     </div>
@@ -427,6 +472,7 @@ function PostMenu({
   onPin,
   onArchive,
   onMerge,
+  onMessage,
   onDelete,
 }: {
   pinned: boolean;
@@ -434,6 +480,7 @@ function PostMenu({
   onPin?: () => void;
   onArchive?: () => void;
   onMerge?: () => void;
+  onMessage?: () => void;
   onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -501,6 +548,19 @@ function PostMenu({
               }}
             >
               Merge into…
+            </button>
+          )}
+          {onMessage && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                onMessage();
+              }}
+            >
+              Message author
             </button>
           )}
           {onDelete && (
@@ -747,6 +807,7 @@ function CommentItem({
   const canDelete = can(me, "delete_posts") && !me?.user?.suspended;
   const canReport = useCanReport(comment.authorId) && !can(me, "delete_posts");
   const [reporting, setReporting] = useState(false);
+  const online = useOnline(comment.authorId);
 
   return (
     <div id={`comment-${comment.id}`} className="group flex scroll-mt-24 gap-3 rounded-xl">
@@ -755,6 +816,7 @@ function CommentItem({
         src={comment.authorAvatar}
         team={comment.isTeam}
         size="md"
+        online={online}
       />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-6">

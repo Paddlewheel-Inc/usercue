@@ -4,6 +4,7 @@ import {
   isDateOnly,
   isEmptyHtml,
   LIMITS,
+  MESSAGE_LIMITS,
   markShownAnswers,
   type Permission,
   POST_VISIBILITIES,
@@ -37,6 +38,7 @@ import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } fro
 import { markPrivateChange } from "../live";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
+import { sendMessage } from "../messages";
 import {
   type AppEnv,
   authenticateApiKey,
@@ -46,6 +48,7 @@ import {
 } from "../middleware";
 import { notifyComment, notifyNewPost, notifyStatusChange } from "../notify";
 import { publicOrigin } from "../oauth";
+import { pmPostCreated, pmStatusChanged } from "../pm";
 import { fixedWindow } from "../request-limit";
 import {
   hasPermission,
@@ -342,6 +345,18 @@ const findShippedEntry = db.query<{ id: number; title: string; published_at: num
    LIMIT 1`,
 );
 
+// A linked update that is still a draft or scheduled for later is the version the post is
+// planned for. The soonest scheduled one wins, then the oldest draft.
+const findPlannedEntry = db.query<{ id: number; title: string; published_at: number | null }>(
+  `SELECT e.id, e.title, e.published_at
+   FROM changelog_entries e
+   JOIN changelog_posts cp ON cp.entry_id = e.id
+   WHERE cp.post_id = ?
+     AND (e.published_at IS NULL OR e.published_at > EXTRACT(EPOCH FROM NOW())::BIGINT)
+   ORDER BY e.published_at ASC NULLS LAST, e.id ASC
+   LIMIT 1`,
+);
+
 const boardBySlug = db.query<{ id: number }>("SELECT id FROM boards WHERE slug = ?");
 const postExists = db.query<{ id: number }>("SELECT id FROM posts WHERE id = ?");
 
@@ -537,6 +552,9 @@ const insertStatusChange = db.query(
 );
 const findPostStatus = db.query<{ status: Status }>(
   "SELECT status FROM posts WHERE id = ? FOR UPDATE",
+);
+const findPostAuthor = db.query<{ author_id: number | null }>(
+  "SELECT author_id FROM posts WHERE id = ?",
 );
 const findPostMeta = db.query<{
   id: number;
@@ -786,6 +804,7 @@ export const posts = new Hono<AppEnv>()
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post, GUEST));
     void emitWebhook("post.created", webhookPost(origin, serialize(post, "all")));
+    void pmPostCreated(post.id, origin);
     if (tagIds.length) await runAutoReplies(created.id, origin);
     return c.json(serialize(post, viewer), 201);
   })
@@ -806,11 +825,16 @@ export const posts = new Hono<AppEnv>()
     const history = (await listStatusChanges.all(id))
       .filter((row) => viewer.staff || row.private !== 1)
       .map(serializeChange);
-    const entry = (await changelogFlags()).enabled ? await findShippedEntry.get(id) : undefined;
+    const changelog = (await changelogFlags()).enabled;
+    const entry = changelog ? await findShippedEntry.get(id) : undefined;
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }
       : null;
-    return c.json({ ...serialize(post, viewer), comments, history, shippedIn });
+    const planned = changelog ? await findPlannedEntry.get(id) : undefined;
+    const plannedIn = planned
+      ? { id: planned.id, title: planned.title, scheduledFor: planned.published_at }
+      : null;
+    return c.json({ ...serialize(post, viewer), comments, history, shippedIn, plannedIn });
   })
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
@@ -1072,6 +1096,7 @@ export const posts = new Hono<AppEnv>()
         const origin = publicOrigin(c);
         const summary = serialize(post, "all");
         void notifyStatusChange(origin, summary, actor?.name ?? "Team");
+        void pmStatusChanged(id, patch.status, origin);
         void emitWebhook("post.status_changed", {
           ...webhookPost(origin, summary),
           previousStatus: previous.status,
@@ -1082,10 +1107,41 @@ export const posts = new Hono<AppEnv>()
     },
   )
 
-  .delete("/:id", requirePermission("delete_posts"), vValidator("param", idParam), async (c) => {
-    const { id } = c.req.valid("param");
-    const meta = await findPostMeta.get(id);
-    await removePost.run(id);
-    if (meta) await recordAudit(c, "post.deleted", `Deleted post “${meta.title}”`);
-    return c.json({ ok: true });
-  });
+  .delete(
+    "/:id",
+    requirePermission("delete_posts"),
+    vValidator("param", idParam),
+    vValidator(
+      "query",
+      v.object({
+        reason: v.optional(
+          v.pipe(
+            v.string(),
+            v.transform((value) => value.replaceAll("\0", "").trim()),
+            v.maxLength(MESSAGE_LIMITS.reason),
+          ),
+        ),
+      }),
+    ),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { reason } = c.req.valid("query");
+      const meta = await findPostMeta.get(id);
+      const author = (await findPostAuthor.get(id))?.author_id ?? null;
+      await removePost.run(id);
+      if (!meta) return c.json({ ok: true });
+      await recordAudit(c, "post.deleted", `Deleted post “${meta.title}”`);
+      const user = c.get("user");
+      if (reason && author && author !== user?.id) {
+        await sendMessage({
+          userId: author,
+          sender: { id: user?.id ?? null, name: user?.name ?? "The team", avatar: user?.avatarUrl },
+          kind: "removal",
+          subject: `Your suggestion “${meta.title.slice(0, 80)}” was removed`,
+          body: reason,
+          post: { id, title: meta.title },
+        });
+      }
+      return c.json({ ok: true, messaged: Boolean(reason && author && author !== user?.id) });
+    },
+  );

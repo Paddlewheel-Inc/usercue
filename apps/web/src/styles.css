@@ -162,6 +162,7 @@
   --animate-in: in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-rise: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-stop: stop-beat 1.8s ease-in-out infinite;
+  --animate-land: land 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both, land-ring 1.6s ease-out both;
 
   @keyframes pop {
     0% {
@@ -189,6 +190,28 @@
     100% {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+  @keyframes land {
+    0% {
+      transform: translateY(-6px) scale(1.02) rotate(2deg);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes land-ring {
+    0%,
+    35% {
+      box-shadow:
+        0 0 0 2px var(--accent),
+        var(--shadow-pop);
+    }
+    100% {
+      box-shadow:
+        0 0 0 2px transparent,
+        0 0 0 0 transparent,
+        0 0 0 0 transparent;
     }
   }
   @keyframes stop-beat {
@@ -525,6 +548,17 @@
 }
 .rich ol {
   list-style-type: decimal;
+}
+.rich blockquote {
+  margin: 0.5em 0;
+  padding: 0.1em 0 0.1em 0.85em;
+  border-left: 3px solid color-mix(in srgb, var(--fg) 16%, transparent);
+  color: var(--muted);
+}
+.rich small {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 .editor.is-empty:before {
   color: var(--faint);

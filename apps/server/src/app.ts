@@ -14,25 +14,33 @@ import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
+import { discordEmbeds } from "./routes/discordEmbeds";
+import { discordRoles } from "./routes/discordRoles";
 import { emailIn } from "./routes/emailIn";
 import { emailPolicy } from "./routes/emailPolicy";
+import { emailTemplates } from "./routes/emailTemplates";
 import { follows } from "./routes/follows";
 import { github, githubPosts, githubWebhook } from "./routes/github";
 import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { links } from "./routes/links";
+import { messages } from "./routes/messages";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
+import { onboarding } from "./routes/onboarding";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { postVisibility } from "./routes/postVisibility";
+import { presence } from "./routes/presence";
 import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
+import { postCards, projectManagement } from "./routes/projectManagement";
+import { recap } from "./routes/recap";
 import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
 import { security } from "./routes/security";
@@ -40,6 +48,7 @@ import { settings } from "./routes/settings";
 import { staffPage } from "./routes/staffPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
+import { teamBoard } from "./routes/teamBoard";
 import { triage } from "./routes/triage";
 import { twoFactor } from "./routes/twoFactor";
 import { unsubscribe } from "./routes/unsubscribe";
@@ -97,10 +106,17 @@ const api = new Hono<AppEnv>()
   .route("/posts", postArchive)
   .route("/posts", follows)
   .route("/posts", postVisibility)
+  .route("/posts", postCards)
   .route("/posts", posts)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
   .route("/notifications", notifications)
+  .route("/messages", messages)
+  .route("/team-board", teamBoard)
+  .route("/onboarding", onboarding)
+  .route("/presence", presence)
+  .route("/discord-roles", discordRoles)
+  .route("/project-management", projectManagement)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)
@@ -108,6 +124,8 @@ const api = new Hono<AppEnv>()
   .route("/community", community)
   .route("/og", og)
   .route("/settings", emailPolicy)
+  .route("/settings", emailTemplates)
+  .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
   .route("/settings", settings)
   .route("/security", security)
@@ -115,6 +133,7 @@ const api = new Hono<AppEnv>()
   .route("/auto-replies", autoReplies)
   .route("/rules", rules)
   .route("/staff-page", staffPage)
+  .route("/recap", recap)
   .route("/uploads", uploads)
   .route("/views", views)
   .route("/ai", ai)

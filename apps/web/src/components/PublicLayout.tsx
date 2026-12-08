@@ -4,10 +4,14 @@ import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
 import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
+import { recapYearNow } from "../lib/recap";
+import { SeasonContext, setSeasonalHidden, useSeasonState } from "../lib/season";
 import { useTheme } from "../lib/theme";
+import { CustomCss } from "./CustomCss";
 import { IconPreview } from "./CustomIcons";
 import { ArrowUpRight, Close, Menu } from "./icons";
 import { NotificationBell } from "./NotificationBell";
+import { SeasonalSky } from "./SeasonalSky";
 import { ThemeToggle } from "./ThemeToggle";
 import { Avatar } from "./ui";
 
@@ -159,11 +163,26 @@ function FooterCol({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
+function SeasonalToggle() {
+  const { data: me } = useMe();
+  const { season, hidden } = useSeasonState();
+  if (!season || !(me?.season.hats || me?.season.effects)) return null;
+  return (
+    <button
+      type="button"
+      className="w-fit text-[12px] text-faint transition-colors hover:text-fg"
+      onClick={() => setSeasonalHidden(!hidden)}
+    >
+      {hidden ? "Show seasonal decorations" : "Hide seasonal decorations"}
+    </button>
+  );
+}
+
 function UnbrandedFooter() {
   const { data: me } = useMe();
 
   return (
-    <footer className="mt-auto border-t border-line">
+    <footer className="uc-footer mt-auto border-t border-line">
       <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-10 ${CHROME}`}>
         <Link href="/" className="w-fit">
           <Logo wordmark={false} />
@@ -197,6 +216,7 @@ function UnbrandedFooter() {
         >
           Cookie settings
         </button>
+        <SeasonalToggle />
       </div>
     </footer>
   );
@@ -208,7 +228,7 @@ function Footer() {
   if (me?.hideBranding) return <UnbrandedFooter />;
 
   return (
-    <footer className="mt-auto border-t border-line">
+    <footer className="uc-footer mt-auto border-t border-line">
       <div
         className={`mx-auto grid grid-cols-2 gap-x-8 gap-y-10 px-5 py-14 min-[720px]:grid-cols-4 ${CHROME}`}
       >
@@ -249,6 +269,7 @@ function Footer() {
           >
             Cookie settings
           </button>
+          <SeasonalToggle />
         </div>
         <FooterCol title="Product">
           <li>
@@ -314,6 +335,7 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const user = me?.user;
+  const recapYear = recapYearNow();
 
   useEffect(() => {
     if (!open) return;
@@ -377,6 +399,29 @@ function AccountMenu() {
             >
               Account
             </Link>
+            <Link
+              href="/messages"
+              role="menuitem"
+              className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-full bg-hover text-[12px] font-medium text-fg transition-colors hover:bg-line"
+              onClick={() => setOpen(false)}
+            >
+              Messages
+              {(me?.unreadMessages ?? 0) > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] leading-4 text-white tabular-nums">
+                  {me?.unreadMessages}
+                </span>
+              )}
+            </Link>
+            {me?.recapEnabled && recapYear !== null && (
+              <Link
+                href={`/recap/${recapYear}`}
+                role="menuitem"
+                className="inline-flex h-7 w-full items-center justify-center rounded-full bg-accent-soft text-[12px] font-medium text-accent-text transition-colors hover:bg-accent-soft/70"
+                onClick={() => setOpen(false)}
+              >
+                Your {recapYear} recap
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -407,82 +452,87 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
   }, [location]);
 
   const showChangelog = Boolean(me?.changelogEnabled || me?.user?.staff);
+  const seasonal = useSeasonState();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="sticky top-0 z-20 bg-bg/75 backdrop-blur-md">
-        <div className={`mx-auto flex h-14 w-full items-center gap-3 px-5 sm:gap-6 ${CHROME}`}>
-          <Link href="/">
-            <Logo compact wordmark={false} />
-          </Link>
-          <nav className="hidden items-center gap-1 sm:flex">
-            <NavLink href="/">Feedback</NavLink>
-            <NavLink href="/roadmap">Roadmap</NavLink>
-            {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
-            {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
-            <CustomNavLinks />
-          </nav>
-          <div className="flex-1" />
-          <ThemeToggle />
-          {me?.user ? (
-            <>
-              <NotificationBell />
-              <AccountMenu />
-            </>
-          ) : (
-            <Link
-              href="/signin"
-              className="hidden h-7 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg sm:inline-flex"
-            >
-              Sign in
+    <SeasonContext.Provider value={seasonal.hats ? seasonal.season : null}>
+      <div className="uc-public flex min-h-dvh flex-col bg-bg">
+        <CustomCss />
+        {seasonal.effects && seasonal.season && <SeasonalSky season={seasonal.season} />}
+        <header className="uc-header sticky top-0 z-20 bg-bg/75 backdrop-blur-md">
+          <div className={`mx-auto flex h-14 w-full items-center gap-3 px-5 sm:gap-6 ${CHROME}`}>
+            <Link href="/">
+              <Logo compact wordmark={false} />
             </Link>
-          )}
-          <button
-            type="button"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg sm:hidden"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((value) => !value)}
-          >
-            {menuOpen ? <Close /> : <Menu />}
-          </button>
-        </div>
-        {menuOpen && (
-          <nav className={`mx-auto flex w-full flex-col gap-1 px-5 pb-4 sm:hidden ${CHROME}`}>
-            <NavLink href="/" className="h-9 text-[14px]">
-              Feedback
-            </NavLink>
-            <NavLink href="/roadmap" className="h-9 text-[14px]">
-              Roadmap
-            </NavLink>
-            {showChangelog && (
-              <NavLink href="/changelog" className="h-9 text-[14px]">
-                Changelog
-              </NavLink>
-            )}
-            {me?.staffPageEnabled && (
-              <NavLink href="/staff" className="h-9 text-[14px]">
-                Staff
-              </NavLink>
-            )}
-            <CustomNavLinks className="h-9 text-[14px]" />
-            {!me?.user && (
-              <NavLink href="/signin" className="h-9 text-[14px]">
+            <nav className="hidden items-center gap-1 sm:flex">
+              <NavLink href="/">Feedback</NavLink>
+              <NavLink href="/roadmap">Roadmap</NavLink>
+              {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
+              {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
+              <CustomNavLinks />
+            </nav>
+            <div className="flex-1" />
+            <ThemeToggle />
+            {me?.user ? (
+              <>
+                <NotificationBell />
+                <AccountMenu />
+              </>
+            ) : (
+              <Link
+                href="/signin"
+                className="hidden h-7 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg sm:inline-flex"
+              >
                 Sign in
-              </NavLink>
+              </Link>
             )}
-          </nav>
+            <button
+              type="button"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg sm:hidden"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((value) => !value)}
+            >
+              {menuOpen ? <Close /> : <Menu />}
+            </button>
+          </div>
+          {menuOpen && (
+            <nav className={`mx-auto flex w-full flex-col gap-1 px-5 pb-4 sm:hidden ${CHROME}`}>
+              <NavLink href="/" className="h-9 text-[14px]">
+                Feedback
+              </NavLink>
+              <NavLink href="/roadmap" className="h-9 text-[14px]">
+                Roadmap
+              </NavLink>
+              {showChangelog && (
+                <NavLink href="/changelog" className="h-9 text-[14px]">
+                  Changelog
+                </NavLink>
+              )}
+              {me?.staffPageEnabled && (
+                <NavLink href="/staff" className="h-9 text-[14px]">
+                  Staff
+                </NavLink>
+              )}
+              <CustomNavLinks className="h-9 text-[14px]" />
+              {!me?.user && (
+                <NavLink href="/signin" className="h-9 text-[14px]">
+                  Sign in
+                </NavLink>
+              )}
+            </nav>
+          )}
+        </header>
+        {oauthError && (
+          <p className={`mx-auto w-full px-5 pt-4 text-center text-xs text-rose-500 ${CHROME}`}>
+            {oauthError}
+          </p>
         )}
-      </header>
-      {oauthError && (
-        <p className={`mx-auto w-full px-5 pt-4 text-center text-xs text-rose-500 ${CHROME}`}>
-          {oauthError}
-        </p>
-      )}
-      <main className={`mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}>
-        {children}
-      </main>
-      <Footer />
-    </div>
+        <main className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}>
+          {children}
+        </main>
+        <Footer />
+      </div>
+    </SeasonContext.Provider>
   );
 }

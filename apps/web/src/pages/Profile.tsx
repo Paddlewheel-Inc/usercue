@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useParams } from "wouter";
 import { Comment } from "../components/icons";
+import { MessageDialog } from "../components/MessageDialog";
 import { Avatar, Empty, RoleStack } from "../components/ui";
 import { StatusIcon } from "../components/WorkflowIcon";
 import { useProfile } from "../lib/communityQueries";
 import { shortDate, timeAgo } from "../lib/format";
+import { useCanMessage } from "../lib/messages";
 import { useMe } from "../lib/queries";
 
 export function Profile() {
@@ -12,11 +14,28 @@ export function Profile() {
   const id = /^\d{1,10}$/.test(params.id ?? "") ? Number(params.id) : undefined;
   const { data: me } = useMe();
   const { data: profile, isLoading, isError } = useProfile(id);
+  const canMessage = useCanMessage();
+  const [messaging, setMessaging] = useState(false);
 
   if (isLoading) return null;
   if (!profile || isError) return <Empty title="Profile not found" />;
 
   const own = me?.user?.id === profile.id;
+  const message =
+    canMessage && !own ? (
+      <>
+        <button type="button" className="btn-ghost" onClick={() => setMessaging(true)}>
+          Message
+        </button>
+        {messaging && (
+          <MessageDialog
+            userId={profile.id}
+            name={profile.name}
+            onClose={() => setMessaging(false)}
+          />
+        )}
+      </>
+    ) : null;
 
   if (profile.hidden) {
     return (
@@ -33,6 +52,7 @@ export function Profile() {
             Account settings
           </Link>
         )}
+        {message}
       </div>
     );
   }
@@ -40,19 +60,23 @@ export function Profile() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center gap-4">
-        <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
+        <Avatar name={profile.name} src={profile.avatarUrl} size="lg" online={profile.online} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
             {profile.name}
             <RoleStack roles={profile.roles} />
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted">Joined {shortDate(profile.joinedAt)}</p>
+          <p className="mt-0.5 text-[13px] text-muted">
+            Joined {shortDate(profile.joinedAt)}
+            {profile.online && <span className="text-emerald-600"> · Online now</span>}
+          </p>
         </div>
         {own && (
           <Link href="/account" className="btn-ghost">
             Edit
           </Link>
         )}
+        {message}
       </header>
 
       <dl className="grid grid-cols-3 gap-2">

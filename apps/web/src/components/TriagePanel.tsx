@@ -116,7 +116,7 @@ function AiAssist({ post }: { post: PostDetail }) {
           disabled={summary.isPending}
           onClick={() => summary.mutate(post.id)}
         >
-          {summary.isPending ? "Summarizing…" : "Summarize thread"}
+          {summary.isPending ? "Summarising…" : "Summarise thread"}
         </button>
         <button
           type="button"

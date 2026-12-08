@@ -3,6 +3,7 @@ import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
+import { syncAllDiscordMembers } from "./discordRoles";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { jobOrigin } from "./origin";
@@ -44,6 +45,9 @@ async function tick() {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
+      void attempt("Discord role sync", async () => {
+        await syncAllDiscordMembers();
+      });
     }
   } finally {
     running = false;

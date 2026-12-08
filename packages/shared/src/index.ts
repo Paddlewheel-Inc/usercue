@@ -3,6 +3,8 @@ export type BuiltinStatus = (typeof STATUSES)[number];
 export type Status = string;
 export * from "./changelog";
 export * from "./community";
+export * from "./discordEmbeds";
+export * from "./emailTemplates";
 export * from "./entitlements";
 export * from "./fields";
 export * from "./icons";
@@ -10,8 +12,11 @@ export * from "./importing";
 export * from "./linkify";
 export * from "./markdown";
 export * from "./priority";
+export * from "./projectManagement";
+export * from "./seasons";
 export * from "./similar";
 export * from "./tasks";
+export * from "./template";
 export * from "./views";
 export * from "./visibility";
 export * from "./webhooks";
@@ -262,7 +267,7 @@ export const PERMISSION_META: Record<
   },
   manage_branding: {
     label: "Branding",
-    description: "Change the workspace name, description, icons, logo, and color.",
+    description: "Change the workspace name, description, icons, logo, and colour.",
     group: "Workspace",
   },
   manage_users: {
@@ -315,12 +320,27 @@ export const MAX_REQUEST_BYTES = (UPLOAD_LIMIT_MB.max + 1) * 1_000_000;
 export const SITE_DEFAULTS = {
   name: "UserCue",
   description:
-    "Collect feedback, prioritize with your team, and keep customers in the loop from one place.",
+    "Collect feedback, prioritise with your team, and keep customers in the loop from one place.",
   faviconUrl: "/usercue.svg",
   shareImageUrl: "/og.png",
 } as const;
 
 export const SITE_LIMITS = { name: 60, description: 200 } as const;
+
+export const ERROR_PAGE_DEFAULTS = {
+  notFoundTitle: "Page not found",
+  notFoundMessage:
+    "This page doesn’t exist or has moved. Check the address, or head back to the board.",
+  errorTitle: "Couldn’t load this page",
+} as const;
+
+export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
+
+export const CUSTOM_CSS_LIMIT = 20_000;
+
+export const TEAM_BOARD_LIMITS = { body: 2000, pinned: 5, shown: 50 } as const;
+
+export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
 
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];

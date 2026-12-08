@@ -110,3 +110,15 @@ test("plain text keeps entities people typed", () => {
   expect(stripHtml("<p>Use &amp;lt;b&amp;gt; tags</p>")).toBe("Use &lt;b&gt; tags");
   expect(stripHtml("<p>&quot;Quoted&quot; &amp; it&#39;s fine</p>")).toBe(`"Quoted" & it's fine`);
 });
+
+test("keeps subtext without attributes", () => {
+  expect(sanitizeHtml('<div><small style="font-size:40px">fine print</small></div>')).toBe(
+    "<div><small>fine print</small></div>",
+  );
+});
+
+test("keeps quotes without attributes", () => {
+  expect(sanitizeHtml('<blockquote cite="x"><div>Quoted</div></blockquote>')).toBe(
+    "<blockquote><div>Quoted</div></blockquote>",
+  );
+});

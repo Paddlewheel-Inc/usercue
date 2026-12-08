@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link } from "wouter";
 import { Check } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
 import { ProfileVisibility } from "../components/ProfileVisibility";
@@ -131,7 +132,26 @@ export function Account() {
       <ProfileVisibility />
       <EmailPreferences />
       <ConnectedAccounts />
+      <YearInReview />
     </div>
+  );
+}
+
+function YearInReview() {
+  const { data: me } = useMe();
+  if (!me?.recapEnabled) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Year in review</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          A look back at what you shared, voted on, and saw shipped each year. Only you can see it.
+        </p>
+      </div>
+      <Link href="/recap" className="btn-ghost self-start">
+        Open your recap
+      </Link>
+    </section>
   );
 }
 

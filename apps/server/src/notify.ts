@@ -1,11 +1,12 @@
 import { type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
+import { embedColor, embedTemplate, fillEmbed } from "./discordEmbeds";
 import { accentHex } from "./og";
 import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
 import { isPublicPost } from "./visibility";
 import { findWorkflowStatus, workflowName } from "./workflow";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, workspaceBranding } from "./workspace";
 
 interface PostInfo {
   id: number;
@@ -175,31 +176,76 @@ async function editMessage(url: string, messageId: string, payload: unknown): Pr
   }
 }
 
+const DISCORD_LIMITS = { title: 256, description: 4096, author: 256, footer: 2048, total: 6000 };
+
+interface EmbedText {
+  title?: string;
+  description?: string;
+  author?: { name: string };
+  footer?: { text: string };
+  fields?: { name: string; value: string }[];
+}
+
+const embedSize = (embed: EmbedText) =>
+  (embed.title?.length ?? 0) +
+  (embed.description?.length ?? 0) +
+  (embed.author?.name.length ?? 0) +
+  (embed.footer?.text.length ?? 0) +
+  (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0);
+
+/** Discord rejects an embed whose text adds up to more than 6,000 characters. */
+function fitEmbed<T extends EmbedText>(embed: T): T {
+  let over = embedSize(embed) - DISCORD_LIMITS.total;
+  if (over <= 0) return embed;
+  const fitted = { ...embed };
+  if (fitted.description) {
+    const keep = fitted.description.length - over;
+    fitted.description = keep > 1 ? clip(fitted.description, keep) : undefined;
+    over = embedSize(fitted) - DISCORD_LIMITS.total;
+  }
+  if (over > 0 && fitted.footer) {
+    const keep = fitted.footer.text.length - over;
+    fitted.footer = keep > 1 ? { text: clip(fitted.footer.text, keep) } : undefined;
+  }
+  return fitted;
+}
+
 async function postEmbed(origin: string, post: PostInfo) {
   const status = await findWorkflowStatus.get(post.status);
-  const excerpt = stripHtml(post.body).slice(0, 300);
+  const { template } = await embedTemplate("suggestion");
   const votes = post.voteCount ?? 0;
-  const icon = authorIconUrl(origin, post);
-  return {
+  const values = {
     title: post.title,
-    url: `${origin}/post/${post.id}`,
-    description: excerpt || undefined,
-    color: Number.parseInt((status?.color ?? "#a8a29e").slice(1), 16),
-    author: {
-      name: `Posted by ${post.authorName}`,
-      ...(icon ? { icon_url: icon } : {}),
-    },
-    fields: [
-      { name: "📄 Category", value: post.boardName, inline: true },
-      { name: "📊 Status", value: status?.name ?? post.status, inline: true },
-      {
-        name: "🔼 Votes",
-        value: `${votes} ${votes === 1 ? "vote" : "votes"}`,
-        inline: false,
-      },
-    ],
-    timestamp: new Date().toISOString(),
+    body: stripHtml(post.body).slice(0, 300),
+    author: post.authorName,
+    board: post.boardName,
+    status: status?.name ?? post.status,
+    votes: `${votes} ${votes === 1 ? "vote" : "votes"}`,
+    site: (await workspaceBranding()).name,
   };
+  const author = fillEmbed(template.author, values, DISCORD_LIMITS.author);
+  const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
+  const icon = authorIconUrl(origin, post);
+  return fitEmbed({
+    title:
+      fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
+      clip(post.title, DISCORD_LIMITS.title),
+    url: `${origin}/post/${post.id}`,
+    description: fillEmbed(template.description, values, DISCORD_LIMITS.description) || undefined,
+    color: embedColor(template.color || status?.color || "#a8a29e"),
+    ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
+    ...(template.fields
+      ? {
+          fields: [
+            { name: "📄 Category", value: values.board, inline: true },
+            { name: "📊 Status", value: values.status, inline: true },
+            { name: "🔼 Votes", value: values.votes, inline: false },
+          ],
+        }
+      : {}),
+    ...(footer ? { footer: { text: footer } } : {}),
+    timestamp: new Date().toISOString(),
+  });
 }
 
 async function syncPostMessage(origin: string, post: PostInfo): Promise<void> {
@@ -363,19 +409,34 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
     /^(\*\*(?:New|Changed|Fixed|Removed)\*\*.*)\n+/gm,
     "$1\n\n",
   );
+  const { template } = await embedTemplate("changelog");
+  const values = {
+    title: entry.title,
+    body: description,
+    author: entry.author_name,
+    contributors: entry.contributors ?? "",
+    site: (await workspaceBranding()).name,
+  };
+  const author = fillEmbed(template.author, values, DISCORD_LIMITS.author);
+  const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
   const payload = {
     embeds: [
-      {
-        title: entry.title,
+      fitEmbed({
+        title:
+          fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
+          clip(entry.title, DISCORD_LIMITS.title),
         url: origin ? `${origin}/changelog/${entry.id}` : undefined,
-        description: description || undefined,
-        color: Number.parseInt(accentHex((await getWorkspace()).accent).slice(1), 16),
-        fields: entry.contributors
-          ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
-          : undefined,
-        author: { name: `Posted by ${entry.author_name}`, ...(icon ? { icon_url: icon } : {}) },
+        description:
+          fillEmbed(template.description, values, DISCORD_LIMITS.description) || undefined,
+        color: embedColor(template.color || accentHex((await getWorkspace()).accent)),
+        fields:
+          template.fields && entry.contributors
+            ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
+            : undefined,
+        ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
+        ...(footer ? { footer: { text: footer } } : {}),
         timestamp: new Date(entry.published_at * 1000).toISOString(),
-      },
+      }),
     ],
   };
   const existing = (await readChangelogMessageId.get(entry.id))?.message_id ?? "";

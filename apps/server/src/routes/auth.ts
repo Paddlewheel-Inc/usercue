@@ -4,14 +4,19 @@ import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { aiAvailable } from "../ai";
 import { captchaSettings, checkCaptcha } from "../captcha";
-import { brandingHidden } from "../customize";
+import { brandingHidden, customCssState, seasonalTheme } from "../customize";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
+import { errorPages } from "../errorPages";
+import { unreadMessages } from "../messages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
+import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onboarding";
 import { noteStaffOrigin } from "../origin";
-import { setPrimaryOwner } from "../primary-owner";
-import { ownerRoleId, staffRoleId } from "../roles";
+import { onlineIndicatorsEnabled } from "../presence";
+import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
+import { recapEnabled } from "../recap";
+import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
 import { beginSignIn } from "../two-factor";
@@ -126,6 +131,19 @@ export const auth = new Hono<AppEnv>()
       siteName: branding.name,
       faviconUrl: branding.faviconUrl,
       hideBranding: await brandingHidden(),
+      errorPages: await errorPages(),
+      customCss: (await customCssState()).version,
+      season: await seasonalTheme(),
+      recapEnabled: await recapEnabled(),
+      unreadMessages: user ? await unreadMessages(user.id) : 0,
+      onboarding: Boolean(
+        user &&
+          hasPermission(user.permissions, "manage_settings") &&
+          (await isPrimaryOwner(user.id)) &&
+          (await onboardingPending()),
+      ),
+      visitorGuide: await visitorGuideEnabled(),
+      onlineIndicators: await onlineIndicatorsEnabled(),
     });
   })
 
@@ -223,6 +241,7 @@ export const auth = new Hono<AppEnv>()
       if (!owner) throw new Error("Could not create the owner");
       await setPrimaryOwner(owner.id);
       await insertBoard.run("feature-requests", "Feature requests");
+      await startOnboarding();
       return owner;
     });
     if (!row) return c.json({ error: "Already set up" }, 403);

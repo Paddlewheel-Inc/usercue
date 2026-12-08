@@ -261,6 +261,17 @@ export const Highlight = (p: P) => (
     <path d="M4 13.5h8M5.5 10.5 9 3.5h1.5L7 10.5zM5.5 10.5 4 13.5" />
   </Icon>
 );
+export const TextSize = (p: P) => (
+  <Icon {...p}>
+    <path d="M2 3.5h7.5M5.75 3.5v9" />
+    <path d="M9.5 8h4.5M11.75 8v4.5" strokeWidth="1.25" />
+  </Icon>
+);
+export const QuoteIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 3.5v9M6 5h7M6 8h7M6 11h4.5" />
+  </Icon>
+);
 export const LinkIcon = (p: P) => (
   <Icon {...p}>
     <path d="M6.5 9.5 5 11a2.2 2.2 0 0 1-3-3l2-2a2.2 2.2 0 0 1 3 0" />

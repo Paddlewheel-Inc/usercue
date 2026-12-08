@@ -20,15 +20,19 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from "../../lib/queries";
+import { DiscordRoleSettings } from "./DiscordRoleSettings";
 import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
+import { ProjectManagementSettings } from "./ProjectManagementSettings";
 
 export function IntegrationSettings() {
   return (
     <div className="flex flex-col gap-10">
       <WebhookSettings />
       <GithubSettings />
+      <ProjectManagementSettings />
+      <DiscordRoleSettings />
       <InboundSettings />
       <ImapSettings />
       <EmailInFilter />
@@ -70,7 +74,7 @@ function AiSettings() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <SectionHead title="AI assist">
-        Summarize long threads, suggest tags, and draft changelog entries. Bring your own key for
+        Summarise long threads, suggest tags, and draft changelog entries. Bring your own key for
         any OpenAI-compatible provider, including a local model. Post text is sent to the provider
         you choose.
       </SectionHead>

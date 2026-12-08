@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+- Project management: connect Linear, Jira, or ClickUp in Settings, Integrations. Choose whether cards are made for every new suggestion, when a suggestion reaches certain statuses, or only by hand from a suggestion. Map each status to a column, and a suggestion's card moves when its status changes. Suggestions show a Card row that links to their card. Credentials are stored encrypted and left out of backups, and card links are included. If a card update fails, the settings show the tool's explanation.
+- Discord role sync: add a Discord bot token and server ID in Settings, Integrations, then link Discord roles to UserCue roles. People who sign in with Discord, or link it from their account page, get the linked roles when they sign in and every hour. They lose them when they lose the Discord role or leave the server. Sync only adds and removes linked roles. The owner role can't be linked, and roles with dashboard access count towards staff seats. The bot token is stored encrypted and left out of backups, and role links are included.
+- Online indicators: people can turn on "Show when I'm online" on their account page to show a green dot on their picture while they use the site. It appears on their profile, with "Online now", and next to their posts and comments for five minutes after their last visit. It's off until each person turns it on, and it never shows for hidden or suspended profiles. Workspaces can turn the feature off in Settings, Community.
+- Getting started: new workspaces open with a short welcome after the owner account is created. It sets the workspace name and description, whether guests can post, the visitor guide, and the changelog, then links to team invites, sign-in, email, and branding. Every step can be skipped, and existing workspaces don't see it.
+- Visitor guide: a dismissible card on the board explains posting, voting, and following to first-time visitors. It is on for new workspaces. Turn it on or off in Settings, Community.
+- Team board: the dashboard now has a board where anyone with dashboard access can leave notes for the team. Links in notes open in a new tab. Anyone on the team can pin up to five notes to the top. Authors can edit or delete their notes, and people who manage staff or settings can delete any note. Notes are included in backups.
+- Private messages: team members who can manage users or delete posts can send someone a private message from the post menu (Message author) or from their profile. People read their messages at /messages, linked from the account menu with an unread count, and get a notification for each one. Messages are included in backups.
+- Deleting a post opens a dialog where you can tell the author why, and the reason is sent to them as a message. The API takes it with `DELETE /api/v1/posts/:id?reason=`.
+- Discord messages: in Settings, Notifications, change the title, description, author line, footer, and colour of the Discord embeds for suggestions and changelog updates. Choose whether to show the board, status, and vote fields or the contributors. Placeholders such as {title}, {body}, {author}, {status}, {votes}, and {site} fill in for each message, and empty lines are hidden. A preview shows the result. Customised messages are included in backups.
+- Email templates: in Settings, Notifications, change the sender name, subject, heading, message, and button of each email: status change, team reply, shipped, mention, and staff invite. Placeholders such as {post}, {status}, {actor}, and {site} fill in for each email, and a preview shows the result. Sender names can use placeholders too, so a status email can come from "Sam from Acme". Customised emails end with a small "Sent with UserCue" line unless UserCue branding is hidden. Templates are included in backups.
+- Suggestions show the version they're planned for. Link a suggestion to a changelog update that is still a draft or scheduled, and the suggestion shows "Planned for" with the update's title, plus the date when it's scheduled. Once the update is published it shows "Shipped in" as before. Anyone who can see the suggestion sees the title, so name drafts the way you'd want people to read them. The API returns it as `plannedIn` on `GET /api/v1/posts/:id`.
+- A yearly recap at /recap shows signed-in people their year: suggestions shared, votes received and cast, comments, which of their ideas shipped, their most popular suggestion, their busiest month, and totals for the whole community. It is private to each person and links from the account menu in December and January and from the Account page. Staff can turn it off in Settings, Community.
+- Settings, Branding has a Seasonal theme: Christmas, Halloween, or Easter, or Automatic to follow the calendar (December, 15 to 31 October, and Palm Sunday to Easter Monday). It puts hats on role icons on the public pages and embeds, and drops snow, leaves, or petals on the public pages. The theme is off until you choose one, and the hats and falling effects can each be turned off. The admin area never shows it. Visitors can hide the decorations from the footer, and nothing falls for people who prefer reduced motion.
+- Settings, Branding has a Custom CSS section for the public board, roadmap, changelog, and embeds. Admin and account pages never load it, so a mistake can't lock anyone out of settings. The public layout now has stable classes to target (`.uc-public`, `.uc-header`, `.uc-main`, `.uc-footer`, and `.uc-embed`). Only these classes and the colour variables listed in the settings are supported. Anything else, such as Tailwind utility classes, can change in any release. Custom CSS is part of the Pro plan on hosted instances and always available when self-hosting. A downgraded instance keeps its saved styles without loading them, and they can still be cleared.
+- Settings, Branding has an Error pages section. Turn on a Not found page to show a heading and message for links that don't match a page, instead of sending people to the board, and change the text shown when a page fails to load. Line breaks in the messages are kept.
+- In Settings, Workflow, choose which public statuses, custom ones included, get a roadmap column, and change the line under each column. You can also change the roadmap's heading and introduction there. Statuses in the planned, in progress, and complete stages stay on the roadmap until you turn off Show on the roadmap, and roadmaps with more than three columns scroll sideways.
+- Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.
+- The editor has subtext, a smaller and quieter line for fine print such as a note under a changelog entry. Start a line with `-# ` in Markdown or as you type, or use the Subtext button.
+- On the roadmap, people with the Change post status permission can drag a card to another column to change its status. It works like changing the status in the workspace, so followers, chat, webhooks, and linked project cards are told at once. Embedded roadmaps don't allow it.
+- In Settings, Roles, Add icon now opens a picker with your icon library, Upload image, and Remove icon, as it does for links. Upload image adds a PNG, JPEG, or GIF to the icon library and uses it for the role. Before, Add icon opened the file browser straight away, and the uploaded image was then refused, because role icons must come from the icon library.
+
 ## [1.4.2]
 
 - Opening a post's .json address in a browser that has visited the site before now shows the JSON, instead of the site showing Post not found.
@@ -9,8 +30,8 @@
 ## [1.4.1]
 
 - Every post is also available as JSON by adding .json to its address, such as /post/12.json. It returns the same data as /api/posts/12 with the same visibility rules, so tools and AI agents can read a post without parsing the page. Post pages link to it in their HTML.
-- Pages now open with the workspace color and branding, instead of showing the UserCue ones for a moment.
-- When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
+- Pages now open with the workspace colour and branding, instead of showing the UserCue ones for a moment.
+- When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now says the sign-in method needs its client secret saved again. Before, it failed with "Could not complete sign-in". The server log now names the key as the cause instead of printing a crypto error.
 
 ## [1.4.0]
 
@@ -233,7 +254,7 @@
 
 ## [1.0.1]
 
-- Fix database initialization on fresh installations and preserve existing API key permissions during upgrades.
+- Fix database initialisation on fresh installations and preserve existing API key permissions during upgrades.
 
 ## [1.0.0]
 

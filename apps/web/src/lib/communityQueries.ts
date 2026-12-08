@@ -93,9 +93,17 @@ export const useCommunitySettings = (enabled = true) =>
 export function useSaveCommunitySettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: { autoArchiveDays?: number; reportNotify?: boolean }) =>
-      unwrap(api.community.settings.$patch({ json })),
-    onSuccess: (data) => qc.setQueryData(["community-settings"], data),
+    mutationFn: (json: {
+      autoArchiveDays?: number;
+      reportNotify?: boolean;
+      recapEnabled?: boolean;
+      visitorGuide?: boolean;
+      onlineIndicators?: boolean;
+    }) => unwrap(api.community.settings.$patch({ json })),
+    onSuccess: (data) => {
+      qc.setQueryData(["community-settings"], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
   });
 }
 
@@ -126,10 +134,14 @@ export const useProfileVisibility = (enabled = true) =>
 export function useSetProfileVisibility() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (visible: boolean) => unwrap(api.profiles.me.$patch({ json: { visible } })),
+    mutationFn: (json: { visible?: boolean; showOnline?: boolean }) =>
+      unwrap(api.profiles.me.$patch({ json })),
     onSuccess: (data) => {
       qc.setQueryData(["profile-visibility"], data);
-      return qc.invalidateQueries({ queryKey: ["profile"] });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+        qc.invalidateQueries({ queryKey: ["presence"] }),
+      ]);
     },
   });
 }

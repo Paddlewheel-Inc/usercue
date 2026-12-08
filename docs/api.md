@@ -18,9 +18,10 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | --- | --- | --- |
 | `GET /api/v1/posts` | none | List posts. Use `limit` (default 50, maximum 100) and `offset` for later pages. Filters: `board`, `status`, `q`, `tag` (up to eight comma-separated tag ids), `tagMode` (`any`, `all`), `assignee` (staff keys only), `author` (user id, `none` for guests, or an author name), `createdAfter`, `createdBefore` (`YYYY-MM-DD`, inclusive), `minVotes`, `sort` (`top`, `new`, `discussed`, `trending` for the most votes in the last 14 days, plus `priority` for staff keys). Archived posts are left out unless a staff key passes `archived` (`include` or `only`). With `board`, pinned posts come first. Each post has `pinned`, `archived`, and `authorId` (`null` for guests). |
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
+| `GET /api/v1/posts/:id` | none | One post with its `comments` and status `history`. When the changelog is on, `shippedIn` is the newest published update that links the post, and `plannedIn` is a linked update that is still a draft or scheduled: the soonest scheduled one, otherwise the oldest draft. `plannedIn` has `id`, `title`, and `scheduledFor` (Unix seconds, or `null` for a draft). Both are `null` when nothing matches. |
 | `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
 | `PATCH /api/v1/posts/:id` | `change_post_status` or `manage_posts` | `change_post_status` covers status and assignee. `manage_posts` covers title, body, board, tags, `impact`, and `effort` (1 to 5). |
-| `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
+| `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. Add `?reason=` (up to 500 characters) to send the author a private message explaining why, unless you wrote the post. The response has `messaged: true` when a message was sent. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
 | `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
 | `POST /api/v1/posts/:id/archive` | `manage_posts` | Archive or restore with `{ "archived": true }`. Archived posts keep their links. |
 | `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |
@@ -47,6 +48,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `GET /api/v1/posts/:id/progress` | none | The post's progress timeline, oldest first: created, status changes, shipped, linked GitHub work (linked, merged, released), previews, test invites, and for `manage_posts` keys a summary of validation answers. Each item has `kind`, `at`, `title`, `detail`, `url`, and `staffOnly`. |
 
 Workflow statuses (`POST /api/v1/workflow` and `PATCH /api/v1/workflow/:id`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
+
+Statuses also take `roadmap` (`true` or `false`), which shows the status as a column on the public roadmap, and `description`, up to 80 characters shown under its name there. An empty description uses the default for its stage. Statuses in the planned, in progress, and complete stages are on the roadmap until you change that, and private statuses never are. `GET /api/v1/workflow/roadmap` returns the roadmap page's `title`, `intro`, and whether either was changed (`custom`). `PUT /api/v1/workflow/roadmap` with `manage_settings` sets `{ "title": "What's next", "intro": "" }`; empty values go back to the defaults.
 
 ## Post forms
 
@@ -84,7 +87,7 @@ Answers to a field with `staffOnly` set are only returned to staff, to API keys 
 
 ## Importing feedback
 
-`POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts toward `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
+`POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts towards `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
 
 Send `board` with a board slug to put rows with an empty `board` on that board. Each row can carry `fields`, keyed by field id like posts do, with the answers as text. Answers are saved only for fields of the board the row lands on. Each one is checked against its field type: checkboxes take values like `yes`, `true`, `1`, or `no`, and single selects match their options without regard to case. Required fields are not enforced. An answer that does not fit is left empty and counted in `invalidAnswers` in the reply.
 
@@ -92,7 +95,7 @@ Send `board` with a board slug to put rows with an empty `board` on that board. 
 
 Production callbacks and staff invitations use the configured workspace address. The installer supplies it. If you run UserCue directly, set `PUBLIC_URL` or provide an HTTPS hostname in `USERCUE_DOMAIN`. Use `PUBLIC_URL` for an HTTP origin or a nonstandard port.
 
-UserCue recognizes a returning account by the provider and its account ID. A first sign-in can match an existing email when GitHub or Discord confirms it, or when Google verifies a Gmail or Workspace address it controls. Other provider profiles can create a member account without an email. To connect Microsoft, Roblox, or a Google account with a third-party address to an existing UserCue account, sign in to UserCue first and link the provider from **Account**. Connect the owner's sign-in method before enabling OAuth-only sign-in.
+UserCue recognises a returning account by the provider and its account ID. A first sign-in can match an existing email when GitHub or Discord confirms it, or when Google verifies a Gmail or Workspace address it controls. Other provider profiles can create a member account without an email. To connect Microsoft, Roblox, or a Google account with a third-party address to an existing UserCue account, sign in to UserCue first and link the provider from **Account**. Connect the owner's sign-in method before enabling OAuth-only sign-in.
 
 ## Staff page
 
@@ -106,6 +109,10 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 | `POST /api/v1/staff-page/entries` | `dashboard` and `manage_staff_page` | List a team member with `userId` and optional `groupId`, `title`, `bio`, and `photoUrl`. `PATCH` or `DELETE /api/v1/staff-page/entries/:id` edits or removes them. |
 | `PATCH /api/v1/staff-page/entries/order` | `dashboard` and `manage_staff_page` | Reorder one group with `groupId` (`null` for no group) and every entry id in `ids`. |
 | `PATCH /api/v1/staff-page/entries/:id/bio` | `dashboard` | Change the bio of the key owner's own entry with `{ "bio": "<p>Hello</p>" }`. |
+
+## Year in review
+
+`GET /api/recap?year=2026` returns the signed-in person's recap for a calendar year (UTC). It needs a session, not an API key. It includes `years`, every year from the person's first activity to this one (at most 10, and last year too during January), counts (`posts`, `votesCast`, `votesReceived`, `comments`, `shipped`), `shippedPosts`, `topPost`, `topBoard`, `busiestMonth` (1 to 12), and `community` totals. Posts the person can no longer see are counted but never named. It returns `404` for a year not in `years`, or when recaps are turned off in Settings → Community.
 
 ## Live updates
 
@@ -211,7 +218,7 @@ Neither needs a special app. Both can receive webhooks and call the API.
 
 Common recipes:
 
-- New post → create a Linear or Jira issue.
+- New post → create a Linear or Jira issue. UserCue can also do this without Zapier: connect Linear, Jira, or ClickUp under **Settings → Integrations → Project management**.
 - Status changed to `complete` → post to a customer success channel.
 - New row in a spreadsheet → `POST /api/v1/posts` to turn it into a request.
 
@@ -237,7 +244,7 @@ Instead of Postbound, UserCue can read an existing mailbox over IMAP. Under **Se
 <script src="https://feedback.example.com/api/embed.js" defer></script>
 ```
 
-That adds a floating feedback button. Options on the script tag: `data-board`, `data-label`, `data-position` (`left` or `right`), `data-color` (a hex color), and `data-widget="off"` to skip the button.
+That adds a floating feedback button. Options on the script tag: `data-board`, `data-label`, `data-position` (`left` or `right`), `data-color` (a hex colour), and `data-widget="off"` to skip the button.
 
 Place the board, roadmap, or changelog inline:
 

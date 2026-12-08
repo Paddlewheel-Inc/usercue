@@ -58,3 +58,34 @@ test("links with & in the query are escaped once", () => {
     'href="https://a.example/?a=1&amp;b=2"',
   );
 });
+
+describe("subtext markdown", () => {
+  test("-# makes a line of subtext that keeps inline formatting", () => {
+    expect(
+      markdownToHtml(
+        "## New\n- Faster search\n-# Cloud users without **auto updates** update by hand",
+        options,
+      ),
+    ).toBe(
+      '<div><span data-section="New" contenteditable="false">New</span> Faster search</div><div><small>Cloud users without <b>auto updates</b> update by hand</small></div>',
+    );
+  });
+
+  test("a hash without the dash stays a heading", () => {
+    expect(markdownToHtml("# Title\n-#no space", { headings: true })).toBe(
+      "<h2>Title</h2><div>-#no space</div>",
+    );
+  });
+});
+
+describe("quote markdown", () => {
+  test("lines that start with > become one quote", () => {
+    expect(markdownToHtml("Earlier:\n> **Please** add this\n>\n> soon\nThanks")).toBe(
+      "<div>Earlier:</div><blockquote><div><b>Please</b> add this</div><div><br></div><div>soon</div></blockquote><div>Thanks</div>",
+    );
+  });
+
+  test("a > without a space stays text", () => {
+    expect(markdownToHtml(">_< oops")).toBe("&gt;_&lt; oops");
+  });
+});

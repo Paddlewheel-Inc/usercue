@@ -61,6 +61,8 @@ export const MARKDOWN_HINT = new RegExp(
   [
     String.raw`^\s*(?:[-*+]|\d+[.)])\s`,
     String.raw`^#{1,3}\s`,
+    String.raw`^-#\s`,
+    String.raw`^>\s`,
     ...INLINE_RULES.map((rule) => rule.source),
   ].join("|"),
   "m",
@@ -89,6 +91,8 @@ const LIST_ITEM = /^\s*(?:([-*+])|\d+[.)])\s+(.*)$/;
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const SECTION_HEADING = /^(#{1,3})\s+([A-Za-z]+):?\s*$/;
 const SECTION_TAG = /^\[([A-Za-z]+)\]\s*(.*)$/;
+const SUBTEXT = /^-#\s+(.*)$/;
+const QUOTE = /^>(?:\s+(.*))?$/;
 
 function sectionHtml(label: ChangelogSection, text: string) {
   return `<div>${changelogSectionChip(label)} ${inlineMarkdown(text)}</div>`;
@@ -101,13 +105,27 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   let list: "ul" | "ol" | null = null;
   let section: ChangelogSection | null = null;
   let afterSection = false;
+  let quote: string[] | null = null;
 
   const closeList = () => {
     if (list) out.push(`</${list}>`);
     list = null;
   };
+  const closeQuote = () => {
+    if (quote?.length) out.push(`<blockquote>${quote.join("")}</blockquote>`);
+    quote = null;
+  };
 
   for (const line of lines) {
+    const quoted = QUOTE.exec(line);
+    if (quoted) {
+      closeList();
+      quote ??= [];
+      const text = quoted[1] ?? "";
+      quote.push(text.trim() ? `<div>${inlineMarkdown(text)}</div>` : "<div><br></div>");
+      continue;
+    }
+    closeQuote();
     if (afterSection && !line.trim()) continue;
     afterSection = false;
     const named = sections ? SECTION_HEADING.exec(line) : null;
@@ -116,6 +134,13 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       closeList();
       section = heading;
       afterSection = true;
+      continue;
+    }
+
+    const subtext = SUBTEXT.exec(line);
+    if (subtext) {
+      closeList();
+      out.push(`<div><small>${inlineMarkdown(subtext[1] ?? "")}</small></div>`);
       continue;
     }
 
@@ -167,6 +192,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       afterSection = sections;
     }
   }
+  closeQuote();
   closeList();
   return sanitizeHtml(out.join(""));
 }

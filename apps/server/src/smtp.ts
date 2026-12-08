@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { env } from "./env";
 import { isLoopbackHost } from "./imap";
 import { decryptSecret } from "./secret";
+import { withSenderName } from "./sender";
 import { hybridIntegrations, nodeHybridTls } from "./transport";
 import { getWorkspace, type WorkspaceRow } from "./workspace";
 
@@ -61,6 +62,7 @@ export async function sendSmtpEmail(input: {
   subject: string;
   html: string;
   headers?: Record<string, string>;
+  senderName?: string;
 }): Promise<{ sent: boolean; error?: string }> {
   const credentials = await smtpCredentials();
   if (!credentials) return { sent: false, error: "SMTP email is not configured" };
@@ -82,7 +84,7 @@ export async function sendSmtpEmail(input: {
           : undefined,
     });
     await transporter.sendMail({
-      from: credentials.from,
+      from: withSenderName(credentials.from, input.senderName ?? ""),
       to: input.to,
       subject: input.subject,
       html: input.html,

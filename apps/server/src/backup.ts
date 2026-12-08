@@ -14,6 +14,7 @@ export const BACKUP_TABLES = [
   "roles",
   "users",
   "user_roles",
+  "discord_role_links",
   "oauth_accounts",
   "custom_icons",
   "site_links",
@@ -51,9 +52,14 @@ export const BACKUP_TABLES = [
   "staff_page_entries",
   "saved_views",
   "post_github_links",
+  "pm_links",
   "post_validations",
   "post_previews",
   "post_test_invites",
+  "email_templates",
+  "discord_embeds",
+  "messages",
+  "team_board",
   "audit_log",
 ] as const;
 

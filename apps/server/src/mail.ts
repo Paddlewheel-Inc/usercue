@@ -1,7 +1,9 @@
 import { brandingHidden } from "./customize";
+import { renderEmail, withWatermark } from "./emailTemplates";
 import { env } from "./env";
 import { emailKindEnabled } from "./mailpolicy";
 import { decryptSecret } from "./secret";
+import { withSenderName } from "./sender";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
 import { fetchIntegration } from "./transport";
 import { EMAIL_KIND_LABELS, type UnsubscribeLinks } from "./unsubscribe";
@@ -63,6 +65,7 @@ export async function sendEmail(options: {
   subject: string;
   html: string;
   unsubscribe?: UnsubscribeLinks;
+  senderName?: string;
 }): Promise<{ sent: boolean; error?: string }> {
   const creds = await postboundCredentials();
   if (creds && (await getWorkspace()).postbound_enabled === 1) {
@@ -74,7 +77,7 @@ export async function sendEmail(options: {
       },
       signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
-        from: creds.from,
+        from: withSenderName(creds.from, options.senderName ?? ""),
         to: options.to,
         subject: options.subject,
         html: options.html,
@@ -93,6 +96,7 @@ export async function sendEmail(options: {
       to: options.to,
       subject: options.subject,
       html: options.html,
+      senderName: options.senderName,
       headers: options.unsubscribe
         ? {
             "List-Unsubscribe": `<${options.unsubscribe.apiUrl}>`,
@@ -111,23 +115,26 @@ export async function sendInviteEmail(
 ): Promise<{ sent: boolean; error?: string }> {
   if (!(await emailKindEnabled("invite")))
     return { sent: false, error: "Invite email is turned off" };
-  const subject = (await brandingHidden())
-    ? `You're invited to the ${plainSubject((await workspaceBranding()).name) || "team"} workspace`
-    : "You're invited to a UserCue workspace";
+  const site = plainSubject((await workspaceBranding()).name) || "team";
+  const email = await renderEmail("invite", { site });
+  const subject = email.customSubject
+    ? email.subject
+    : (await brandingHidden())
+      ? `You're invited to the ${site} workspace`
+      : "You're invited to a UserCue workspace";
   return sendEmail({
     to,
     subject,
+    senderName: email.senderName,
     html: `<div style="font-family:ui-sans-serif,system-ui,sans-serif;max-width:440px;margin:0 auto;padding:32px 8px;color:#18181b">
-  <p style="font-size:16px;font-weight:600;margin:0 0 8px">Join the workspace</p>
-  <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">
-    You were invited to help triage feedback. Use this link to create your staff account.
-  </p>
+  <p style="font-size:16px;font-weight:600;margin:0 0 8px">${email.heading}</p>
+  <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">${email.message}</p>
   <p style="margin:0 0 24px">
     <a href="${url}" style="display:inline-block;background:#ff2b87;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:999px">
-      Accept invite
+      ${escapeHtml(email.button)}
     </a>
   </p>
-  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0;word-break:break-all">${url}</p>
+  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0;word-break:break-all">${withWatermark(url, email.watermark)}</p>
 </div>`,
   });
 }
@@ -168,24 +175,24 @@ export async function sendMentionEmail(options: {
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
   if (!url) return { sent: false, error: "Invalid link" };
-  const author = plainSubject(options.authorName) || "Someone";
-  const title = plainSubject(options.title) || "a post";
+  const email = await renderEmail("mention", {
+    site: (await workspaceBranding()).name,
+    actor: plainSubject(options.authorName) || "Someone",
+    post: plainSubject(options.title) || "a post",
+  });
   return sendEmail({
     to: options.to,
-    subject: `${author} mentioned you on “${title}”`,
-    html: `<div style="font-family:ui-sans-serif,system-ui,sans-serif;max-width:440px;margin:0 auto;padding:32px 8px;color:#18181b">
-  <p style="font-size:16px;font-weight:600;margin:0 0 8px">${escapeHtml(author)} mentioned you</p>
-  <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">
-    You were mentioned in a comment on <strong>${escapeHtml(title)}</strong>.
-  </p>
-  <p style="margin:0 0 24px">
-    <a href="${escapeHtml(url)}" style="display:inline-block;background:#ff2b87;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 18px;border-radius:999px">
-      Open comment
-    </a>
-  </p>
-  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0 0 20px;word-break:break-all">${escapeHtml(url)}</p>
-  <p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:0">${preferencesFooter(options.accountUrl, options.unsubscribe)}</p>
-</div>`,
+    subject: email.subject,
+    senderName: email.senderName,
+    html: emailPage({
+      heading: email.heading,
+      intro: email.message,
+      action: { label: email.button, url },
+      footer: withWatermark(
+        `<span style="word-break:break-all">${escapeHtml(url)}</span><br><br>${preferencesFooter(options.accountUrl, options.unsubscribe)}`,
+        email.watermark,
+      ),
+    }),
     unsubscribe: options.unsubscribe,
   });
 }
@@ -238,15 +245,23 @@ export async function sendShippedEmail(options: {
 }): Promise<{ sent: boolean; error?: string }> {
   const url = safeHttpUrl(options.url);
   if (!url) return { sent: false, error: "Invalid link" };
-  const title = plainSubject(options.title) || "your suggestion";
+  const email = await renderEmail("shipped", {
+    site: (await workspaceBranding()).name,
+    post: plainSubject(options.title) || "your suggestion",
+    status: plainSubject(options.statusName) || "Shipped",
+  });
   return sendEmail({
     to: options.to,
-    subject: `${plainSubject(options.statusName) || "Shipped"}: ${title}`,
+    subject: email.subject,
+    senderName: email.senderName,
     html: emailPage({
-      heading: `${escapeHtml(options.statusName)}: ${escapeHtml(title)}`,
-      intro: `A suggestion you follow just moved to <strong>${escapeHtml(options.statusName)}</strong>.`,
-      action: { label: "See the update", url },
-      footer: preferencesFooter(options.accountUrl, options.unsubscribe),
+      heading: email.heading,
+      intro: email.message,
+      action: { label: email.button, url },
+      footer: withWatermark(
+        preferencesFooter(options.accountUrl, options.unsubscribe),
+        email.watermark,
+      ),
     }),
     unsubscribe: options.unsubscribe,
   });

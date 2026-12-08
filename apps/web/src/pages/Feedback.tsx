@@ -15,6 +15,7 @@ import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExt
 import { PostForm } from "../components/PostForm";
 import { PostRow } from "../components/PostRow";
 import { Empty } from "../components/ui";
+import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useBoards, useCounts, usePostPages } from "../lib/queries";
@@ -112,6 +113,7 @@ export function Feedback() {
   const { data: posts, isLoading } = page;
   return (
     <div className="flex flex-col gap-6">
+      <VisitorGuide />
       {current?.guidelines && <BoardGuidelines markdown={current.guidelines} />}
       {board && <PostForm board={board} defaultOpen={compose} />}
 

@@ -4,7 +4,7 @@ export const KEEP_PER_USER = 100;
 
 export interface NewNotification {
   userId: number;
-  kind: "mention" | "role" | "shipped" | "task" | "report" | "approval";
+  kind: "mention" | "role" | "shipped" | "task" | "report" | "approval" | "message";
   actorName?: string;
   actorAvatar?: string;
   roleName?: string;

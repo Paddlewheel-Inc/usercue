@@ -3,6 +3,7 @@ import {
   API_KEY_EXPIRIES,
   API_KEY_EXPIRY_LABELS,
   type ApiKeyExpiry,
+  CUSTOM_ICON_LIMITS,
   isHexColor,
   PERMISSION_GROUPS,
   PERMISSION_META,
@@ -54,6 +55,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import { useAddCustomIcon } from "../lib/customize";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type AuthProvider,
@@ -94,13 +96,16 @@ import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { CommunitySettings } from "./settings/CommunitySettings";
+import { CustomCssSettings } from "./settings/CustomCssSettings";
 import { DangerSettings } from "./settings/DangerSettings";
+import { ErrorPageSettings } from "./settings/ErrorPageSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
+import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
@@ -172,6 +177,7 @@ const TABS = [
     icon: Flag,
     group: "boards",
   },
+
   {
     id: "notifications",
     href: "/admin/settings/notifications",
@@ -1030,7 +1036,7 @@ function CustomAccent({
           disabled={disabled}
           className="size-full cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
         />
-        <span className="sr-only">Pick a custom accent color</span>
+        <span className="sr-only">Pick a custom accent colour</span>
       </label>
       <span className="w-28">
         <input
@@ -1039,7 +1045,7 @@ function CustomAccent({
           maxLength={7}
           disabled={disabled}
           spellCheck={false}
-          aria-label="Custom hex color"
+          aria-label="Custom hex colour"
           placeholder="#ff2b87"
           onChange={(e) => setHex(e.target.value.replace(/[^#0-9a-fA-F]/g, ""))}
           onKeyDown={(e) => {
@@ -1299,7 +1305,7 @@ function BrandingSettings() {
 
       <section className="flex flex-col gap-3">
         <SectionHead title="Workspace palette">
-          Give your workspace a calm wash of color, from backgrounds and cards to borders, buttons,
+          Give your workspace a calm wash of colour, from backgrounds and cards to borders, buttons,
           and links. Each palette adapts to light and dark mode. Pink is the UserCue default.
         </SectionHead>
         <div className="flex flex-wrap gap-2">
@@ -1338,6 +1344,12 @@ function BrandingSettings() {
           onSelect={(accent) => save.mutate({ accent })}
         />
       </section>
+
+      <SeasonalThemeSettings />
+
+      <ErrorPageSettings />
+
+      <CustomCssSettings />
 
       <BrandingVisibility />
     </div>
@@ -2065,20 +2077,32 @@ function RoleIconControl({
   disabled,
   onChange,
 }: {
-  role: { iconUrl: string | null };
+  role: { name: string; iconUrl: string | null };
   disabled?: boolean;
   onChange: (iconUrl: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const addIcon = useAddCustomIcon();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [library, setLibrary] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  async function pick(file: File) {
+  function choose(iconUrl: string) {
+    onChange(iconUrl);
+    setPicking(false);
+  }
+
+  // Role icons must come from the icon library, so an upload is added there first.
+  async function upload(file: File) {
     setBusy(true);
     setError(null);
     try {
-      onChange(await uploadImage(file));
+      const name = file.name.replace(/\.[^.]+$/, "").trim() || role.name;
+      const icon = await addIcon.mutateAsync({
+        name: name.slice(0, CUSTOM_ICON_LIMITS.name),
+        url: await uploadImage(file),
+      });
+      choose(icon.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -2088,54 +2112,53 @@ function RoleIconControl({
 
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/svg+xml"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void pick(file);
-          e.target.value = "";
-        }}
-      />
       <button
         type="button"
         className="btn-quiet h-7 px-2.5"
+        aria-expanded={picking}
         disabled={disabled || busy}
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          setPicking(!picking);
+          setError(null);
+        }}
       >
         {busy ? "Uploading…" : role.iconUrl ? "Change icon" : "Add icon"}
       </button>
-      <button
-        type="button"
-        className="btn-quiet h-7 px-2.5"
-        aria-expanded={library}
-        disabled={disabled || busy}
-        onClick={() => setLibrary(!library)}
-      >
-        Library
-      </button>
-      {role.iconUrl && (
-        <button
-          type="button"
-          className="btn-quiet h-7 px-2.5"
-          disabled={disabled || busy}
-          onClick={() => onChange("")}
-        >
-          Remove icon
-        </button>
-      )}
-      <ErrorText error={error ? new Error(error) : null} />
-      {library && (
-        <div className="basis-full pl-11">
-          <CustomIconChoices
-            selected={role.iconUrl}
-            onPick={(url) => {
-              onChange(url);
-              setLibrary(false);
+      {picking && (
+        <div className="order-last flex basis-full flex-col gap-3 pl-11">
+          <CustomIconChoices selected={role.iconUrl} onPick={choose} />
+          <input
+            ref={input}
+            type="file"
+            accept="image/png,image/jpeg,image/gif"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void upload(file);
+              e.target.value = "";
             }}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-quiet h-7 px-2.5"
+              disabled={disabled || busy}
+              onClick={() => input.current?.click()}
+            >
+              Upload image
+            </button>
+            {role.iconUrl && (
+              <button
+                type="button"
+                className="btn-quiet h-7 px-2.5"
+                disabled={disabled || busy}
+                onClick={() => choose("")}
+              >
+                Remove icon
+              </button>
+            )}
+            <ErrorText error={error ? new Error(error) : null} />
+          </div>
         </div>
       )}
     </>
@@ -2253,7 +2276,7 @@ function TagsSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Tags</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Name a tag and pick a color, then apply it to a suggestion so it is easier to spot.
+            Name a tag and pick a colour, then apply it to a suggestion so it is easier to spot.
           </p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -2413,7 +2436,7 @@ function TagRow({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          Color
+          Colour
         </button>
         <button
           type="button"

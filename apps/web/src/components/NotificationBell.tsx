@@ -187,6 +187,14 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                               <span className="text-muted"> on </span>
                               <span className="font-medium">{item.title}</span>
                             </>
+                          ) : item.kind === "message" ? (
+                            <>
+                              <span className="font-medium">{item.actorName}</span>
+                              <span className="text-muted">
+                                {item.title ? " sent you a message: " : " sent you a message"}
+                              </span>
+                              {item.title && <span className="font-medium">{item.title}</span>}
+                            </>
                           ) : item.kind === "task" ? (
                             <>
                               <span className="font-medium">{item.actorName}</span>

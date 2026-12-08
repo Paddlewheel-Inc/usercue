@@ -2,12 +2,15 @@ import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
+import { DiscordEmbedSettings } from "./DiscordEmbedSettings";
 
 export function ChatSettings() {
+  const { data } = useSettings();
   return (
     <div className="flex flex-col gap-10">
       <SlackSettings />
       <DiscordSettings />
+      {data?.discord.configured && <DiscordEmbedSettings />}
       <TeamsSettings />
     </div>
   );
