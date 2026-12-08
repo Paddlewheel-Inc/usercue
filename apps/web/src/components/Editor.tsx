@@ -32,8 +32,6 @@ import {
   Bold,
   BulletList,
   Close,
-  CodeBlock,
-  CodeIcon,
   Hash,
   Heading,
   Highlight,
@@ -112,8 +110,6 @@ function readFormats(root: HTMLElement | null) {
   );
   const block = document.queryCommandValue("formatBlock");
   if (/^h[23]$/i.test(block)) on.push("heading");
-  if (/^pre$/i.test(block) || inside("pre")) on.push("codeBlock");
-  else if (inside("code")) on.push("code");
   if (inside("small")) on.push("subtext");
   if (inside("blockquote")) on.push("quote");
   const pending = sel?.isCollapsed && document.queryCommandValue("backColor") === HIGHLIGHT_COLOR;
@@ -207,8 +203,7 @@ function readShortcode(root: HTMLElement | null) {
 }
 
 const TYPED = INLINE_RULES.map((rule) => ({ ...rule, pattern: new RegExp(`(?:${rule.source})$`) }));
-const TRIGGERS = new Set(["*", "_", "=", "~", ")", "`"]);
-const CODE = "pre, code";
+const TRIGGERS = new Set(["*", "_", "=", "~", ")"]);
 
 function within(root: HTMLElement | null, node: Node | null | undefined, selector: string) {
   const element = node instanceof Element ? node : node?.parentElement;
@@ -237,7 +232,7 @@ function placeCaret(node: Node, offset: number) {
 const EMOJI_MENU_WIDTH = 224;
 const CARET_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
-const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3", "PRE", "BLOCKQUOTE"]);
+const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3", "BLOCKQUOTE"]);
 
 function lineBefore(root: HTMLElement, node: Text, offset: number) {
   let text = node.data.slice(0, offset);
@@ -530,13 +525,12 @@ export function Editor({
     emit();
   }
 
-  function toggleInline(tag: "code" | "small", placeholder: string) {
+  function toggleInline(tag: "small", placeholder: string) {
     const el = root.current;
     const sel = window.getSelection();
     if (!el || !sel?.rangeCount) return;
     el.focus();
     const range = sel.getRangeAt(0);
-    if (within(el, range.commonAncestorContainer, "pre")) return;
     const current = within(el, range.commonAncestorContainer, tag);
     if (current) {
       const inner = [...current.childNodes];
@@ -554,14 +548,8 @@ export function Editor({
       return;
     }
     const text = range.toString();
-    const lines = textOf(range.cloneContents()).replace(/^\n+|\n+$/g, "");
-    if (tag === "code" && lines.includes("\n")) {
-      exec("formatBlock", "pre");
-      emit();
-      return;
-    }
     let html = escapeHtml(text || placeholder);
-    if (tag !== "code" && text) {
+    if (text) {
       const holder = document.createElement("div");
       holder.append(range.cloneContents());
       html = holder.innerHTML;
@@ -579,80 +567,13 @@ export function Editor({
     emit();
   }
 
-  function toggleCodeBlock() {
-    root.current?.focus();
-    const current = document.queryCommandValue("formatBlock").toLowerCase();
-    exec("formatBlock", current === "pre" ? "div" : "pre");
-    emit();
-  }
-
-  function leaveCodeBlock(block: HTMLElement) {
-    const sel = window.getSelection();
-    if (!sel?.rangeCount || !sel.isCollapsed) return false;
-    const caret = sel.getRangeAt(0);
-    const after = document.createRange();
-    after.selectNodeContents(block);
-    after.setStart(caret.endContainer, caret.endOffset);
-    if (textOf(after.cloneContents()).trim()) return false;
-    const before = document.createRange();
-    before.selectNodeContents(block);
-    before.setEnd(caret.startContainer, caret.startOffset);
-    const typed = textOf(before.cloneContents());
-    if (typed && !typed.endsWith("\n")) return false;
-    const line = document.createElement("div");
-    line.append(document.createElement("br"));
-    const kept = typed.replace(/^\n+|\n+$/g, "");
-    if (kept) {
-      block.textContent = kept;
-      block.after(line);
-    } else {
-      block.replaceWith(line);
-    }
-    placeCaret(line, 0);
-    emit();
-    return true;
-  }
-
   function toggleQuote() {
     const el = root.current;
     el?.focus();
-    const sel = window.getSelection();
-    const quote = within(el, sel?.anchorNode, "blockquote");
-    if (quote && sel?.rangeCount) {
-      const { startContainer, startOffset, endContainer, endOffset } = sel.getRangeAt(0);
-      quote.replaceWith(...quote.childNodes);
-      if (startContainer.isConnected && endContainer.isConnected) {
-        const range = document.createRange();
-        range.setStart(startContainer, startOffset);
-        range.setEnd(endContainer, endOffset);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    } else if (quote) quote.replaceWith(...quote.childNodes);
+    const quote = within(el, window.getSelection()?.anchorNode, "blockquote");
+    if (quote) quote.replaceWith(...quote.childNodes);
     else exec("formatBlock", "blockquote");
     emit();
-  }
-
-  function leaveSubtext(small: HTMLElement) {
-    const el = root.current;
-    const sel = window.getSelection();
-    if (!el || !sel?.rangeCount || !sel.isCollapsed) return false;
-    let block: Node = small;
-    while (block.parentNode && block.parentNode !== el) block = block.parentNode;
-    if (block.parentNode !== el) return false;
-    const caret = sel.getRangeAt(0);
-    const after = document.createRange();
-    after.selectNodeContents(block);
-    after.setStart(caret.endContainer, caret.endOffset);
-    if (textOf(after.cloneContents()).trim() || after.cloneContents().querySelector(MEDIA)) {
-      return false;
-    }
-    const line = document.createElement("div");
-    line.append(document.createElement("br"));
-    (block as ChildNode).after(line);
-    placeCaret(line, 0);
-    emit();
-    return true;
   }
 
   function leaveQuote(quote: HTMLElement) {
@@ -687,17 +608,6 @@ export function Editor({
     return true;
   }
 
-  function pastePlain(text: string) {
-    const sel = window.getSelection();
-    if (!sel?.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    range.deleteContents();
-    const node = document.createTextNode(text.replace(/\r\n?/g, "\n"));
-    range.insertNode(node);
-    placeCaret(node, node.length);
-    emit();
-  }
-
   function typeMarkdown(input: InputEvent) {
     const el = root.current;
     const sel = window.getSelection();
@@ -705,7 +615,6 @@ export function Editor({
     if (!sel?.rangeCount || !sel.isCollapsed) return;
     const { startContainer, startOffset: end } = sel.getRangeAt(0);
     if (startContainer.nodeType !== Node.TEXT_NODE || !el.contains(startContainer)) return;
-    if (within(el, startContainer, CODE)) return;
     const node = startContainer as Text;
 
     if (input.data === " ") {
@@ -714,7 +623,6 @@ export function Editor({
       let command: [string, string?] | null = null;
       if (/^[-*+] $/.test(line)) command = ["insertUnorderedList"];
       else if (/^\d+[.)] $/.test(line)) command = ["insertOrderedList"];
-      else if (/^```\w* $/.test(line)) command = ["formatBlock", "pre"];
       else if (line === "> ") command = ["formatBlock", "blockquote"];
       else if (headings && /^#{1,3} $/.test(line)) {
         command = ["formatBlock", line.length === 4 ? "h3" : "h2"];
@@ -742,7 +650,7 @@ export function Editor({
       if (!html) continue;
       selectText(node, end - match[0].length, end);
       exec("insertHTML", html);
-      const tag = /^<(b|i|u|s|mark|a|code)[\s>]/.exec(html)?.[1];
+      const tag = /^<(b|i|u|s|mark|a)[\s>]/.exec(html)?.[1];
       const at = window.getSelection()?.anchorNode?.parentElement;
       formatted.current = (tag && at?.closest(tag)) || null;
       return;
@@ -992,14 +900,6 @@ export function Editor({
           <Highlight />
         </Tool>
         <Tool
-          label="Code"
-          keys="⌘E"
-          active={active.has("code")}
-          onClick={() => toggleInline("code", "code")}
-        >
-          <CodeIcon />
-        </Tool>
-        <Tool
           label="Subtext"
           active={active.has("subtext")}
           onClick={() => toggleInline("small", "Subtext")}
@@ -1024,9 +924,6 @@ export function Editor({
         </Tool>
         <Tool label="Quote" active={active.has("quote")} onClick={toggleQuote}>
           <QuoteIcon />
-        </Tool>
-        <Tool label="Code block" active={active.has("codeBlock")} onClick={toggleCodeBlock}>
-          <CodeBlock />
         </Tool>
         <Tool
           label="Link"
@@ -1238,11 +1135,6 @@ export function Editor({
             return;
           }
           const text = e.clipboardData.getData("text/plain");
-          if (within(root.current, window.getSelection()?.anchorNode, CODE)) {
-            e.preventDefault();
-            pastePlain(text);
-            return;
-          }
           const pastedUrl = bareUrl(text);
           if (pastedUrl && !window.getSelection()?.anchorNode?.parentElement?.closest("a")) {
             e.preventDefault();
@@ -1334,13 +1226,8 @@ export function Editor({
             return;
           }
           if (e.key === "Enter" && !mod && !e.shiftKey && !e.nativeEvent.isComposing) {
-            const at = window.getSelection()?.anchorNode;
-            const block = within(root.current, at, "pre");
-            const quote = block ? null : within(root.current, at, "blockquote");
-            const small = block || quote ? null : within(root.current, at, "small");
-            if (block && leaveCodeBlock(block)) e.preventDefault();
-            else if (quote && leaveQuote(quote)) e.preventDefault();
-            else if (small && leaveSubtext(small)) e.preventDefault();
+            const quote = within(root.current, window.getSelection()?.anchorNode, "blockquote");
+            if (quote && leaveQuote(quote)) e.preventDefault();
             return;
           }
           if (!mod) return;
@@ -1365,9 +1252,6 @@ export function Editor({
           } else if (key === "u") {
             e.preventDefault();
             run("underline");
-          } else if (key === "e") {
-            e.preventDefault();
-            toggleInline("code", "code");
           } else if (key === "k") {
             e.preventDefault();
             remember();

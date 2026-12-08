@@ -7,7 +7,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     withDatabase(`
     ${staffSession}
     import { encryptSecret } from "./apps/server/src/secret";
-    import { changelogText, notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
+    import { notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
     const sent = [];
     globalThis.fetch = async (url, options) => {
       sent.push({ url: String(url), body: JSON.parse(options.body) });
@@ -91,10 +91,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       (big.footer?.text.length ?? 0) + big.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
     assert.ok(size <= 6000, "embed is " + size + " characters");
     assert.ok(big.description.endsWith("…"));
-
-    const code = changelogText("<p>" + "a".repeat(1400) + "</p><pre>" + "line\\n".repeat(60) + "</pre>", (l) => l, true);
-    assert.equal(code.length <= 1500, true);
-    assert.equal(code.match(/\\x60{3}/g).length, 2);
 
     const reset = await call("DELETE", "/discord-embeds/suggestion");
     assert.equal(reset.json.suggestion.custom, false);

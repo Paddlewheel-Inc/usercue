@@ -30,7 +30,6 @@ export interface InlineRule {
 }
 
 export const INLINE_RULES: InlineRule[] = [
-  { source: wrapped("`", "`"), render: (m) => `<code>${m[1]}</code>` },
   {
     source: String.raw`!\[([^\]]*)\]\(([^)\s]+)\)`,
     render: (m) => {
@@ -62,7 +61,6 @@ export const MARKDOWN_HINT = new RegExp(
   [
     String.raw`^\s*(?:[-*+]|\d+[.)])\s`,
     String.raw`^#{1,3}\s`,
-    "^\\s*```",
     String.raw`^-#\s`,
     String.raw`^>\s`,
     ...INLINE_RULES.map((rule) => rule.source),
@@ -93,16 +91,11 @@ const LIST_ITEM = /^\s*(?:([-*+])|\d+[.)])\s+(.*)$/;
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const SECTION_HEADING = /^(#{1,3})\s+([A-Za-z]+):?\s*$/;
 const SECTION_TAG = /^\[([A-Za-z]+)\]\s*(.*)$/;
-const FENCE = /^\s*```/;
 const SUBTEXT = /^-#\s+(.*)$/;
 const QUOTE = /^>(?:\s+(.*))?$/;
 
 function sectionHtml(label: ChangelogSection, text: string) {
   return `<div>${changelogSectionChip(label)} ${inlineMarkdown(text)}</div>`;
-}
-
-function codeBlock(lines: string[]) {
-  return lines.some((line) => line.trim()) ? `<pre>${escapeHtml(lines.join("\n"))}</pre>` : "";
 }
 
 export function markdownToHtml(text: string, options: MarkdownOptions = {}): string {
@@ -112,7 +105,6 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   let list: "ul" | "ol" | null = null;
   let section: ChangelogSection | null = null;
   let afterSection = false;
-  let code: string[] | null = null;
   let quote: string[] | null = null;
 
   const closeList = () => {
@@ -125,15 +117,6 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   };
 
   for (const line of lines) {
-    if (code) {
-      if (line.trim() === "```") {
-        out.push(codeBlock(code));
-        code = null;
-      } else {
-        code.push(line);
-      }
-      continue;
-    }
     const quoted = QUOTE.exec(line);
     if (quoted) {
       closeList();
@@ -143,12 +126,6 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       continue;
     }
     closeQuote();
-    if (FENCE.test(line)) {
-      closeList();
-      code = [];
-      afterSection = false;
-      continue;
-    }
     if (afterSection && !line.trim()) continue;
     afterSection = false;
     const named = sections ? SECTION_HEADING.exec(line) : null;
@@ -215,7 +192,6 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       afterSection = sections;
     }
   }
-  if (code) out.push(codeBlock(code));
   closeQuote();
   closeList();
   return sanitizeHtml(out.join(""));

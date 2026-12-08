@@ -21,7 +21,6 @@
 - In Settings, Workflow, choose which public statuses, custom ones included, get a roadmap column, and change the line under each column. You can also change the roadmap's heading and introduction there. Statuses in the planned, in progress, and complete stages stay on the roadmap until you turn off Show on the roadmap, and roadmaps with more than three columns scroll sideways.
 - Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.
 - The editor has subtext, a smaller and quieter line for fine print such as a note under a changelog entry. Start a line with `-# ` in Markdown or as you type, or use the Subtext button.
-- The editor can format inline code and code blocks in suggestions, comments, and the changelog. Use the Code and Code block buttons, ⌘E, text wrapped in backticks, or three backticks followed by a space. Press Enter on an empty last line to leave a code block. Pasted Markdown and the changelog's Markdown mode turn fenced blocks into code blocks. Links inside code stay as plain text, and changelog posts to Discord and Slack show code in monospace.
 
 ## [1.4.2]
 

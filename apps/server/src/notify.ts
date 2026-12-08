@@ -364,36 +364,8 @@ async function postSlack(origin: string, post: PostInfo, activity: string): Prom
   await sendCard(url, await slackMessage(origin, post, activity));
 }
 
-function codeText(html: string): string {
+function changelogText(html: string, bold: (label: string) => string): string {
   return html
-    .replace(/<br\s*\/?>/g, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
-}
-
-const CHAT_TEXT_LIMIT = 1500;
-
-export function changelogText(
-  html: string,
-  bold: (label: string) => string,
-  fenced = false,
-): string {
-  const blocks: string[] = [];
-  const marked = html
-    .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/g, (_, inner: string) => {
-      const text = codeText(inner).replace(/^\n+|\n+$/g, "");
-      blocks.push(fenced ? `\`\`\`\n${text}\n\`\`\`` : text);
-      return `<div>\uE000${blocks.length - 1}\uE001</div>`;
-    })
-    .replace(/<code[^>]*>([\s\S]*?)<\/code>/g, (_, inner: string) =>
-      fenced ? `\`${inner}\`` : inner,
-    );
-  const text = marked
     .replace(
       /<span data-section="(\w+)"[^>]*>[^<]*<\/span>/g,
       (_, label: string) => `${bold(label)} `,
@@ -407,12 +379,7 @@ export function changelogText(
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .replace(/\uE000(\d+)\uE001/g, (_, index: string) => blocks[Number(index)] ?? "");
-  const cut = text.slice(0, CHAT_TEXT_LIMIT);
-  if (!fenced || cut.length === text.length || (cut.match(/```/g)?.length ?? 0) % 2 === 0) {
-    return cut;
-  }
-  return `${cut.slice(0, CHAT_TEXT_LIMIT - 4)}\n\`\`\``;
+    .slice(0, 1500);
 }
 
 const DISCORD_FIELD_LIMIT = 1024;
@@ -438,7 +405,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
     authorName: entry.author_name,
     authorAvatar: entry.author_avatar,
   });
-  const description = changelogText(entry.body, (label) => `**${label}**`, true).replace(
+  const description = changelogText(entry.body, (label) => `**${label}**`).replace(
     /^(\*\*(?:New|Changed|Fixed|Removed)\*\*.*)\n+/gm,
     "$1\n\n",
   );
@@ -518,7 +485,7 @@ export async function notifyChangelog(origin: string, entry: ChangelogNotice): P
   const slack = await chatUrl("slack", "changelog");
   if (slack && isSlackWebhook(slack)) {
     const title = escapeSlack(entry.title);
-    const text = escapeSlack(changelogText(entry.body, (label) => `*${label}*`, true));
+    const text = escapeSlack(changelogText(entry.body, (label) => `*${label}*`));
     const section = (value: string) => ({ type: "section", text: { type: "mrkdwn", text: value } });
     const date = `<!date^${entry.published_at}^{date_short_pretty} at {time}|${published}>`;
     sends.push(
