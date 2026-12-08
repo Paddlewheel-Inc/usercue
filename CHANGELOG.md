@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+## [1.4.1]
+
+- Every post is also available as JSON by adding .json to its address, such as /post/12.json. It returns the same data as /api/posts/12 with the same visibility rules, so tools and AI agents can read a post without parsing the page. Post pages link to it in their HTML.
 - Pages now open with the workspace color and branding, instead of showing the UserCue ones for a moment.
 - When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
 
