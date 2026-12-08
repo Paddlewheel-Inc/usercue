@@ -133,6 +133,9 @@ test("a release tag selects its image, verifies TLS, and rejects a different rev
   const compose = readFileSync(join(root, "https", "docker-compose.override.yml"), "utf8");
   for (const port of ["80:80", "443:443", "443:443/udp"])
     expect(compose).toContain('"' + port + '"');
+  const pinned = [...compose.matchAll(/ipv4_address: (\S+)/g)].map((match) => match[1]);
+  expect(pinned).toEqual(["172.31.240.3", "172.31.240.2"]);
+  expect(result.setting("TRUSTED_PROXY_IPS")).toBe("172.31.240.2");
   const stale = install("https", [], { FIXTURE_REVISION: "wrong" });
   expect(stale.code).not.toBe(0);
   expect(stale.log).toContain("logs --tail 60 caddy");

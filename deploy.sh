@@ -326,6 +326,7 @@ export USERCUE_IMAGE="$image" USERCUE_PULL_POLICY="$pull_policy"
 # ---------- HTTPS via Caddy ----------
 CADDY_SUBNET="${USERCUE_EDGE_SUBNET:-172.31.240.0/28}"
 CADDY_IP="${USERCUE_CADDY_IP:-172.31.240.2}"
+APP_EDGE_IP="${USERCUE_APP_EDGE_IP:-172.31.240.3}"
 if [ -n "$DOMAIN" ]; then
   info "Setting up Caddy for automatic HTTPS on $DOMAIN"
   {
@@ -343,8 +344,9 @@ services:
     ports: !override
       - "127.0.0.1:\${PORT:-3000}:\${PORT:-3000}"
     networks:
-      - default
-      - edge
+      default: {}
+      edge:
+        ipv4_address: $APP_EDGE_IP
   caddy:
     networks:
       edge:
