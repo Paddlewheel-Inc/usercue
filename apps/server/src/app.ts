@@ -47,6 +47,7 @@ import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
 import { SecretKeyError } from "./secret";
+import { statusRoutes } from "./status";
 import { versionRoutes } from "./version";
 import { guardPostPaths } from "./visibility";
 
@@ -143,6 +144,7 @@ export const app = new Hono()
   .route("/api/github", githubWebhook)
   .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
+  .route("/api", statusRoutes)
   .route("/api", api)
   .route("/uploads", uploadedFiles)
   .all("/uploads/*", (c) => c.notFound())

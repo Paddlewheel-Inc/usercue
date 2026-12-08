@@ -118,6 +118,32 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 | `PATCH /api/v1/staff-page/entries/order` | `dashboard` and `manage_staff_page` | Reorder one group with `groupId` (`null` for no group) and every entry id in `ids`. |
 | `PATCH /api/v1/staff-page/entries/:id/bio` | `dashboard` | Change the bio of the key owner's own entry with `{ "bio": "<p>Hello</p>" }`. |
 
+## Status
+
+`GET /api/status` reports whether the instance is up, for uptime monitors, chat bots, and status pages. It needs no key or session, any site can read it (`Access-Control-Allow-Origin: *`), and it is never cached. The result is worked out at most once every five seconds.
+
+```json
+{
+  "status": "operational",
+  "version": "1.4.0",
+  "startedAt": "2026-12-08T09:14:03.000Z",
+  "uptime": 11520,
+  "checkedAt": "2026-12-08T12:26:03.000Z",
+  "checks": {
+    "database": { "status": "ok", "latencyMs": 2 },
+    "jobs": { "status": "ok", "lastRunAt": "2026-12-08T12:25:41.000Z" }
+  }
+}
+```
+
+| `status` | HTTP | Meaning |
+| --- | --- | --- |
+| `operational` | `200` | The database answers and background jobs are running. |
+| `degraded` | `200` | Pages work, but background jobs (emails, digests, announcements, email in) have not finished a run in over three minutes. |
+| `down` | `503` | The database doesn't answer within two seconds. |
+
+If the request fails or times out, the server is unreachable or restarting. A low `uptime` after a gap means it restarted. `checks.jobs.status` is `off` when the process runs without background jobs, which does not affect `status`.
+
 ## Live updates
 
 `/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Changes to posts that not everyone can see are only announced to staff sockets. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, `staff-page`, and `reports`. Changes to `tasks`, team notes, and `reports` only go to sockets signed in as staff. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.

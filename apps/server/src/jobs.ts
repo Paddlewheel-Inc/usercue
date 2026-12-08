@@ -12,6 +12,8 @@ const PRUNE_EVERY_MS = 60 * 60 * 1000;
 const ARCHIVE_EVERY_MS = 15 * 60 * 1000;
 
 let running = false;
+let started = 0;
+let lastTick = 0;
 let lastPrune = 0;
 let lastArchive = 0;
 
@@ -47,10 +49,16 @@ async function tick() {
     }
   } finally {
     running = false;
+    lastTick = Date.now();
   }
 }
 
+export function jobsHeartbeat() {
+  return { started, lastTick, intervalMs: TICK_MS };
+}
+
 export function startJobs() {
+  started = Date.now();
   setInterval(() => void tick(), TICK_MS).unref();
   void tick();
 }

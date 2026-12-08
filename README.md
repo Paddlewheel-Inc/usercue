@@ -60,6 +60,7 @@ The product stays out of the way. You can run it yourself or let us host it.
 | **Out the door** | New suggestions, status changes, and comments can post to Discord, Teams, or Slack. Signed webhooks work with Zapier and Make |
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
 | **Optional AI** | Bring any OpenAI-compatible key to summarize long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
+| **Status** | `GET /api/status` tells uptime monitors and chat bots whether the instance is operational, degraded, or down, with its version and uptime. See the [API guide](docs/api.md#status) |
 | **Control** | Limit votes per person, manage API keys with optional expiration, and review an audit log of who changed what |
 | **Captchas** | Require reCAPTCHA v2, hCaptcha, or the built-in ALTCHA before posting, commenting, signing in, or setting up a workspace. ALTCHA needs no keys; reCAPTCHA and hCaptcha keys can be entered in Settings → Captchas or set in `.env`. Admins turn each action on there too |
 | **Suggestion rules** | Owners write rules people must agree to before posting, either for every suggestion or only when a specific tag is chosen. Team members and API keys skip them. Manage them in Settings → Rules |
