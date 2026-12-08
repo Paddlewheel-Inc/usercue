@@ -20,7 +20,7 @@
 - In Settings, Workflow, choose which public statuses, custom ones included, get a roadmap column, and change the line under each column. You can also change the roadmap's heading and introduction there. Statuses in the planned, in progress, and complete stages stay on the roadmap until you turn off Show on the roadmap, and roadmaps with more than three columns scroll sideways.
 - Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.
 - The editor has subtext, a smaller and quieter line for fine print such as a note under a changelog entry. Start a line with `-# ` in Markdown or as you type, or use the Subtext button.
-- In Settings, Roles, Add icon now opens a picker with your icon library, Upload image, and Remove icon, as it does for links. Before, it opened the file browser straight away, and the library was behind a separate Library button.
+- In Settings, Roles, Add icon now opens a picker with your icon library, Upload image, and Remove icon, as it does for links. Upload image adds a PNG, JPEG, or GIF to the icon library and uses it for the role. Before, Add icon opened the file browser straight away, and the uploaded image was then refused, because role icons must come from the icon library.
 
 ## [1.4.2]
 

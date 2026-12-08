@@ -3,6 +3,7 @@ import {
   API_KEY_EXPIRIES,
   API_KEY_EXPIRY_LABELS,
   type ApiKeyExpiry,
+  CUSTOM_ICON_LIMITS,
   isHexColor,
   PERMISSION_GROUPS,
   PERMISSION_META,
@@ -54,6 +55,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import { useAddCustomIcon } from "../lib/customize";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type AuthProvider,
@@ -2075,11 +2077,12 @@ function RoleIconControl({
   disabled,
   onChange,
 }: {
-  role: { iconUrl: string | null };
+  role: { name: string; iconUrl: string | null };
   disabled?: boolean;
   onChange: (iconUrl: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const addIcon = useAddCustomIcon();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -2089,11 +2092,17 @@ function RoleIconControl({
     setPicking(false);
   }
 
+  // Role icons must come from the icon library, so an upload is added there first.
   async function upload(file: File) {
     setBusy(true);
     setError(null);
     try {
-      choose(await uploadImage(file));
+      const name = file.name.replace(/\.[^.]+$/, "").trim() || role.name;
+      const icon = await addIcon.mutateAsync({
+        name: name.slice(0, CUSTOM_ICON_LIMITS.name),
+        url: await uploadImage(file),
+      });
+      choose(icon.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -2121,7 +2130,7 @@ function RoleIconControl({
           <input
             ref={input}
             type="file"
-            accept="image/png,image/jpeg,image/svg+xml"
+            accept="image/png,image/jpeg,image/gif"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
