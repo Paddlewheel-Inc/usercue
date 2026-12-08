@@ -14,6 +14,7 @@ import {
   syncAllDiscordMembers,
 } from "../discordRoles";
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
+import { parsePermissions } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret } from "../secret";
 
 const readConfig = db.query<{
@@ -36,6 +37,9 @@ const insertLink = db.query(
 );
 const mappableRoles = db.query<{ id: number; name: string }>(
   "SELECT id, name FROM roles WHERE key IS DISTINCT FROM 'owner' ORDER BY position, id",
+);
+const rolePermissions = db.query<{ id: number; permissions: string }>(
+  "SELECT id, permissions FROM roles",
 );
 const countLinked = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_accounts WHERE provider = 'discord'",
@@ -149,6 +153,24 @@ export const discordRoles = new Hono<AppEnv>()
       }
       if (new Set(links.map((link) => link.discordRoleId)).size !== links.length) {
         return c.json({ error: "Each Discord role can only be linked once." }, 400);
+      }
+      // Sync hands out linked roles, so a new link may only point at a role the person saving
+      // could assign by hand. Links someone else made are kept as they are.
+      const held = new Set(c.get("user")?.permissions ?? []);
+      const existing = new Set((await roleLinks()).map((l) => `${l.discordRoleId}:${l.roleId}`));
+      const permissionsOf = new Map(
+        (await rolePermissions.all()).map((role) => [role.id, parsePermissions(role.permissions)]),
+      );
+      const beyond = links.some(
+        (link) =>
+          !existing.has(`${link.discordRoleId}:${link.roleId}`) &&
+          (permissionsOf.get(link.roleId) ?? []).some((permission) => !held.has(permission)),
+      );
+      if (beyond) {
+        return c.json(
+          { error: "You can only link roles with permissions available to your account." },
+          403,
+        );
       }
       await db.transaction(async () => {
         await clearLinks.run();

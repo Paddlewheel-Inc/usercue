@@ -71,6 +71,28 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     ] });
     assert.equal(linked.json.links.length, 2);
 
+    // An admin can keep links someone else made, but can't link a role with more than they hold.
+    const { sessionKey } = await import("./apps/server/src/secret");
+    const admins = await role("Admins", ["dashboard", "manage_settings", "manage_roles"]);
+    const admin = (await db.query("INSERT INTO users (name, email, role_id) VALUES ('Admin', 'admin@example.test', ?) RETURNING id").get(admins.id)).id;
+    await db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)").run(admin, admins.id);
+    const token = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey(token), admin, 4102444800);
+    const asAdmin = async (links) => (await app.request("/api/discord-roles/links", {
+      method: "PUT",
+      headers: { Cookie: "sid=" + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ links }),
+    })).status;
+    const kept = [
+      { discordRoleId: SUPPORTER, discordName: "Supporter", roleId: supporter.id },
+      { discordRoleId: MOD, discordName: "Moderator", roleId: moderator.id },
+    ];
+    assert.equal(await asAdmin(kept), 200);
+    assert.equal(await asAdmin([kept[0], { ...kept[1], roleId: admins.id }]), 200);
+    assert.equal(await asAdmin([{ ...kept[0], roleId: moderator.id }, { ...kept[1], roleId: admins.id }]), 403);
+    assert.equal(await asAdmin(kept), 403);
+    assert.equal((await call("PUT", "/links", { links: kept })).status, 200);
+
     await db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)").run(gone, supporter.id);
     const synced = await call("POST", "/sync");
     assert.equal(synced.status, 200);
