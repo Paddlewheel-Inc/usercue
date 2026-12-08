@@ -107,7 +107,8 @@ export function yearRange(year: number) {
 export async function recapYears(userId: number, now = new Date()): Promise<number[]> {
   const current = now.getUTCFullYear();
   const first = (await firstYearQuery.get({ user: userId }))?.first;
-  const from = first ? new Date(Number(first) * 1000).getUTCFullYear() : current;
+  const started = first ? new Date(Number(first) * 1000).getUTCFullYear() : current;
+  const from = now.getUTCMonth() === 0 ? Math.min(started, current - 1) : started;
   const years: number[] = [];
   for (let year = current; year >= Math.max(from, current - 9); year--) years.push(year);
   return years;

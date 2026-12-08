@@ -40,7 +40,9 @@ export function Recap() {
     return <Empty title="No recap here">{error?.message}</Empty>;
   }
 
-  const quiet = data.posts + data.votesCast + data.comments === 0;
+  const quiet =
+    data.posts + data.votesCast + data.comments + data.votesReceived + data.shipped === 0;
+  const thisYear = data.year === new Date().getFullYear();
   const statusName = (id: string) => statuses.find((status) => status.id === id)?.name ?? id;
 
   return (
@@ -67,8 +69,8 @@ export function Recap() {
       </div>
 
       {quiet ? (
-        <Empty title={`Nothing to look back on for ${data.year} yet`}>
-          Share an idea, vote on one, or join a conversation, and it will show up here.
+        <Empty title={`Nothing to look back on for ${data.year}`}>
+          {thisYear ? "Your activity this year will show up here." : undefined}
         </Empty>
       ) : (
         <>
@@ -139,10 +141,9 @@ export function Recap() {
       <div className="card flex flex-col gap-1 bg-accent-soft/40 px-4 py-4">
         <p className="text-[13px] font-medium">Across the community</p>
         <p className="text-[13px] text-muted">
-          In {data.year}, {count(data.community.people, "person", "people")} shared{" "}
+          In {data.year}, {count(data.community.people, "person", "people")} took part. They shared{" "}
           {count(data.community.posts, "suggestion", "suggestions")}, and{" "}
-          {count(data.community.shipped, "suggestion was", "suggestions were")} shipped. Thank you
-          for being part of it.
+          {data.community.shipped.toLocaleString()} shipped.
         </p>
       </div>
     </div>

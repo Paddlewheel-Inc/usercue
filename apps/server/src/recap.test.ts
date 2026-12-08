@@ -51,6 +51,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.deepEqual(recap.community, { posts: 2, shipped: 1, people: 2 });
 
     assert.equal((await app.request("/api/recap?year=1999", { headers: ada })).status, 404);
+    const { recapYears } = await import("./apps/server/src/recap");
+    const newcomer = await db.query("INSERT INTO users (name, email) VALUES ('New', 'new@example.test') RETURNING id").get();
+    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-01-10T12:00:00Z")), [2027, 2026]);
+    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-02-10T12:00:00Z")), [2027]);
     assert.equal((await app.request("/api/recap?year=2025")).status, 401);
 
     await app.request("/api/community/settings", { method: "PATCH", headers, body: JSON.stringify({ recapEnabled: false }) });

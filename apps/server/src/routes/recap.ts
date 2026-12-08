@@ -16,7 +16,9 @@ export const recap = new Hono<AppEnv>()
       if (!(await recapEnabled())) return c.json({ error: "Recaps are turned off." }, 404);
       const years = await recapYears(user.id);
       const asked = c.req.valid("query").year;
-      const year = asked ? Number(asked) : (years[0] ?? new Date().getUTCFullYear());
+      const now = new Date();
+      const latest = now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+      const year = asked ? Number(asked) : years.includes(latest) ? latest : (years[0] ?? latest);
       if (!years.includes(year)) return c.json({ error: "No recap for that year." }, 404);
       const viewer = { id: user.id, staff: !user.suspended && user.staff };
       return c.json({ years, ...(await buildRecap(viewer, year)) });
