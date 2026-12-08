@@ -67,8 +67,29 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await call(headers, "DELETE", "/messages/" + removal.id)).status, 404);
     assert.equal((await call(robin, "DELETE", "/messages/" + removal.id)).status, 200);
     assert.equal((await call(robin, "GET", "/messages")).json.messages.length, 1);
+
+    // A post the recipient can't see isn't linked, and one hidden later stops showing.
+    const secret = await post("Secret plan", staffId);
+    await db.query("UPDATE posts SET visibility = 'roles' WHERE id = ?").run(secret.id);
+    assert.equal((await call(headers, "POST", "/messages", { userId: person.id, body: "fyi", postId: secret.id })).status, 201);
+    const latest = (await call(robin, "GET", "/messages")).json.messages[0];
+    assert.deepEqual([latest.body, latest.post], ["fyi", null]);
+    await db.query("UPDATE posts SET visibility = 'roles' WHERE id = ?").run(dark.id);
+    const older = (await call(robin, "GET", "/messages")).json.messages.find((m) => m.subject === "About your idea");
+    assert.equal(older.post, null);
+
+    // Someone who can message but can't see a post can't attach it.
+    const mods = await db.query("INSERT INTO roles (name, permissions) VALUES ('Mods', ?) RETURNING id").get(JSON.stringify(["delete_posts"]));
+    const mod = await db.query("INSERT INTO users (name, email, role_id) VALUES ('Mod', 'mod@example.test', ?) RETURNING id").get(mods.id);
+    await db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)").run(mod.id, mods.id);
+    const modToken = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey(modToken), mod.id, 4102444800);
+    const modHeaders = { Cookie: "sid=" + modToken, "Content-Type": "application/json" };
+    assert.equal((await call(modHeaders, "POST", "/messages", { userId: person.id, body: "x", postId: secret.id })).status, 404);
+    assert.equal((await call(modHeaders, "POST", "/messages", { userId: person.id, body: "x" })).status, 201);
+
     const audit = await db.query("SELECT summary FROM audit_log WHERE action = 'message.sent'").all();
-    assert.deepEqual(audit.map((row) => row.summary), ["Messaged Robin"]);
+    assert.deepEqual(audit.map((row) => row.summary), ["Messaged Robin", "Messaged Robin", "Messaged Robin"]);
   `),
   30000,
 );

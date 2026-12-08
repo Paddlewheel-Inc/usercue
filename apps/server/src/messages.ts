@@ -2,6 +2,7 @@ import type { Permission } from "@usercue/shared";
 import { db } from "./db";
 import { addNotification } from "./inbox";
 import { hasPermission } from "./roles";
+import { userSeesPostSql } from "./visibility";
 
 export type MessageKind = "message" | "removal";
 
@@ -15,6 +16,7 @@ interface MessageRow {
   post_id: number | null;
   post_title: string;
   post_exists: boolean;
+  post_visible: boolean;
   read_at: number | null;
   created_at: number;
 }
@@ -25,7 +27,8 @@ const insertMessage = db.query<{ id: number }>(
 );
 const listMessages = db.query<MessageRow>(
   `SELECT m.id, m.kind, m.subject, m.body, m.sender_name, COALESCE(s.avatar_url, '') AS sender_avatar,
-          m.post_id, m.post_title, (p.id IS NOT NULL) AS post_exists, m.read_at, m.created_at
+          m.post_id, m.post_title, (p.id IS NOT NULL) AS post_exists,
+          ${userSeesPostSql("m.post_id", "m.user_id")} AS post_visible, m.read_at, m.created_at
    FROM messages m
    LEFT JOIN users s ON s.id = m.sender_id
    LEFT JOIN posts p ON p.id = m.post_id
@@ -97,6 +100,9 @@ export async function sendMessage(message: {
 
 export async function userMessages(userId: number) {
   const rows = await listMessages.all(userId);
+  // A post the person can no longer see is left off, so its title doesn't leak. A deleted post
+  // keeps the title saved when the message was sent, which they could see then.
+  const showPost = (row: MessageRow) => row.post_id && (row.post_visible || !row.post_exists);
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind,
@@ -104,7 +110,9 @@ export async function userMessages(userId: number) {
     body: row.body,
     senderName: row.sender_name,
     senderAvatar: row.sender_avatar || null,
-    post: row.post_id ? { id: row.post_id, title: row.post_title, exists: row.post_exists } : null,
+    post: showPost(row)
+      ? { id: row.post_id, title: row.post_title, exists: row.post_exists }
+      : null,
     read: row.read_at !== null,
     createdAt: row.created_at,
   }));

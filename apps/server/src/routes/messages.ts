@@ -13,6 +13,7 @@ import {
   userMessages,
 } from "../messages";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
+import { canViewPost, userCanViewPost, viewerOf } from "../visibility";
 
 const recipient = db.query<{ id: number; name: string }>("SELECT id, name FROM users WHERE id = ?");
 const findPost = db.query<{ id: number; title: string }>(
@@ -73,14 +74,19 @@ export const messages = new Hono<AppEnv>()
       if (body.userId === user.id) return c.json({ error: "You can't message yourself." }, 400);
       const to = await recipient.get(body.userId);
       if (!to) return c.json({ error: "Person not found" }, 404);
-      const post = body.postId ? await findPost.get(body.postId) : null;
+      const post =
+        body.postId && (await canViewPost(viewerOf(c), body.postId))
+          ? await findPost.get(body.postId)
+          : null;
       if (body.postId && !post) return c.json({ error: "Post not found" }, 404);
+      // Only link the post if the recipient can see it, so its title isn't shown to them otherwise.
+      const shared = post && (await userCanViewPost(to.id, post.id)) ? post : null;
       const sent = await sendMessage({
         userId: to.id,
         sender: { id: user.id, name: user.name, avatar: user.avatarUrl },
         subject: body.subject,
         body: body.body,
-        post,
+        post: shared,
       });
       await recordAudit(c, "message.sent", `Messaged ${to.name}`);
       return c.json({ id: sent }, 201);
