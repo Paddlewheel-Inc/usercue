@@ -5,7 +5,7 @@ import { useCommentAnchor } from "../lib/anchor";
 import type { Comment } from "../lib/api";
 import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
-import { getSavedName, saveName, timeAgo } from "../lib/format";
+import { getSavedName, saveName, shortDate, timeAgo } from "../lib/format";
 import { useCanMessage } from "../lib/messages";
 import {
   can,
@@ -179,6 +179,13 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               >
                 Shipped in {post.shippedIn.title}
               </Link>
+            )}
+            {post.plannedIn && (
+              <span className="chip w-fit text-muted">
+                Planned for {post.plannedIn.title}
+                {post.plannedIn.scheduledFor !== null &&
+                  `, ${shortDate(post.plannedIn.scheduledFor)}`}
+              </span>
             )}
 
             <PostValidation postId={post.id} />

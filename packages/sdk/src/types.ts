@@ -127,6 +127,8 @@ export interface PostDetail extends Post {
   comments: Comment[];
   history: StatusChange[];
   shippedIn: { id: number; title: string; publishedAt: number } | null;
+  /** A linked changelog update that is still a draft or scheduled. */
+  plannedIn: { id: number; title: string; scheduledFor: number | null } | null;
 }
 
 export interface PostListParams {

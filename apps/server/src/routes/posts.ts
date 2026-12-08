@@ -345,6 +345,18 @@ const findShippedEntry = db.query<{ id: number; title: string; published_at: num
    LIMIT 1`,
 );
 
+// A linked update that is still a draft or scheduled for later is the version the post is
+// planned for. The soonest scheduled one wins, then the oldest draft.
+const findPlannedEntry = db.query<{ id: number; title: string; published_at: number | null }>(
+  `SELECT e.id, e.title, e.published_at
+   FROM changelog_entries e
+   JOIN changelog_posts cp ON cp.entry_id = e.id
+   WHERE cp.post_id = ?
+     AND (e.published_at IS NULL OR e.published_at > EXTRACT(EPOCH FROM NOW())::BIGINT)
+   ORDER BY e.published_at ASC NULLS LAST, e.id ASC
+   LIMIT 1`,
+);
+
 const boardBySlug = db.query<{ id: number }>("SELECT id FROM boards WHERE slug = ?");
 const postExists = db.query<{ id: number }>("SELECT id FROM posts WHERE id = ?");
 
@@ -813,11 +825,16 @@ export const posts = new Hono<AppEnv>()
     const history = (await listStatusChanges.all(id))
       .filter((row) => viewer.staff || row.private !== 1)
       .map(serializeChange);
-    const entry = (await changelogFlags()).enabled ? await findShippedEntry.get(id) : undefined;
+    const changelog = (await changelogFlags()).enabled;
+    const entry = changelog ? await findShippedEntry.get(id) : undefined;
     const shippedIn = entry
       ? { id: entry.id, title: entry.title, publishedAt: entry.published_at }
       : null;
-    return c.json({ ...serialize(post, viewer), comments, history, shippedIn });
+    const planned = changelog ? await findPlannedEntry.get(id) : undefined;
+    const plannedIn = planned
+      ? { id: planned.id, title: planned.title, scheduledFor: planned.published_at }
+      : null;
+    return c.json({ ...serialize(post, viewer), comments, history, shippedIn, plannedIn });
   })
 
   .post("/:id/vote", rateLimit(60, 60), vValidator("param", idParam), async (c) => {
