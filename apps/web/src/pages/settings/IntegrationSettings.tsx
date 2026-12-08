@@ -20,6 +20,7 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from "../../lib/queries";
+import { DiscordRoleSettings } from "./DiscordRoleSettings";
 import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
@@ -29,6 +30,7 @@ export function IntegrationSettings() {
     <div className="flex flex-col gap-10">
       <WebhookSettings />
       <GithubSettings />
+      <DiscordRoleSettings />
       <InboundSettings />
       <ImapSettings />
       <EmailInFilter />

@@ -3,6 +3,7 @@ import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
+import { syncAllDiscordMembers } from "./discordRoles";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { pruneMonitorDays, runMonitors } from "./monitors";
@@ -49,6 +50,9 @@ async function tick() {
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
       await attempt("Status history cleanup", pruneMonitorDays);
+      void attempt("Discord role sync", async () => {
+        await syncAllDiscordMembers();
+      });
     }
   } finally {
     running = false;

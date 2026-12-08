@@ -15,6 +15,7 @@ import { changelog } from "./routes/changelog";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { discordEmbeds } from "./routes/discordEmbeds";
+import { discordRoles } from "./routes/discordRoles";
 import { emailIn } from "./routes/emailIn";
 import { emailPolicy } from "./routes/emailPolicy";
 import { emailTemplates } from "./routes/emailTemplates";
@@ -119,6 +120,7 @@ const api = new Hono<AppEnv>()
   .route("/team-board", teamBoard)
   .route("/onboarding", onboarding)
   .route("/presence", presence)
+  .route("/discord-roles", discordRoles)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)

@@ -14,6 +14,7 @@ export const BACKUP_TABLES = [
   "roles",
   "users",
   "user_roles",
+  "discord_role_links",
   "oauth_accounts",
   "custom_icons",
   "site_links",

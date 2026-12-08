@@ -6,6 +6,7 @@ import * as v from "valibot";
 import { needsOwnerApproval } from "../approvals";
 import { CaptchaError, enforceCaptcha } from "../captcha";
 import { db } from "../db";
+import { syncDiscordMember } from "../discordRoles";
 import { withinPlanLimit } from "../entitlements";
 import {
   type AppEnv,
@@ -117,6 +118,17 @@ function fail(
 ) {
   const dest = next === "admin" ? "/login" : next === "link" ? "/account" : "/";
   return c.redirect(`${dest}?error=${encodeURIComponent(message)}`);
+}
+
+async function syncDiscordQuietly(userId: number) {
+  try {
+    await syncDiscordMember(userId);
+  } catch (error) {
+    console.warn(
+      "Discord role sync at sign-in failed:",
+      error instanceof Error ? error.message : error,
+    );
+  }
 }
 
 export const oauthProviders = new Hono<AppEnv>()
@@ -405,6 +417,7 @@ export const oauth = new Hono<AppEnv>()
           return fail(c, next, "That login is already linked to another account.");
         }
         await clearProviderForUser.run(session.id, provider, profile.subject);
+        if (provider === "discord") void syncDiscordQuietly(session.id);
         return c.redirect("/account");
       }
 
@@ -432,6 +445,7 @@ export const oauth = new Hono<AppEnv>()
       if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
       const avatar = profile.avatarUrl ?? "";
       await applyProfile.run(profile.name, avatar, avatar, userId);
+      if (provider === "discord") void syncDiscordQuietly(userId);
       const outcome = await beginSignIn(c, userId);
       if (outcome === "blocked") return fail(c, next, "Sign-in unavailable.");
       if (outcome === "challenge") return c.redirect("/login?twoFactor=1");
