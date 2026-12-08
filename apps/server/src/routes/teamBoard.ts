@@ -98,7 +98,7 @@ export const teamBoard = new Hono<AppEnv>()
       if (!note) return c.json({ error: "Note not found" }, 404);
       if (patch.body !== undefined) {
         if (note.author_id !== user?.id) {
-          return c.json({ error: "Only the person who wrote a note can edit it." }, 403);
+          return c.json({ error: "You can only edit your own notes." }, 403);
         }
         await editNote.run(patch.body, id);
       }
@@ -122,7 +122,7 @@ export const teamBoard = new Hono<AppEnv>()
     if (!note) return c.json({ error: "Note not found" }, 404);
     const own = note.author_id !== null && note.author_id === user?.id;
     if (!own && !moderates(c)) {
-      return c.json({ error: "Only the author or a staff manager can delete this note." }, 403);
+      return c.json({ error: "You can only delete your own notes." }, 403);
     }
     await deleteNote.run(id);
     if (!own) await recordAudit(c, "team_board.deleted", "Deleted a note on the team board");

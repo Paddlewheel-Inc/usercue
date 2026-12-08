@@ -31,19 +31,25 @@ function NoteForm({
   initial = "",
   label,
   pending,
+  error,
   onSubmit,
   onCancel,
 }: {
   initial?: string;
   label: string;
   pending: boolean;
+  error?: Error | null;
   onSubmit: (body: string, reset: () => void) => void;
   onCancel?: () => void;
 }) {
   const [body, setBody] = useState(initial);
+  function send() {
+    if (pending || !body.trim()) return;
+    onSubmit(body.trim(), () => setBody(""));
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSubmit(body.trim(), () => setBody(""));
+    send();
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
@@ -56,12 +62,13 @@ function NoteForm({
         aria-label="Note"
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
-            onSubmit(body.trim(), () => setBody(""));
+            send();
           }
         }}
       />
+      {error !== undefined && <ErrorText error={error} />}
       <div className="flex justify-end gap-2">
         {onCancel && (
           <button type="button" className="btn-quiet h-7 px-3 text-[12px]" onClick={onCancel}>
@@ -89,21 +96,30 @@ export function TeamBoard() {
 
   if (!data) return null;
 
+  const clearErrors = () => {
+    post.reset();
+    update.reset();
+    remove.reset();
+  };
+
   return (
     <section className="flex flex-col gap-3">
       <div className="min-w-0">
         <h2 className="text-[15px] font-semibold tracking-tight">Team board</h2>
         <p className="mt-0.5 text-[12px] text-muted">
-          Notes for everyone on the team. Only people with dashboard access see them.
+          Notes for the team. Only people with dashboard access can see them.
         </p>
       </div>
       <div className="card flex flex-col gap-1 p-3">
         <NoteForm
           label="Post note"
           pending={post.isPending}
-          onSubmit={(body, reset) => post.mutate(body, { onSuccess: reset })}
+          onSubmit={(body, reset) => {
+            clearErrors();
+            post.mutate(body, { onSuccess: reset });
+          }}
         />
-        <ErrorText error={post.error ?? update.error ?? remove.error} />
+        <ErrorText error={post.error ?? remove.error ?? (editing === null ? update.error : null)} />
         {data.notes.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1">
             {data.notes.map((note) => (
@@ -136,13 +152,18 @@ export function TeamBoard() {
                         initial={note.body}
                         label="Save"
                         pending={update.isPending}
+                        error={update.error}
                         onCancel={() => setEditing(null)}
-                        onSubmit={(body) =>
+                        onSubmit={(body) => {
+                          if (body === note.body) {
+                            setEditing(null);
+                            return;
+                          }
                           update.mutate(
                             { id: note.id, body },
                             { onSuccess: () => setEditing(null) },
-                          )
-                        }
+                          );
+                        }}
                       />
                     </div>
                   ) : (
@@ -159,7 +180,10 @@ export function TeamBoard() {
                       title={note.pinned ? "Unpin" : "Pin"}
                       className="inline-flex size-7 items-center justify-center rounded-full text-faint hover:bg-hover hover:text-fg"
                       disabled={update.isPending}
-                      onClick={() => update.mutate({ id: note.id, pinned: !note.pinned })}
+                      onClick={() => {
+                        clearErrors();
+                        update.mutate({ id: note.id, pinned: !note.pinned });
+                      }}
                     >
                       <Pin width={12} height={12} />
                     </button>
@@ -169,7 +193,10 @@ export function TeamBoard() {
                         aria-label="Edit note"
                         title="Edit"
                         className="inline-flex size-7 items-center justify-center rounded-full text-faint hover:bg-hover hover:text-fg"
-                        onClick={() => setEditing(note.id)}
+                        onClick={() => {
+                          clearErrors();
+                          setEditing(note.id);
+                        }}
                       >
                         <Pen width={12} height={12} />
                       </button>
@@ -182,7 +209,9 @@ export function TeamBoard() {
                         className="inline-flex size-7 items-center justify-center rounded-full text-faint hover:bg-rose-500/10 hover:text-rose-600"
                         disabled={remove.isPending}
                         onClick={() => {
-                          if (confirm("Delete this note?")) remove.mutate(note.id);
+                          if (!confirm("Delete this note?")) return;
+                          clearErrors();
+                          remove.mutate(note.id);
                         }}
                       >
                         <Trash width={12} height={12} />
