@@ -66,6 +66,8 @@ export function ErrorPageSettings() {
     setErrorMessage(data.error.message);
   }, [data]);
 
+  if (!data) return null;
+
   function submit(event: FormEvent) {
     event.preventDefault();
     save.mutate(
@@ -92,7 +94,8 @@ export function ErrorPageSettings() {
         <span className="flex flex-col gap-0.5">
           <span>Show a Not found page</span>
           <span className="text-[11px] text-muted">
-            When a link doesn’t match a page, show this instead of going back to the board.
+            Links that don’t match a page show your heading and message instead of sending people to
+            the board.
           </span>
         </span>
       </Checkbox>
@@ -116,14 +119,14 @@ export function ErrorPageSettings() {
         </>
       )}
       <Field
-        label="Page failed to load heading"
+        label="Load error heading"
         value={errorTitle}
         onChange={setErrorTitle}
         max={ERROR_PAGE_LIMITS.title}
         placeholder={ERROR_PAGE_DEFAULTS.errorTitle}
       />
       <Field
-        label="Page failed to load message"
+        label="Load error message"
         value={errorMessage}
         onChange={setErrorMessage}
         max={ERROR_PAGE_LIMITS.message}

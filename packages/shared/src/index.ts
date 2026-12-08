@@ -331,7 +331,7 @@ export const ERROR_PAGE_DEFAULTS = {
   notFoundTitle: "Page not found",
   notFoundMessage:
     "This page doesn’t exist or has moved. Check the address, or head back to the board.",
-  errorTitle: "Couldn’t load this page.",
+  errorTitle: "Couldn’t load this page",
 } as const;
 
 export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;

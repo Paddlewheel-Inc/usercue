@@ -15,7 +15,7 @@ export function NotFound() {
         {page?.message || ERROR_PAGE_DEFAULTS.notFoundMessage}
       </p>
       <Link href="/" className="btn-ghost mt-3">
-        Back to feedback
+        Back to the board
       </Link>
     </div>
   );

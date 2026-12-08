@@ -66,7 +66,7 @@ class PageBoundary extends Component<PageBoundaryProps, { failed: boolean }> {
     if (this.state.failed) {
       return (
         <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
-          <p>
+          <p className="text-[13px] font-medium">
             {navigator.onLine
               ? this.props.title || ERROR_PAGE_DEFAULTS.errorTitle
               : "Reconnect to open this page."}
