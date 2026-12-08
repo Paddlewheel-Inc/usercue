@@ -7,7 +7,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     withDatabase(`
     ${staffSession}
     import { encryptSecret } from "./apps/server/src/secret";
-    import { notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
+    import { changelogText, notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
     const sent = [];
     globalThis.fetch = async (url, options) => {
       sent.push({ url: String(url), body: JSON.parse(options.body) });
@@ -76,6 +76,25 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(update.author.name, "Written by Jo");
     assert.equal(update.footer.text, "Thanks to Alex");
     assert.equal(update.fields, undefined);
+
+    await call("PUT", "/discord-embeds/changelog", {
+      title: "{title}", description: "{body}{body}{body}", author: "{author}",
+      footer: "{body}", color: "", fields: true,
+    });
+    sent.length = 0;
+    await notifyChangelog("https://feedback.example.test", {
+      id: entry.id, title: "December", body: "<p>" + "word ".repeat(400) + "</p>", published_at: 1765000000,
+      author_name: "Jo", author_avatar: null, contributors: "Alex ".repeat(200),
+    });
+    const big = sent.find((item) => item.url.startsWith(hook)).body.embeds[0];
+    const size = big.title.length + (big.description?.length ?? 0) + big.author.name.length +
+      (big.footer?.text.length ?? 0) + big.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
+    assert.ok(size <= 6000, "embed is " + size + " characters");
+    assert.ok(big.description.endsWith("…"));
+
+    const code = changelogText("<p>" + "a".repeat(1400) + "</p><pre>" + "line\\n".repeat(60) + "</pre>", (l) => l, true);
+    assert.equal(code.length <= 1500, true);
+    assert.equal(code.match(/\\x60{3}/g).length, 2);
 
     const reset = await call("DELETE", "/discord-embeds/suggestion");
     assert.equal(reset.json.suggestion.custom, false);

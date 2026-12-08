@@ -176,7 +176,39 @@ async function editMessage(url: string, messageId: string, payload: unknown): Pr
   }
 }
 
-const DISCORD_LIMITS = { title: 256, description: 4096, author: 256, footer: 2048 };
+const DISCORD_LIMITS = { title: 256, description: 4096, author: 256, footer: 2048, total: 6000 };
+
+interface EmbedText {
+  title?: string;
+  description?: string;
+  author?: { name: string };
+  footer?: { text: string };
+  fields?: { name: string; value: string }[];
+}
+
+const embedSize = (embed: EmbedText) =>
+  (embed.title?.length ?? 0) +
+  (embed.description?.length ?? 0) +
+  (embed.author?.name.length ?? 0) +
+  (embed.footer?.text.length ?? 0) +
+  (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0);
+
+/** Discord rejects an embed whose text adds up to more than 6,000 characters. */
+function fitEmbed<T extends EmbedText>(embed: T): T {
+  let over = embedSize(embed) - DISCORD_LIMITS.total;
+  if (over <= 0) return embed;
+  const fitted = { ...embed };
+  if (fitted.description) {
+    const keep = fitted.description.length - over;
+    fitted.description = keep > 1 ? clip(fitted.description, keep) : undefined;
+    over = embedSize(fitted) - DISCORD_LIMITS.total;
+  }
+  if (over > 0 && fitted.footer) {
+    const keep = fitted.footer.text.length - over;
+    fitted.footer = keep > 1 ? { text: clip(fitted.footer.text, keep) } : undefined;
+  }
+  return fitted;
+}
 
 async function postEmbed(origin: string, post: PostInfo) {
   const status = await findWorkflowStatus.get(post.status);
@@ -194,7 +226,7 @@ async function postEmbed(origin: string, post: PostInfo) {
   const author = fillEmbed(template.author, values, DISCORD_LIMITS.author);
   const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
   const icon = authorIconUrl(origin, post);
-  return {
+  return fitEmbed({
     title:
       fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
       clip(post.title, DISCORD_LIMITS.title),
@@ -213,7 +245,7 @@ async function postEmbed(origin: string, post: PostInfo) {
       : {}),
     ...(footer ? { footer: { text: footer } } : {}),
     timestamp: new Date().toISOString(),
-  };
+  });
 }
 
 async function syncPostMessage(origin: string, post: PostInfo): Promise<void> {
@@ -344,6 +376,8 @@ function codeText(html: string): string {
     .replace(/&amp;/g, "&");
 }
 
+const CHAT_TEXT_LIMIT = 1500;
+
 export function changelogText(
   html: string,
   bold: (label: string) => string,
@@ -354,12 +388,12 @@ export function changelogText(
     .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/g, (_, inner: string) => {
       const text = codeText(inner).replace(/^\n+|\n+$/g, "");
       blocks.push(fenced ? `\`\`\`\n${text}\n\`\`\`` : text);
-      return `<div>${blocks.length - 1}</div>`;
+      return `<div>\uE000${blocks.length - 1}\uE001</div>`;
     })
     .replace(/<code[^>]*>([\s\S]*?)<\/code>/g, (_, inner: string) =>
       fenced ? `\`${inner}\`` : inner,
     );
-  return marked
+  const text = marked
     .replace(
       /<span data-section="(\w+)"[^>]*>[^<]*<\/span>/g,
       (_, label: string) => `${bold(label)} `,
@@ -373,8 +407,12 @@ export function changelogText(
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .replace(/(\d+)/g, (_, index: string) => blocks[Number(index)] ?? "")
-    .slice(0, 1500);
+    .replace(/\uE000(\d+)\uE001/g, (_, index: string) => blocks[Number(index)] ?? "");
+  const cut = text.slice(0, CHAT_TEXT_LIMIT);
+  if (!fenced || cut.length === text.length || (cut.match(/```/g)?.length ?? 0) % 2 === 0) {
+    return cut;
+  }
+  return `${cut.slice(0, CHAT_TEXT_LIMIT - 4)}\n\`\`\``;
 }
 
 const DISCORD_FIELD_LIMIT = 1024;
@@ -416,7 +454,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
   const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
   const payload = {
     embeds: [
-      {
+      fitEmbed({
         title:
           fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
           clip(entry.title, DISCORD_LIMITS.title),
@@ -431,7 +469,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
         ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
         ...(footer ? { footer: { text: footer } } : {}),
         timestamp: new Date(entry.published_at * 1000).toISOString(),
-      },
+      }),
     ],
   };
   const existing = (await readChangelogMessageId.get(entry.id))?.message_id ?? "";

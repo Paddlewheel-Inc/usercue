@@ -18,6 +18,7 @@ import {
   useResetDiscordEmbed,
   useSaveDiscordEmbed,
 } from "../../lib/discordEmbeds";
+import { useWorkflow } from "../../lib/workflow";
 
 const LINES: { id: "title" | "author" | "footer"; label: string }[] = [
   { id: "author", label: "Author line" },
@@ -33,6 +34,9 @@ function EmbedPreview({
   template: DiscordEmbedTemplate;
 }) {
   const sample = DISCORD_EMBED_INFO[kind].sample;
+  const { all: statuses } = useWorkflow();
+  const statusColor =
+    kind === "suggestion" ? statuses.find((status) => status.name === sample.status)?.color : null;
   const fill = (text: string) => fillTemplate(text, sample).trim();
   const author = fill(template.author);
   const footer = fill(template.footer);
@@ -49,7 +53,7 @@ function EmbedPreview({
   return (
     <div
       className="flex flex-col gap-1.5 rounded-lg border border-l-4 bg-hover/40 px-4 py-3"
-      style={{ borderLeftColor: template.color || "var(--color-accent)" }}
+      style={{ borderLeftColor: template.color || statusColor || "var(--color-accent)" }}
     >
       {author && <p className="text-[12px] font-semibold">{author}</p>}
       <p className="text-[14px] font-semibold text-accent-text">
@@ -108,8 +112,8 @@ export function DiscordEmbedSettings() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <SectionHead title="Discord messages">
-        Change what the Discord embeds say and how they look. Messages already in the channel update
-        the next time their suggestion or update changes.
+        Change what the Discord embeds say and how they look. Messages already in the channel change
+        the next time UserCue edits them.
       </SectionHead>
       <Select
         label="Message"

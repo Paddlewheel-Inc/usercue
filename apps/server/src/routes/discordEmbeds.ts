@@ -53,7 +53,7 @@ export const discordEmbeds = new Hono<AppEnv>()
         const list = (names: readonly string[]) => names.map((name) => `{${name}}`).join(", ");
         return c.json(
           {
-            error: `${info.label} messages can't use ${list(unknown)}. Use ${list(info.placeholders)}.`,
+            error: `This message can't use ${list(unknown)}. It can use ${list(info.placeholders)}.`,
           },
           400,
         );

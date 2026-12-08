@@ -23,7 +23,7 @@ export const DISCORD_EMBED_LIMITS: Record<DiscordEmbedTextField, number> = {
 
 export const DISCORD_PLACEHOLDER_LABELS: Record<string, string> = {
   title: "Title",
-  body: "Text excerpt",
+  body: "Text",
   author: "Author",
   board: "Board",
   status: "Status",
@@ -46,7 +46,7 @@ export const DISCORD_EMBED_INFO: Record<
 > = {
   suggestion: {
     label: "Suggestions",
-    when: "Posted for new suggestions and updated when their status, votes, or comments change.",
+    when: "Posted for new suggestions and updated when their status changes or someone comments.",
     placeholders: ["title", "body", "author", "board", "status", "votes", "site"],
     colorLabel: "Use the status colour",
     fieldsLabel: "Show the board, status, and votes",
