@@ -18,7 +18,7 @@ Collect suggestions, let people vote, publish a roadmap, and close the loop with
 
 <p>
   <a href="https://discord.usercue.app"><img src="https://img.shields.io/badge/Discord-Get%20support-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Join the UserCue Discord" /></a>
-  <img src="https://img.shields.io/badge/License-SLI--HR--1.0-ff2b87?style=flat-square" alt="SLI-HR-1.0 license" />
+  <img src="https://img.shields.io/badge/Licence-SLI--HR--1.0-ff2b87?style=flat-square" alt="SLI-HR-1.0 licence" />
   <img src="https://img.shields.io/badge/Bun-React%20%2B%20Hono-black?style=flat-square&logo=bun&logoColor=white" alt="Built with Bun, React, and Hono" />
   <img src="https://img.shields.io/github/v/tag/Paddlewheel-Inc/usercue?style=flat-square&color=FF0099" />
   <img src="https://img.shields.io/github/last-commit/Paddlewheel-Inc/usercue?style=flat-square&color=FF0099" />
@@ -36,7 +36,7 @@ Collect suggestions, let people vote, publish a roadmap, and close the loop with
 
 UserCue is a feedback home from [Paddlewheel](https://paddlewheel.org). People leave suggestions, vote, and follow a public roadmap. Your team triages that pile, writes a changelog, and tells Discord, Teams, or Slack when something moves.
 
-The product stays out of the way. You can run it yourself or let us host it.
+You can run it yourself or let us host it.
 
 | | |
 | --- | --- |
@@ -50,23 +50,24 @@ The product stays out of the way. You can run it yourself or let us host it.
 | --- | --- |
 | **Boards** | Suggestions land on a board. People vote, comment, and reply. Guests can post, or you can ask them to sign in first |
 | **Roadmap** | Status is public: open, planned, in progress, complete, closed. The roadmap is the same work shown as a path. Choose which statuses get a column, what each column says, and the page's heading in Settings → Workflow |
-| **Releases** | Plan suggestions into versions with target dates. A public timeline at `/releases` shows what's coming and what shipped in each version, links each one to its changelog update, and each suggestion shows the release it's planned for |
+| **Releases** | Plan suggestions into versions with target dates. An optional public timeline at `/releases` shows what's coming and what shipped in each version, with a link to its changelog update. Each suggestion shows the release it's planned for |
 | **Writing** | Suggestions, comments, and the changelog use a rich editor with lists, links, highlights, mentions, images, videos, quotes, subtext, inline code, and code blocks. Markdown shortcuts work as you type, and pasted Markdown keeps its formatting |
 | **Changelog** | Write in the rich editor or in markdown. Headings such as `## New`, `## Changed`, `## Fixed`, and `## Removed` become section chips. Readers can follow the RSS feed |
 | **Triage** | Similar posts appear while someone types, so people vote instead of duplicating. Merge duplicates, score impact against effort, keep internal notes, filter by status, tag, author, date, or assignee, and save views |
 | **Closing the loop** | Voters hear when their request ships. Changelog entries link to the posts they close, and posts show a shipped badge. A weekly digest keeps the team current |
 | **Email templates** | Change the sender name, subject, heading, message, and button of status, reply, shipped, mention, and invite emails in Settings → Notifications, with placeholders such as `{post}`, `{status}`, and `{actor}` and a live preview. A sender name like `{actor} from {site}` shows who acted. Customised emails end with a small "Sent with UserCue" line unless UserCue branding is hidden |
-| **Branding** | Set the site name, logo, browser and app icons, link preview image, and palette in Settings → Branding. A custom Not found page can replace the redirect to the board for broken links, and the text shown when a page fails to load can be changed. Pro and self-hosted instances can add custom CSS to the public pages and embeds, using stable hooks such as `.uc-header` and the colour variables. Admin and account pages never load it. A seasonal theme adds Santa hats, witch hats, or bunny ears to role icons and falling snow, leaves, or petals, set to a season or to change by date. It is off until you turn it on, and visitors can hide it |
+| **Branding** | Set the site name, logo, browser and app icons, link preview image, and palette in Settings → Branding. Turn on a Not found page for broken links instead of the redirect to the board, and change the text shown when a page fails to load. Pro and self-hosted instances can add custom CSS to the public pages and embeds. Target stable hooks such as `.uc-header` and the colour variables. Admin and account pages never load it |
+| **Seasonal theme** | Santa hats, witch hats, or bunny ears on role icons, and falling snow, leaves, or petals on the public pages. Pick a season or let it follow the calendar. It is off until you turn it on, and visitors can hide it |
 | **Year in review** | Signed-in people get a private recap of each year: suggestions shared, votes received and cast, comments, what shipped from their ideas, and their busiest month. A link shows in the account menu in December and January. Turn it off in Settings → Community |
-| **Workspace** | Tags, roles, and assignment live with the team. Automatic assignment hands the next planned suggestion to the next person in line. A team board on the dashboard holds notes for everyone with dashboard access. Pin up to five that matter most |
+| **Workspace** | Tags, roles, and assignment live with the team. Automatic assignment hands the next planned suggestion to the next person in line. A team board on the dashboard holds notes for everyone with dashboard access. Up to five can be pinned to the top |
 | **Messages** | Team members who can manage users or delete posts can message someone privately from a post or their profile. People read messages at `/messages` and get a notification. Deleting a post can include a reason, which is sent to its author |
-| **Online indicators** | People can choose to show a green dot on their picture while they use the site, on their profile, posts, and comments. It's off for each person until they turn it on, never shows for hidden profiles, and the whole feature can be turned off in Settings → Community |
+| **Online indicators** | People can choose to show a green dot on their picture while they use the site, on their profile, posts, and comments. It's off until each person turns it on and never shows for hidden profiles. Turn the feature off in Settings → Community |
 | **Sign in** | GitHub, Discord, Google, Roblox, and Microsoft. Turn on the ones you use. With a Discord bot, people who sign in with Discord get UserCue roles that match their roles in your server, synced at sign-in and every hour |
 | **Getting started** | After the owner account is created, a short welcome walks through the workspace name, guest posting, a visitor guide, and the changelog, then points to team invites, sign-in, and email. Every step can be skipped. The visitor guide is a dismissible card on the board that shows first-time visitors how to post, vote, and follow. Turn it off in Settings → Community |
 | **Out the door** | New suggestions, status changes, and comments can post to Discord, Teams, or Slack. Change the title, description, author line, footer, colour, and fields of the Discord embeds with placeholders such as `{title}`, `{status}`, and `{votes}`. Signed webhooks work with Zapier and Make |
-| **Project management** | Connect Linear, Jira, or ClickUp in Settings → Integrations. Cards are made for every new suggestion, when a suggestion reaches a status you choose, or by hand from the suggestion, and they move to the matching column when the suggestion's status changes. The suggestion links to its card |
+| **Project management** | Connect Linear, Jira, or ClickUp in Settings → Integrations. Choose whether cards are made for every new suggestion, when a suggestion reaches a status you pick, or by hand. A card moves to the matching column when its suggestion's status changes, and the suggestion links to its card |
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
-| **Optional AI** | Bring any OpenAI-compatible key to summarize long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
+| **Optional AI** | Bring any OpenAI-compatible key to summarise long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
 | **Status** | An optional public status page at `/status` checks your own services every five minutes and shows 90 days of daily uptime. Set it up in Settings → Status page. `GET /api/status` tells uptime monitors and chat bots whether the instance itself is operational, degraded, or down. See the [API guide](docs/api.md#status) |
 | **Control** | Limit votes per person, manage API keys with optional expiration, and review an audit log of who changed what |
 | **Captchas** | Require reCAPTCHA v2, hCaptcha, or the built-in ALTCHA before posting, commenting, signing in, or setting up a workspace. ALTCHA needs no keys; reCAPTCHA and hCaptcha keys can be entered in Settings → Captchas or set in `.env`. Admins turn each action on there too |
@@ -281,9 +282,9 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.
   <img src="https://contrib.rocks/image?repo=Paddlewheel-Inc/usercue&max=100" alt="People who have committed to UserCue" />
 </a>
 
-## License
+## Licence
 
 Copyright Paddlewheel Inc. UserCue is licensed under the [SLI-HR-1.0](LICENSE).
 
 > [!IMPORTANT]
-> Anyone who receives a copy has to keep that licence and the `Required Notice` line in `LICENSE`. You can run UserCue for your own organisation, including a business, but not host it as a service for other organisations without written permission (sections 2.4 and 8). If you change it, you have to publish the complete source of the changed version (section 4). The UserCue name and logo stay with Paddlewheel Inc and are not part of the license. This is a summary; `LICENSE` is what applies.
+> Anyone who receives a copy has to keep that licence and the `Required Notice` line in `LICENSE`. You can run UserCue for your own organisation, including a business, but not host it as a service for other organisations without written permission (sections 2.4 and 8). If you change it, you have to publish the complete source of the changed version (section 4). The UserCue name and logo stay with Paddlewheel Inc and are not part of the licence. This is a summary; `LICENSE` is what applies.
