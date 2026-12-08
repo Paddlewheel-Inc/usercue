@@ -125,3 +125,9 @@ test("keeps subtext without attributes", () => {
     "<div><small>fine print</small></div>",
   );
 });
+
+test("keeps quotes without attributes", () => {
+  expect(sanitizeHtml('<blockquote cite="x"><div>Quoted</div></blockquote>')).toBe(
+    "<blockquote><div>Quoted</div></blockquote>",
+  );
+});

@@ -267,6 +267,11 @@ export const TextSize = (p: P) => (
     <path d="M9.5 8h4.5M11.75 8v4.5" strokeWidth="1.25" />
   </Icon>
 );
+export const QuoteIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 3.5v9M6 5h7M6 8h7M6 11h4.5" />
+  </Icon>
+);
 export const CodeIcon = (p: P) => (
   <Icon {...p}>
     <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />

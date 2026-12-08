@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.
 - Text can be made into subtext, smaller and quieter, for fine print such as a note under a changelog entry. Start a line with `-# ` in Markdown or as you type, or use the Subtext button in the editor. The changelog's Markdown hint now lists code, code blocks, and subtext.
 - The editor can format inline code and code blocks in suggestions, comments, and the changelog. Use the Code and Code block buttons, ⌘E, a pair of backticks, or three backticks followed by a space. Press Enter on an empty last line to leave a code block. Pasted Markdown and the changelog's Markdown mode turn fenced blocks into code blocks, links inside code stay as plain text, and changelog posts to Discord and Slack show code as code.
 - Pages now open with the workspace color and branding, instead of showing the UserCue ones for a moment.

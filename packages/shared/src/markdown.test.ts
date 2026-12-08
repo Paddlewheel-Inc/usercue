@@ -98,3 +98,15 @@ describe("subtext markdown", () => {
     );
   });
 });
+
+describe("quote markdown", () => {
+  test("lines that start with > become one quote", () => {
+    expect(markdownToHtml("Earlier:\n> **Please** add this\n>\n> soon\nThanks")).toBe(
+      "<div>Earlier:</div><blockquote><div><b>Please</b> add this</div><div><br></div><div>soon</div></blockquote><div>Thanks</div>",
+    );
+  });
+
+  test("a > without a space stays text", () => {
+    expect(markdownToHtml(">_< oops")).toBe("&gt;_&lt; oops");
+  });
+});

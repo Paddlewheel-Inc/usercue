@@ -21,6 +21,7 @@ const ALLOWED = new Set([
   "code",
   "pre",
   "small",
+  "blockquote",
 ]);
 
 const SECTION_LABELS = ["New", "Changed", "Fixed", "Removed"] as const;

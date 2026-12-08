@@ -545,6 +545,12 @@
   white-space: pre;
   tab-size: 2;
 }
+.rich blockquote {
+  margin: 0.5em 0;
+  padding: 0.1em 0 0.1em 0.85em;
+  border-left: 3px solid color-mix(in srgb, var(--fg) 16%, transparent);
+  color: var(--muted);
+}
 .rich small {
   font-size: 11.5px;
   line-height: 1.5;

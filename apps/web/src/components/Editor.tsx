@@ -41,6 +41,7 @@ import {
   Italic,
   LinkIcon,
   NumberedList,
+  QuoteIcon,
   Strikethrough,
   TextSize,
   Underline,
@@ -114,6 +115,7 @@ function readFormats(root: HTMLElement | null) {
   if (/^pre$/i.test(block) || inside("pre")) on.push("codeBlock");
   else if (inside("code")) on.push("code");
   if (inside("small")) on.push("subtext");
+  if (inside("blockquote")) on.push("quote");
   const pending = sel?.isCollapsed && document.queryCommandValue("backColor") === HIGHLIGHT_COLOR;
   if (pending || inside(HIGHLIGHT)) on.push("highlight");
   if (link) on.push("link");
@@ -218,6 +220,7 @@ function textOf(fragment: DocumentFragment) {
   const holder = document.createElement("div");
   holder.append(fragment);
   for (const br of holder.querySelectorAll("br")) br.replaceWith("\n");
+  for (const line of holder.querySelectorAll("div, p")) line.before("\n");
   return holder.textContent ?? "";
 }
 
@@ -234,7 +237,7 @@ function placeCaret(node: Node, offset: number) {
 const EMOJI_MENU_WIDTH = 224;
 const CARET_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
-const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3", "PRE"]);
+const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3", "PRE", "BLOCKQUOTE"]);
 
 function lineBefore(root: HTMLElement, node: Text, offset: number) {
   let text = node.data.slice(0, offset);
@@ -597,13 +600,54 @@ export function Editor({
     if (typed && !typed.endsWith("\n")) return false;
     const line = document.createElement("div");
     line.append(document.createElement("br"));
-    const kept = typed.replace(/\n+$/, "");
+    const kept = typed.replace(/^\n+|\n+$/g, "");
     if (kept) {
       block.textContent = kept;
       block.after(line);
     } else {
       block.replaceWith(line);
     }
+    placeCaret(line, 0);
+    emit();
+    return true;
+  }
+
+  function toggleQuote() {
+    const el = root.current;
+    el?.focus();
+    const quote = within(el, window.getSelection()?.anchorNode, "blockquote");
+    if (quote) quote.replaceWith(...quote.childNodes);
+    else exec("formatBlock", "blockquote");
+    emit();
+  }
+
+  function leaveQuote(quote: HTMLElement) {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !sel.isCollapsed) return false;
+    const caret = sel.getRangeAt(0);
+    const after = document.createRange();
+    after.selectNodeContents(quote);
+    after.setStart(caret.endContainer, caret.endOffset);
+    if (textOf(after.cloneContents()).trim() || after.cloneContents().querySelector(MEDIA)) {
+      return false;
+    }
+    const before = document.createRange();
+    before.selectNodeContents(quote);
+    before.setEnd(caret.startContainer, caret.startOffset);
+    const typed = textOf(before.cloneContents());
+    if (typed && !typed.endsWith("\n")) return false;
+    const blank = (node: ChildNode) =>
+      node.nodeName === "BR" ||
+      (node instanceof Text && !node.data.trim()) ||
+      (node instanceof HTMLElement &&
+        /^(DIV|P)$/.test(node.nodeName) &&
+        !node.textContent?.trim() &&
+        !node.querySelector(MEDIA));
+    for (let last = quote.lastChild; last && blank(last); last = quote.lastChild) last.remove();
+    const line = document.createElement("div");
+    line.append(document.createElement("br"));
+    if (quote.textContent?.trim() || quote.querySelector(MEDIA)) quote.after(line);
+    else quote.replaceWith(line);
     placeCaret(line, 0);
     emit();
     return true;
@@ -637,6 +681,7 @@ export function Editor({
       if (/^[-*+] $/.test(line)) command = ["insertUnorderedList"];
       else if (/^\d+[.)] $/.test(line)) command = ["insertOrderedList"];
       else if (/^```\w* $/.test(line)) command = ["formatBlock", "pre"];
+      else if (line === "> ") command = ["formatBlock", "blockquote"];
       else if (headings && /^#{1,3} $/.test(line)) {
         command = ["formatBlock", line.length === 4 ? "h3" : "h2"];
       }
@@ -942,6 +987,9 @@ export function Editor({
           onClick={() => run("insertOrderedList")}
         >
           <NumberedList />
+        </Tool>
+        <Tool label="Quote" active={active.has("quote")} onClick={toggleQuote}>
+          <QuoteIcon />
         </Tool>
         <Tool label="Code block" active={active.has("codeBlock")} onClick={toggleCodeBlock}>
           <CodeBlock />
@@ -1252,8 +1300,11 @@ export function Editor({
             return;
           }
           if (e.key === "Enter" && !mod && !e.shiftKey && !e.nativeEvent.isComposing) {
-            const block = within(root.current, window.getSelection()?.anchorNode, "pre");
+            const at = window.getSelection()?.anchorNode;
+            const block = within(root.current, at, "pre");
+            const quote = block ? null : within(root.current, at, "blockquote");
             if (block && leaveCodeBlock(block)) e.preventDefault();
+            else if (quote && leaveQuote(quote)) e.preventDefault();
             return;
           }
           if (!mod) return;

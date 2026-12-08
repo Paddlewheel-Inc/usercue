@@ -64,6 +64,7 @@ export const MARKDOWN_HINT = new RegExp(
     String.raw`^#{1,3}\s`,
     "^\\s*```",
     String.raw`^-#\s`,
+    String.raw`^>\s`,
     ...INLINE_RULES.map((rule) => rule.source),
   ].join("|"),
   "m",
@@ -94,6 +95,7 @@ const SECTION_HEADING = /^(#{1,3})\s+([A-Za-z]+):?\s*$/;
 const SECTION_TAG = /^\[([A-Za-z]+)\]\s*(.*)$/;
 const FENCE = /^\s*```/;
 const SUBTEXT = /^-#\s+(.*)$/;
+const QUOTE = /^>(?:\s+(.*))?$/;
 
 function sectionHtml(label: ChangelogSection, text: string) {
   return `<div>${changelogSectionChip(label)} ${inlineMarkdown(text)}</div>`;
@@ -111,10 +113,15 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   let section: ChangelogSection | null = null;
   let afterSection = false;
   let code: string[] | null = null;
+  let quote: string[] | null = null;
 
   const closeList = () => {
     if (list) out.push(`</${list}>`);
     list = null;
+  };
+  const closeQuote = () => {
+    if (quote?.length) out.push(`<blockquote>${quote.join("")}</blockquote>`);
+    quote = null;
   };
 
   for (const line of lines) {
@@ -127,6 +134,15 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       }
       continue;
     }
+    const quoted = QUOTE.exec(line);
+    if (quoted) {
+      closeList();
+      quote ??= [];
+      const text = quoted[1] ?? "";
+      quote.push(text.trim() ? `<div>${inlineMarkdown(text)}</div>` : "<div><br></div>");
+      continue;
+    }
+    closeQuote();
     if (FENCE.test(line)) {
       closeList();
       code = [];
@@ -200,6 +216,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
     }
   }
   if (code) out.push(codeBlock(code));
+  closeQuote();
   closeList();
   return sanitizeHtml(out.join(""));
 }
