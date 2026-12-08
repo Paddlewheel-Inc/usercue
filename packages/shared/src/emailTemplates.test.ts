@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { fillTemplate, unknownPlaceholders } from "./emailTemplates";
+import { unknownPlaceholders } from "./emailTemplates";
+import { fillTemplate } from "./template";
 
 test("fills known placeholders and leaves the rest alone", () => {
   expect(fillTemplate("{status}: {post} {nope}", { status: "Planned", post: "Dark mode" })).toBe(

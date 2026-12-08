@@ -1,0 +1,88 @@
+import { test } from "bun:test";
+import { staffSession, withDatabase } from "../test/database";
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "staff customise the Discord embeds for suggestions and changelog updates",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { encryptSecret } from "./apps/server/src/secret";
+    import { notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
+    const sent = [];
+    globalThis.fetch = async (url, options) => {
+      sent.push({ url: String(url), body: JSON.parse(options.body) });
+      return Response.json({ id: "m" + sent.length });
+    };
+    const hook = "https://discord.com/api/webhooks/1/abc";
+    await db.query("UPDATE workspace SET site_name = 'Acme', discord_enabled = 1, discord_changelog = 1, discord_webhook_cipher = ?").run(encryptSecret(hook));
+    const call = async (method, path, body) => {
+      const res = await app.request("/api/settings" + path, { method, headers, body: body && JSON.stringify(body) });
+      return { status: res.status, json: await res.json() };
+    };
+    const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+    const post = await db.query("INSERT INTO posts (board_id, title, author_name, body) VALUES (?, 'Dark mode', 'Sam', '<p>Please add it</p>') RETURNING id").get(board.id);
+    const info = { id: post.id, title: "Dark mode", body: "<p>Please add it</p>", authorName: "Sam", boardName: "Ideas", status: "open", voteCount: 3 };
+    const embed = () => sent.at(-1).body.embeds[0];
+
+    const initial = await call("GET", "/discord-embeds");
+    assert.equal(initial.status, 200);
+    assert.equal(initial.json.suggestion.custom, false);
+    assert.equal(initial.json.suggestion.template.author, "Posted by {author}");
+
+    await notifyNewPost("https://feedback.example.test", info);
+    assert.equal(embed().title, "Dark mode");
+    assert.equal(embed().author.name, "Posted by Sam");
+    assert.equal(embed().fields.length, 3);
+    assert.equal(embed().footer, undefined);
+
+    const template = {
+      title: "💡 {title} ({votes})",
+      description: "{body}\\n\\nVote on {site}!",
+      author: "",
+      footer: "{board} · {status}",
+      color: "#ff8800",
+      fields: false,
+    };
+    assert.equal((await call("PUT", "/discord-embeds/suggestion", { ...template, footer: "{contributors}" })).status, 400);
+    assert.equal((await call("PUT", "/discord-embeds/suggestion", { ...template, color: "orange" })).status, 400);
+    assert.equal((await call("PUT", "/discord-embeds/suggestion", { ...template, title: "  " })).status, 400);
+    const saved = await call("PUT", "/discord-embeds/suggestion", template);
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.suggestion.custom, true);
+    assert.equal(saved.json.changelog.custom, false);
+
+    sent.length = 0;
+    await notifyNewPost("https://feedback.example.test", info);
+    const custom = embed();
+    assert.equal(custom.title, "💡 Dark mode (3 votes)");
+    assert.equal(custom.description, "Please add it\\n\\nVote on Acme!");
+    assert.equal(custom.author, undefined);
+    assert.equal(custom.fields, undefined);
+    assert.equal(custom.footer.text, "Ideas · Open");
+    assert.equal(custom.color, 0xff8800);
+
+    await call("PUT", "/discord-embeds/changelog", {
+      title: "{site} update: {title}", description: "{body}", author: "Written by {author}",
+      footer: "Thanks to {contributors}", color: "", fields: false,
+    });
+    sent.length = 0;
+    const entry = await db.query("INSERT INTO changelog_entries (title, author_name) VALUES ('December', 'Jo') RETURNING id").get();
+    await notifyChangelog("https://feedback.example.test", {
+      id: entry.id, title: "December", body: "<p>New things</p>", published_at: 1765000000,
+      author_name: "Jo", author_avatar: null, contributors: "Alex",
+    });
+    const update = sent.find((item) => item.url.startsWith(hook)).body.embeds[0];
+    assert.equal(update.title, "Acme update: December");
+    assert.equal(update.author.name, "Written by Jo");
+    assert.equal(update.footer.text, "Thanks to Alex");
+    assert.equal(update.fields, undefined);
+
+    const reset = await call("DELETE", "/discord-embeds/suggestion");
+    assert.equal(reset.json.suggestion.custom, false);
+    sent.length = 0;
+    await notifyNewPost("https://feedback.example.test", info);
+    assert.equal(embed().author.name, "Posted by Sam");
+    assert.equal(embed().fields.length, 3);
+  `),
+  30000,
+);

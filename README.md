@@ -60,7 +60,7 @@ The product stays out of the way. You can run it yourself or let us host it.
 | **Year in review** | Signed-in people get a private recap of each year: suggestions shared, votes received and cast, comments, what shipped from their ideas, and their busiest month. A link shows in the account menu in December and January. Turn it off in Settings → Community |
 | **Workspace** | Tags, roles, and assignment live with the team. Automatic assignment hands the next planned suggestion to the next person in line |
 | **Sign in** | GitHub, Discord, Google, Roblox, and Microsoft. Turn on the ones you use |
-| **Out the door** | New suggestions, status changes, and comments can post to Discord, Teams, or Slack. Signed webhooks work with Zapier and Make |
+| **Out the door** | New suggestions, status changes, and comments can post to Discord, Teams, or Slack. Change the title, description, author line, footer, colour, and fields of the Discord embeds with placeholders such as `{title}`, `{status}`, and `{votes}`. Signed webhooks work with Zapier and Make |
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
 | **Optional AI** | Bring any OpenAI-compatible key to summarize long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
 | **Status** | An optional public status page at `/status` checks your own services every five minutes and shows 90 days of daily uptime. Set it up in Settings → Status page. `GET /api/status` tells uptime monitors and chat bots whether the instance itself is operational, degraded, or down. See the [API guide](docs/api.md#status) |

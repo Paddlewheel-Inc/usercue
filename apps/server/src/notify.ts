@@ -1,11 +1,12 @@
 import { type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
+import { embedColor, embedTemplate, fillEmbed } from "./discordEmbeds";
 import { accentHex } from "./og";
 import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
 import { isPublicPost } from "./visibility";
 import { findWorkflowStatus, workflowName } from "./workflow";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, workspaceBranding } from "./workspace";
 
 interface PostInfo {
   id: number;
@@ -175,29 +176,42 @@ async function editMessage(url: string, messageId: string, payload: unknown): Pr
   }
 }
 
+const DISCORD_LIMITS = { title: 256, description: 4096, author: 256, footer: 2048 };
+
 async function postEmbed(origin: string, post: PostInfo) {
   const status = await findWorkflowStatus.get(post.status);
-  const excerpt = stripHtml(post.body).slice(0, 300);
+  const { template } = await embedTemplate("suggestion");
   const votes = post.voteCount ?? 0;
+  const values = {
+    title: post.title,
+    body: stripHtml(post.body).slice(0, 300),
+    author: post.authorName,
+    board: post.boardName,
+    status: status?.name ?? post.status,
+    votes: `${votes} ${votes === 1 ? "vote" : "votes"}`,
+    site: (await workspaceBranding()).name,
+  };
+  const author = fillEmbed(template.author, values, DISCORD_LIMITS.author);
+  const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
   const icon = authorIconUrl(origin, post);
   return {
-    title: post.title,
+    title:
+      fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
+      clip(post.title, DISCORD_LIMITS.title),
     url: `${origin}/post/${post.id}`,
-    description: excerpt || undefined,
-    color: Number.parseInt((status?.color ?? "#a8a29e").slice(1), 16),
-    author: {
-      name: `Posted by ${post.authorName}`,
-      ...(icon ? { icon_url: icon } : {}),
-    },
-    fields: [
-      { name: "📄 Category", value: post.boardName, inline: true },
-      { name: "📊 Status", value: status?.name ?? post.status, inline: true },
-      {
-        name: "🔼 Votes",
-        value: `${votes} ${votes === 1 ? "vote" : "votes"}`,
-        inline: false,
-      },
-    ],
+    description: fillEmbed(template.description, values, DISCORD_LIMITS.description) || undefined,
+    color: embedColor(template.color || status?.color || "#a8a29e"),
+    ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
+    ...(template.fields
+      ? {
+          fields: [
+            { name: "📄 Category", value: values.board, inline: true },
+            { name: "📊 Status", value: values.status, inline: true },
+            { name: "🔼 Votes", value: values.votes, inline: false },
+          ],
+        }
+      : {}),
+    ...(footer ? { footer: { text: footer } } : {}),
     timestamp: new Date().toISOString(),
   };
 }
@@ -390,17 +404,32 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
     /^(\*\*(?:New|Changed|Fixed|Removed)\*\*.*)\n+/gm,
     "$1\n\n",
   );
+  const { template } = await embedTemplate("changelog");
+  const values = {
+    title: entry.title,
+    body: description,
+    author: entry.author_name,
+    contributors: entry.contributors ?? "",
+    site: (await workspaceBranding()).name,
+  };
+  const author = fillEmbed(template.author, values, DISCORD_LIMITS.author);
+  const footer = fillEmbed(template.footer, values, DISCORD_LIMITS.footer);
   const payload = {
     embeds: [
       {
-        title: entry.title,
+        title:
+          fillEmbed(template.title, values, DISCORD_LIMITS.title) ||
+          clip(entry.title, DISCORD_LIMITS.title),
         url: origin ? `${origin}/changelog/${entry.id}` : undefined,
-        description: description || undefined,
-        color: Number.parseInt(accentHex((await getWorkspace()).accent).slice(1), 16),
-        fields: entry.contributors
-          ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
-          : undefined,
-        author: { name: `Posted by ${entry.author_name}`, ...(icon ? { icon_url: icon } : {}) },
+        description:
+          fillEmbed(template.description, values, DISCORD_LIMITS.description) || undefined,
+        color: embedColor(template.color || accentHex((await getWorkspace()).accent)),
+        fields:
+          template.fields && entry.contributors
+            ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
+            : undefined,
+        ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
+        ...(footer ? { footer: { text: footer } } : {}),
         timestamp: new Date(entry.published_at * 1000).toISOString(),
       },
     ],

@@ -1313,6 +1313,16 @@ const MIGRATE = `
     message TEXT NOT NULL DEFAULT '',
     button  TEXT NOT NULL DEFAULT ''
   );
+
+  CREATE TABLE IF NOT EXISTS discord_embeds (
+    kind        TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    author      TEXT NOT NULL DEFAULT '',
+    footer      TEXT NOT NULL DEFAULT '',
+    color       TEXT NOT NULL DEFAULT '',
+    show_fields INTEGER NOT NULL DEFAULT 1
+  );
 `;
 
 function ident(name: string): string {

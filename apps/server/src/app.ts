@@ -14,6 +14,7 @@ import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
+import { discordEmbeds } from "./routes/discordEmbeds";
 import { emailIn } from "./routes/emailIn";
 import { emailPolicy } from "./routes/emailPolicy";
 import { emailTemplates } from "./routes/emailTemplates";
@@ -118,6 +119,7 @@ const api = new Hono<AppEnv>()
   .route("/og", og)
   .route("/settings", emailPolicy)
   .route("/settings", emailTemplates)
+  .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
   .route("/settings", settings)
   .route("/security", security)

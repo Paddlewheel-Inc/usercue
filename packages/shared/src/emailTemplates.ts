@@ -1,3 +1,5 @@
+import { unsupportedPlaceholders } from "./template";
+
 export const EMAIL_TEMPLATE_KINDS = ["status", "comment", "shipped", "mention", "invite"] as const;
 export type EmailTemplateKind = (typeof EMAIL_TEMPLATE_KINDS)[number];
 export const EMAIL_TEMPLATE_FIELDS = ["sender", "subject", "heading", "message", "button"] as const;
@@ -98,25 +100,5 @@ export function isEmailTemplateKind(value: unknown): value is EmailTemplateKind 
 }
 
 export function unknownPlaceholders(kind: EmailTemplateKind, text: string): string[] {
-  const allowed = EMAIL_TEMPLATE_INFO[kind].placeholders;
-  const found = [...text.matchAll(/\{([a-z]+)\}/g)].map((match) => match[1] ?? "");
-  return [...new Set(found.filter((name) => !allowed.includes(name)))];
-}
-
-export function fillTemplate(
-  text: string,
-  values: Record<string, string>,
-  wrap: (value: string) => string = (value) => value,
-  escape: (value: string) => string = (value) => value,
-): string {
-  let out = "";
-  let last = 0;
-  for (const match of text.matchAll(/\{([a-z]+)\}/g)) {
-    const name = match[1] ?? "";
-    const index = match.index ?? 0;
-    if (!(name in values)) continue;
-    out += escape(text.slice(last, index)) + wrap(escape(values[name] ?? ""));
-    last = index + match[0].length;
-  }
-  return out + escape(text.slice(last));
+  return unsupportedPlaceholders(EMAIL_TEMPLATE_INFO[kind].placeholders, text);
 }
