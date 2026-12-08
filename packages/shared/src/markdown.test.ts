@@ -58,3 +58,24 @@ test("links with & in the query are escaped once", () => {
     'href="https://a.example/?a=1&amp;b=2"',
   );
 });
+
+describe("code markdown", () => {
+  test("backticks make inline code and keep its contents as typed", () => {
+    expect(markdownToHtml("Run `**bun** test` now")).toBe("Run <code>**bun** test</code> now");
+  });
+
+  test("fences make a code block that keeps lines and escapes markup", () => {
+    const html = markdownToHtml(
+      "Before\n```ts\nconst a = 1 < 2;\n\n- not a list\n```\nAfter",
+      options,
+    );
+    expect(html).toBe(
+      "<div>Before</div><pre>const a = 1 &lt; 2;\n\n- not a list</pre><div>After</div>",
+    );
+  });
+
+  test("an unclosed fence runs to the end and an empty one is dropped", () => {
+    expect(markdownToHtml("```\nline one\nline two")).toBe("<pre>line one\nline two</pre>");
+    expect(markdownToHtml("```\n```\nText")).toBe("<div>Text</div>");
+  });
+});

@@ -110,3 +110,12 @@ test("plain text keeps entities people typed", () => {
   expect(stripHtml("<p>Use &amp;lt;b&amp;gt; tags</p>")).toBe("Use &lt;b&gt; tags");
   expect(stripHtml("<p>&quot;Quoted&quot; &amp; it&#39;s fine</p>")).toBe(`"Quoted" & it's fine`);
 });
+
+describe("code html", () => {
+  test("keeps inline code and code blocks without attributes", () => {
+    expect(sanitizeHtml('<p>Use <code class="x" onclick="y()">npm</code></p>')).toBe(
+      "<p>Use <code>npm</code></p>",
+    );
+    expect(sanitizeHtml("<pre>a\n  b<script>x</script></pre>")).toBe("<pre>a\n  b</pre>");
+  });
+});

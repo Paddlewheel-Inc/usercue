@@ -1,7 +1,7 @@
 const URL_PATTERN = /https?:\/\/(?:(?!&(?:lt|gt|quot|#39|nbsp|#160);)[^\s<>"'])+/gi;
 const TRAILING = /[.,;:!?\]}*_~]$/;
 const HOST = /^https?:\/\/(?:[^/?#\s:@]+\.[^/?#\s:@]+|localhost)(?:[:/?#]|$)/i;
-const SKIP_INSIDE = new Set(["a", "video"]);
+const SKIP_INSIDE = new Set(["a", "video", "code", "pre"]);
 
 function decodeEntities(value: string): string {
   return value

@@ -38,3 +38,9 @@ test("finds urls with their offsets", () => {
     { start: 6, end: 20, url: "https://a.co/x" },
   ]);
 });
+
+test("leaves urls in code alone", () => {
+  expect(render("<p><code>https://example.com</code></p><pre>curl https://example.com</pre>")).toBe(
+    "<p><code>https://example.com</code></p><pre>curl https://example.com</pre>",
+  );
+});

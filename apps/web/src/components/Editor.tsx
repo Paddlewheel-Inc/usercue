@@ -32,6 +32,8 @@ import {
   Bold,
   BulletList,
   Close,
+  CodeBlock,
+  CodeIcon,
   Hash,
   Heading,
   Highlight,
@@ -106,7 +108,10 @@ function readFormats(root: HTMLElement | null) {
     (command) =>
       document.queryCommandState(command) && !(command === "underline" && link && !inside("u")),
   );
-  if (/^h[23]$/i.test(document.queryCommandValue("formatBlock"))) on.push("heading");
+  const block = document.queryCommandValue("formatBlock");
+  if (/^h[23]$/i.test(block)) on.push("heading");
+  if (/^pre$/i.test(block) || inside("pre")) on.push("codeBlock");
+  else if (inside("code")) on.push("code");
   const pending = sel?.isCollapsed && document.queryCommandValue("backColor") === HIGHLIGHT_COLOR;
   if (pending || inside(HIGHLIGHT)) on.push("highlight");
   if (link) on.push("link");
@@ -198,12 +203,36 @@ function readShortcode(root: HTMLElement | null) {
 }
 
 const TYPED = INLINE_RULES.map((rule) => ({ ...rule, pattern: new RegExp(`(?:${rule.source})$`) }));
-const TRIGGERS = new Set(["*", "_", "=", "~", ")"]);
+const TRIGGERS = new Set(["*", "_", "=", "~", ")", "`"]);
+const CODE = "pre, code";
+
+function within(root: HTMLElement | null, node: Node | null | undefined, selector: string) {
+  const element = node instanceof Element ? node : node?.parentElement;
+  const match = element?.closest<HTMLElement>(selector);
+  return match && match !== root && root?.contains(match) ? match : null;
+}
+
+function textOf(fragment: DocumentFragment) {
+  const holder = document.createElement("div");
+  holder.append(fragment);
+  for (const br of holder.querySelectorAll("br")) br.replaceWith("\n");
+  return holder.textContent ?? "";
+}
+
+function placeCaret(node: Node, offset: number) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
 
 const EMOJI_MENU_WIDTH = 224;
 const CARET_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
-const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3"]);
+const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "H2", "H3", "PRE"]);
 
 function lineBefore(root: HTMLElement, node: Text, offset: number) {
   let text = node.data.slice(0, offset);
@@ -496,6 +525,86 @@ export function Editor({
     emit();
   }
 
+  function toggleCode() {
+    const el = root.current;
+    const sel = window.getSelection();
+    if (!el || !sel?.rangeCount) return;
+    el.focus();
+    const range = sel.getRangeAt(0);
+    if (within(el, range.commonAncestorContainer, "pre")) return;
+    const current = within(el, range.commonAncestorContainer, "code");
+    if (current) {
+      const text = document.createTextNode(current.textContent ?? "");
+      current.replaceWith(text);
+      selectText(text, 0, text.length);
+      emit();
+      return;
+    }
+    const text = range.toString();
+    if (text.includes("\n")) {
+      exec("formatBlock", "pre");
+      emit();
+      return;
+    }
+    exec("insertHTML", `<code>${escapeHtml(text || "code")}</code>`);
+    const at = window.getSelection()?.anchorNode;
+    const code =
+      within(el, at, "code") ??
+      (at?.previousSibling instanceof HTMLElement && at.previousSibling.tagName === "CODE"
+        ? at.previousSibling
+        : null);
+    if (code?.firstChild instanceof Text) {
+      if (text) formatted.current = code;
+      else selectText(code.firstChild, 0, code.firstChild.length);
+    }
+    emit();
+  }
+
+  function toggleCodeBlock() {
+    root.current?.focus();
+    const current = document.queryCommandValue("formatBlock").toLowerCase();
+    exec("formatBlock", current === "pre" ? "div" : "pre");
+    emit();
+  }
+
+  function leaveCodeBlock(block: HTMLElement) {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !sel.isCollapsed) return false;
+    const caret = sel.getRangeAt(0);
+    const after = document.createRange();
+    after.selectNodeContents(block);
+    after.setStart(caret.endContainer, caret.endOffset);
+    if (textOf(after.cloneContents()).trim()) return false;
+    const before = document.createRange();
+    before.selectNodeContents(block);
+    before.setEnd(caret.startContainer, caret.startOffset);
+    const typed = textOf(before.cloneContents());
+    if (typed && !typed.endsWith("\n")) return false;
+    const line = document.createElement("div");
+    line.append(document.createElement("br"));
+    const kept = typed.replace(/\n+$/, "");
+    if (kept) {
+      block.textContent = kept;
+      block.after(line);
+    } else {
+      block.replaceWith(line);
+    }
+    placeCaret(line, 0);
+    emit();
+    return true;
+  }
+
+  function pastePlain(text: string) {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const node = document.createTextNode(text.replace(/\r\n?/g, "\n"));
+    range.insertNode(node);
+    placeCaret(node, node.length);
+    emit();
+  }
+
   function typeMarkdown(input: InputEvent) {
     const el = root.current;
     const sel = window.getSelection();
@@ -503,6 +612,7 @@ export function Editor({
     if (!sel?.rangeCount || !sel.isCollapsed) return;
     const { startContainer, startOffset: end } = sel.getRangeAt(0);
     if (startContainer.nodeType !== Node.TEXT_NODE || !el.contains(startContainer)) return;
+    if (within(el, startContainer, CODE)) return;
     const node = startContainer as Text;
 
     if (input.data === " ") {
@@ -511,6 +621,7 @@ export function Editor({
       let command: [string, string?] | null = null;
       if (/^[-*+] $/.test(line)) command = ["insertUnorderedList"];
       else if (/^\d+[.)] $/.test(line)) command = ["insertOrderedList"];
+      else if (/^```\w* $/.test(line)) command = ["formatBlock", "pre"];
       else if (headings && /^#{1,3} $/.test(line)) {
         command = ["formatBlock", line.length === 4 ? "h3" : "h2"];
       }
@@ -531,7 +642,7 @@ export function Editor({
       if (!html) continue;
       selectText(node, end - match[0].length, end);
       exec("insertHTML", html);
-      const tag = /^<(b|i|u|s|mark|a)[\s>]/.exec(html)?.[1];
+      const tag = /^<(b|i|u|s|mark|a|code)[\s>]/.exec(html)?.[1];
       const at = window.getSelection()?.anchorNode?.parentElement;
       formatted.current = (tag && at?.closest(tag)) || null;
       return;
@@ -780,6 +891,9 @@ export function Editor({
         >
           <Highlight />
         </Tool>
+        <Tool label="Code" keys="⌘E" active={active.has("code")} onClick={toggleCode}>
+          <CodeIcon />
+        </Tool>
         <Tool
           label="Bulleted list"
           keys="⌘⇧8"
@@ -795,6 +909,9 @@ export function Editor({
           onClick={() => run("insertOrderedList")}
         >
           <NumberedList />
+        </Tool>
+        <Tool label="Code block" active={active.has("codeBlock")} onClick={toggleCodeBlock}>
+          <CodeBlock />
         </Tool>
         <Tool
           label="Link"
@@ -1006,6 +1123,11 @@ export function Editor({
             return;
           }
           const text = e.clipboardData.getData("text/plain");
+          if (within(root.current, window.getSelection()?.anchorNode, CODE)) {
+            e.preventDefault();
+            pastePlain(text);
+            return;
+          }
           const pastedUrl = bareUrl(text);
           if (pastedUrl && !window.getSelection()?.anchorNode?.parentElement?.closest("a")) {
             e.preventDefault();
@@ -1096,6 +1218,11 @@ export function Editor({
             setPing(null);
             return;
           }
+          if (e.key === "Enter" && !mod && !e.shiftKey && !e.nativeEvent.isComposing) {
+            const block = within(root.current, window.getSelection()?.anchorNode, "pre");
+            if (block && leaveCodeBlock(block)) e.preventDefault();
+            return;
+          }
           if (!mod) return;
           if (e.key === "Enter") {
             e.preventDefault();
@@ -1118,6 +1245,9 @@ export function Editor({
           } else if (key === "u") {
             e.preventDefault();
             run("underline");
+          } else if (key === "e") {
+            e.preventDefault();
+            toggleCode();
           } else if (key === "k") {
             e.preventDefault();
             remember();
