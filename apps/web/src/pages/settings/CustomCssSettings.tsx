@@ -1,13 +1,27 @@
 import { CUSTOM_CSS_LIMIT } from "@usercue/shared";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { Check } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { ErrorText } from "../../components/ui";
 import { useCustomCss, useSaveCustomCss } from "../../lib/customize";
+import {
+  DARK_THEME_SELECTOR,
+  SUPPORTED_CLASSES,
+  SUPPORTED_VARIABLES,
+} from "../../lib/supportedCss";
 
 const PLACEHOLDER = `.uc-header {
   border-bottom: 1px solid var(--line);
 }`;
+
+function CodeList({ items }: { items: { code: string; title: string }[] }) {
+  return items.map((item, index) => (
+    <Fragment key={item.code}>
+      {index > 0 && (index === items.length - 1 ? ", and " : ", ")}
+      <code title={item.title}>{item.code}</code>
+    </Fragment>
+  ));
+}
 
 export function CustomCssSettings() {
   const { data } = useCustomCss();
@@ -37,11 +51,16 @@ export function CustomCssSettings() {
     <form onSubmit={submit} className="flex flex-col gap-3">
       <SectionHead title="Custom CSS">
         Styles added to the public board, roadmap, changelog, and embeds. Admin and account pages
-        never load them, so a mistake can’t lock you out. Target <code>.uc-public</code>,{" "}
-        <code>.uc-header</code>, <code>.uc-main</code>, <code>.uc-footer</code>, and{" "}
-        <code>.uc-embed</code>, or change colours with variables such as <code>--bg</code>,{" "}
-        <code>--surface</code>, <code>--fg</code>, and <code>--accent</code>.
+        never load them, so a mistake can’t lock you out.
       </SectionHead>
+      <p className="text-[12px] text-muted">
+        Target these classes:{" "}
+        <CodeList items={SUPPORTED_CLASSES.map((c) => ({ code: `.${c.name}`, title: c.wraps }))} />.
+        Change colours with these variables:{" "}
+        <CodeList items={SUPPORTED_VARIABLES.map((v) => ({ code: v.name, title: v.colour }))} />.
+        For dark mode only, start a selector with <code>{DARK_THEME_SELECTOR}</code>. Only these are
+        supported. Anything else, such as Tailwind utility classes, can change in any release.
+      </p>
       <textarea
         className="input h-auto min-h-48 resize-y rounded-2xl py-2.5 font-mono text-[12px] leading-5"
         value={css}
