@@ -5,6 +5,7 @@ import { resetConsent } from "../lib/consent";
 import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
+import { CustomCss } from "./CustomCss";
 import { IconPreview } from "./CustomIcons";
 import { ArrowUpRight, Close, Menu } from "./icons";
 import { NotificationBell } from "./NotificationBell";
@@ -163,7 +164,7 @@ function UnbrandedFooter() {
   const { data: me } = useMe();
 
   return (
-    <footer className="mt-auto border-t border-line">
+    <footer className="uc-footer mt-auto border-t border-line">
       <div className={`mx-auto flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-10 ${CHROME}`}>
         <Link href="/" className="w-fit">
           <Logo wordmark={false} />
@@ -208,7 +209,7 @@ function Footer() {
   if (me?.hideBranding) return <UnbrandedFooter />;
 
   return (
-    <footer className="mt-auto border-t border-line">
+    <footer className="uc-footer mt-auto border-t border-line">
       <div
         className={`mx-auto grid grid-cols-2 gap-x-8 gap-y-10 px-5 py-14 min-[720px]:grid-cols-4 ${CHROME}`}
       >
@@ -409,8 +410,9 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
   const showChangelog = Boolean(me?.changelogEnabled || me?.user?.staff);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="sticky top-0 z-20 bg-bg/75 backdrop-blur-md">
+    <div className="uc-public flex min-h-dvh flex-col bg-bg">
+      <CustomCss />
+      <header className="uc-header sticky top-0 z-20 bg-bg/75 backdrop-blur-md">
         <div className={`mx-auto flex h-14 w-full items-center gap-3 px-5 sm:gap-6 ${CHROME}`}>
           <Link href="/">
             <Logo compact wordmark={false} />
@@ -479,7 +481,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
           {oauthError}
         </p>
       )}
-      <main className={`mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}>
+      <main className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}>
         {children}
       </main>
       <Footer />

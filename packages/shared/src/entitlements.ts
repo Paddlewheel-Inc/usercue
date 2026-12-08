@@ -4,7 +4,7 @@ export type PlanId = (typeof PLAN_IDS)[number];
 export const PLAN_LIMIT_KEYS = ["staffSeats"] as const;
 export type PlanLimitKey = (typeof PLAN_LIMIT_KEYS)[number];
 
-export const PLAN_FEATURE_KEYS = ["hideBranding"] as const;
+export const PLAN_FEATURE_KEYS = ["hideBranding", "customCss"] as const;
 export type PlanFeatureKey = (typeof PLAN_FEATURE_KEYS)[number];
 
 export interface PlanEntitlements {
@@ -14,20 +14,32 @@ export interface PlanEntitlements {
 }
 
 export const PLANS: Record<PlanId, PlanEntitlements> = {
-  free: { label: "Free", limits: { staffSeats: 5 }, features: { hideBranding: false } },
-  paid: { label: "Pro", limits: { staffSeats: null }, features: { hideBranding: true } },
+  free: {
+    label: "Free",
+    limits: { staffSeats: 5 },
+    features: { hideBranding: false, customCss: false },
+  },
+  paid: {
+    label: "Pro",
+    limits: { staffSeats: null },
+    features: { hideBranding: true, customCss: true },
+  },
 };
 
 export const UNRESTRICTED: PlanEntitlements = {
   label: "Self-hosted",
   limits: { staffSeats: null },
-  features: { hideBranding: true },
+  features: { hideBranding: true, customCss: true },
 };
 
 export const PLAN_FEATURE_META: Record<PlanFeatureKey, { label: string; locked: string }> = {
   hideBranding: {
     label: "Hide UserCue branding",
     locked: "Hiding UserCue branding is part of the Pro plan. Upgrade this instance to use it.",
+  },
+  customCss: {
+    label: "Custom CSS",
+    locked: "Custom CSS is part of the Pro plan. Upgrade this instance to use it.",
   },
 };
 

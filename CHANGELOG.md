@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Settings, Branding has a Custom CSS section for the public board, roadmap, changelog, and embeds. Admin and account pages never load it, so a mistake can't lock anyone out of settings. The public layout now has stable classes to target (`.uc-public`, `.uc-header`, `.uc-main`, `.uc-footer`, and `.uc-embed`). Custom CSS is part of the Pro plan on hosted instances and always available when self-hosting. A downgraded instance keeps its saved styles without loading them, and they can still be cleared.
 - Settings, Branding has an Error pages section. Turn on a Not found page to show a heading and message for links that don't match a page, instead of going back to the board, and change the text shown when a page fails to load. Line breaks in the messages are kept.
 - In Settings, Workflow, each public status has a Show on the roadmap option and a column description, so custom statuses can appear on the roadmap and the default lines under each column can be changed. The roadmap page's heading and introduction can be changed there too. Statuses in the planned, in progress, and complete stages stay on the roadmap until you change them, and roadmaps with more than three columns scroll sideways.
 - Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.

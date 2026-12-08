@@ -133,3 +133,20 @@ export function useSaveErrorPages() {
     },
   });
 }
+
+export const useCustomCss = () =>
+  useQuery({
+    queryKey: ["customize", "css"],
+    queryFn: () => unwrap(api.customize.css.$get()),
+  });
+
+export function useSaveCustomCss() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (css: string) => unwrap(api.customize.css.$put({ json: { css } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["customize", "css"], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}

@@ -94,6 +94,7 @@ import { BoardFormSettings } from "./settings/BoardFormSettings";
 import { BrandingVisibility } from "./settings/BrandingVisibility";
 import { CaptchaSettings } from "./settings/CaptchaSettings";
 import { CommunitySettings } from "./settings/CommunitySettings";
+import { CustomCssSettings } from "./settings/CustomCssSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { ErrorPageSettings } from "./settings/ErrorPageSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
@@ -1341,6 +1342,8 @@ function BrandingSettings() {
       </section>
 
       <ErrorPageSettings />
+
+      <CustomCssSettings />
 
       <BrandingVisibility />
     </div>

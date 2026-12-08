@@ -331,6 +331,8 @@ export const ERROR_PAGE_DEFAULTS = {
 
 export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
 
+export const CUSTOM_CSS_LIMIT = 20_000;
+
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { CustomCss } from "../components/CustomCss";
 import { Changelog } from "./Changelog";
 import { Feedback } from "./Feedback";
 import { Roadmap } from "./Roadmap";
@@ -53,7 +54,8 @@ export function Embed({ kind }: { kind: string }) {
   const Page = PAGES[kind];
 
   return (
-    <div ref={root} className="mx-auto w-full max-w-3xl bg-bg px-4 py-4">
+    <div ref={root} className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
+      <CustomCss />
       <Page />
     </div>
   );

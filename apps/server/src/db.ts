@@ -1259,6 +1259,8 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS not_found_message TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS error_title TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS error_message TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS custom_css TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

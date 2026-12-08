@@ -325,3 +325,60 @@ console.log(JSON.stringify({
     afterDelete: ["Help"],
   });
 });
+
+test.skipIf(!databaseUrl)(
+  "custom CSS needs a plan that includes it and loads as a stylesheet",
+  async () => {
+    const result = await run(`
+const css = ".uc-header { border-bottom: 1px solid red; }\\n/* </style><script>alert(1)</script> */";
+setPlan("free");
+const freeSave = await call(owner, "PUT", "/customize/css", { css });
+const freeClear = await call(owner, "PUT", "/customize/css", { css: "" });
+const staffSave = await call(staff, "PUT", "/customize/css", { css });
+setPlan("paid");
+const paidSave = await call(owner, "PUT", "/customize/css", { css: "  " + css + "\\u0000  " });
+const sheet = await call(null, "GET", "/customize/custom.css?v=" + paidSave.json.version);
+const me = await call(null, "GET", "/auth/me");
+const tooLong = await call(owner, "PUT", "/customize/css", { css: "a".repeat(20001) });
+setPlan("free");
+const downgraded = await call(null, "GET", "/customize/custom.css");
+const downgradedMe = await call(null, "GET", "/auth/me");
+const downgradedSettings = await call(owner, "GET", "/customize/css");
+const audit = await db.query("SELECT summary FROM audit_log ORDER BY id DESC LIMIT 1").get();
+console.log(JSON.stringify({
+  freeSave: freeSave.status,
+  freeClear: freeClear.status,
+  staffSave: staffSave.status,
+  paidSave: paidSave.status,
+  saved: paidSave.json.css === css,
+  version: /^[0-9a-f]{16}$/.test(paidSave.json.version),
+  sheet: sheet.text === css,
+  sheetType: sheet.type,
+  meVersion: me.json.customCss === paidSave.json.version,
+  tooLong: tooLong.status,
+  downgradedSheet: downgraded.text,
+  downgradedMe: downgradedMe.json.customCss,
+  downgradedKept: downgradedSettings.json.css === css,
+  downgradedAllowed: downgradedSettings.json.allowed,
+  audit: audit.summary,
+}));
+`);
+    expect(result).toEqual({
+      freeSave: 403,
+      freeClear: 200,
+      staffSave: 403,
+      paidSave: 200,
+      saved: true,
+      version: true,
+      sheet: true,
+      sheetType: "text/css; charset=utf-8",
+      meVersion: true,
+      tooLong: 400,
+      downgradedSheet: "",
+      downgradedMe: null,
+      downgradedKept: true,
+      downgradedAllowed: false,
+      audit: "Changed the custom CSS",
+    });
+  },
+);

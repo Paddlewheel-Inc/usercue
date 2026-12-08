@@ -1,5 +1,5 @@
 import { vValidator } from "@hono/valibot-validator";
-import { ERROR_PAGE_LIMITS, PLAN_FEATURE_META } from "@usercue/shared";
+import { CUSTOM_CSS_LIMIT, ERROR_PAGE_LIMITS, PLAN_FEATURE_META } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import {
@@ -13,7 +13,7 @@ import {
   webManifest,
 } from "../appIcon";
 import { recordAudit } from "../audit";
-import { brandingState, saveBrandingHidden } from "../customize";
+import { brandingState, customCssState, saveBrandingHidden, saveCustomCss } from "../customize";
 import { currentPlan } from "../entitlements";
 import { errorPages, saveErrorPages } from "../errorPages";
 import { type AppEnv, requirePermission } from "../middleware";
@@ -21,6 +21,18 @@ import { workspaceBranding } from "../workspace";
 
 const title = v.pipe(v.string(), v.trim(), v.maxLength(ERROR_PAGE_LIMITS.title));
 const message = v.pipe(v.string(), v.trim(), v.maxLength(ERROR_PAGE_LIMITS.message));
+
+async function cssSnapshot() {
+  const state = await customCssState();
+  const plan = await currentPlan();
+  return {
+    css: state.css,
+    allowed: state.allowed,
+    version: state.version,
+    planLabel: plan.entitlements.label,
+    lockedMessage: state.allowed ? null : PLAN_FEATURE_META.customCss.locked,
+  };
+}
 
 async function brandingSnapshot() {
   const state = await brandingState();
@@ -62,6 +74,39 @@ export const customize = new Hono<AppEnv>()
         hidden ? "Hid UserCue branding" : "Showed UserCue branding",
       );
       return c.json(await brandingSnapshot());
+    },
+  )
+
+  .get("/custom.css", async (c) => {
+    const state = await customCssState();
+    const pinned = state.version !== null && c.req.query("v") === state.version;
+    return c.body(state.active ? state.css : "", 200, {
+      "Content-Type": "text/css; charset=utf-8",
+      "Cache-Control": pinned ? "public, max-age=31536000, immutable" : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    });
+  })
+
+  .get("/css", requirePermission("manage_branding"), async (c) => c.json(await cssSnapshot()))
+
+  .put(
+    "/css",
+    requirePermission("manage_branding"),
+    vValidator("json", v.object({ css: v.pipe(v.string(), v.maxLength(CUSTOM_CSS_LIMIT)) })),
+    async (c) => {
+      const css = c.req.valid("json").css.replaceAll("\0", "").trim();
+      if (!(await saveCustomCss(css))) {
+        return c.json(
+          { error: PLAN_FEATURE_META.customCss.locked, code: "plan_feature" as const },
+          403,
+        );
+      }
+      await recordAudit(
+        c,
+        "branding.updated",
+        css ? "Changed the custom CSS" : "Removed the custom CSS",
+      );
+      return c.json(await cssSnapshot());
     },
   )
 
