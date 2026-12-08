@@ -554,7 +554,8 @@ export function Editor({
       return;
     }
     const text = range.toString();
-    if (tag === "code" && text.includes("\n")) {
+    const lines = textOf(range.cloneContents()).replace(/^\n+|\n+$/g, "");
+    if (tag === "code" && lines.includes("\n")) {
       exec("formatBlock", "pre");
       emit();
       return;
@@ -615,10 +616,43 @@ export function Editor({
   function toggleQuote() {
     const el = root.current;
     el?.focus();
-    const quote = within(el, window.getSelection()?.anchorNode, "blockquote");
-    if (quote) quote.replaceWith(...quote.childNodes);
+    const sel = window.getSelection();
+    const quote = within(el, sel?.anchorNode, "blockquote");
+    if (quote && sel?.rangeCount) {
+      const { startContainer, startOffset, endContainer, endOffset } = sel.getRangeAt(0);
+      quote.replaceWith(...quote.childNodes);
+      if (startContainer.isConnected && endContainer.isConnected) {
+        const range = document.createRange();
+        range.setStart(startContainer, startOffset);
+        range.setEnd(endContainer, endOffset);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } else if (quote) quote.replaceWith(...quote.childNodes);
     else exec("formatBlock", "blockquote");
     emit();
+  }
+
+  function leaveSubtext(small: HTMLElement) {
+    const el = root.current;
+    const sel = window.getSelection();
+    if (!el || !sel?.rangeCount || !sel.isCollapsed) return false;
+    let block: Node = small;
+    while (block.parentNode && block.parentNode !== el) block = block.parentNode;
+    if (block.parentNode !== el) return false;
+    const caret = sel.getRangeAt(0);
+    const after = document.createRange();
+    after.selectNodeContents(block);
+    after.setStart(caret.endContainer, caret.endOffset);
+    if (textOf(after.cloneContents()).trim() || after.cloneContents().querySelector(MEDIA)) {
+      return false;
+    }
+    const line = document.createElement("div");
+    line.append(document.createElement("br"));
+    (block as ChildNode).after(line);
+    placeCaret(line, 0);
+    emit();
+    return true;
   }
 
   function leaveQuote(quote: HTMLElement) {
@@ -1303,8 +1337,10 @@ export function Editor({
             const at = window.getSelection()?.anchorNode;
             const block = within(root.current, at, "pre");
             const quote = block ? null : within(root.current, at, "blockquote");
+            const small = block || quote ? null : within(root.current, at, "small");
             if (block && leaveCodeBlock(block)) e.preventDefault();
             else if (quote && leaveQuote(quote)) e.preventDefault();
+            else if (small && leaveSubtext(small)) e.preventDefault();
             return;
           }
           if (!mod) return;
