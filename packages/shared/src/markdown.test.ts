@@ -79,3 +79,22 @@ describe("code markdown", () => {
     expect(markdownToHtml("```\n```\nText")).toBe("<div>Text</div>");
   });
 });
+
+describe("subtext markdown", () => {
+  test("-# makes a line of subtext that keeps inline formatting", () => {
+    expect(
+      markdownToHtml(
+        "## New\n- Faster search\n-# Cloud users without **auto updates** update by hand",
+        options,
+      ),
+    ).toBe(
+      '<div><span data-section="New" contenteditable="false">New</span> Faster search</div><div><small>Cloud users without <b>auto updates</b> update by hand</small></div>',
+    );
+  });
+
+  test("a hash without the dash stays a heading", () => {
+    expect(markdownToHtml("# Title\n-#no space", { headings: true })).toBe(
+      "<h2>Title</h2><div>-#no space</div>",
+    );
+  });
+});

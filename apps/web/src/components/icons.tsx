@@ -261,6 +261,12 @@ export const Highlight = (p: P) => (
     <path d="M4 13.5h8M5.5 10.5 9 3.5h1.5L7 10.5zM5.5 10.5 4 13.5" />
   </Icon>
 );
+export const TextSize = (p: P) => (
+  <Icon {...p}>
+    <path d="M2 3.5h7.5M5.75 3.5v9" />
+    <path d="M9.5 8h4.5M11.75 8v4.5" strokeWidth="1.25" />
+  </Icon>
+);
 export const CodeIcon = (p: P) => (
   <Icon {...p}>
     <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />

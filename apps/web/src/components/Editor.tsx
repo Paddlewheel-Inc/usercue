@@ -42,6 +42,7 @@ import {
   LinkIcon,
   NumberedList,
   Strikethrough,
+  TextSize,
   Underline,
 } from "./icons";
 import { enhanceVideos, plainVideoHtml } from "./player";
@@ -112,6 +113,7 @@ function readFormats(root: HTMLElement | null) {
   if (/^h[23]$/i.test(block)) on.push("heading");
   if (/^pre$/i.test(block) || inside("pre")) on.push("codeBlock");
   else if (inside("code")) on.push("code");
+  if (inside("small")) on.push("subtext");
   const pending = sel?.isCollapsed && document.queryCommandValue("backColor") === HIGHLIGHT_COLOR;
   if (pending || inside(HIGHLIGHT)) on.push("highlight");
   if (link) on.push("link");
@@ -525,37 +527,50 @@ export function Editor({
     emit();
   }
 
-  function toggleCode() {
+  function toggleInline(tag: "code" | "small", placeholder: string) {
     const el = root.current;
     const sel = window.getSelection();
     if (!el || !sel?.rangeCount) return;
     el.focus();
     const range = sel.getRangeAt(0);
     if (within(el, range.commonAncestorContainer, "pre")) return;
-    const current = within(el, range.commonAncestorContainer, "code");
+    const current = within(el, range.commonAncestorContainer, tag);
     if (current) {
-      const text = document.createTextNode(current.textContent ?? "");
-      current.replaceWith(text);
-      selectText(text, 0, text.length);
+      const inner = [...current.childNodes];
+      current.replaceWith(...inner);
+      const first = inner[0];
+      const last = inner.at(-1);
+      if (first && last) {
+        const next = document.createRange();
+        next.setStartBefore(first);
+        next.setEndAfter(last);
+        sel.removeAllRanges();
+        sel.addRange(next);
+      }
       emit();
       return;
     }
     const text = range.toString();
-    if (text.includes("\n")) {
+    if (tag === "code" && text.includes("\n")) {
       exec("formatBlock", "pre");
       emit();
       return;
     }
-    exec("insertHTML", `<code>${escapeHtml(text || "code")}</code>`);
+    let html = escapeHtml(text || placeholder);
+    if (tag !== "code" && text) {
+      const holder = document.createElement("div");
+      holder.append(range.cloneContents());
+      html = holder.innerHTML;
+    }
+    exec("insertHTML", `<${tag}>${html}</${tag}>`);
     const at = window.getSelection()?.anchorNode;
-    const code =
-      within(el, at, "code") ??
-      (at?.previousSibling instanceof HTMLElement && at.previousSibling.tagName === "CODE"
-        ? at.previousSibling
-        : null);
-    if (code?.firstChild instanceof Text) {
-      if (text) formatted.current = code;
-      else selectText(code.firstChild, 0, code.firstChild.length);
+    const previous = at?.previousSibling;
+    const made =
+      within(el, at, tag) ??
+      (previous instanceof HTMLElement && previous.tagName === tag.toUpperCase() ? previous : null);
+    if (made && text) formatted.current = made;
+    else if (made?.firstChild instanceof Text) {
+      selectText(made.firstChild, 0, made.firstChild.length);
     }
     emit();
   }
@@ -624,6 +639,12 @@ export function Editor({
       else if (/^```\w* $/.test(line)) command = ["formatBlock", "pre"];
       else if (headings && /^#{1,3} $/.test(line)) {
         command = ["formatBlock", line.length === 4 ? "h3" : "h2"];
+      }
+      if (line === "-# ") {
+        selectText(node, end - line.length, end);
+        exec("delete");
+        toggleInline("small", "Subtext");
+        return;
       }
       if (!command) return;
       if (command[0] !== "formatBlock" && document.queryCommandState(command[0])) return;
@@ -891,8 +912,20 @@ export function Editor({
         >
           <Highlight />
         </Tool>
-        <Tool label="Code" keys="⌘E" active={active.has("code")} onClick={toggleCode}>
+        <Tool
+          label="Code"
+          keys="⌘E"
+          active={active.has("code")}
+          onClick={() => toggleInline("code", "code")}
+        >
           <CodeIcon />
+        </Tool>
+        <Tool
+          label="Subtext"
+          active={active.has("subtext")}
+          onClick={() => toggleInline("small", "Subtext")}
+        >
+          <TextSize />
         </Tool>
         <Tool
           label="Bulleted list"
@@ -1247,7 +1280,7 @@ export function Editor({
             run("underline");
           } else if (key === "e") {
             e.preventDefault();
-            toggleCode();
+            toggleInline("code", "code");
           } else if (key === "k") {
             e.preventDefault();
             remember();

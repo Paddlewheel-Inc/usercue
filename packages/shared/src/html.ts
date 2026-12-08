@@ -20,6 +20,7 @@ const ALLOWED = new Set([
   "h3",
   "code",
   "pre",
+  "small",
 ]);
 
 const SECTION_LABELS = ["New", "Changed", "Fixed", "Removed"] as const;

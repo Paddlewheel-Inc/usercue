@@ -63,6 +63,7 @@ export const MARKDOWN_HINT = new RegExp(
     String.raw`^\s*(?:[-*+]|\d+[.)])\s`,
     String.raw`^#{1,3}\s`,
     "^\\s*```",
+    String.raw`^-#\s`,
     ...INLINE_RULES.map((rule) => rule.source),
   ].join("|"),
   "m",
@@ -92,6 +93,7 @@ const HEADING = /^(#{1,3})\s+(.*)$/;
 const SECTION_HEADING = /^(#{1,3})\s+([A-Za-z]+):?\s*$/;
 const SECTION_TAG = /^\[([A-Za-z]+)\]\s*(.*)$/;
 const FENCE = /^\s*```/;
+const SUBTEXT = /^-#\s+(.*)$/;
 
 function sectionHtml(label: ChangelogSection, text: string) {
   return `<div>${changelogSectionChip(label)} ${inlineMarkdown(text)}</div>`;
@@ -139,6 +141,13 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       closeList();
       section = heading;
       afterSection = true;
+      continue;
+    }
+
+    const subtext = SUBTEXT.exec(line);
+    if (subtext) {
+      closeList();
+      out.push(`<div><small>${inlineMarkdown(subtext[1] ?? "")}</small></div>`);
       continue;
     }
 
