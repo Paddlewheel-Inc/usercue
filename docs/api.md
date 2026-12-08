@@ -137,7 +137,7 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 
 ## Status
 
-`GET /api/status` reports whether the instance is up, for uptime monitors, chat bots, and status pages. It needs no key or session, any site can read it (`Access-Control-Allow-Origin: *`), and it is never cached. The result is worked out at most once every five seconds.
+`GET /api/status` reports whether the instance is up, for uptime monitors, chat bots, and status pages. It needs no key or session, and any site can read it (`Access-Control-Allow-Origin: *`). Replies are sent with `Cache-Control: no-store`, and the server reuses its result for up to five seconds.
 
 ```json
 {
@@ -159,9 +159,9 @@ UserCue recognizes a returning account by the provider and its account ID. A fir
 | `degraded` | `200` | Pages work, but background jobs (emails, digests, announcements, email in) have not finished a run in over three minutes. |
 | `down` | `503` | The database doesn't answer within two seconds. |
 
-If the request fails or times out, the server is unreachable or restarting. A low `uptime` after a gap means it restarted. `checks.jobs.status` is `off` when the process runs without background jobs, which does not affect `status`.
+If the request fails or times out, the server is unreachable or restarting. `uptime` is the number of seconds since the process started, so a low value after a gap means it restarted.
 
-The optional status page has its own endpoint. `GET /api/status-page` returns the page's `title`, `intro`, and `monitors`, each with `name`, `state` (`up`, `down`, or `unknown`), `latencyMs`, `checkedAt` and `changedAt` (Unix seconds), `uptime` over the last 90 days as a percentage, and `days`, a list of `{ "day": "2026-12-08", "checks": 288, "up": 287 }`. It returns `404` until the page is turned on in Settings → Status page, and it never includes the addresses being checked. Services are checked from the server every five minutes. A reply below `400` counts as up, and redirects aren't followed. Private, loopback, and link-local addresses are refused unless the server sets `STATUS_MONITOR_PRIVATE=true`.
+The optional status page has its own endpoint. `GET /api/status-page` returns the page's `title`, `intro`, and `monitors`, each with `name`, `state` (`up`, `down`, or `unknown`), `latencyMs`, `checkedAt` and `changedAt` (Unix seconds), `uptime` over the last 90 days as a percentage, and `days`, a list of `{ "day": "2026-12-08", "checks": 288, "up": 287 }`. It returns `404` until the page is turned on in Settings → Status page, and it never includes the addresses being checked. Services are checked from the server every five minutes. An HTTP status below `400` counts as up, and redirects aren't followed. Private, loopback, and link-local addresses are refused unless the server sets `STATUS_MONITOR_PRIVATE=true`.
 
 ## Live updates
 
