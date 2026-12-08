@@ -48,6 +48,9 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
 
+      - name: Python SDK tests
+        run: python3 -m unittest discover -s sdks/python -t sdks/python
+
       - name: typecheck
         run: bun run typecheck
 

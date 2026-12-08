@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "usercue"
+version = "0.1.0"
+description = "Client for the UserCue REST API"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+  "Private :: Do Not Upload",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://docs.usercue.app/api"
+Source = "https://github.com/Paddlewheel-Inc/usercue/tree/main/sdks/python"
+
+[tool.hatch.build.targets.wheel]
+packages = ["usercue"]
+
+[tool.hatch.build.targets.sdist]
+include = ["usercue", "tests", "README.md"]

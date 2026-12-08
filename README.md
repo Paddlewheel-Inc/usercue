@@ -235,6 +235,8 @@ bun run docker:dev:down
 | `apps/web` | React 19 app with wouter, TanStack Query, and Tailwind 4 |
 | `apps/server` | Hono API. The schema is applied from `src/db.ts` on startup |
 | `packages/shared` | Types and limits shared by both |
+| `packages/sdk` | [`@usercue/sdk`](packages/sdk/README.md), the TypeScript client for the public API |
+| `sdks/python` | [`usercue`](sdks/python/README.md), the Python client for the public API |
 | `docs` | The [API guide](docs/api.md) and [release process](docs/releases.md) |
 
 Pages talk to the API through the typed client in `apps/web/src/lib/api.ts`. They never talk to Postgres directly.

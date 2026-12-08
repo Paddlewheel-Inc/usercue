@@ -12,6 +12,15 @@ A key can also be limited to IP addresses or CIDR ranges, IPv4 or IPv6 (for exam
 
 Scoped and expiring keys can perform their assigned operations until expiry. Manage credentials from a staff session or with a non-expiring key that has all of its owner's permissions.
 
+## Client libraries
+
+Two small clients wrap this API. Both have helpers for the main endpoints below, walk `limit` and `offset` lists, retry safe requests after `429` and `5xx` replies, and verify webhook signatures.
+
+- TypeScript and JavaScript: [`@usercue/sdk`](https://github.com/Paddlewheel-Inc/usercue/tree/main/packages/sdk) in `packages/sdk`. It has no dependencies and runs anywhere with `fetch`, such as Node.js 18 or later, Bun, and Deno.
+- Python: [`usercue`](https://github.com/Paddlewheel-Inc/usercue/tree/main/sdks/python) in `sdks/python`, for Python 3.9 or later with only the standard library.
+
+Neither is on npm or PyPI yet, so install them from this repository. Each has a `request` method for endpoints without a helper.
+
 ## Useful endpoints
 
 | Endpoint | Permission | What it does |
