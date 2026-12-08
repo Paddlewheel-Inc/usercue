@@ -12,7 +12,7 @@ function status(theme: SeasonalTheme): string {
   if (theme === "auto") {
     return season
       ? `${SEASON_LABELS[season]} decorations are showing now.`
-      : "Nothing is showing now. Decorations appear in December for Christmas, from 15 October for Halloween, and from Palm Sunday to Easter Monday.";
+      : "Nothing is showing now. Christmas runs through December, Halloween from 15 to 31 October, and Easter from Palm Sunday to Easter Monday.";
   }
   return `${SEASON_LABELS[theme]} decorations show until you change this.`;
 }
@@ -29,9 +29,9 @@ export function SeasonalThemeSettings() {
   return (
     <section className="flex flex-col gap-3">
       <SectionHead title="Seasonal theme">
-        Festive touches on the public board and embeds, such as Santa hats on role icons and falling
-        snow. The admin area never shows them. Visitors can hide them from the footer, and falling
-        effects stay off for anyone who prefers reduced motion.
+        Hats on role icons, and falling snow, leaves, or petals on the public pages. Embeds get the
+        hats only. The admin area never shows them. Visitors can hide them from the footer, and
+        nothing falls for people who prefer reduced motion.
       </SectionHead>
       <div className="w-56">
         <Select

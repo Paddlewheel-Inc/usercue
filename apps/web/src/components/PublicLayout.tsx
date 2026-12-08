@@ -171,7 +171,6 @@ function SeasonalToggle() {
     <button
       type="button"
       className="w-fit text-[12px] text-faint transition-colors hover:text-fg"
-      aria-pressed={!hidden}
       onClick={() => setSeasonalHidden(!hidden)}
     >
       {hidden ? "Show seasonal decorations" : "Hide seasonal decorations"}

@@ -58,7 +58,9 @@ export function CustomCssSettings() {
       {locked && (
         <p className="text-[12px] text-muted">
           {data.lockedMessage} This instance is on the {data.planLabel} plan.
-          {data.css ? " Saved styles aren’t loaded until then. You can still clear them." : ""}
+          {data.css
+            ? " Saved styles stay off until you upgrade. To remove them, empty the box and save."
+            : ""}
         </p>
       )}
       <div className="flex items-center gap-2">
@@ -70,7 +72,9 @@ export function CustomCssSettings() {
         <button
           type="submit"
           className="btn-primary"
-          disabled={save.isPending || (locked && css.trim() !== "")}
+          disabled={
+            save.isPending || css.trim() === data.css.trim() || (locked && css.trim() !== "")
+          }
         >
           {saved && !save.error ? (
             <>

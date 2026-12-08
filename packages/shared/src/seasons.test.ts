@@ -32,6 +32,19 @@ describe("seasons", () => {
     expect(seasonOn(day("2026-07-04"))).toBeNull();
   });
 
+  test("keeps Easter's edge days when the clocks change", () => {
+    const zone = process.env.TZ;
+    try {
+      for (const tz of ["Australia/Sydney", "America/Santiago"]) {
+        process.env.TZ = tz;
+        expect(seasonOn(new Date(2026, 2, 29, 12))).toBe("easter");
+        expect(seasonOn(new Date(2026, 3, 6, 12))).toBe("easter");
+      }
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
   test("turns the setting into a season", () => {
     expect(activeSeason("off", day("2026-12-25"))).toBeNull();
     expect(activeSeason("auto", day("2026-12-25"))).toBe("christmas");

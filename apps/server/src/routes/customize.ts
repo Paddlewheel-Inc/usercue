@@ -108,17 +108,20 @@ export const customize = new Hono<AppEnv>()
     vValidator("json", v.object({ css: v.pipe(v.string(), v.maxLength(CUSTOM_CSS_LIMIT)) })),
     async (c) => {
       const css = c.req.valid("json").css.replaceAll("\0", "").trim();
+      const before = (await customCssState()).css;
       if (!(await saveCustomCss(css))) {
         return c.json(
           { error: PLAN_FEATURE_META.customCss.locked, code: "plan_feature" as const },
           403,
         );
       }
-      await recordAudit(
-        c,
-        "branding.updated",
-        css ? "Changed the custom CSS" : "Removed the custom CSS",
-      );
+      if (css !== before) {
+        await recordAudit(
+          c,
+          "branding.updated",
+          css ? "Changed the custom CSS" : "Removed the custom CSS",
+        );
+      }
       return c.json(await cssSnapshot());
     },
   )

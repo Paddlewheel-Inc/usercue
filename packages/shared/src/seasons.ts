@@ -31,8 +31,6 @@ export function easterSunday(year: number): Date {
   return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
 }
 
-const DAY = 86_400_000;
-
 function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
@@ -42,9 +40,12 @@ export function seasonOn(date: Date): Season | null {
   const day = date.getDate();
   if (month === 11) return "christmas";
   if (month === 9 && day >= 15) return "halloween";
-  const easter = easterSunday(date.getFullYear()).getTime();
+  const year = date.getFullYear();
+  const easter = easterSunday(year);
+  const palmSunday = new Date(year, easter.getMonth(), easter.getDate() - 7).getTime();
+  const easterMonday = new Date(year, easter.getMonth(), easter.getDate() + 1).getTime();
   const today = startOfDay(date);
-  if (today >= easter - 7 * DAY && today <= easter + DAY) return "easter";
+  if (today >= palmSunday && today <= easterMonday) return "easter";
   return null;
 }
 
