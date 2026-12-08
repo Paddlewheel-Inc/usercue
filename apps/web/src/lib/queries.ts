@@ -453,9 +453,12 @@ export function useUpdatePost(id: number) {
       effort?: PriorityLevel | null;
       privateStatus?: string | null;
     }) => unwrap(api.posts[":id"].$patch({ param: { id: String(id) }, json: patch })),
-    onSuccess: () => {
+    onSuccess: (_, patch) => {
       invalidate();
       qc.invalidateQueries({ queryKey: ["triage", id] });
+      if (patch.status) {
+        window.setTimeout(() => qc.invalidateQueries({ queryKey: ["post-card", id] }), 3000);
+      }
     },
   });
 }

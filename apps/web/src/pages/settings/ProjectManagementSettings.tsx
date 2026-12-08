@@ -29,10 +29,37 @@ const MODE_OPTIONS = PM_CREATE_MODES.map((value) => ({
 }));
 
 const SECRET_HELP: Record<PmProvider, string> = {
-  linear: "Create a personal API key in Linear under Settings, Security & access.",
-  jira: "Create an API token at id.atlassian.com, then add the email address of the account it belongs to.",
+  linear: "Create a personal API key in Linear under Settings, Account, Security & access.",
+  jira: "Create an API token without scopes at id.atlassian.com, then add the email address of the account it belongs to.",
   clickup: "Copy your personal token from ClickUp under Settings, Apps. It starts with pk_.",
 };
+
+const SECRET_PLACEHOLDERS: Record<PmProvider, string> = {
+  linear: "Paste the API key",
+  jira: "Paste the API token",
+  clickup: "Paste the personal API token",
+};
+
+const TARGET_FIELDS: Record<PmProvider, (keyof PmConfig)[]> = {
+  linear: ["teamId"],
+  jira: ["site", "projectKey", "issueType"],
+  clickup: ["listId"],
+};
+
+const TARGET_NAMES: Record<PmProvider, string> = {
+  linear: "team",
+  jira: "project",
+  clickup: "list",
+};
+
+function siteOrigin(value: string | undefined) {
+  if (!value) return "";
+  try {
+    return new URL(value.trim()).origin;
+  } catch {
+    return value.trim();
+  }
+}
 
 export function ProjectManagementSettings() {
   const { data: me } = useMe();
@@ -74,7 +101,14 @@ export function ProjectManagementSettings() {
 
   const sameProvider = saved?.provider === provider;
   const choices = sameProvider ? options.data : undefined;
-  const issueTypes = choices?.issueTypes ?? [];
+  const targetChanged =
+    sameProvider &&
+    TARGET_FIELDS[provider].some((key) => (config[key] ?? "") !== (saved?.config[key] ?? ""));
+  const states = targetChanged ? undefined : choices?.states;
+  const issueTypes =
+    sameProvider && (config.projectKey ?? "") === (saved?.config.projectKey ?? "")
+      ? (choices?.issueTypes ?? [])
+      : [];
   const issueType =
     config.issueType || (issueTypes.includes("Task") ? "Task" : (issueTypes[0] ?? ""));
   const field = (key: keyof PmConfig) => (value: string) =>
@@ -82,6 +116,7 @@ export function ProjectManagementSettings() {
 
   function changeProvider(next: PmProvider) {
     setProvider(next);
+    setSecret("");
     if (next === saved?.provider) {
       setConfig(saved.config);
       setStatusMap(saved.statusMap);
@@ -97,10 +132,17 @@ export function ProjectManagementSettings() {
       {
         provider,
         secret: secret.trim() || undefined,
-        config: provider === "jira" ? { ...config, issueType } : config,
+        config:
+          provider === "jira" ? { ...config, issueType, site: siteOrigin(config.site) } : config,
         createMode,
         createStatuses: createMode === "status" ? createStatuses : [],
-        statusMap: Object.fromEntries(Object.entries(statusMap).filter(([, state]) => state)),
+        statusMap: targetChanged
+          ? {}
+          : Object.fromEntries(
+              Object.entries(statusMap).filter(
+                ([, state]) => state && (!states || states.some((item) => item.id === state)),
+              ),
+            ),
         enabled,
       },
       {
@@ -116,10 +158,8 @@ export function ProjectManagementSettings() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <SectionHead title="Project management">
-        Turn suggestions into cards in Linear, Jira, or ClickUp. Cards can be made for every new
-        suggestion, when a suggestion reaches a status, or by hand from the suggestion. When a
-        suggestion with a card changes status, the card moves to the matching column. Credentials
-        are stored encrypted.
+        Turn suggestions into cards in Linear, Jira, or ClickUp. When a suggestion changes status,
+        its card can move to a matching column. Credentials are stored encrypted.
       </SectionHead>
 
       <div className="flex flex-wrap gap-2">
@@ -139,16 +179,23 @@ export function ProjectManagementSettings() {
             value={secret}
             autoComplete="off"
             spellCheck={false}
+            maxLength={500}
             placeholder={
               sameProvider && saved?.secretSet
-                ? `Saved (${saved.secretHint}…). Leave blank to keep it`
-                : `Paste the ${PM_SECRET_LABELS[provider].toLowerCase()}`
+                ? `Leave blank to keep the current ${provider === "linear" ? "key" : "token"}`
+                : SECRET_PLACEHOLDERS[provider]
             }
             onChange={(e) => setSecret(e.target.value)}
           />
         </label>
       </div>
       <p className="-mt-2 px-1 text-[11px] text-faint">{SECRET_HELP[provider]}</p>
+      {saved?.secretSet && !sameProvider && (
+        <p className="-mt-2 px-1 text-[11px] text-muted">
+          Switching to {PM_PROVIDER_LABELS[provider]} removes the saved{" "}
+          {PM_PROVIDER_LABELS[saved.provider]} {PM_SECRET_LABELS[saved.provider].toLowerCase()}.
+        </p>
+      )}
 
       {provider === "linear" &&
         (choices?.targets.length ? (
@@ -163,7 +210,11 @@ export function ProjectManagementSettings() {
           />
         ) : (
           <p className="px-1 text-[12px] text-muted">
-            Save the API key to choose the team cards go to.
+            {ready && sameProvider
+              ? options.isPending
+                ? "Loading teams from Linear…"
+                : "Linear didn't return any teams for this key."
+              : "Save the API key to choose the team cards go to."}
           </p>
         ))}
 
@@ -171,12 +222,14 @@ export function ProjectManagementSettings() {
         <div className="grid gap-2 sm:grid-cols-2">
           <TextField
             label="Site address"
+            maxLength={200}
             value={config.site ?? ""}
             placeholder="https://your-team.atlassian.net"
             onChange={field("site")}
           />
           <TextField
             label="Account email"
+            maxLength={200}
             value={config.email ?? ""}
             placeholder="you@example.com"
             onChange={field("email")}
@@ -202,11 +255,11 @@ export function ProjectManagementSettings() {
               onChange={(value) => field("projectKey")(value.toUpperCase())}
             />
           )}
-          {choices?.issueTypes.length ? (
+          {issueTypes.length ? (
             <Select
               label="Issue type"
               value={issueType}
-              options={choices.issueTypes.map((type) => ({ value: type, label: type }))}
+              options={issueTypes.map((type) => ({ value: type, label: type }))}
               onChange={field("issueType")}
             />
           ) : (
@@ -226,7 +279,7 @@ export function ProjectManagementSettings() {
           value={config.listId ?? ""}
           placeholder="901234567"
           hint="Open the list in ClickUp and copy the number at the end of its address."
-          onChange={(value) => field("listId")(value.replace(/\D/g, ""))}
+          onChange={(value) => field("listId")(value.match(/(\d+)\D*$/)?.[1] ?? "")}
         />
       )}
 
@@ -254,12 +307,11 @@ export function ProjectManagementSettings() {
         </div>
       )}
 
-      {choices?.states.length ? (
+      {states?.length ? (
         <div className="flex flex-col gap-1.5">
           <h3 className="text-[12px] font-medium">Status mapping</h3>
           <p className="text-[12px] text-muted">
-            Pick where a card goes when its suggestion moves. Statuses left on "Don't move" leave
-            the card where it is.
+            Pick where a card goes when its suggestion changes status.
           </p>
           <ul className="mt-1 flex flex-col gap-1.5">
             {statuses.map((status) => (
@@ -277,7 +329,7 @@ export function ProjectManagementSettings() {
                     value={statusMap[status.id] ?? ""}
                     options={[
                       { value: "", label: "Don't move" },
-                      ...choices.states.map((state) => ({ value: state.id, label: state.name })),
+                      ...states.map((state) => ({ value: state.id, label: state.name })),
                     ]}
                     onChange={(state) =>
                       setStatusMap((current) => ({ ...current, [status.id]: state }))
@@ -294,14 +346,16 @@ export function ProjectManagementSettings() {
           <p className="px-1 text-[12px] text-muted">
             {options.isPending
               ? `Loading columns from ${PM_PROVIDER_LABELS[provider]}…`
-              : `Choose where cards go and save to map statuses to ${PM_PROVIDER_LABELS[provider]} columns.`}
+              : targetChanged
+                ? `Save to load the columns for this ${TARGET_NAMES[provider]}.`
+                : `Choose where cards go and save to map statuses to ${PM_PROVIDER_LABELS[provider]} columns.`}
           </p>
         )
       )}
       <ErrorText error={options.error} />
 
       <Checkbox checked={enabled} onChange={setEnabled}>
-        Send suggestions to {PM_PROVIDER_LABELS[provider]}
+        Create and move cards in {PM_PROVIDER_LABELS[provider]}
       </Checkbox>
 
       {saved?.lastError && (
@@ -320,6 +374,9 @@ export function ProjectManagementSettings() {
             className="btn-quiet h-9 bg-rose-500/10 px-3 text-rose-500 hover:bg-rose-500/15"
             disabled={disconnect.isPending}
             onClick={() =>
+              confirm(
+                `Disconnect ${PM_PROVIDER_LABELS[saved.provider]}? Cards keep their links, but you'll need to set the connection up again.`,
+              ) &&
               disconnect.mutate(undefined, {
                 onSuccess: () => {
                   setSecret("");
@@ -346,12 +403,14 @@ function TextField({
   value,
   placeholder,
   hint,
+  maxLength = 100,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder?: string;
   hint?: string;
+  maxLength?: number;
   onChange: (value: string) => void;
 }) {
   return (
@@ -360,6 +419,7 @@ function TextField({
       <input
         className="input"
         value={value}
+        maxLength={maxLength}
         placeholder={placeholder}
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}

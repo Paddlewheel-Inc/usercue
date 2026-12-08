@@ -8,11 +8,13 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     ${staffSession}
     const sent = [];
     let fail = false;
+    let reject = null;
     globalThis.fetch = async (url, init = {}) => {
       const target = new URL(String(url));
       const body = init.body ? JSON.parse(init.body) : null;
       sent.push({ host: target.host, path: target.pathname, method: init.method ?? "GET", auth: init.headers?.Authorization, body });
       if (fail) return new Response("{}", { status: 401 });
+      if (reject) return Response.json(reject, { status: 400 });
       if (target.host === "api.linear.app") {
         if (body.query.startsWith("{ teams")) {
           return Response.json({ data: { teams: { nodes: [
@@ -119,6 +121,17 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(failed.status, 502);
     assert.match(failed.json.error, /rejected the credentials/);
     assert.match((await call("GET", "/project-management")).json.lastError, /ClickUp rejected/);
+
+    fail = false;
+    reject = { err: "List not found", ECODE: "ITEM_015" };
+    const refused = await call("POST", "/posts/" + third + "/card");
+    assert.equal(refused.json.error, "ClickUp: List not found");
+    reject = null;
+    const resaved = await call("PUT", "/project-management", {
+      ...base, provider: "clickup", config: { listId: "901" }, createMode: "manual",
+    });
+    assert.equal(resaved.json.lastError, "");
+    fail = true;
 
     assert.equal((await call("DELETE", "/project-management")).json.connected, false);
     assert.equal((await call("POST", "/posts/" + third + "/card")).status, 502);

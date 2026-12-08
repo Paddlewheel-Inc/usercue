@@ -50,9 +50,43 @@ async function call<T>(url: string, init: RequestInit, label: string): Promise<T
   if (response.status === 401 || response.status === 403) {
     throw new PmError(`${label} rejected the credentials.`);
   }
-  if (response.status === 404) throw new PmError(`${label} couldn't find that project or list.`);
-  if (!response.ok) throw new PmError(`${label} answered with ${response.status}.`);
+  if (!response.ok) {
+    const reason = providerMessage(await response.json().catch(() => null));
+    if (reason) throw new PmError(`${label}: ${reason}`);
+    if (response.status === 404) {
+      throw new PmError(`${label} couldn't find that project, list, or card.`);
+    }
+    throw new PmError(`${label} answered with ${response.status}.`);
+  }
   return (await response.json()) as T;
+}
+
+/** Pulls the explanation out of a Linear, Jira, or ClickUp error reply. */
+function providerMessage(body: unknown): string {
+  if (!body || typeof body !== "object") return "";
+  const reply = body as {
+    errors?: unknown;
+    errorMessages?: unknown;
+    err?: unknown;
+  };
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  if (Array.isArray(reply.errors)) {
+    const first = reply.errors[0] as {
+      message?: unknown;
+      extensions?: { userPresentableMessage?: unknown };
+    };
+    return text(first?.extensions?.userPresentableMessage) || text(first?.message);
+  }
+  if (Array.isArray(reply.errorMessages) && text(reply.errorMessages[0])) {
+    return text(reply.errorMessages[0]);
+  }
+  if (reply.errors && typeof reply.errors === "object") {
+    const first = Object.values(reply.errors as Record<string, unknown>).find((value) =>
+      text(value),
+    );
+    if (first) return text(first);
+  }
+  return text(reply.err);
 }
 
 function description(input: CardInput) {
@@ -211,7 +245,9 @@ const jira: Adapter = {
     const transition = transitions.find(
       (item) => item.to.name.toLowerCase() === state.toLowerCase(),
     );
-    if (!transition) throw new PmError(`Jira has no way to move ${card.key} to ${state}.`);
+    if (!transition) {
+      throw new PmError(`Jira can't move ${card.key} to ${state} from its current status.`);
+    }
     const response = await fetchIntegration(path, {
       method: "POST",
       headers: jiraHeaders(secret, config),
@@ -371,34 +407,38 @@ async function noteError(error: unknown) {
   return message;
 }
 
-const inFlight = new Set<number>();
+const inFlight = new Map<number, Promise<Awaited<ReturnType<typeof cardFor>>>>();
 
 /** Creates a card for a post unless it already has one. */
 export async function createCard(postId: number, origin: string, connection?: Connection | null) {
   const active = connection ?? (await pmConnection());
   if (!active?.enabled || !active.secret) throw new PmError("Connect a project tool first.");
-  if (inFlight.has(postId)) return null;
+  const pending = inFlight.get(postId);
+  if (pending) return pending;
   const existing = await cardFor(postId);
   if (existing) return existing;
   const post = await postForCard.get(postId);
   if (!post) throw new PmError("Post not found.");
-  inFlight.add(postId);
-  try {
-    const card = await ADAPTERS[active.provider].create(active.secret, active.config, {
-      title: post.title,
-      body: stripHtml(post.body).slice(0, 2000),
-      url: `${origin}/post/${postId}`,
-      votes: post.vote_count,
-    });
-    await insertLink.run(postId, active.provider, card.id, card.key, card.url);
-    await writeError.run("", "");
-    return cardFor(postId);
-  } catch (error) {
-    await noteError(error);
-    throw error;
-  } finally {
-    inFlight.delete(postId);
-  }
+  const job = (async () => {
+    try {
+      const card = await ADAPTERS[active.provider].create(active.secret, active.config, {
+        title: post.title,
+        body: stripHtml(post.body).slice(0, 2000),
+        url: `${origin}/post/${postId}`,
+        votes: post.vote_count,
+      });
+      await insertLink.run(postId, active.provider, card.id, card.key, card.url);
+      await writeError.run("", "");
+      return cardFor(postId);
+    } catch (error) {
+      await noteError(error);
+      throw error;
+    } finally {
+      inFlight.delete(postId);
+    }
+  })();
+  inFlight.set(postId, job);
+  return job;
 }
 
 export async function pmPostCreated(postId: number, origin: string) {
@@ -427,6 +467,7 @@ export async function pmStatusChanged(postId: number, status: string, origin: st
       { id: link.external_id, key: link.key, url: link.url },
       state,
     );
+    await writeError.run("", "");
   } catch (error) {
     await noteError(error);
   }

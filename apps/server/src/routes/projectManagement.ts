@@ -31,7 +31,8 @@ const upsert = db.query(
    ON CONFLICT (id) DO UPDATE SET provider = EXCLUDED.provider, enabled = EXCLUDED.enabled,
      secret_cipher = EXCLUDED.secret_cipher, secret_hash = EXCLUDED.secret_hash,
      config = EXCLUDED.config, create_mode = EXCLUDED.create_mode,
-     create_statuses = EXCLUDED.create_statuses, status_map = EXCLUDED.status_map`,
+     create_statuses = EXCLUDED.create_statuses, status_map = EXCLUDED.status_map,
+     last_error = '', last_error_at = NULL`,
 );
 const readSecret = db.query<{ provider: string; secret_cipher: string; secret_hash: string }>(
   "SELECT provider, secret_cipher, secret_hash FROM pm_connection WHERE id = 1",

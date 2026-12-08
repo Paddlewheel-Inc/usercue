@@ -15,7 +15,7 @@ export const PM_CREATE_MODES = ["manual", "created", "status"] as const;
 export type PmCreateMode = (typeof PM_CREATE_MODES)[number];
 
 export const PM_CREATE_MODE_LABELS: Record<PmCreateMode, string> = {
-  manual: "Only when someone on the team creates one from a suggestion",
+  manual: "Only by hand, from a suggestion",
   created: "For every new suggestion",
   status: "When a suggestion moves to one of these statuses",
 };
