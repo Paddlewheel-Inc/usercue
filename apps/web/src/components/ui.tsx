@@ -211,6 +211,31 @@ function hueFor(name: string): number {
 }
 
 export function Avatar({
+  online = false,
+  ...props
+}: {
+  name: string;
+  src?: string | null;
+  team?: boolean;
+  size?: keyof typeof AVATAR_SIZES;
+  online?: boolean;
+}) {
+  if (!online) return <AvatarImage {...props} />;
+  const dot = props.size === "lg" ? "size-3 ring-[2.5px]" : "size-2 ring-2";
+  return (
+    <span className="relative inline-flex shrink-0">
+      <AvatarImage {...props} />
+      <span
+        role="img"
+        aria-label="Online"
+        title="Online"
+        className={`absolute right-0 bottom-0 rounded-full bg-emerald-500 ring-bg ${dot}`}
+      />
+    </span>
+  );
+}
+
+function AvatarImage({
   name,
   src,
   team = false,

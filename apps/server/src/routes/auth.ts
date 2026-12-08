@@ -13,6 +13,7 @@ import { unreadMessages } from "../messages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onboarding";
 import { noteStaffOrigin } from "../origin";
+import { onlineIndicatorsEnabled } from "../presence";
 import { setPrimaryOwner } from "../primary-owner";
 import { recapEnabled } from "../recap";
 import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
@@ -143,6 +144,7 @@ export const auth = new Hono<AppEnv>()
         user && hasPermission(user.permissions, "manage_settings") && (await onboardingPending()),
       ),
       visitorGuide: await visitorGuideEnabled(),
+      onlineIndicators: await onlineIndicatorsEnabled(),
     });
   })
 

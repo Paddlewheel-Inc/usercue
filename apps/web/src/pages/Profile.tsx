@@ -60,13 +60,16 @@ export function Profile() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center gap-4">
-        <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
+        <Avatar name={profile.name} src={profile.avatarUrl} size="lg" online={profile.online} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
             {profile.name}
             <RoleStack roles={profile.roles} />
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted">Joined {shortDate(profile.joinedAt)}</p>
+          <p className="mt-0.5 text-[13px] text-muted">
+            Joined {shortDate(profile.joinedAt)}
+            {profile.online && <span className="text-emerald-600"> · Online now</span>}
+          </p>
         </div>
         {own && (
           <Link href="/account" className="btn-ghost">

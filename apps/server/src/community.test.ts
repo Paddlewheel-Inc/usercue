@@ -183,6 +183,7 @@ test.skipIf(!databaseUrl)("reports, pins, guidelines, archiving and profiles", a
         reportNotify: true,
         recapEnabled: true,
         visitorGuide: false,
+        onlineIndicators: true,
       },
       lateReport: 201,
       unarchiveKept: 200,
@@ -207,8 +208,8 @@ test.skipIf(!databaseUrl)("reports, pins, guidelines, archiving and profiles", a
         text: false,
       },
       ownerRoles: 1,
-      hide: { id: 3, visible: false },
-      hidden: { id: 3, name: "Quiet Person", hidden: true },
+      hide: { id: 3, visible: false, showOnline: false, onlineIndicators: true },
+      hidden: { id: 3, name: "Quiet Person", hidden: true, online: false },
       missing: 404,
       notifications: 1,
     });

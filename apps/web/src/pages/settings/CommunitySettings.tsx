@@ -147,6 +147,23 @@ function ModerationSection() {
 
       <section className="flex flex-col gap-3">
         <div>
+          <h2 className="text-[13px] font-medium">Online indicators</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            People can choose to show a green dot on their picture while they're on the site. It's
+            off for everyone until they turn it on from their account page.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.onlineIndicators}
+          disabled={save.isPending}
+          onChange={(onlineIndicators) => save.mutate({ onlineIndicators })}
+        >
+          Let people show when they're online
+        </Checkbox>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
           <h2 className="text-[13px] font-medium">Year in review</h2>
           <p className="mt-1 text-[12px] text-muted">
             Signed-in people can see a private recap of each year: what they suggested, the votes

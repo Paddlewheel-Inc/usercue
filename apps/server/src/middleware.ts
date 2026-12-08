@@ -8,6 +8,7 @@ import { db } from "./db";
 import { env } from "./env";
 import { ipAllowed, readIpRules } from "./ip-allow";
 import { noteStaffOrigin } from "./origin";
+import { notePresence } from "./presence";
 import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
   hasPermission,
@@ -205,6 +206,7 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   c.set("apiKeyId", null);
   c.set("restrictedKey", false);
   if (user?.staff) noteStaffOrigin(new URL(c.req.url).origin);
+  if (user && !user.suspended) notePresence(user.id);
 
   const identity = (await findIdentity.get(visitorId)) ?? null;
   if (!row && identity) {

@@ -98,6 +98,7 @@ export function useSaveCommunitySettings() {
       reportNotify?: boolean;
       recapEnabled?: boolean;
       visitorGuide?: boolean;
+      onlineIndicators?: boolean;
     }) => unwrap(api.community.settings.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["community-settings"], data),
   });
@@ -130,7 +131,8 @@ export const useProfileVisibility = (enabled = true) =>
 export function useSetProfileVisibility() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (visible: boolean) => unwrap(api.profiles.me.$patch({ json: { visible } })),
+    mutationFn: (json: { visible?: boolean; showOnline?: boolean }) =>
+      unwrap(api.profiles.me.$patch({ json })),
     onSuccess: (data) => {
       qc.setQueryData(["profile-visibility"], data);
       return qc.invalidateQueries({ queryKey: ["profile"] });

@@ -35,6 +35,7 @@ import { postArchive } from "./routes/postArchive";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { postVisibility } from "./routes/postVisibility";
+import { presence } from "./routes/presence";
 import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
 import { recap } from "./routes/recap";
@@ -117,6 +118,7 @@ const api = new Hono<AppEnv>()
   .route("/messages", messages)
   .route("/team-board", teamBoard)
   .route("/onboarding", onboarding)
+  .route("/presence", presence)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)

@@ -19,10 +19,25 @@ export function ProfileVisibility() {
       <Checkbox
         checked={data.visible}
         disabled={save.isPending}
-        onChange={(visible) => save.mutate(visible)}
+        onChange={(visible) => save.mutate({ visible })}
       >
         Show my profile to everyone
       </Checkbox>
+      {data.onlineIndicators && (
+        <Checkbox
+          checked={data.showOnline}
+          disabled={save.isPending || !data.visible}
+          onChange={(showOnline) => save.mutate({ showOnline })}
+        >
+          <span className="flex flex-col">
+            <span>Show when I'm online</span>
+            <span className="text-[11px] text-muted">
+              A green dot appears on your picture while you're using the site. It needs a visible
+              profile.
+            </span>
+          </span>
+        </Checkbox>
+      )}
       <Link
         href={`/profile/${data.id}`}
         className="w-fit px-1 text-[12px] text-accent-text hover:underline"
