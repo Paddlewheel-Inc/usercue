@@ -348,8 +348,10 @@ class Posts(_Resource):
         )
         return self._client.request("PATCH", f"/posts/{_segment(post_id)}", body=payload)
 
-    def delete(self, post_id: int) -> JSON:
-        return self._client.request("DELETE", f"/posts/{_segment(post_id)}")
+    def delete(self, post_id: int, *, reason: Optional[str] = None) -> JSON:
+        """Delete a post. A ``reason`` is sent to the author as a private message."""
+        query = {"reason": reason} if reason else None
+        return self._client.request("DELETE", f"/posts/{_segment(post_id)}", query=query)
 
     def delete_comment(self, post_id: int, comment_id: int) -> JSON:
         path = f"/posts/{_segment(post_id)}/comments/{_segment(comment_id)}"

@@ -6,6 +6,7 @@ import type { Comment } from "../lib/api";
 import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, timeAgo } from "../lib/format";
+import { useCanMessage } from "../lib/messages";
 import {
   can,
   useAddComment,
@@ -28,6 +29,7 @@ import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
 import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
+import { DeletePostDialog, MessageDialog } from "./MessageDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostPreviews } from "./PostPreviews";
@@ -59,7 +61,10 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [messaging, setMessaging] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const canReport = useCanReport(post?.authorId);
+  const canMessage = useCanMessage();
   useCommentAnchor(Boolean(post));
 
   const moved = post !== undefined && post.id !== id;
@@ -75,6 +80,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const canStatus = can(me, "change_post_status");
   const canDelete = can(me, "delete_posts");
   const canTriage = canEdit || canStatus;
+  const messageable = post.authorId != null && post.authorId !== me?.user?.id;
 
   return (
     <article className="@container animate-in">
@@ -99,22 +105,15 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                     <Flag />
                   </button>
                 )}
-                {(canEdit || canDelete) && (
+                {(canEdit || canDelete || (canMessage && messageable)) && (
                   <PostMenu
                     pinned={post.pinned}
                     archived={post.archived}
                     onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
                     onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
                     onMerge={canEdit ? () => setMerging(true) : undefined}
-                    onDelete={
-                      canDelete
-                        ? () => {
-                            if (confirm("Delete this post and all its comments?")) {
-                              remove.mutate(undefined, { onSuccess: onDeleted });
-                            }
-                          }
-                        : undefined
-                    }
+                    onMessage={canMessage && messageable ? () => setMessaging(true) : undefined}
+                    onDelete={canDelete ? () => setDeleting(true) : undefined}
                   />
                 )}
               </div>
@@ -173,6 +172,31 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
           <PostValidation postId={post.id} />
           {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
+          {messaging && post.authorId != null && (
+            <MessageDialog
+              userId={post.authorId}
+              name={post.authorName}
+              post={{ id: post.id, title: post.title }}
+              onClose={() => setMessaging(false)}
+            />
+          )}
+          {deleting && (
+            <DeletePostDialog
+              authorName={post.authorName}
+              canExplain={messageable}
+              pending={remove.isPending}
+              error={remove.error}
+              onClose={() => setDeleting(false)}
+              onDelete={(reason) =>
+                remove.mutate(reason || undefined, {
+                  onSuccess: () => {
+                    setDeleting(false);
+                    onDeleted?.();
+                  },
+                })
+              }
+            />
+          )}
 
           {merging && (
             <MergePanel
@@ -430,6 +454,7 @@ function PostMenu({
   onPin,
   onArchive,
   onMerge,
+  onMessage,
   onDelete,
 }: {
   pinned: boolean;
@@ -437,6 +462,7 @@ function PostMenu({
   onPin?: () => void;
   onArchive?: () => void;
   onMerge?: () => void;
+  onMessage?: () => void;
   onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -504,6 +530,19 @@ function PostMenu({
               }}
             >
               Merge into…
+            </button>
+          )}
+          {onMessage && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                onMessage();
+              }}
+            >
+              Message author
             </button>
           )}
           {onDelete && (

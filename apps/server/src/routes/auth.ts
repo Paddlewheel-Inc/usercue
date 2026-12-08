@@ -9,6 +9,7 @@ import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
 import { errorPages } from "../errorPages";
+import { unreadMessages } from "../messages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
 import { noteStaffOrigin } from "../origin";
 import { setPrimaryOwner } from "../primary-owner";
@@ -136,6 +137,7 @@ export const auth = new Hono<AppEnv>()
       statusPageEnabled: await statusPageEnabled(),
       recapEnabled: await recapEnabled(),
       releasesPageEnabled: await releasesPageEnabled(),
+      unreadMessages: user ? await unreadMessages(user.id) : 0,
     });
   })
 

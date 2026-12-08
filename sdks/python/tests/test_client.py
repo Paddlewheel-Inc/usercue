@@ -123,6 +123,16 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(fake.requests[2].method, "PUT")
         self.assertEqual(fake.body(2), {"title": "What's next", "intro": ""})
 
+    def test_sends_a_removal_reason_only_when_one_is_given(self) -> None:
+        fake = FakeTransport(reply({"ok": True, "messaged": True}), reply({"ok": True}))
+        client = make_client(fake)
+        self.assertEqual(
+            client.posts.delete(3, reason="Duplicate of #2"), {"ok": True, "messaged": True}
+        )
+        client.posts.delete(4)
+        self.assertEqual(fake.query(0), {"reason": "Duplicate of #2"})
+        self.assertEqual(fake.requests[1].url, "https://feedback.example.com/api/v1/posts/4")
+
     def test_encodes_path_segments(self) -> None:
         fake = FakeTransport(reply({}), reply({"ok": True}))
         client = make_client(fake)

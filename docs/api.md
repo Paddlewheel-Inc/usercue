@@ -29,7 +29,7 @@ Neither is on npm or PyPI yet, so install them from this repository. Each has a 
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
 | `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
 | `PATCH /api/v1/posts/:id` | `change_post_status` or `manage_posts` | `change_post_status` covers status and assignee. `manage_posts` covers title, body, board, tags, `impact`, and `effort` (1 to 5). |
-| `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
+| `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. Add `?reason=` (up to 500 characters) to send the author a private message explaining why, unless you wrote the post. The response has `messaged: true` when a message was sent. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
 | `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
 | `POST /api/v1/posts/:id/archive` | `manage_posts` | Archive or restore with `{ "archived": true }`. Archived posts keep their links. |
 | `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |

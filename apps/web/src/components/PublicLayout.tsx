@@ -420,6 +420,19 @@ function AccountMenu() {
             >
               Account
             </Link>
+            <Link
+              href="/messages"
+              role="menuitem"
+              className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-full bg-hover text-[12px] font-medium text-fg transition-colors hover:bg-line"
+              onClick={() => setOpen(false)}
+            >
+              Messages
+              {(me?.unreadMessages ?? 0) > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] leading-4 text-white tabular-nums">
+                  {me?.unreadMessages}
+                </span>
+              )}
+            </Link>
             {me?.recapEnabled && recapYear !== null && (
               <Link
                 href={`/recap/${recapYear}`}

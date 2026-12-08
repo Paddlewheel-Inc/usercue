@@ -321,8 +321,11 @@ export class PostsResource {
     return this.#client.request("PATCH", `/posts/${segment(id)}`, { body: patch });
   }
 
-  delete(id: number): Promise<Ok> {
-    return this.#client.request("DELETE", `/posts/${segment(id)}`);
+  /** Delete a post. A `reason` is sent to the author as a private message. */
+  delete(id: number, options: { reason?: string } = {}): Promise<Ok & { messaged?: boolean }> {
+    return this.#client.request("DELETE", `/posts/${segment(id)}`, {
+      query: { reason: options.reason },
+    });
   }
 
   deleteComment(id: number, commentId: number): Promise<Ok> {

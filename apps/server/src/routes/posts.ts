@@ -4,6 +4,7 @@ import {
   isDateOnly,
   isEmptyHtml,
   LIMITS,
+  MESSAGE_LIMITS,
   markShownAnswers,
   type Permission,
   POST_VISIBILITIES,
@@ -37,6 +38,7 @@ import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } fro
 import { markPrivateChange } from "../live";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
+import { sendMessage } from "../messages";
 import {
   type AppEnv,
   authenticateApiKey,
@@ -537,6 +539,9 @@ const insertStatusChange = db.query(
 );
 const findPostStatus = db.query<{ status: Status }>(
   "SELECT status FROM posts WHERE id = ? FOR UPDATE",
+);
+const findPostAuthor = db.query<{ author_id: number | null }>(
+  "SELECT author_id FROM posts WHERE id = ?",
 );
 const findPostMeta = db.query<{
   id: number;
@@ -1082,10 +1087,41 @@ export const posts = new Hono<AppEnv>()
     },
   )
 
-  .delete("/:id", requirePermission("delete_posts"), vValidator("param", idParam), async (c) => {
-    const { id } = c.req.valid("param");
-    const meta = await findPostMeta.get(id);
-    await removePost.run(id);
-    if (meta) await recordAudit(c, "post.deleted", `Deleted post “${meta.title}”`);
-    return c.json({ ok: true });
-  });
+  .delete(
+    "/:id",
+    requirePermission("delete_posts"),
+    vValidator("param", idParam),
+    vValidator(
+      "query",
+      v.object({
+        reason: v.optional(
+          v.pipe(
+            v.string(),
+            v.transform((value) => value.replaceAll("\0", "").trim()),
+            v.maxLength(MESSAGE_LIMITS.reason),
+          ),
+        ),
+      }),
+    ),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { reason } = c.req.valid("query");
+      const meta = await findPostMeta.get(id);
+      const author = (await findPostAuthor.get(id))?.author_id ?? null;
+      await removePost.run(id);
+      if (!meta) return c.json({ ok: true });
+      await recordAudit(c, "post.deleted", `Deleted post “${meta.title}”`);
+      const user = c.get("user");
+      if (reason && author && author !== user?.id) {
+        await sendMessage({
+          userId: author,
+          sender: { id: user?.id ?? null, name: user?.name ?? "The team", avatar: user?.avatarUrl },
+          kind: "removal",
+          subject: `Your suggestion “${meta.title.slice(0, 80)}” was removed`,
+          body: reason,
+          post: { id, title: meta.title },
+        });
+      }
+      return c.json({ ok: true, messaged: Boolean(reason && author && author !== user?.id) });
+    },
+  );

@@ -55,7 +55,7 @@ Every path is under `/api/v1`. The permission column is what the key needs, as l
 | `posts.get(post_id)` | `GET /posts/:id` | none |
 | `posts.create(board, title, body, fields=, tag_ids=, visibility=, role_ids=)` | `POST /posts` | none, `manage_posts` for anything but public |
 | `posts.update(post_id, **changes)` | `PATCH /posts/:id` | `change_post_status` or `manage_posts` |
-| `posts.delete(post_id)` | `DELETE /posts/:id` | `delete_posts` |
+| `posts.delete(post_id, reason=None)` | `DELETE /posts/:id` | `delete_posts`. A reason is sent to the author as a private message |
 | `posts.delete_comment(post_id, comment_id)` | `DELETE /posts/:id/comments/:commentId` | `delete_posts` |
 | `posts.pin(post_id, pinned=True)` | `POST /posts/:id/pin` | `manage_posts` |
 | `posts.archive(post_id, archived=True)` | `POST /posts/:id/archive` | `manage_posts` |

@@ -24,6 +24,7 @@ import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { links } from "./routes/links";
+import { messages } from "./routes/messages";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
@@ -111,6 +112,7 @@ const api = new Hono<AppEnv>()
   .route("/changelog", changelog)
   .route("/tasks", tasks)
   .route("/notifications", notifications)
+  .route("/messages", messages)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)

@@ -139,6 +139,20 @@ describe("requests", () => {
     expect(calls[1]?.method).toBe("PUT");
   });
 
+  test("sends a removal reason only when one is given", async () => {
+    const { fetch, calls } = fakeFetch(json({ ok: true, messaged: true }), json({ ok: true }));
+    const api = client(fetch);
+    expect(await api.posts.delete(3, { reason: "Duplicate of #2" })).toEqual({
+      ok: true,
+      messaged: true,
+    });
+    await api.posts.delete(4);
+    expect(calls[0]?.url).toBe(
+      "https://feedback.example.com/api/v1/posts/3?reason=Duplicate+of+%232",
+    );
+    expect(calls[1]?.url).toBe("https://feedback.example.com/api/v1/posts/4");
+  });
+
   test("encodes list filters", async () => {
     const { fetch, calls } = fakeFetch(json([]), json([]), json({ total: 0 }));
     const api = client(fetch);

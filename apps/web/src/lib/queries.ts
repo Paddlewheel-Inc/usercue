@@ -463,7 +463,10 @@ export function useUpdatePost(id: number) {
 export function useDeletePost(id: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: () => unwrap(api.posts[":id"].$delete({ param: { id: String(id) } })),
+    mutationFn: (reason?: string) =>
+      unwrap(
+        api.posts[":id"].$delete({ param: { id: String(id) }, query: reason ? { reason } : {} }),
+      ),
     onSuccess: invalidate,
   });
 }

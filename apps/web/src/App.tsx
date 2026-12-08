@@ -15,6 +15,7 @@ import { Account } from "./pages/Account";
 import { AuthPage } from "./pages/Auth";
 import { Feedback } from "./pages/Feedback";
 import { JoinPage } from "./pages/Join";
+import { Messages } from "./pages/Messages";
 import { NotFound } from "./pages/NotFound";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
@@ -264,6 +265,11 @@ export function App() {
             <Route path="/recap/:year?">
               <Public>
                 <Recap />
+              </Public>
+            </Route>
+            <Route path="/messages">
+              <Public>
+                <Messages />
               </Public>
             </Route>
             <Route path="/releases">
