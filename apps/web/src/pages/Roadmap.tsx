@@ -1,5 +1,5 @@
 import { ROADMAP_DEFAULTS, roadmapHint, type Status } from "@usercue/shared";
-import { type DragEvent, useState } from "react";
+import { type DragEvent, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
@@ -17,29 +17,66 @@ function hueFor(name: string): number {
 
 const POST_DRAG_TYPE = "application/x-usercue-post";
 
-function Card({ post, index, movable }: { post: Post; index: number; movable: boolean }) {
+// The pointer carries a tilted, raised copy of the card. The browser takes its picture when
+// dragstart returns, so the copy only has to exist until the next frame.
+function liftCard(event: DragEvent<HTMLElement>) {
+  const card = event.currentTarget;
+  const box = card.getBoundingClientRect();
+  const margin = 24;
+  const frame = document.createElement("div");
+  frame.style.cssText = `position:fixed;top:-10000px;left:0;padding:${margin}px;pointer-events:none`;
+  const copy = card.cloneNode(true) as HTMLElement;
+  copy.style.cssText = `width:${box.width}px;animation:none;background:var(--raised);box-shadow:var(--shadow-pop);transform:rotate(2deg) scale(1.02)`;
+  frame.append(copy);
+  document.body.append(frame);
+  event.dataTransfer.setDragImage(
+    frame,
+    event.clientX - box.left + margin,
+    event.clientY - box.top + margin,
+  );
+  requestAnimationFrame(() => frame.remove());
+}
+
+function Card({
+  post,
+  index,
+  movable,
+  held,
+  landed,
+  onHold,
+}: {
+  post: Post;
+  index: number;
+  movable: boolean;
+  held: boolean;
+  landed: boolean;
+  onHold: (post: Post | null) => void;
+}) {
   const vote = useVote();
   const preview = excerpt(post.body);
-  const [dragging, setDragging] = useState(false);
+  // Chosen once, so the card's entrance never replays when its look changes.
+  const [entrance] = useState(landed ? "animate-land" : "animate-in");
+  const look = held
+    ? "bg-transparent outline-2 -outline-offset-2 outline-dashed outline-line *:opacity-0"
+    : "bg-surface/70 hover:bg-surface";
 
   return (
     <Link
       href={`/post/${post.id}`}
-      style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
+      style={landed ? undefined : { animationDelay: `${Math.min(index, 12) * 40}ms` }}
       draggable={movable || undefined}
       onDragStart={
         movable
-          ? (event: DragEvent) => {
-              event.dataTransfer.setData(POST_DRAG_TYPE, JSON.stringify([post.id, post.status]));
+          ? (event: DragEvent<HTMLElement>) => {
+              liftCard(event);
+              event.dataTransfer.setData(POST_DRAG_TYPE, String(post.id));
               event.dataTransfer.effectAllowed = "move";
-              setDragging(true);
+              onHold(post);
             }
           : undefined
       }
-      onDragEnd={movable ? () => setDragging(false) : undefined}
-      className={`flex min-w-0 animate-in flex-col gap-2.5 rounded-2xl bg-surface/70 p-4 transition-[background-color,opacity] hover:bg-surface ${
-        dragging ? "opacity-40" : ""
-      }`}
+      onDragEnd={movable ? () => onHold(null) : undefined}
+      className={`flex min-w-0 flex-col gap-2.5 rounded-2xl p-4 transition-[background-color,outline-color] ${entrance} ${look}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
@@ -86,11 +123,19 @@ function Lane({
   name,
   hint,
   movable,
+  held,
+  landed,
+  onHold,
+  onLand,
 }: {
   status: Status;
   name: string;
   hint: string;
   movable: boolean;
+  held: Post | null;
+  landed: number | null;
+  onHold: (post: Post | null) => void;
+  onLand: (id: number) => void;
 }) {
   const page = usePostPages({ status });
   const { data: counts } = useCounts();
@@ -98,18 +143,17 @@ function Lane({
   const toast = useToast();
   const [over, setOver] = useState(false);
   const posts = page.data ?? [];
-
-  const isPostDrag = (event: DragEvent) =>
-    movable && event.dataTransfer.types.includes(POST_DRAG_TYPE);
+  const accepts = movable && held !== null && held.status !== status;
+  const open = accepts && over;
 
   function onDrop(event: DragEvent) {
-    if (!isPostDrag(event)) return;
+    if (!accepts || !held) return;
     event.preventDefault();
     setOver(false);
-    const [id, from] = JSON.parse(event.dataTransfer.getData(POST_DRAG_TYPE)) as [number, string];
-    if (!id || from === status) return;
+    onHold(null);
+    onLand(held.id);
     move.mutate(
-      { id, status },
+      { post: held, status },
       {
         onSuccess: () => toast({ message: `Moved to ${name}` }),
         onError: (error) => toast({ message: error.message, tone: "error" }),
@@ -121,7 +165,7 @@ function Lane({
     <section
       aria-label={name}
       onDragOver={(event) => {
-        if (!isPostDrag(event)) return;
+        if (!accepts || !event.dataTransfer.types.includes(POST_DRAG_TYPE)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
         setOver(true);
@@ -130,8 +174,8 @@ function Lane({
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(false);
       }}
       onDrop={onDrop}
-      className={`flex min-w-0 flex-col rounded-3xl p-3 transition-colors ${
-        over ? "bg-hover ring-2 ring-accent/40" : "bg-hover/55"
+      className={`flex min-w-0 flex-col rounded-3xl p-3 transition-[background-color,box-shadow] duration-200 ${
+        open ? "bg-accent-soft ring-2 ring-accent/30" : "bg-hover/55"
       }`}
     >
       <header className="mb-3 flex items-baseline justify-between gap-2 px-2 pt-1">
@@ -146,9 +190,29 @@ function Lane({
           <p className="mt-1 text-xs text-muted">{hint}</p>
         </div>
       </header>
+      <div
+        aria-hidden
+        className={`grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out ${
+          open ? "mb-2.5 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="flex h-20 items-center justify-center rounded-2xl border-2 border-dashed border-accent/45 text-xs font-medium text-accent-text">
+            Move to {name}
+          </div>
+        </div>
+      </div>
       <div className="flex flex-col gap-2.5">
         {posts.map((post, i) => (
-          <Card key={post.id} post={post} index={i} movable={movable} />
+          <Card
+            key={post.id}
+            post={post}
+            index={i}
+            movable={movable}
+            held={held?.id === post.id}
+            landed={landed === post.id}
+            onHold={onHold}
+          />
         ))}
         <LoadMore page={page} />
         {page.isSuccess && posts.length === 0 && (
@@ -167,6 +231,13 @@ export function Roadmap() {
   const { data: me } = useMe();
   const [location] = useLocation();
   const movable = can(me, "change_post_status") && !location.startsWith("/embed");
+  const [held, setHeld] = useState<Post | null>(null);
+  const [landed, setLanded] = useState<number | null>(null);
+  useEffect(() => {
+    if (landed === null) return;
+    const timer = window.setTimeout(() => setLanded(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [landed]);
   const intro = page ? page.intro : ROADMAP_DEFAULTS.intro;
   const lanes = statuses.filter((item) => item.roadmap);
   const scroll = lanes.length > 3;
@@ -207,6 +278,10 @@ export function Roadmap() {
               name={lane.name}
               hint={roadmapHint(lane)}
               movable={movable}
+              held={held}
+              landed={landed}
+              onHold={setHeld}
+              onLand={setLanded}
             />
           ))}
         </div>

@@ -1,4 +1,5 @@
 import {
+  type InfiniteData,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -463,16 +464,60 @@ export function useUpdatePost(id: number) {
   });
 }
 
+// Roadmap columns list the most voted posts first, then the newest.
+export function insertByVotes(pages: Post[][], post: Post): Post[][] {
+  const after = (row: Post) =>
+    row.voteCount < post.voteCount || (row.voteCount === post.voteCount && row.id < post.id);
+  const at = pages.findIndex((page) => page.some(after));
+  if (at === -1) {
+    if (!pages.length) return [[post]];
+    return pages.map((page, i) => (i === pages.length - 1 ? [...page, post] : page));
+  }
+  return pages.map((page, i) => {
+    if (i !== at) return page;
+    const j = page.findIndex(after);
+    return [...page.slice(0, j), post, ...page.slice(j)];
+  });
+}
+
 export function useMovePost() {
   const qc = useQueryClient();
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: Status }) =>
-      unwrap(api.posts[":id"].$patch({ param: { id: String(id) }, json: { status } })),
-    onSuccess: (_, { id }) => {
+    mutationFn: ({ post, status }: { post: Post; status: Status }) =>
+      unwrap(api.posts[":id"].$patch({ param: { id: String(post.id) }, json: { status } })),
+    // Move the card between roadmap columns straight away, and put it back if the save fails.
+    onMutate: async ({ post, status }) => {
+      await qc.cancelQueries({ queryKey: ["posts", "pages"] });
+      const lanes = qc.getQueriesData<InfiniteData<Post[]>>({ queryKey: ["posts", "pages"] });
+      const counts = qc.getQueryData<Record<string, number>>(["counts", undefined]);
+      for (const [key, data] of lanes) {
+        const filters = key[2] as Record<string, unknown> | undefined;
+        if (!data || Object.keys(filters ?? {}).join() !== "status") continue;
+        if (filters?.status === post.status) {
+          const pages = data.pages.map((page) => page.filter((row) => row.id !== post.id));
+          qc.setQueryData(key, { ...data, pages });
+        } else if (filters?.status === status) {
+          qc.setQueryData(key, { ...data, pages: insertByVotes(data.pages, { ...post, status }) });
+        }
+      }
+      if (counts) {
+        qc.setQueryData(["counts", undefined], {
+          ...counts,
+          [post.status]: Math.max(0, (counts[post.status] ?? 1) - 1),
+          [status]: (counts[status] ?? 0) + 1,
+        });
+      }
+      return { lanes, counts };
+    },
+    onError: (_error, _move, saved) => {
+      for (const [key, data] of saved?.lanes ?? []) qc.setQueryData(key, data);
+      if (saved?.counts) qc.setQueryData(["counts", undefined], saved.counts);
+    },
+    onSettled: (_data, _error, { post }) => {
       invalidate();
-      qc.invalidateQueries({ queryKey: ["triage", id] });
-      window.setTimeout(() => qc.invalidateQueries({ queryKey: ["post-card", id] }), 3000);
+      qc.invalidateQueries({ queryKey: ["triage", post.id] });
+      window.setTimeout(() => qc.invalidateQueries({ queryKey: ["post-card", post.id] }), 3000);
     },
   });
 }

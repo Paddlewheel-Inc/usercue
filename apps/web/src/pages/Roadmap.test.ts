@@ -4,6 +4,8 @@ import type { Permission } from "@usercue/shared";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
+import type { Post } from "../lib/api";
+import { insertByVotes } from "../lib/queries";
 import { Roadmap } from "./Roadmap";
 
 const post = {
@@ -52,4 +54,26 @@ test("nobody else can drag roadmap cards", () => {
 
 test("roadmap embeds never drag cards", () => {
   expect(render(["change_post_status"], "/embed/roadmap")).not.toContain('draggable="true"');
+});
+
+test("a moved card lands among the most voted first, then the newest", () => {
+  const card = (id: number, voteCount: number) => ({ ...post, id, voteCount }) as unknown as Post;
+  const ids = (pages: Post[][]) => pages.map((page) => page.map((row) => row.id));
+  const lane = [
+    [card(1, 9), card(5, 4)],
+    [card(2, 4), card(3, 1)],
+  ];
+  expect(ids(insertByVotes(lane, card(8, 6)))).toEqual([
+    [1, 8, 5],
+    [2, 3],
+  ]);
+  expect(ids(insertByVotes(lane, card(4, 4)))).toEqual([
+    [1, 5],
+    [4, 2, 3],
+  ]);
+  expect(ids(insertByVotes(lane, card(9, 0)))).toEqual([
+    [1, 5],
+    [2, 3, 9],
+  ]);
+  expect(ids(insertByVotes([], card(9, 0)))).toEqual([[9]]);
 });
