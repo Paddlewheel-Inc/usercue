@@ -1261,6 +1261,10 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS error_message TEXT NOT NULL DEFAULT '';
 
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS custom_css TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS seasonal_theme TEXT NOT NULL DEFAULT 'off';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS seasonal_effects INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS seasonal_hats INTEGER NOT NULL DEFAULT 1;
 `;
 
 function ident(name: string): string {

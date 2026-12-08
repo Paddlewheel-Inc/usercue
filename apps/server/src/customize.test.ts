@@ -382,3 +382,36 @@ console.log(JSON.stringify({
     });
   },
 );
+
+test.skipIf(!databaseUrl)(
+  "the seasonal theme is off until someone with branding turns it on",
+  async () => {
+    const result = await run(`
+const before = await call(null, "GET", "/auth/me");
+const guest = await call(null, "PUT", "/customize/season", { theme: "christmas", hats: true, effects: true });
+const staffSave = await call(staff, "PUT", "/customize/season", { theme: "christmas", hats: true, effects: true });
+const unknown = await call(owner, "PUT", "/customize/season", { theme: "summer", hats: true, effects: true });
+const saved = await call(owner, "PUT", "/customize/season", { theme: "auto", hats: false, effects: true });
+const after = await call(null, "GET", "/auth/me");
+const audit = await db.query("SELECT summary FROM audit_log ORDER BY id DESC LIMIT 1").get();
+console.log(JSON.stringify({
+  before: before.json.season,
+  guest: guest.status,
+  staffSave: staffSave.status,
+  unknown: unknown.status,
+  saved: saved.json,
+  after: after.json.season,
+  audit: audit.summary,
+}));
+`);
+    expect(result).toEqual({
+      before: { theme: "off", hats: true, effects: true },
+      guest: 401,
+      staffSave: 403,
+      unknown: 400,
+      saved: { theme: "auto", hats: false, effects: true },
+      after: { theme: "auto", hats: false, effects: true },
+      audit: "Set the seasonal theme to Automatic (falling effects)",
+    });
+  },
+);

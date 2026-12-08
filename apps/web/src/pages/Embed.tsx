@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { CustomCss } from "../components/CustomCss";
+import { SeasonContext, useSeasonState } from "../lib/season";
 import { Changelog } from "./Changelog";
 import { Feedback } from "./Feedback";
 import { Roadmap } from "./Roadmap";
@@ -45,6 +46,7 @@ function useExternalLinks() {
 
 export function Embed({ kind }: { kind: string }) {
   const root = useExternalLinks();
+  const seasonal = useSeasonState();
   useReportHeight();
   if (!isPage(kind)) {
     return (
@@ -54,9 +56,11 @@ export function Embed({ kind }: { kind: string }) {
   const Page = PAGES[kind];
 
   return (
-    <div ref={root} className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
-      <CustomCss />
-      <Page />
-    </div>
+    <SeasonContext.Provider value={seasonal.hats ? seasonal.season : null}>
+      <div ref={root} className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
+        <CustomCss />
+        <Page />
+      </div>
+    </SeasonContext.Provider>
   );
 }

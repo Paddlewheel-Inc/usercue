@@ -1,5 +1,11 @@
 import { vValidator } from "@hono/valibot-validator";
-import { CUSTOM_CSS_LIMIT, ERROR_PAGE_LIMITS, PLAN_FEATURE_META } from "@usercue/shared";
+import {
+  CUSTOM_CSS_LIMIT,
+  ERROR_PAGE_LIMITS,
+  PLAN_FEATURE_META,
+  SEASON_LABELS,
+  SEASONAL_THEMES,
+} from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import {
@@ -13,7 +19,14 @@ import {
   webManifest,
 } from "../appIcon";
 import { recordAudit } from "../audit";
-import { brandingState, customCssState, saveBrandingHidden, saveCustomCss } from "../customize";
+import {
+  brandingState,
+  customCssState,
+  saveBrandingHidden,
+  saveCustomCss,
+  saveSeasonalTheme,
+  seasonalTheme,
+} from "../customize";
 import { currentPlan } from "../entitlements";
 import { errorPages, saveErrorPages } from "../errorPages";
 import { type AppEnv, requirePermission } from "../middleware";
@@ -107,6 +120,28 @@ export const customize = new Hono<AppEnv>()
         css ? "Changed the custom CSS" : "Removed the custom CSS",
       );
       return c.json(await cssSnapshot());
+    },
+  )
+
+  .get("/season", async (c) => c.json(await seasonalTheme()))
+
+  .put(
+    "/season",
+    requirePermission("manage_branding"),
+    vValidator(
+      "json",
+      v.object({ theme: v.picklist(SEASONAL_THEMES), hats: v.boolean(), effects: v.boolean() }),
+    ),
+    async (c) => {
+      const saved = await saveSeasonalTheme(c.req.valid("json"));
+      const parts = [saved.hats && "hats", saved.effects && "falling effects"].filter(Boolean);
+      const extras = saved.theme === "off" ? "" : ` (${parts.join(" and ") || "no decorations"})`;
+      await recordAudit(
+        c,
+        "branding.updated",
+        `Set the seasonal theme to ${SEASON_LABELS[saved.theme]}${extras}`,
+      );
+      return c.json(saved);
     },
   )
 

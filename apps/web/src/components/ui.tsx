@@ -11,7 +11,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useVoters } from "../lib/queries";
+import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
+import { SeasonHat } from "./SeasonHat";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
 
 export function TagChip({
@@ -271,11 +273,15 @@ export function RoleBadge({
     md: "size-4",
   }[size];
 
+  const season = useHatSeason();
+  const shown = Boolean(iconUrl) && !failed;
+
   return (
-    <span className={`inline-flex min-w-0 items-center ${chip}`}>
-      {iconUrl && !failed && (
+    <span className={`relative inline-flex min-w-0 items-center ${chip}`}>
+      {shown && season && <SeasonHat season={season} px={size === "xs" ? 14 : 16} />}
+      {shown && (
         <img
-          src={iconUrl}
+          src={iconUrl ?? undefined}
           alt=""
           title={name}
           width={iconSize === "size-3.5" ? 14 : 16}
@@ -341,6 +347,7 @@ export function RoleStack({
   max?: number;
 }) {
   const { px, overlap } = ROLE_STACK_SIZES[size];
+  const season = useHatSeason();
   const icons = roles.filter((role) => role.iconUrl);
   if (icons.length === 0) return null;
   const shown = icons.slice(0, max);
@@ -351,9 +358,10 @@ export function RoleStack({
 
   return (
     <span
-      className="inline-flex shrink-0 items-center"
+      className="relative inline-flex shrink-0 items-center"
       title={roles.map((role) => role.name).join(", ")}
     >
+      {season && <SeasonHat season={season} px={px} />}
       {shown.map((role, index) => (
         <span key={role.id} className="flex" style={{ marginLeft: index === 0 ? 0 : -overlap }}>
           <RoleStackIcon

@@ -4,7 +4,7 @@ import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
 import { aiAvailable } from "../ai";
 import { captchaSettings, checkCaptcha } from "../captcha";
-import { brandingHidden, customCssState } from "../customize";
+import { brandingHidden, customCssState, seasonalTheme } from "../customize";
 import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
@@ -129,6 +129,7 @@ export const auth = new Hono<AppEnv>()
       hideBranding: await brandingHidden(),
       errorPages: await errorPages(),
       customCss: (await customCssState()).version,
+      season: await seasonalTheme(),
     });
   })
 

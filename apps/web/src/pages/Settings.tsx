@@ -103,6 +103,7 @@ import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
+import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
@@ -1340,6 +1341,8 @@ function BrandingSettings() {
           onSelect={(accent) => save.mutate({ accent })}
         />
       </section>
+
+      <SeasonalThemeSettings />
 
       <ErrorPageSettings />
 

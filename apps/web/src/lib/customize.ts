@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SeasonalTheme } from "@usercue/shared";
 import { api, unwrap } from "./api";
 
 export const useBrandingVisibility = () =>
@@ -146,6 +147,25 @@ export function useSaveCustomCss() {
     mutationFn: (css: string) => unwrap(api.customize.css.$put({ json: { css } })),
     onSuccess: (data) => {
       qc.setQueryData(["customize", "css"], data);
+      return qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+type SeasonInput = { theme: SeasonalTheme; hats: boolean; effects: boolean };
+
+export const useSeasonSettings = () =>
+  useQuery({
+    queryKey: ["customize", "season"],
+    queryFn: () => unwrap(api.customize.season.$get()),
+  });
+
+export function useSaveSeason() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: SeasonInput) => unwrap(api.customize.season.$put({ json })),
+    onSuccess: (data) => {
+      qc.setQueryData(["customize", "season"], data);
       return qc.invalidateQueries({ queryKey: ["me"] });
     },
   });

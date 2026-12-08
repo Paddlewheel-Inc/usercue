@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Settings, Branding has a Seasonal theme: Christmas, Halloween, or Easter, or Automatic to follow the calendar (December, from 15 October, and Palm Sunday to Easter Monday). It adds hats to role icons and falling snow, leaves, or petals on the public pages and embeds. Each can be turned off on its own, the theme is off until you choose one, and the admin area never shows it. Visitors can hide the decorations from the footer, and falling effects never run for people who prefer reduced motion.
 - Client libraries for the API: @usercue/sdk for TypeScript and JavaScript in packages/sdk, and usercue for Python in sdks/python. They cover the documented endpoints, pagination, retries, and webhook signature checks, and install from the repository until they are published.
 - Settings, Branding has a Custom CSS section for the public board, roadmap, changelog, and embeds. Admin and account pages never load it, so a mistake can't lock anyone out of settings. The public layout now has stable classes to target (`.uc-public`, `.uc-header`, `.uc-main`, `.uc-footer`, and `.uc-embed`). Custom CSS is part of the Pro plan on hosted instances and always available when self-hosting. A downgraded instance keeps its saved styles without loading them, and they can still be cleared.
 - Settings, Branding has an Error pages section. Turn on a Not found page to show a heading and message for links that don't match a page, instead of going back to the board, and change the text shown when a page fails to load. Line breaks in the messages are kept.
