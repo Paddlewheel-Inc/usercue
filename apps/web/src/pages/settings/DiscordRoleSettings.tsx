@@ -27,25 +27,37 @@ export function DiscordRoleSettings() {
   const [guildId, setGuildId] = useState("");
   const [links, setLinks] = useState<Record<string, number>>({});
 
+  const savedGuild = data?.guildId ?? "";
+  const savedLinks = data ? JSON.stringify(data.links) : "";
+
   useEffect(() => {
-    if (!data) return;
-    setGuildId(data.guildId);
-    setLinks(Object.fromEntries(data.links.map((link) => [link.discordRoleId, link.roleId])));
-  }, [data]);
+    setGuildId(savedGuild);
+  }, [savedGuild]);
+
+  useEffect(() => {
+    if (!savedLinks) return;
+    const parsed = JSON.parse(savedLinks) as { discordRoleId: string; roleId: number }[];
+    setLinks(Object.fromEntries(parsed.map((link) => [link.discordRoleId, link.roleId])));
+  }, [savedLinks]);
 
   if (!allowed || !data) return null;
 
   const discordRoles: DiscordRole[] =
     guild.data?.roles ??
     data.links.map((link) => ({ id: link.discordRoleId, name: link.discordName, color: null }));
+  const gone = guild.data
+    ? data.links.filter((link) => !guild.data.roles.some((role) => role.id === link.discordRoleId))
+    : [];
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const movedServer = guildId.trim() !== savedGuild;
     save.mutate(
       { botToken: token.trim() || undefined, guildId: guildId.trim() },
       {
         onSuccess: () => {
           setToken("");
+          if (movedServer) guild.reset();
           toast({ message: "Discord bot saved." });
         },
       },
@@ -86,10 +98,9 @@ export function DiscordRoleSettings() {
               value={token}
               autoComplete="off"
               spellCheck={false}
+              maxLength={200}
               placeholder={
-                data.tokenSet
-                  ? `Saved (${data.tokenHint}…). Leave blank to keep it`
-                  : "Paste the bot token"
+                data.tokenSet ? "Leave blank to keep the current token" : "Paste the bot token"
               }
               onChange={(e) => setToken(e.target.value)}
             />
@@ -100,9 +111,14 @@ export function DiscordRoleSettings() {
               className="input font-mono"
               value={guildId}
               inputMode="numeric"
+              maxLength={20}
               placeholder="123456789012345678"
               onChange={(e) => setGuildId(e.target.value)}
             />
+            <span className="px-1 text-[11px] text-faint">
+              In Discord, turn on Developer Mode under Advanced, then right-click the server and
+              choose Copy Server ID.
+            </span>
           </label>
         </div>
         <Checkbox
@@ -120,7 +136,12 @@ export function DiscordRoleSettings() {
               type="button"
               className="btn-quiet h-9 px-3"
               disabled={save.isPending}
-              onClick={() => save.mutate({ botToken: null, enabled: false })}
+              onClick={() =>
+                save.mutate(
+                  { botToken: null, enabled: false },
+                  { onSuccess: () => toast({ message: "Discord bot token removed." }) },
+                )
+              }
             >
               Remove token
             </button>
@@ -137,9 +158,9 @@ export function DiscordRoleSettings() {
             <div>
               <h3 className="text-[12px] font-medium">Role links</h3>
               <p className="mt-1 text-[12px] text-muted">
-                Pick the UserCue role for each Discord role. Sync only adds and removes linked
-                roles, so roles you give by hand stay. The owner role can't be synced, and roles
-                with dashboard access count towards your staff seats.
+                Pick a UserCue role for each Discord role you want to sync. Sync only adds and
+                removes linked roles, so other roles you give by hand stay. The owner role can't be
+                synced, and roles with dashboard access count towards your staff seats.
               </p>
             </div>
             <button
@@ -148,10 +169,23 @@ export function DiscordRoleSettings() {
               disabled={guild.isPending}
               onClick={() => guild.mutate()}
             >
-              {guild.data ? "Reload roles" : "Load roles from Discord"}
+              {guild.isPending
+                ? "Loading…"
+                : guild.data
+                  ? "Reload roles"
+                  : "Load roles from Discord"}
             </button>
           </div>
           <ErrorText error={guild.error} />
+          {guild.data && guild.data.roles.length === 0 && (
+            <p className="text-[12px] text-muted">This server has no roles to link.</p>
+          )}
+          {gone.length > 0 && (
+            <p className="text-[12px] text-muted">
+              No longer in Discord, so saving removes their links:{" "}
+              {gone.map((link) => `@${link.discordName}`).join(", ")}
+            </p>
+          )}
           {discordRoles.length > 0 && (
             <ul className="flex flex-col gap-1.5">
               {discordRoles.map((role) => (
@@ -187,7 +221,7 @@ export function DiscordRoleSettings() {
                 : `${data.linkedPeople} people have linked Discord.`}{" "}
               {report &&
                 (report.ok
-                  ? `Last sync ${timeAgo(report.at)}: ${report.updated} of ${report.checked} changed.`
+                  ? `Last sync ${timeAgo(report.at)}: ${report.updated} of ${report.checked} people changed.`
                   : `Last sync failed ${timeAgo(report.at)}: ${report.message}`)}
             </p>
             <div className="flex-1" />

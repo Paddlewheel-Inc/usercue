@@ -69,13 +69,23 @@ export class DiscordApiError extends Error {
   }
 }
 
+const UNKNOWN_MEMBER = 10007;
+const UNKNOWN_USER = 10013;
+
 async function discord<T>(token: string, path: string): Promise<T | null> {
   const response = await fetchIntegration(`${API}${path}`, {
     headers: { Authorization: `Bot ${token}`, "User-Agent": "UserCue (role sync)" },
     redirect: "error",
     signal: AbortSignal.timeout(8000),
   });
-  if (response.status === 404) return null;
+  if (response.status === 404) {
+    const body = (await response.json().catch(() => null)) as { code?: number } | null;
+    if (body?.code === UNKNOWN_MEMBER || body?.code === UNKNOWN_USER) return null;
+    throw new DiscordApiError(
+      "Discord couldn't find that server. Check the server ID and that the bot is still in it.",
+      404,
+    );
+  }
   if (response.status === 401) throw new DiscordApiError("Discord rejected the bot token.", 401);
   if (response.status === 403) {
     throw new DiscordApiError("The bot can't see that server. Invite it to the server first.", 403);
@@ -87,11 +97,17 @@ async function discord<T>(token: string, path: string): Promise<T | null> {
 
 export async function guildRoles(token: string, guildId: string) {
   const roles = await discord<
-    { id: string; name: string; color: number; position: number; managed: boolean }[]
+    {
+      id: string;
+      name: string;
+      color: number;
+      position: number;
+      tags?: { bot_id?: string };
+    }[]
   >(token, `/guilds/${guildId}/roles`);
   if (!roles) throw new DiscordApiError("Discord couldn't find that server.", 404);
   return roles
-    .filter((role) => role.id !== guildId && !role.managed)
+    .filter((role) => role.id !== guildId && !role.tags?.bot_id)
     .sort((a, b) => b.position - a.position)
     .map((role) => ({
       id: role.id,

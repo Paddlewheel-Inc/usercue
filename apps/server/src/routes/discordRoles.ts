@@ -93,7 +93,11 @@ export const discordRoles = new Hono<AppEnv>()
           body.botToken ? hashSecret(body.botToken) : "",
         );
       }
-      if (body.guildId !== undefined) await writeGuild.run(body.guildId);
+      if (body.guildId !== undefined) {
+        const previous = (await readConfig.get())?.discord_guild_id ?? "";
+        await writeGuild.run(body.guildId);
+        if (previous && body.guildId !== previous) await clearLinks.run();
+      }
       const row = await readConfig.get();
       const ready = Boolean(row?.discord_bot_cipher && row.discord_guild_id);
       if (body.enabled && !ready) {

@@ -7,7 +7,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     withDatabase(`
     ${staffSession}
     import { memberRoleId, userRoleIds } from "./apps/server/src/roles";
-    import { syncDiscordMember } from "./apps/server/src/discordRoles";
+    import { syncAllDiscordMembers, syncDiscordMember } from "./apps/server/src/discordRoles";
     const guild = "123456789012345678";
     const SUPPORTER = "300000000000000001";
     const MOD = "300000000000000002";
@@ -23,11 +23,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           { id: guild, name: "@everyone", color: 0, position: 0, managed: false },
           { id: SUPPORTER, name: "Supporter", color: 0xff8800, position: 2, managed: false },
           { id: MOD, name: "Moderator", color: 0, position: 3, managed: false },
-          { id: "300000000000000003", name: "Bot", color: 0, position: 4, managed: true },
+          { id: "300000000000000003", name: "Bot", color: 0, position: 4, managed: true, tags: { bot_id: "1" } },
+          { id: "300000000000000004", name: "Server Booster", color: 0, position: 1, managed: true, tags: { premium_subscriber: null } },
         ]);
       }
       const id = path.split("/").pop();
-      return id in members ? Response.json({ roles: members[id] }) : new Response("{}", { status: 404 });
+      return id in members ? Response.json({ roles: members[id] }) : Response.json({ code: 10007 }, { status: 404 });
     };
     const call = async (method, path, body) => {
       const res = await app.request("/api/discord-roles" + path, { method, headers, body: body && JSON.stringify(body) });
@@ -59,7 +60,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.ok(!JSON.stringify(saved.json).includes("bot-token-for-the-test"));
 
     const listed = await call("GET", "/guild");
-    assert.deepEqual(listed.json.roles.map((r) => r.name), ["Moderator", "Supporter"]);
+    assert.deepEqual(listed.json.roles.map((r) => r.name), ["Moderator", "Supporter", "Server Booster"]);
     assert.equal(listed.json.roles[1].color, "#ff8800");
     assert.equal(seen[0].auth, "Bot bot-token-for-the-test-123456");
 
@@ -91,6 +92,16 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.match(failed.json.lastSync.message, /bot token/);
     assert.equal((await call("GET", "/guild")).status, 502);
     assert.deepEqual(await roles(bob), [member, supporter.id, moderator.id].sort((a, b) => a - b));
+
+    status = 404;
+    const lost = await syncAllDiscordMembers(async () => {});
+    assert.equal(lost.ok, false);
+    assert.match(lost.message, /couldn't find that server/);
+    assert.deepEqual(await roles(bob), [member, supporter.id, moderator.id].sort((a, b) => a - b));
+
+    status = 200;
+    const moved = await call("PUT", "", { guildId: "876543210987654321" });
+    assert.equal(moved.json.links.length, 0);
   `),
   30000,
 );
