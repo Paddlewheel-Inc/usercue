@@ -25,15 +25,15 @@ export function ProfileVisibility() {
       </Checkbox>
       {data.onlineIndicators && (
         <Checkbox
-          checked={data.showOnline}
+          checked={data.showOnline && data.visible}
           disabled={save.isPending || !data.visible}
           onChange={(showOnline) => save.mutate({ showOnline })}
         >
           <span className="flex flex-col">
             <span>Show when I'm online</span>
             <span className="text-[11px] text-muted">
-              A green dot appears on your picture while you're using the site. It needs a visible
-              profile.
+              A green dot appears on your picture while you're using the site. It only shows while
+              your profile is visible.
             </span>
           </span>
         </Checkbox>
