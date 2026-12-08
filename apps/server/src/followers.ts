@@ -1,5 +1,6 @@
 import { stripHtml } from "@usercue/shared";
 import { db } from "./db";
+import { renderEmail, withWatermark } from "./emailTemplates";
 import { KEEP_PER_USER } from "./inbox";
 import {
   emailEnabled,
@@ -15,7 +16,7 @@ import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 import { userSeesPostSql } from "./visibility";
 import { workflowName } from "./workflow";
-import { notifyVotersEnabled } from "./workspace";
+import { notifyVotersEnabled, workspaceBranding } from "./workspace";
 
 export type FollowSource = "author" | "vote" | "comment" | "manual";
 
@@ -227,44 +228,45 @@ export async function deliverNoticeEmail(userId: number, body: string) {
   }
 }
 
-export function noticeSubject(notice: NoticeBody): string {
-  const title = plainSubject(notice.title) || "a suggestion";
-  if (notice.kind === "status") {
-    return `${plainSubject(notice.statusName ?? "") || "Updated"}: ${title}`;
-  }
-  return `${plainSubject(notice.actorName ?? "") || "The team"} replied on “${title}”`;
+export async function renderNotice(notice: NoticeBody) {
+  const post = plainSubject(notice.title) || "a suggestion";
+  const site = (await workspaceBranding()).name;
+  return notice.kind === "status"
+    ? renderEmail("status", {
+        site,
+        post,
+        status: plainSubject(notice.statusName ?? "") || "Updated",
+        actor: plainSubject(notice.actorName ?? "") || "The team",
+      })
+    : renderEmail("comment", {
+        site,
+        post,
+        actor: plainSubject(notice.actorName ?? "") || "The team",
+      });
 }
 
 export async function sendNoticeEmail(to: string, userId: number, notice: NoticeBody) {
   const url = safeHttpUrl(`${notice.origin}${notice.path}`);
   if (!url) return { sent: false, error: "Invalid link" };
   const unsubscribe = unsubscribeLinks(notice.origin, userId, "updates");
-  const escape = escapeHtml;
-  const title = escape(plainSubject(notice.title) || "a suggestion");
-  const page =
-    notice.kind === "status"
-      ? {
-          heading: `${escape(notice.statusName ?? "")}: ${title}`,
-          intro: `A suggestion you follow moved to <strong>${escape(notice.statusName ?? "")}</strong>.`,
-          label: "See the update",
-        }
-      : {
-          heading: `${escape(notice.actorName ?? "The team")} replied`,
-          intro: `The team commented on <strong>${title}</strong>, a suggestion you follow.`,
-          body: notice.excerpt
-            ? `<p style="font-size:14px;line-height:1.5;color:#18181b;margin:0 0 20px;padding:12px 14px;border-radius:12px;background:#f4f4f5">${escape(notice.excerpt)}</p>`
-            : "",
-          label: "Open comment",
-        };
+  const email = await renderNotice(notice);
+  const body =
+    notice.kind !== "status" && notice.excerpt
+      ? `<p style="font-size:14px;line-height:1.5;color:#18181b;margin:0 0 20px;padding:12px 14px;border-radius:12px;background:#f4f4f5">${escapeHtml(notice.excerpt)}</p>`
+      : undefined;
   return sendEmail({
     to,
-    subject: noticeSubject(notice),
+    subject: email.subject,
+    senderName: email.senderName,
     html: emailPage({
-      heading: page.heading,
-      intro: page.intro,
-      body: "body" in page ? page.body : undefined,
-      action: { label: page.label, url },
-      footer: preferencesFooter(`${notice.origin}/account`, unsubscribe),
+      heading: email.heading,
+      intro: email.message,
+      body,
+      action: { label: email.button, url },
+      footer: withWatermark(
+        preferencesFooter(`${notice.origin}/account`, unsubscribe),
+        email.watermark,
+      ),
     }),
     unsubscribe,
   });

@@ -6,6 +6,7 @@ import { useSaveSettings, useSettings } from "../../lib/queries";
 import { ChatSettings } from "./ChatSettings";
 import { EmailLimitSettings, EmailTypeSettings } from "./EmailPolicySettings";
 import { EmailSettings } from "./EmailSettings";
+import { EmailTemplateSettings } from "./EmailTemplateSettings";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
   (label, index) => ({ value: String(index + 1), label }),
@@ -21,6 +22,7 @@ export function NotificationSettings() {
       <EmailSettings />
       <EmailTypeSettings />
       <EmailLimitSettings />
+      <EmailTemplateSettings />
       <VoterAlerts />
       <DigestSettings />
       <ChatSettings />

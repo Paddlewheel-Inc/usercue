@@ -1304,6 +1304,15 @@ const MIGRATE = `
   ALTER TABLE posts ADD COLUMN IF NOT EXISTS release_id INTEGER REFERENCES releases(id) ON DELETE SET NULL;
   CREATE INDEX IF NOT EXISTS posts_release ON posts(release_id) WHERE release_id IS NOT NULL;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS releases_page INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE IF NOT EXISTS email_templates (
+    kind    TEXT PRIMARY KEY,
+    sender  TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    heading TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    button  TEXT NOT NULL DEFAULT ''
+  );
 `;
 
 function ident(name: string): string {
