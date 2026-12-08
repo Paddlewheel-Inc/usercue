@@ -91,6 +91,7 @@ export function EmailTemplateSettings() {
           label: EMAIL_TEMPLATE_INFO[id].label,
         }))}
         onChange={(value) => {
+          if (value === kind) return;
           if (changed && !confirm("Discard your changes to this email?")) return;
           setKind(value as EmailTemplateKind);
         }}
