@@ -20,7 +20,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       db.query("INSERT INTO posts (board_id, title, author_name, visibility) VALUES (?, ?, 'x', ?) RETURNING id").get(board.id, title, visibility);
     const dark = await post("Dark mode");
     const hidden = await post("Internal tool", "roles");
-    const entry = await db.query("INSERT INTO changelog_entries (title, author_name) VALUES ('December update', 'Staff') RETURNING id").get();
+    const entry = await db.query("INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('December update', 'Staff', 1700000000) RETURNING id").get();
     await db.exec("UPDATE workspace SET changelog_enabled = 1");
 
     assert.equal((await call("GET", "/releases", undefined, false)).status, 404);
