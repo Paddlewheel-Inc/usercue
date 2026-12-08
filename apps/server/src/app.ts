@@ -190,4 +190,12 @@ export const app = new Hono()
     return c.json({ error: "Internal server error" }, 500);
   });
 
+app.get("/post/:file{[0-9]+\\.json}", (c) =>
+  app.request(
+    `/api/posts/${c.req.param("file").slice(0, -".json".length)}`,
+    { headers: c.req.raw.headers },
+    c.env,
+  ),
+);
+
 export type AppType = typeof app;

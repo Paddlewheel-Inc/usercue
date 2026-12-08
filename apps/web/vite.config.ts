@@ -52,7 +52,12 @@ export default defineConfig(({ mode }) => {
               },
             },
           ],
-          navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/embed\//],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/uploads\//,
+            /^\/embed\//,
+            /^\/post\/\d+\.json(?:\?|$)/,
+          ],
         },
         devOptions: {
           enabled: env.PWA_DEV === "true",
@@ -73,6 +78,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { ...proxy, ws: true },
         "/uploads": proxy,
+        "^/post/\\d+\\.json(?:\\?|$)": proxy,
       },
     },
     build: {

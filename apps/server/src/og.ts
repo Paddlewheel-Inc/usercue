@@ -80,6 +80,7 @@ interface Meta {
   image: string;
   favicon: string;
   publishedTime?: number;
+  alternateJson?: string;
 }
 
 function absolute(origin: string, url: string): string {
@@ -110,6 +111,11 @@ export function metaTags(meta: Meta): string {
     const iso = new Date(meta.publishedTime * 1000).toISOString();
     tags.push(`<meta property="article:published_time" content="${iso}" />`);
   }
+  if (meta.alternateJson) {
+    tags.push(
+      `<link rel="alternate" type="application/json" href="${escapeHtml(meta.alternateJson)}" />`,
+    );
+  }
   return tags.join("\n    ");
 }
 
@@ -135,6 +141,7 @@ export function postMeta(origin: string, post: OgPost, branding: Branding): Meta
     url: `${origin}/post/${post.id}`,
     image: `${origin}/api/og/post/${post.id}.png`,
     publishedTime: post.created_at,
+    alternateJson: `${origin}/post/${post.id}.json`,
   };
 }
 

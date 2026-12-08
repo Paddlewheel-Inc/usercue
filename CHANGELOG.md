@@ -24,6 +24,14 @@
 - Suggestions, comments, and the changelog can quote text. Start a line with `> ` in Markdown or as you type, or use the Quote button. Press Enter on an empty last line to leave a quote.
 - The editor has subtext, a smaller and quieter line for fine print such as a note under a changelog entry. Start a line with `-# ` in Markdown or as you type, or use the Subtext button.
 - The editor can format inline code and code blocks in suggestions, comments, and the changelog. Use the Code and Code block buttons, ⌘E, text wrapped in backticks, or three backticks followed by a space. Press Enter on an empty last line to leave a code block. Pasted Markdown and the changelog's Markdown mode turn fenced blocks into code blocks. Links inside code stay as plain text, and changelog posts to Discord and Slack show code in monospace.
+
+## [1.4.2]
+
+- Opening a post's .json address in a browser that has visited the site before now shows the JSON, instead of the site showing Post not found.
+
+## [1.4.1]
+
+- Every post is also available as JSON by adding .json to its address, such as /post/12.json. It returns the same data as /api/posts/12 with the same visibility rules, so tools and AI agents can read a post without parsing the page. Post pages link to it in their HTML.
 - Pages now open with the workspace colour and branding, instead of showing the UserCue ones for a moment.
 - When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now says the sign-in method needs its client secret saved again. Before, it failed with "Could not complete sign-in". The server log now names the key as the cause instead of printing a crypto error.
 
