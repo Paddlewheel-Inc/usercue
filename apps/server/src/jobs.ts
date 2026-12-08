@@ -5,6 +5,7 @@ import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
+import { pruneMonitorDays, runMonitors } from "./monitors";
 import { jobOrigin } from "./origin";
 
 const TICK_MS = 60_000;
@@ -35,6 +36,7 @@ async function tick() {
       attempt("Weekly digest", () => runDigest()),
       attempt("Held email summaries", flushHeldEmails),
       attempt("IMAP email in", () => runImapPoll()),
+      attempt("Status monitors", runMonitors),
     ]);
     if (Date.now() - lastArchive >= ARCHIVE_EVERY_MS) {
       lastArchive = Date.now();
@@ -46,6 +48,7 @@ async function tick() {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
+      await attempt("Status history cleanup", pruneMonitorDays);
     }
   } finally {
     running = false;

@@ -38,6 +38,7 @@ import { rules } from "./routes/rules";
 import { security } from "./routes/security";
 import { settings } from "./routes/settings";
 import { staffPage } from "./routes/staffPage";
+import { statusPage } from "./routes/statusPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { triage } from "./routes/triage";
@@ -116,6 +117,7 @@ const api = new Hono<AppEnv>()
   .route("/auto-replies", autoReplies)
   .route("/rules", rules)
   .route("/staff-page", staffPage)
+  .route("/status-page", statusPage)
   .route("/uploads", uploads)
   .route("/views", views)
   .route("/ai", ai)

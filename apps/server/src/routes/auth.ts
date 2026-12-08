@@ -30,6 +30,7 @@ import {
   workspaceBranding,
   workspaceLogos,
 } from "../workspace";
+import { statusPageEnabled } from "./statusPage";
 
 const credentials = v.object({
   email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email()),
@@ -130,6 +131,7 @@ export const auth = new Hono<AppEnv>()
       errorPages: await errorPages(),
       customCss: (await customCssState()).version,
       season: await seasonalTheme(),
+      statusPageEnabled: await statusPageEnabled(),
     });
   })
 

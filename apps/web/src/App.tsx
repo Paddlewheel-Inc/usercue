@@ -21,6 +21,7 @@ import { PostPage } from "./pages/Post";
 import { Profile } from "./pages/Profile";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
+import { StatusPage } from "./pages/Status";
 import { UnsubscribePage } from "./pages/Unsubscribe";
 
 const Changelog = lazy(() =>
@@ -256,6 +257,11 @@ export function App() {
             <Route path="/staff">
               <Public wide>
                 <Staff />
+              </Public>
+            </Route>
+            <Route path="/status">
+              <Public>
+                <StatusPage />
               </Public>
             </Route>
             <Route path="/profile/:id">

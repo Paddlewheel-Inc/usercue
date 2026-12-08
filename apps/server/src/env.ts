@@ -11,6 +11,7 @@ export const env = {
   restoreMaxBytes: megabytes(process.env.RESTORE_MAX_MB, 2048),
   cookieSecure: process.env.COOKIE_SECURE === "true",
   liveUpdates: process.env.LIVE_UPDATES !== "false",
+  statusMonitorPrivate: process.env.STATUS_MONITOR_PRIVATE === "true",
   production: process.env.NODE_ENV === "production",
   secretKey: process.env.SECRET_KEY ?? "",
   publicUrl: process.env.PUBLIC_URL ?? "",

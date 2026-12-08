@@ -204,6 +204,11 @@ function UnbrandedFooter() {
               <FooterLink href="/staff">Staff</FooterLink>
             </li>
           )}
+          {me?.statusPageEnabled && (
+            <li>
+              <FooterLink href="/status">Status</FooterLink>
+            </li>
+          )}
         </ul>
         <div className="flex-1" />
         <p className="text-[12px] leading-5 text-faint">
@@ -286,6 +291,11 @@ function Footer() {
           {me?.staffPageEnabled && (
             <li>
               <FooterLink href="/staff">Staff</FooterLink>
+            </li>
+          )}
+          {me?.statusPageEnabled && (
+            <li>
+              <FooterLink href="/status">Status</FooterLink>
             </li>
           )}
         </FooterCol>

@@ -334,6 +334,16 @@ export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
 
 export const CUSTOM_CSS_LIMIT = 20_000;
 
+export const STATUS_PAGE_LIMITS = {
+  monitors: 20,
+  name: 60,
+  url: 500,
+  title: 60,
+  intro: 300,
+  days: 90,
+} as const;
+export type MonitorState = "up" | "down" | "unknown";
+
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];
 
