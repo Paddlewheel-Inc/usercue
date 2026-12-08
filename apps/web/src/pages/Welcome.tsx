@@ -20,19 +20,19 @@ const NEXT_STEPS = [
   {
     href: "/admin/settings/notifications",
     title: "Connect email",
-    body: "Tell followers when their ideas move.",
+    body: "Email followers when their suggestions change status.",
   },
   {
     href: "/admin/settings/branding",
-    title: "Make it yours",
+    title: "Brand your board",
     body: "Add a logo, colours, and icons.",
   },
 ];
 
 export function Welcome() {
   const { data: me } = useMe();
-  const { data: settings } = useSettings();
-  const { data: community } = useCommunitySettings();
+  const { data: settings, error: settingsError } = useSettings();
+  const { data: community, error: communityError } = useCommunitySettings();
   const finish = useFinishOnboarding();
   const branding = useSaveBranding();
   const save = useSaveSettings();
@@ -58,10 +58,34 @@ export function Welcome() {
     setLoaded(true);
   }, [loaded, settings, community]);
 
-  if (!loaded) return null;
-  const current = steps[step];
-  const next = () => setStep((value) => Math.min(value + 1, steps.length - 1));
   const done = () => finish.mutate(undefined, { onSuccess: () => navigate("/admin") });
+  const skip = (
+    <button
+      type="button"
+      className="text-[12px] text-muted hover:text-fg"
+      disabled={finish.isPending}
+      onClick={done}
+    >
+      Skip setup
+    </button>
+  );
+
+  if (!loaded) {
+    const error = settingsError ?? communityError;
+    if (!error) return null;
+    return (
+      <main className="flex min-h-dvh items-center justify-center px-4 py-10">
+        <div className="card flex w-full max-w-lg flex-col gap-3 p-6">
+          <ErrorText error={error} />
+          <ErrorText error={finish.error} />
+          <div className="flex justify-end">{skip}</div>
+        </div>
+      </main>
+    );
+  }
+  const current = steps[step];
+  const total = steps.length - 1;
+  const next = () => setStep((value) => Math.min(value + 1, steps.length - 1));
 
   function saveName(event: FormEvent) {
     event.preventDefault();
@@ -98,31 +122,23 @@ export function Welcome() {
               />
             ))}
           </ol>
-          {current !== "done" && (
-            <button
-              type="button"
-              className="text-[12px] text-muted hover:text-fg"
-              disabled={finish.isPending}
-              onClick={done}
-            >
-              Skip setup
-            </button>
-          )}
+          {current !== "done" && skip}
         </div>
+        {current !== "done" && <ErrorText error={finish.error} />}
 
         <div className="card flex flex-col gap-5 p-6">
           {current === "name" && (
             <form onSubmit={saveName} className="flex flex-col gap-4">
               <div>
                 <p className="text-[12px] text-faint">
-                  Step {step + 1} of {steps.length}
+                  Step {step + 1} of {total}
                 </p>
                 <h1 className="mt-1 text-[22px] font-semibold tracking-tight">
                   Welcome to UserCue
                 </h1>
                 <p className="mt-1 text-[13px] text-muted">
-                  A couple of quick choices and your board is ready for feedback. You can change all
-                  of this later in Settings.
+                  Name your workspace and describe it in a line. You can change both later in
+                  Settings.
                 </p>
               </div>
               <label className="flex flex-col gap-1.5">
@@ -161,13 +177,13 @@ export function Welcome() {
             <form onSubmit={saveAccess} className="flex flex-col gap-4">
               <div>
                 <p className="text-[12px] text-faint">
-                  Step {step + 1} of {steps.length}
+                  Step {step + 1} of {total}
                 </p>
                 <h1 className="mt-1 text-[22px] font-semibold tracking-tight">
                   How people take part
                 </h1>
                 <p className="mt-1 text-[13px] text-muted">
-                  Pick what feels right for now. Each one has more options in Settings.
+                  You can change these later in Settings.
                 </p>
               </div>
               <div className="flex flex-col gap-3">
@@ -218,7 +234,7 @@ export function Welcome() {
               <div>
                 <h1 className="text-[22px] font-semibold tracking-tight">You’re ready</h1>
                 <p className="mt-1 text-[13px] text-muted">
-                  Your board is live. Share it, or set up a few more things when you have a moment.
+                  Your board is live. You can set up the rest now or later.
                 </p>
               </div>
               <ul className="flex flex-col gap-1">

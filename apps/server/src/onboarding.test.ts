@@ -6,7 +6,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   () =>
     withDatabase(`
     ${staffSession}
-    import { memberRoleId, setUserRoles } from "./apps/server/src/roles";
+    import { memberRoleId, ownerRoleId, setUserRoles } from "./apps/server/src/roles";
     import { sessionKey } from "./apps/server/src/secret";
     const me = async (who) => (await (await app.request("/api/auth/me", { headers: who })).json());
     const before = await me(headers);
@@ -22,6 +22,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const member = { Cookie: "sid=" + token, "Content-Type": "application/json" };
     assert.equal((await me(member)).onboarding, false);
     assert.equal((await app.request("/api/onboarding/done", { method: "POST", headers: member })).status, 403);
+
+    const admin = await db.query("INSERT INTO users (name, email) VALUES ('Ada', 'ada@example.test') RETURNING id").get();
+    await setUserRoles(admin.id, [await ownerRoleId()]);
+    const adminToken = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey(adminToken), admin.id, 4102444800);
+    assert.equal((await me({ Cookie: "sid=" + adminToken })).onboarding, false);
 
     assert.equal((await app.request("/api/onboarding/done", { method: "POST", headers })).status, 200);
     assert.equal((await me(headers)).onboarding, false);

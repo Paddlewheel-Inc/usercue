@@ -54,8 +54,8 @@ export function VisitorGuide() {
           Write a new post below. Similar ideas show up while you type, so you can vote on one
           instead.
         </Step>
-        <Step icon={<ArrowUp width={14} height={14} />} title="Vote for what matters">
-          Upvote the suggestions you want most. The most wanted rise to the top.
+        <Step icon={<ArrowUp width={14} height={14} />} title="Vote">
+          Vote for the suggestions you want. Those with the most votes are listed first.
         </Step>
         <Step icon={<Bell width={14} height={14} />} title="Follow along">
           Follow a suggestion to hear when its status changes.

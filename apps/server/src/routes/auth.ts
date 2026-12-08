@@ -14,7 +14,7 @@ import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware
 import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onboarding";
 import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
-import { setPrimaryOwner } from "../primary-owner";
+import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
 import { recapEnabled } from "../recap";
 import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
@@ -141,7 +141,10 @@ export const auth = new Hono<AppEnv>()
       releasesPageEnabled: await releasesPageEnabled(),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
-        user && hasPermission(user.permissions, "manage_settings") && (await onboardingPending()),
+        user &&
+          hasPermission(user.permissions, "manage_settings") &&
+          (await isPrimaryOwner(user.id)) &&
+          (await onboardingPending()),
       ),
       visitorGuide: await visitorGuideEnabled(),
       onlineIndicators: await onlineIndicatorsEnabled(),
