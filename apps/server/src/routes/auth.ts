@@ -11,10 +11,11 @@ import { env } from "../env";
 import { errorPages } from "../errorPages";
 import { unreadMessages } from "../messages";
 import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
+import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onboarding";
 import { noteStaffOrigin } from "../origin";
 import { setPrimaryOwner } from "../primary-owner";
 import { recapEnabled } from "../recap";
-import { ownerRoleId, staffRoleId } from "../roles";
+import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
 import { beginSignIn } from "../two-factor";
@@ -138,6 +139,10 @@ export const auth = new Hono<AppEnv>()
       recapEnabled: await recapEnabled(),
       releasesPageEnabled: await releasesPageEnabled(),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
+      onboarding: Boolean(
+        user && hasPermission(user.permissions, "manage_settings") && (await onboardingPending()),
+      ),
+      visitorGuide: await visitorGuideEnabled(),
     });
   })
 
@@ -235,6 +240,7 @@ export const auth = new Hono<AppEnv>()
       if (!owner) throw new Error("Could not create the owner");
       await setPrimaryOwner(owner.id);
       await insertBoard.run("feature-requests", "Feature requests");
+      await startOnboarding();
       return owner;
     });
     if (!row) return c.json({ error: "Already set up" }, 403);

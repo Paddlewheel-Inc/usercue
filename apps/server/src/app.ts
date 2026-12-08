@@ -28,6 +28,7 @@ import { messages } from "./routes/messages";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
+import { onboarding } from "./routes/onboarding";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
@@ -115,6 +116,7 @@ const api = new Hono<AppEnv>()
   .route("/notifications", notifications)
   .route("/messages", messages)
   .route("/team-board", teamBoard)
+  .route("/onboarding", onboarding)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)

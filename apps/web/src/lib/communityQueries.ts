@@ -97,6 +97,7 @@ export function useSaveCommunitySettings() {
       autoArchiveDays?: number;
       reportNotify?: boolean;
       recapEnabled?: boolean;
+      visitorGuide?: boolean;
     }) => unwrap(api.community.settings.$patch({ json })),
     onSuccess: (data) => qc.setQueryData(["community-settings"], data),
   });

@@ -6,6 +6,7 @@ import { autoArchiveDays, setAutoArchiveDays } from "../archive";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { setVisitorGuide, visitorGuideEnabled } from "../onboarding";
 import { recapEnabled, setRecapEnabled } from "../recap";
 
 const readNotify = db.query<{ report_notify: number }>(
@@ -18,6 +19,7 @@ async function snapshot() {
     autoArchiveDays: await autoArchiveDays(),
     reportNotify: (await readNotify.get())?.report_notify === 1,
     recapEnabled: await recapEnabled(),
+    visitorGuide: await visitorGuideEnabled(),
   };
 }
 
@@ -35,6 +37,7 @@ export const community = new Hono<AppEnv>()
         ),
         reportNotify: v.optional(v.boolean()),
         recapEnabled: v.optional(v.boolean()),
+        visitorGuide: v.optional(v.boolean()),
       }),
     ),
     async (c) => {
@@ -42,6 +45,7 @@ export const community = new Hono<AppEnv>()
       if (body.autoArchiveDays !== undefined) await setAutoArchiveDays(body.autoArchiveDays);
       if (body.reportNotify !== undefined) await writeNotify.run(body.reportNotify ? 1 : 0);
       if (body.recapEnabled !== undefined) await setRecapEnabled(body.recapEnabled);
+      if (body.visitorGuide !== undefined) await setVisitorGuide(body.visitorGuide);
       const changed = Object.keys(body);
       if (changed.length) {
         await recordAudit(c, "settings.updated", `Changed settings: ${changed.join(", ")}`);

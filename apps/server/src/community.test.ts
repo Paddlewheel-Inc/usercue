@@ -178,7 +178,12 @@ test.skipIf(!databaseUrl)("reports, pins, guidelines, archiving and profiles", a
       boardGuidelines: "Be **kind**",
       archiveOff: 0,
       memberSettings: 403,
-      settings: { autoArchiveDays: 30, reportNotify: true, recapEnabled: true },
+      settings: {
+        autoArchiveDays: 30,
+        reportNotify: true,
+        recapEnabled: true,
+        visitorGuide: false,
+      },
       lateReport: 201,
       unarchiveKept: 200,
       archived: 1,

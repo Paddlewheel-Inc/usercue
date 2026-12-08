@@ -26,6 +26,7 @@ import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
 import { StatusPage } from "./pages/Status";
 import { UnsubscribePage } from "./pages/Unsubscribe";
+import { Welcome } from "./pages/Welcome";
 
 const Changelog = lazy(() =>
   import("./pages/Changelog").then((module) => ({ default: module.Changelog })),
@@ -136,6 +137,10 @@ export function App() {
     return <Redirect to="/account" />;
   }
 
+  if (me.onboarding && path.startsWith("/admin") && path !== "/admin/welcome") {
+    return <Redirect to="/admin/welcome" />;
+  }
+
   return (
     <>
       <PageBoundary
@@ -190,6 +195,9 @@ export function App() {
               ) : (
                 <Redirect to="/signin" />
               )}
+            </Route>
+            <Route path="/admin/welcome">
+              {me.user?.staff ? <Welcome /> : <Redirect to={me.user ? "/" : "/login"} />}
             </Route>
             <Route path="/admin/settings/:tab?">
               {me.user?.staff ? (

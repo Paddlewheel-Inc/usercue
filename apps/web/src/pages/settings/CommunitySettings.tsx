@@ -130,6 +130,23 @@ function ModerationSection() {
 
       <section className="flex flex-col gap-3">
         <div>
+          <h2 className="text-[13px] font-medium">Visitor guide</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            A short card on the board explains how to post, vote, and follow suggestions. Each
+            visitor can dismiss it, and the team never sees it.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.visitorGuide}
+          disabled={save.isPending}
+          onChange={(visitorGuide) => save.mutate({ visitorGuide })}
+        >
+          Show first-time visitors how it works
+        </Checkbox>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
           <h2 className="text-[13px] font-medium">Year in review</h2>
           <p className="mt-1 text-[12px] text-muted">
             Signed-in people can see a private recap of each year: what they suggested, the votes
