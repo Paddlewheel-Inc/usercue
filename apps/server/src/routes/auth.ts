@@ -34,7 +34,6 @@ import {
   workspaceBranding,
   workspaceLogos,
 } from "../workspace";
-import { releasesPageEnabled } from "./releases";
 
 const credentials = v.object({
   email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email()),
@@ -136,7 +135,6 @@ export const auth = new Hono<AppEnv>()
       customCss: (await customCssState()).version,
       season: await seasonalTheme(),
       recapEnabled: await recapEnabled(),
-      releasesPageEnabled: await releasesPageEnabled(),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
         user &&

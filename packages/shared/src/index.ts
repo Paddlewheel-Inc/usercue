@@ -342,8 +342,6 @@ export const TEAM_BOARD_LIMITS = { body: 2000, pinned: 5, shown: 50 } as const;
 
 export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
 
-export const RELEASE_LIMITS = { name: 40, description: 300, releases: 100, posts: 50 } as const;
-
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];
 

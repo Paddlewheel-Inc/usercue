@@ -35,7 +35,6 @@ import { CardRow } from "./PostCard";
 import { PostDevelopment, PostValidation } from "./PostGithub";
 import { PostPreviews } from "./PostPreviews";
 import { PostProgress } from "./PostProgress";
-import { ReleaseNote, ReleaseRow } from "./PostRelease";
 import { PostTasks } from "./PostTasks";
 import { PresenceContext, useOnline, usePresence } from "./Presence";
 import { ReportDialog, useCanReport } from "./ReportDialog";
@@ -242,7 +241,6 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                   onClick={() => vote.mutate(post.id)}
                 />
                 <StatusRoad current={post.status} />
-                <ReleaseNote postId={post.id} />
               </>
             )}
           </aside>
@@ -387,7 +385,6 @@ function Properties({
           />
         </PropertyRow>
       )}
-      <ReleaseRow postId={post.id} canStatus={canStatus} />
       <CardRow postId={post.id} />
       {scoring && canEdit && <ScoreRows post={post} />}
       <ErrorText error={update.error} />

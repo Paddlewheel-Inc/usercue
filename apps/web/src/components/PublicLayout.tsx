@@ -199,11 +199,6 @@ function UnbrandedFooter() {
               <FooterLink href="/changelog">Changelog</FooterLink>
             </li>
           )}
-          {me?.releasesPageEnabled && (
-            <li>
-              <FooterLink href="/releases">Releases</FooterLink>
-            </li>
-          )}
           {me?.staffPageEnabled && (
             <li>
               <FooterLink href="/staff">Staff</FooterLink>
@@ -286,11 +281,6 @@ function Footer() {
           {me?.changelogEnabled && (
             <li>
               <FooterLink href="/changelog">Changelog</FooterLink>
-            </li>
-          )}
-          {me?.releasesPageEnabled && (
-            <li>
-              <FooterLink href="/releases">Releases</FooterLink>
             </li>
           )}
           {me?.staffPageEnabled && (
@@ -478,7 +468,6 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
               <NavLink href="/">Feedback</NavLink>
               <NavLink href="/roadmap">Roadmap</NavLink>
               {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
-              {me?.releasesPageEnabled && <NavLink href="/releases">Releases</NavLink>}
               {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
               <CustomNavLinks />
             </nav>
@@ -518,11 +507,6 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
               {showChangelog && (
                 <NavLink href="/changelog" className="h-9 text-[14px]">
                   Changelog
-                </NavLink>
-              )}
-              {me?.releasesPageEnabled && (
-                <NavLink href="/releases" className="h-9 text-[14px]">
-                  Releases
                 </NavLink>
               )}
               {me?.staffPageEnabled && (
