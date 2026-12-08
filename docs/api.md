@@ -108,7 +108,7 @@ Answers to a field with `staffOnly` set are only returned to staff, to API keys 
 
 ## Importing feedback
 
-`POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts toward `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
+`POST /api/v1/integrations/import/posts` accepts a batch of `rows` and requires `manage_settings`. To make a retry safe, send the same `importId` for the whole import and a zero-based `offset` for the first row in each batch. A repeated row counts towards `skipped`. This also works after a timeout or a server restart. Clients that omit `importId` keep the existing title, board, and timestamp check for dated rows.
 
 Send `board` with a board slug to put rows with an empty `board` on that board. Each row can carry `fields`, keyed by field id like posts do, with the answers as text. Answers are saved only for fields of the board the row lands on. Each one is checked against its field type: checkboxes take values like `yes`, `true`, `1`, or `no`, and single selects match their options without regard to case. Required fields are not enforced. An answer that does not fit is left empty and counted in `invalidAnswers` in the reply.
 
@@ -116,7 +116,7 @@ Send `board` with a board slug to put rows with an empty `board` on that board. 
 
 Production callbacks and staff invitations use the configured workspace address. The installer supplies it. If you run UserCue directly, set `PUBLIC_URL` or provide an HTTPS hostname in `USERCUE_DOMAIN`. Use `PUBLIC_URL` for an HTTP origin or a nonstandard port.
 
-UserCue recognizes a returning account by the provider and its account ID. A first sign-in can match an existing email when GitHub or Discord confirms it, or when Google verifies a Gmail or Workspace address it controls. Other provider profiles can create a member account without an email. To connect Microsoft, Roblox, or a Google account with a third-party address to an existing UserCue account, sign in to UserCue first and link the provider from **Account**. Connect the owner's sign-in method before enabling OAuth-only sign-in.
+UserCue recognises a returning account by the provider and its account ID. A first sign-in can match an existing email when GitHub or Discord confirms it, or when Google verifies a Gmail or Workspace address it controls. Other provider profiles can create a member account without an email. To connect Microsoft, Roblox, or a Google account with a third-party address to an existing UserCue account, sign in to UserCue first and link the provider from **Account**. Connect the owner's sign-in method before enabling OAuth-only sign-in.
 
 ## Staff page
 
@@ -293,7 +293,7 @@ Instead of Postbound, UserCue can read an existing mailbox over IMAP. Under **Se
 <script src="https://feedback.example.com/api/embed.js" defer></script>
 ```
 
-That adds a floating feedback button. Options on the script tag: `data-board`, `data-label`, `data-position` (`left` or `right`), `data-color` (a hex color), and `data-widget="off"` to skip the button.
+That adds a floating feedback button. Options on the script tag: `data-board`, `data-label`, `data-position` (`left` or `right`), `data-color` (a hex colour), and `data-widget="off"` to skip the button.
 
 Place the board, roadmap, or changelog inline:
 
