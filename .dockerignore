@@ -9,4 +9,3 @@ dist
 .DS_Store
 apps/server/data
 apps/web/dist
-sdks
