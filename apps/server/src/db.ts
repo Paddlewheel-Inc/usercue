@@ -1248,6 +1248,11 @@ const MIGRATE = `
   SET permissions = (permissions::jsonb || '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb)::text
   WHERE key = 'owner'
     AND NOT permissions::jsonb @> '["view_development","view_previews","view_tasks","view_team_notes"]'::jsonb;
+
+  ALTER TABLE workflow_statuses ADD COLUMN IF NOT EXISTS roadmap INTEGER;
+  ALTER TABLE workflow_statuses ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS roadmap_title TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS roadmap_intro TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

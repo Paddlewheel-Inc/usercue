@@ -44,3 +44,20 @@ export function useSaveWorkflow() {
       ),
   });
 }
+
+export function useRoadmapPage() {
+  return useQuery({
+    queryKey: ["workflow", "roadmap"],
+    queryFn: () => unwrap(api.workflow.roadmap.$get()),
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveRoadmapPage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { title: string; intro: string }) =>
+      unwrap(api.workflow.roadmap.$put({ json })),
+    onSuccess: (data) => qc.setQueryData(["workflow", "roadmap"], data),
+  });
+}

@@ -1,4 +1,4 @@
-import { type Status } from "@usercue/shared";
+import { roadmapHint, type Status } from "@usercue/shared";
 import { Link } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
@@ -8,7 +8,7 @@ import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
 import { useCounts, usePostPages, useVote } from "../lib/queries";
-import { useWorkflow } from "../lib/workflow";
+import { useRoadmapPage, useWorkflow } from "../lib/workflow";
 
 function hueFor(name: string): number {
   return [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -96,37 +96,39 @@ function Lane({ status, hint }: { status: Status; hint: string }) {
   );
 }
 
+const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3"];
+
 export function Roadmap() {
   const { statuses } = useWorkflow();
-  const lanes = statuses.filter((item) =>
-    ["planned", "in_progress", "complete"].includes(item.category),
-  );
+  const { data: page } = useRoadmapPage();
+  const lanes = statuses.filter((item) => item.roadmap);
+  const scroll = lanes.length > 3;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Roadmap</h2>
-          <p className="mt-1 text-muted">See what the community is stepping towards.</p>
+          <h2 className="text-lg font-semibold tracking-tight">{page?.title ?? "Roadmap"}</h2>
+          {page?.intro && <p className="mt-1 text-muted">{page.intro}</p>}
         </div>
         <Link href="/?new=1" className="btn-primary">
           <Plus /> New
         </Link>
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-3">
-        {lanes.map((lane) => (
-          <Lane
-            key={lane.id}
-            status={lane.id}
-            hint={
-              lane.category === "planned"
-                ? "What we're doing next"
-                : lane.category === "in_progress"
-                  ? "In motion right now"
-                  : "Recently shipped"
-            }
-          />
-        ))}
-      </div>
+      {lanes.length === 0 ? (
+        <p className="py-10 text-center text-xs text-faint">Nothing on the roadmap yet</p>
+      ) : (
+        <div
+          className={
+            scroll
+              ? "-mx-1 flex snap-x items-start gap-4 overflow-x-auto px-1 pb-2 *:w-[min(20rem,85vw)] *:shrink-0 *:snap-start"
+              : `grid items-start gap-4 ${COLUMNS[lanes.length]}`
+          }
+        >
+          {lanes.map((lane) => (
+            <Lane key={lane.id} status={lane.id} hint={roadmapHint(lane)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

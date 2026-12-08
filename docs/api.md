@@ -48,6 +48,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 
 Workflow statuses (`POST /api/v1/workflow` and `PATCH /api/v1/workflow/:id`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
 
+Statuses also take `roadmap` (`true` or `false`), which shows the status as a column on the public roadmap, and `description`, up to 80 characters shown under its name there. An empty description uses the default for its stage. Statuses in the planned, in progress, and complete stages are on the roadmap until you change that, and private statuses never are. `GET /api/v1/workflow/roadmap` returns the roadmap page's `title`, `intro`, and whether either was changed (`custom`). `PUT /api/v1/workflow/roadmap` with `manage_settings` sets `{ "title": "What's next", "intro": "" }`; empty values go back to the defaults.
+
 ## Post forms
 
 Each board can ask for extra fields, start new posts from a template, show as a form, and set length limits. Staff set this up in **Settings → Post forms**.
