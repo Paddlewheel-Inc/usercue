@@ -122,7 +122,11 @@ export function DiscordEmbedSettings() {
           value: id,
           label: DISCORD_EMBED_INFO[id].label,
         }))}
-        onChange={(value) => setKind(value as DiscordEmbedKind)}
+        onChange={(value) => {
+          if (value === kind) return;
+          if (changed && !confirm("Discard your changes to this message?")) return;
+          setKind(value as DiscordEmbedKind);
+        }}
       />
       <p className="px-1 text-[12px] text-muted">{info.when}</p>
       <div className="flex flex-wrap gap-1.5 px-1">
