@@ -14,6 +14,7 @@ function useInvalidate() {
     Promise.all([
       qc.invalidateQueries({ queryKey: KEY }),
       qc.invalidateQueries({ queryKey: ["me"] }),
+      qc.invalidateQueries({ queryKey: ["notifications"] }),
     ]);
 }
 

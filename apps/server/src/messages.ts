@@ -39,12 +39,16 @@ const countUnread = db.query<{ n: number }>(
 const markRead = db.query(
   "UPDATE messages SET read_at = EXTRACT(EPOCH FROM NOW())::BIGINT WHERE user_id = ? AND read_at IS NULL",
 );
+const markNoticesRead = db.query(
+  `UPDATE notifications SET read_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE user_id = ? AND kind = 'message' AND read_at IS NULL`,
+);
 const removeMessage = db.query<{ id: number }>(
   "DELETE FROM messages WHERE id = ? AND user_id = ? RETURNING id",
 );
 const pruneMessages = db.query(
   `DELETE FROM messages WHERE user_id = ? AND id NOT IN (
-     SELECT id FROM messages WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 200
+     SELECT id FROM messages WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 100
    )`,
 );
 
@@ -84,7 +88,7 @@ export async function sendMessage(message: {
     kind: "message",
     actorName: message.sender.name,
     actorAvatar: message.sender.avatar ?? "",
-    title: message.subject || "a new message",
+    title: message.subject,
     excerpt: message.body.replace(/\s+/g, " ").slice(0, 140),
     path: `/messages#message-${row.id}`,
   });
@@ -112,6 +116,7 @@ export async function unreadMessages(userId: number) {
 
 export async function readMessages(userId: number) {
   await markRead.run(userId);
+  await markNoticesRead.run(userId);
 }
 
 export async function deleteMessage(id: number, userId: number) {

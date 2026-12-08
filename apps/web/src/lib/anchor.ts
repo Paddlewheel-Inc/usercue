@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 export const ANCHOR_EVENT = "usercue:anchor";
 
-const COMMENT_HASH = /^#comment-\d+$/;
+const COMMENT_HASH = /^#(?:comment|message)-\d+$/;
 
 function reveal() {
   const { hash } = window.location;

@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Trash } from "../components/icons";
 import { Avatar, Empty, ErrorText } from "../components/ui";
+import { useCommentAnchor } from "../lib/anchor";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import { useDeleteMessage, useMessages, useReadMessages } from "../lib/messages";
 import { useMe } from "../lib/queries";
@@ -9,15 +10,25 @@ import { useMe } from "../lib/queries";
 export function Messages() {
   const { data: me } = useMe();
   const signedIn = Boolean(me?.user);
-  const { data, isLoading } = useMessages(signedIn);
+  const { data, isLoading, error } = useMessages(signedIn);
   const read = useReadMessages();
   const remove = useDeleteMessage();
   const unread = data?.unread ?? 0;
   const markRead = read.mutate;
+  const [arrived, setArrived] = useState<Set<number> | null>(null);
+
+  useEffect(() => {
+    if (!data || arrived) return;
+    setArrived(
+      new Set(data.messages.filter((message) => !message.read).map((message) => message.id)),
+    );
+  }, [data, arrived]);
 
   useEffect(() => {
     if (unread > 0) markRead();
   }, [unread, markRead]);
+
+  useCommentAnchor(Boolean(data));
 
   if (me && !signedIn) {
     return (
@@ -28,6 +39,7 @@ export function Messages() {
       </Empty>
     );
   }
+  if (error) return <ErrorText error={error} />;
   if (isLoading || !data) return null;
 
   return (
@@ -44,7 +56,7 @@ export function Messages() {
             <li
               key={message.id}
               id={`message-${message.id}`}
-              className={`card flex scroll-mt-24 gap-3 px-4 py-4 ${message.read ? "" : "ring-1 ring-accent/40"}`}
+              className={`card flex scroll-mt-24 gap-3 px-4 py-4 ${message.read && !arrived?.has(message.id) ? "" : "ring-1 ring-accent/40"}`}
             >
               <Avatar name={message.senderName} src={message.senderAvatar} size="md" />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -65,6 +77,7 @@ export function Messages() {
                   {message.body}
                 </p>
                 {message.post &&
+                  message.kind !== "removal" &&
                   (message.post.exists ? (
                     <Link
                       href={`/post/${message.post.id}`}

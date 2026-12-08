@@ -24,8 +24,9 @@ export function MessageDialog({
     dialog.current?.showModal();
   }, []);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (send.isPending || !body.trim()) return;
     send.mutate(
       { userId, subject: subject.trim(), body: body.trim(), postId: post?.id ?? null },
       {
@@ -50,7 +51,8 @@ export function MessageDialog({
             Message {name}
           </p>
           <p className="mt-1 text-[12px] text-muted">
-            Only {name} sees it, in their messages on this site. They get a notification too.
+            Only {name} can see this. They get a notification and can read it on their Messages
+            page.
           </p>
         </div>
         <input
@@ -70,6 +72,12 @@ export function MessageDialog({
           placeholder="Write your message"
           aria-label="Message"
           onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              submit();
+            }
+          }}
         />
         <ErrorText error={send.error} />
         <div className="flex justify-end gap-2">
@@ -129,7 +137,7 @@ export function DeletePostDialog({
             Delete this post?
           </p>
           <p className="mt-1 text-[12px] text-muted">
-            The post and all its comments are deleted. There is no undo.
+            The post and all its comments are deleted. This can't be undone.
           </p>
         </div>
         {canExplain && (
