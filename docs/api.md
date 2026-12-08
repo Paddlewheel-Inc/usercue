@@ -59,6 +59,19 @@ Workflow statuses (`POST /api/v1/workflow` and `PATCH /api/v1/workflow/:id`) tak
 
 Statuses also take `roadmap` (`true` or `false`), which shows the status as a column on the public roadmap, and `description`, up to 80 characters shown under its name there. An empty description uses the default for its stage. Statuses in the planned, in progress, and complete stages are on the roadmap until you change that, and private statuses never are. `GET /api/v1/workflow/roadmap` returns the roadmap page's `title`, `intro`, and whether either was changed (`custom`). `PUT /api/v1/workflow/roadmap` with `manage_settings` sets `{ "title": "What's next", "intro": "" }`; empty values go back to the defaults.
 
+## Releases
+
+Releases group posts into versions for a public timeline at `/releases`.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `GET /api/v1/releases` | none | Every release with `name`, `description`, `targetDate` (`YYYY-MM-DD` or `null`), `releasedAt` (Unix seconds or `null`), `changelog` (`{ id, title }` once a published update is linked), up to 50 visible `posts`, and `postCount`. Unreleased versions come first by target date. Returns `404` until the timeline is on, except for keys with `manage_posts` or `change_post_status`. |
+| `POST /api/v1/releases` | `manage_posts` | Create a release with `name`, and optionally `description`, `targetDate`, `released` (`true` sets the release time), and `changelogId`. Up to 100 releases. |
+| `PATCH /api/v1/releases/:id` | `manage_posts` | Replace a release. Send every field; ones left out go back to their defaults. `DELETE` removes it, and its posts stay without a release. |
+| `PUT /api/v1/releases/settings` | `manage_posts` | Turn the public timeline on or off with `{ "enabled": true }`. |
+| `GET /api/v1/posts/:id/release` | none | The post's release, or `null`. |
+| `PUT /api/v1/posts/:id/release` | `change_post_status` | Plan a post for a release with `{ "releaseId": 4 }`, or `null` to clear it. |
+
 ## Post forms
 
 Each board can ask for extra fields, start new posts from a template, show as a form, and set length limits. Staff set this up in **Settings → Post forms**.
@@ -214,7 +227,7 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
 
 ## Backups
 
-Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, status page services, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
+Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, releases, status page services, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
 
 Backups never include password hashes, sessions, API keys, invitations, webhooks, or integration secrets such as email, captcha, AI, and GitHub keys. Integration settings stay as they are on the server you restore into. Connected sign-in links (provider and account ID) are included, so people who sign in with a provider keep doing so. Everyone else restored from a backup needs a new password: after a restore, `GET /api/backup/status` reports them in `passwords.pending`, and Settings → Backups offers to email each of them a link that works once, for 7 days, or to download the links when email is not set up. The owner who restores keeps their own sign-in, sessions, and API keys.
 

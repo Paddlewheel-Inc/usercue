@@ -31,6 +31,7 @@ import {
   workspaceBranding,
   workspaceLogos,
 } from "../workspace";
+import { releasesPageEnabled } from "./releases";
 import { statusPageEnabled } from "./statusPage";
 
 const credentials = v.object({
@@ -134,6 +135,7 @@ export const auth = new Hono<AppEnv>()
       season: await seasonalTheme(),
       statusPageEnabled: await statusPageEnabled(),
       recapEnabled: await recapEnabled(),
+      releasesPageEnabled: await releasesPageEnabled(),
     });
   })
 

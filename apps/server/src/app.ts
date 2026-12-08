@@ -34,6 +34,7 @@ import { postVisibility } from "./routes/postVisibility";
 import { previews } from "./routes/previews";
 import { profiles } from "./routes/profiles";
 import { recap } from "./routes/recap";
+import { postReleases, releases } from "./routes/releases";
 import { reports } from "./routes/reports";
 import { rules } from "./routes/rules";
 import { security } from "./routes/security";
@@ -66,7 +67,9 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", postArchive)
   .route("/posts", follows)
   .route("/posts", postVisibility)
+  .route("/posts", postReleases)
   .route("/posts", posts)
+  .route("/releases", releases)
   .route("/tags", tags)
   .route("/settings", settings)
   .route("/integrations", integrations)
@@ -100,7 +103,9 @@ const api = new Hono<AppEnv>()
   .route("/posts", postArchive)
   .route("/posts", follows)
   .route("/posts", postVisibility)
+  .route("/posts", postReleases)
   .route("/posts", posts)
+  .route("/releases", releases)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
   .route("/notifications", notifications)

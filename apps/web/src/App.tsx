@@ -20,6 +20,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
 import { Profile } from "./pages/Profile";
 import { Recap } from "./pages/Recap";
+import { Releases } from "./pages/Releases";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
 import { StatusPage } from "./pages/Status";
@@ -263,6 +264,11 @@ export function App() {
             <Route path="/recap/:year?">
               <Public>
                 <Recap />
+              </Public>
+            </Route>
+            <Route path="/releases">
+              <Public wide>
+                <Releases />
               </Public>
             </Route>
             <Route path="/status">

@@ -38,6 +38,7 @@ import {
   ListChecks,
   ListView,
   Lock,
+  Milestone,
   More,
   Palette,
   Plug,
@@ -103,6 +104,7 @@ import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
+import { ReleaseSettings } from "./settings/ReleaseSettings";
 import { RuleSettings } from "./settings/RuleSettings";
 import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
@@ -177,6 +179,14 @@ const TABS = [
     icon: Flag,
     group: "boards",
   },
+  {
+    id: "releases",
+    href: "/admin/settings/releases",
+    label: "Releases",
+    icon: Milestone,
+    group: "boards",
+  },
+
   {
     id: "notifications",
     href: "/admin/settings/notifications",
@@ -290,6 +300,7 @@ export function Settings() {
     }
     if (tab.id === "tags") return can(me, "manage_posts") || can(me, "manage_settings");
     if (tab.id === "community") return can(me, "manage_settings") || can(me, "manage_boards");
+    if (tab.id === "releases") return can(me, "manage_posts");
     if (
       [
         "general",
@@ -408,6 +419,8 @@ export function Settings() {
               <CommunitySettings />
             ) : tab === "auto-replies" ? (
               <AutoReplySettings />
+            ) : tab === "releases" ? (
+              <ReleaseSettings />
             ) : tab === "status-page" ? (
               <StatusPageSettings />
             ) : tab === "staff-page" ? (
