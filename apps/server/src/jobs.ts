@@ -6,7 +6,6 @@ import { runDigest } from "./digest";
 import { syncAllDiscordMembers } from "./discordRoles";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
-import { pruneMonitorDays, runMonitors } from "./monitors";
 import { jobOrigin } from "./origin";
 
 const TICK_MS = 60_000;
@@ -14,8 +13,6 @@ const PRUNE_EVERY_MS = 60 * 60 * 1000;
 const ARCHIVE_EVERY_MS = 15 * 60 * 1000;
 
 let running = false;
-let started = 0;
-let lastTick = 0;
 let lastPrune = 0;
 let lastArchive = 0;
 
@@ -37,7 +34,6 @@ async function tick() {
       attempt("Weekly digest", () => runDigest()),
       attempt("Held email summaries", flushHeldEmails),
       attempt("IMAP email in", () => runImapPoll()),
-      attempt("Status monitors", runMonitors),
     ]);
     if (Date.now() - lastArchive >= ARCHIVE_EVERY_MS) {
       lastArchive = Date.now();
@@ -49,23 +45,16 @@ async function tick() {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
-      await attempt("Status history cleanup", pruneMonitorDays);
       void attempt("Discord role sync", async () => {
         await syncAllDiscordMembers();
       });
     }
   } finally {
     running = false;
-    lastTick = Date.now();
   }
 }
 
-export function jobsHeartbeat() {
-  return { started, lastTick, intervalMs: TICK_MS };
-}
-
 export function startJobs() {
-  started = Date.now();
   setInterval(() => void tick(), TICK_MS).unref();
   void tick();
 }

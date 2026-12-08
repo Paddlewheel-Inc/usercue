@@ -24,7 +24,6 @@ import { Recap } from "./pages/Recap";
 import { Releases } from "./pages/Releases";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
-import { StatusPage } from "./pages/Status";
 import { UnsubscribePage } from "./pages/Unsubscribe";
 import { Welcome } from "./pages/Welcome";
 
@@ -283,11 +282,6 @@ export function App() {
             <Route path="/releases">
               <Public wide>
                 <Releases />
-              </Public>
-            </Route>
-            <Route path="/status">
-              <Public>
-                <StatusPage />
               </Public>
             </Route>
             <Route path="/profile/:id">

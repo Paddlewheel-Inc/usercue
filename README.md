@@ -68,7 +68,6 @@ You can run it yourself or let us host it.
 | **Project management** | Connect Linear, Jira, or ClickUp in Settings → Integrations. Choose whether cards are made for every new suggestion, when a suggestion reaches a status you pick, or by hand. A card moves to the matching column when its suggestion's status changes, and the suggestion links to its card |
 | **In the door** | Feedback can arrive by email through Postbound, from an embeddable widget or inline board, or from an import of Canny, Featurebase, Productboard, or any CSV |
 | **Optional AI** | Bring any OpenAI-compatible key to summarise long threads, suggest tags, and draft changelog entries. It stays off until you add a key |
-| **Status** | An optional public status page at `/status` checks your own services every five minutes and shows 90 days of daily uptime. Set it up in Settings → Status page. `GET /api/status` tells uptime monitors and chat bots whether the instance itself is operational, degraded, or down. See the [API guide](docs/api.md#status) |
 | **Control** | Limit votes per person, manage API keys with optional expiration, and review an audit log of who changed what |
 | **Captchas** | Require reCAPTCHA v2, hCaptcha, or the built-in ALTCHA before posting, commenting, signing in, or setting up a workspace. ALTCHA needs no keys; reCAPTCHA and hCaptcha keys can be entered in Settings → Captchas or set in `.env`. Admins turn each action on there too |
 | **Suggestion rules** | Owners write rules people must agree to before posting, either for every suggestion or only when a specific tag is chosen. Team members and API keys skip them. Manage them in Settings → Rules |
@@ -184,7 +183,6 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `PUBLIC_URL` | empty | Public address for connected sign-in, staff invitations, shipped notices, the weekly digest, and incoming email. Defaults to `https://` plus `USERCUE_DOMAIN` when that hostname is set |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
 | `LIVE_UPDATES` | `true` | Pushes changes to open pages over a WebSocket. Set to `false` if your server or proxy cannot handle WebSockets |
-| `STATUS_MONITOR_PRIVATE` | `false` | Lets status page services point at private, loopback, and link-local addresses, such as other containers on the same network |
 | `USERCUE_IMAGE` | published image | The image the production stack runs |
 | `POSTBOUND_API_KEY`, `POSTBOUND_FROM` | empty | Email for staff invites, used when settings have no key |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured. A message the server has not accepted within 60 seconds is cancelled |

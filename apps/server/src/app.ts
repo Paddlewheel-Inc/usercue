@@ -47,7 +47,6 @@ import { rules } from "./routes/rules";
 import { security } from "./routes/security";
 import { settings } from "./routes/settings";
 import { staffPage } from "./routes/staffPage";
-import { statusPage } from "./routes/statusPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
 import { teamBoard } from "./routes/teamBoard";
@@ -58,7 +57,6 @@ import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
 import { SecretKeyError } from "./secret";
-import { statusRoutes } from "./status";
 import { versionRoutes } from "./version";
 import { guardPostPaths } from "./visibility";
 
@@ -140,7 +138,6 @@ const api = new Hono<AppEnv>()
   .route("/auto-replies", autoReplies)
   .route("/rules", rules)
   .route("/staff-page", staffPage)
-  .route("/status-page", statusPage)
   .route("/recap", recap)
   .route("/uploads", uploads)
   .route("/views", views)
@@ -170,7 +167,6 @@ export const app = new Hono()
   .route("/api/github", githubWebhook)
   .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
-  .route("/api", statusRoutes)
   .route("/api", api)
   .route("/uploads", uploadedFiles)
   .all("/uploads/*", (c) => c.notFound())

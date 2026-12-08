@@ -135,34 +135,6 @@ UserCue recognises a returning account by the provider and its account ID. A fir
 
 `GET /api/recap?year=2026` returns the signed-in person's recap for a calendar year (UTC). It needs a session, not an API key. It includes `years`, every year from the person's first activity to this one (at most 10, and last year too during January), counts (`posts`, `votesCast`, `votesReceived`, `comments`, `shipped`), `shippedPosts`, `topPost`, `topBoard`, `busiestMonth` (1 to 12), and `community` totals. Posts the person can no longer see are counted but never named. It returns `404` for a year not in `years`, or when recaps are turned off in Settings → Community.
 
-## Status
-
-`GET /api/status` reports whether the instance is up, for uptime monitors, chat bots, and status pages. It needs no key or session, and any site can read it (`Access-Control-Allow-Origin: *`). Replies are sent with `Cache-Control: no-store`, and the server reuses its result for up to five seconds.
-
-```json
-{
-  "status": "operational",
-  "version": "1.4.0",
-  "startedAt": "2026-12-08T09:14:03.000Z",
-  "uptime": 11520,
-  "checkedAt": "2026-12-08T12:26:03.000Z",
-  "checks": {
-    "database": { "status": "ok", "latencyMs": 2 },
-    "jobs": { "status": "ok", "lastRunAt": "2026-12-08T12:25:41.000Z" }
-  }
-}
-```
-
-| `status` | HTTP | Meaning |
-| --- | --- | --- |
-| `operational` | `200` | The database answers and background jobs are running. |
-| `degraded` | `200` | Pages work, but background jobs (emails, digests, announcements, email in) have not finished a run in over three minutes. |
-| `down` | `503` | The database doesn't answer within two seconds. |
-
-If the request fails or times out, the server is unreachable or restarting. `uptime` is the number of seconds since the process started, so a low value after a gap means it restarted.
-
-The optional status page has its own endpoint. `GET /api/status-page` returns the page's `title`, `intro`, and `monitors`, each with `name`, `state` (`up`, `down`, or `unknown`), `latencyMs`, `checkedAt` and `changedAt` (Unix seconds), `uptime` over the last 90 days as a percentage, and `days`, a list of `{ "day": "2026-12-08", "checks": 288, "up": 287 }`. It returns `404` until the page is turned on in Settings → Status page, and it never includes the addresses being checked. Services are checked from the server every five minutes. An HTTP status below `400` counts as up, and redirects aren't followed. Private, loopback, and link-local addresses are refused unless the server sets `STATUS_MONITOR_PRIVATE=true`.
-
 ## Live updates
 
 `/api/live` is a WebSocket the web app uses to stay current. It needs no key. After a successful change it sends the area that changed, such as `{ "area": "posts" }`, and nothing else, so read the new data through the API as usual. Changes to posts that not everyone can see are only announced to staff sockets. Areas are `posts`, `changelog`, `tags`, `boards`, `workflow`, `tasks`, `staff-page`, and `reports`. Changes to `tasks`, team notes, and `reports` only go to sockets signed in as staff. A reverse proxy has to allow WebSocket upgrades on this path, or you can turn the socket off with `LIVE_UPDATES=false`.
@@ -227,7 +199,7 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
 
 ## Backups
 
-Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, releases, status page services, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
+Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, releases, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
 
 Backups never include password hashes, sessions, API keys, invitations, webhooks, or integration secrets such as email, captcha, AI, and GitHub keys. Integration settings stay as they are on the server you restore into. Connected sign-in links (provider and account ID) are included, so people who sign in with a provider keep doing so. Everyone else restored from a backup needs a new password: after a restore, `GET /api/backup/status` reports them in `passwords.pending`, and Settings → Backups offers to email each of them a link that works once, for 7 days, or to download the links when email is not set up. The owner who restores keeps their own sign-in, sessions, and API keys.
 

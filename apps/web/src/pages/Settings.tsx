@@ -43,7 +43,6 @@ import {
   Palette,
   Plug,
   Plus,
-  Pulse,
   Shield,
   Tag,
   Trash,
@@ -110,7 +109,6 @@ import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
-import { StatusPageSettings } from "./settings/StatusPageSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
 
 const TABS = [
@@ -208,14 +206,6 @@ const TABS = [
     icon: Chart,
     group: "connections",
   },
-  {
-    id: "status-page",
-    href: "/admin/settings/status-page",
-    label: "Status page",
-    icon: Pulse,
-    group: "connections",
-  },
-
   {
     id: "api-keys",
     href: "/admin/settings/api-keys",
@@ -315,7 +305,6 @@ export function Settings() {
         "auto-replies",
         "analytics",
         "links",
-        "status-page",
       ].includes(tab.id)
     ) {
       return can(me, "manage_settings");
@@ -421,8 +410,6 @@ export function Settings() {
               <AutoReplySettings />
             ) : tab === "releases" ? (
               <ReleaseSettings />
-            ) : tab === "status-page" ? (
-              <StatusPageSettings />
             ) : tab === "staff-page" ? (
               <StaffPageSettings />
             ) : tab === "analytics" ? (

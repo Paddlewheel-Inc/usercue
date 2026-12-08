@@ -57,7 +57,6 @@ export const BACKUP_TABLES = [
   "post_validations",
   "post_previews",
   "post_test_invites",
-  "status_monitors",
   "email_templates",
   "discord_embeds",
   "messages",

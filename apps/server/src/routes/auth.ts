@@ -35,7 +35,6 @@ import {
   workspaceLogos,
 } from "../workspace";
 import { releasesPageEnabled } from "./releases";
-import { statusPageEnabled } from "./statusPage";
 
 const credentials = v.object({
   email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email()),
@@ -136,7 +135,6 @@ export const auth = new Hono<AppEnv>()
       errorPages: await errorPages(),
       customCss: (await customCssState()).version,
       season: await seasonalTheme(),
-      statusPageEnabled: await statusPageEnabled(),
       recapEnabled: await recapEnabled(),
       releasesPageEnabled: await releasesPageEnabled(),
       unreadMessages: user ? await unreadMessages(user.id) : 0,

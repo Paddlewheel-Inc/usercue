@@ -461,11 +461,6 @@ export const Archive = (p: P) => (
     <path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 9h3" />
   </Icon>
 );
-export const Pulse = (p: P) => (
-  <Icon {...p}>
-    <path d="M1.5 8.5h3l1.75-4 3.5 8 1.75-4h3" />
-  </Icon>
-);
 export const Milestone = (p: P) => (
   <Icon {...p}>
     <path d="M8 1.5v13M8 3h4.5l1.5 2-1.5 2H8M8 9H3.5L2 11l1.5 2H8" />
