@@ -73,6 +73,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { ...proxy, ws: true },
         "/uploads": proxy,
+        "^/post/\\d+\\.json(?:\\?|$)": proxy,
       },
     },
     build: {
