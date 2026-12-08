@@ -2082,13 +2082,18 @@ function RoleIconControl({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [library, setLibrary] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  async function pick(file: File) {
+  function choose(iconUrl: string) {
+    onChange(iconUrl);
+    setPicking(false);
+  }
+
+  async function upload(file: File) {
     setBusy(true);
     setError(null);
     try {
-      onChange(await uploadImage(file));
+      choose(await uploadImage(file));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -2098,54 +2103,53 @@ function RoleIconControl({
 
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/svg+xml"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void pick(file);
-          e.target.value = "";
-        }}
-      />
       <button
         type="button"
         className="btn-quiet h-7 px-2.5"
+        aria-expanded={picking}
         disabled={disabled || busy}
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          setPicking(!picking);
+          setError(null);
+        }}
       >
         {busy ? "Uploading…" : role.iconUrl ? "Change icon" : "Add icon"}
       </button>
-      <button
-        type="button"
-        className="btn-quiet h-7 px-2.5"
-        aria-expanded={library}
-        disabled={disabled || busy}
-        onClick={() => setLibrary(!library)}
-      >
-        Library
-      </button>
-      {role.iconUrl && (
-        <button
-          type="button"
-          className="btn-quiet h-7 px-2.5"
-          disabled={disabled || busy}
-          onClick={() => onChange("")}
-        >
-          Remove icon
-        </button>
-      )}
-      <ErrorText error={error ? new Error(error) : null} />
-      {library && (
-        <div className="basis-full pl-11">
-          <CustomIconChoices
-            selected={role.iconUrl}
-            onPick={(url) => {
-              onChange(url);
-              setLibrary(false);
+      {picking && (
+        <div className="order-last flex basis-full flex-col gap-3 pl-11">
+          <CustomIconChoices selected={role.iconUrl} onPick={choose} />
+          <input
+            ref={input}
+            type="file"
+            accept="image/png,image/jpeg,image/svg+xml"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void upload(file);
+              e.target.value = "";
             }}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-quiet h-7 px-2.5"
+              disabled={disabled || busy}
+              onClick={() => input.current?.click()}
+            >
+              Upload image
+            </button>
+            {role.iconUrl && (
+              <button
+                type="button"
+                className="btn-quiet h-7 px-2.5"
+                disabled={disabled || busy}
+                onClick={() => choose("")}
+              >
+                Remove icon
+              </button>
+            )}
+            <ErrorText error={error ? new Error(error) : null} />
+          </div>
         </div>
       )}
     </>
