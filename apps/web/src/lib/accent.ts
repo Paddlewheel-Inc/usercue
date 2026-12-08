@@ -17,10 +17,16 @@ export function applyAccent(accent: string | null | undefined) {
     else root.dataset.accent = preset;
   }
 
+  try {
+    localStorage.setItem("usercue-accent", custom ?? preset ?? "pink");
+  } catch {}
+
   if (!booted) {
     booted = true;
     requestAnimationFrame(() => {
-      delete root.dataset.accentInstant;
+      requestAnimationFrame(() => {
+        delete root.dataset.accentInstant;
+      });
     });
   }
 }

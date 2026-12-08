@@ -10,11 +10,20 @@ import { startJobs } from "./jobs";
 import { liveSocket, serveLive } from "./live";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
-import { entryMeta, injectMeta, metaTags, ogEntry, ogPost, postMeta, siteMeta } from "./og";
+import {
+  entryMeta,
+  injectAccent,
+  injectMeta,
+  metaTags,
+  ogEntry,
+  ogPost,
+  postMeta,
+  siteMeta,
+} from "./og";
 import { loadSeenOrigin } from "./origin";
 import { initRoles } from "./roles";
 import { isPublicPost } from "./visibility";
-import { changelogFlags, workspaceBranding } from "./workspace";
+import { changelogFlags, workspaceAccent, workspaceBranding } from "./workspace";
 
 await initDb();
 await initRoles();
@@ -27,7 +36,7 @@ if (env.production) {
   let baseHtml: string | null = null;
   const shell = async () => {
     baseHtml ??= await Bun.file(indexPath).text();
-    return baseHtml;
+    return injectAccent(baseHtml, await workspaceAccent());
   };
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

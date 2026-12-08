@@ -2,7 +2,7 @@ import { SITE_DEFAULTS } from "@usercue/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
-import { useSiteCustomization, useSiteLinks } from "../lib/customize";
+import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
 import { IconPreview } from "./CustomIcons";
@@ -83,10 +83,9 @@ export function Logo({
   large?: boolean;
 }) {
   const { data: me } = useMe();
-  const { data: site } = useSiteCustomization();
   const [theme] = useTheme();
   const custom = theme === "dark" ? me?.logoDarkUrl || me?.logoUrl : me?.logoUrl || me?.logoDarkUrl;
-  const unbranded = Boolean(site?.hideBranding) && !brand;
+  const unbranded = Boolean(me?.hideBranding) && !brand;
   const name = unbranded ? me?.siteName || "" : "UserCue";
   if (unbranded && !custom) {
     const icon =
@@ -205,9 +204,8 @@ function UnbrandedFooter() {
 
 function Footer() {
   const { data: me } = useMe();
-  const { data: site } = useSiteCustomization();
 
-  if (site?.hideBranding) return <UnbrandedFooter />;
+  if (me?.hideBranding) return <UnbrandedFooter />;
 
   return (
     <footer className="mt-auto border-t border-line">
