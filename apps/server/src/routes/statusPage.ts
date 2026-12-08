@@ -98,11 +98,16 @@ export const statusPage = new Hono<AppEnv>()
     async (c) => {
       const body = c.req.valid("json");
       await db.query("INSERT INTO workspace (id) VALUES (1) ON CONFLICT (id) DO NOTHING").run();
+      const wasEnabled = await statusPageEnabled();
       await writePage.run(body.enabled ? 1 : 0, body.title, body.intro);
       await recordAudit(
         c,
         "settings.updated",
-        body.enabled ? "Updated the status page" : "Turned off the status page",
+        body.enabled === wasEnabled
+          ? "Changed the status page"
+          : body.enabled
+            ? "Turned on the status page"
+            : "Turned off the status page",
       );
       return c.json(await settingsSnapshot());
     },

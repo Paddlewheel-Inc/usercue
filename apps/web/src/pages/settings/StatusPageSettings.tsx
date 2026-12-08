@@ -23,6 +23,7 @@ function MonitorForm({
   initial,
   submitLabel,
   pending,
+  pendingLabel = "Saving…",
   error,
   onSubmit,
   onCancel,
@@ -30,6 +31,7 @@ function MonitorForm({
   initial: Fields;
   submitLabel: string;
   pending: boolean;
+  pendingLabel?: string;
   error: Error | null;
   onSubmit: (fields: Fields) => void;
   onCancel?: () => void;
@@ -79,7 +81,7 @@ function MonitorForm({
           className="btn-primary"
           disabled={pending || !fields.name.trim() || !fields.url.trim()}
         >
-          {pending ? "Checking…" : submitLabel}
+          {pending ? pendingLabel : submitLabel}
         </button>
       </div>
     </form>
@@ -190,9 +192,9 @@ export function StatusPageSettings() {
 
       <section className="flex flex-col gap-3">
         <SectionHead title="Services">
-          Each address is checked every five minutes. A reply below 400 counts as up, and redirects
-          aren’t followed. Private and local addresses can’t be checked unless the server sets{" "}
-          <code>STATUS_MONITOR_PRIVATE=true</code>.
+          Each address is checked every five minutes. An HTTP status below 400 counts as up, and
+          redirects aren’t followed. Private and local addresses can’t be checked unless the server
+          sets <code>STATUS_MONITOR_PRIVATE=true</code>.
         </SectionHead>
         {monitors.length === 0 ? (
           <p className="text-[12px] text-faint">No services yet.</p>
@@ -241,7 +243,7 @@ export function StatusPageSettings() {
                     disabled={check.isPending}
                     onClick={() => check.mutate(monitor.id)}
                   >
-                    Check now
+                    {check.isPending && check.variables === monitor.id ? "Checking…" : "Check now"}
                   </button>
                   <button
                     type="button"
@@ -253,7 +255,7 @@ export function StatusPageSettings() {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Delete ${monitor.name}`}
+                    aria-label={`Remove ${monitor.name}`}
                     className="inline-flex size-7 items-center justify-center rounded-full text-faint hover:bg-rose-500/10 hover:text-rose-600"
                     disabled={remove.isPending}
                     onClick={() => {
@@ -300,6 +302,7 @@ export function StatusPageSettings() {
             initial={{ name: "", url: "" }}
             submitLabel="Add service"
             pending={add.isPending}
+            pendingLabel="Checking…"
             error={add.error}
             onSubmit={(fields) => add.mutate(fields, { onSuccess: () => setFormKey((k) => k + 1) })}
           />

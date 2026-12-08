@@ -247,7 +247,7 @@ function serialize(row: MonitorRow, days: DayRow[], withUrl: boolean) {
     latencyMs: row.latency_ms,
     checkedAt: row.checked_at,
     changedAt: row.changed_at,
-    uptime: checks ? Math.round((up / checks) * 10000) / 100 : null,
+    uptime: checks ? Math.floor((up / checks) * 10000) / 100 : null,
     days: own.map(({ day, checks, up }) => ({ day, checks, up })),
     ...(withUrl ? { url: row.url, statusCode: row.status_code, error: row.error } : {}),
   };

@@ -31,12 +31,12 @@ function describe(date: string, day: Day | undefined): string {
   return `${when}: ${percent}% up, ${day.checks} ${day.checks === 1 ? "check" : "checks"}`;
 }
 
-export function UptimeBars({ days }: { days: Day[] }) {
+export function UptimeBars({ days, label }: { days: Day[]; label: string }) {
   const byDay = new Map(days.map((day) => [day.day, day]));
   const dates = lastDays(STATUS_PAGE_LIMITS.days);
   const recent = dates.length - 30;
   return (
-    <div className="flex h-7 items-stretch gap-[2px]" role="img" aria-label="Daily uptime">
+    <div className="flex h-7 items-stretch gap-[2px]" role="img" aria-label={label}>
       {dates.map((date, index) => {
         const day = byDay.get(date);
         return (

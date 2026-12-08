@@ -58,7 +58,14 @@ export function StatusPage() {
                   <p className="min-w-0 flex-1 truncate text-[13px] font-medium">{monitor.name}</p>
                   <span className="text-[12px] text-muted">{state.label}</span>
                 </div>
-                <UptimeBars days={monitor.days} />
+                <UptimeBars
+                  days={monitor.days}
+                  label={
+                    monitor.uptime === null
+                      ? `${monitor.name}: not checked yet`
+                      : `${monitor.name}: ${monitor.uptime}% uptime over ${STATUS_PAGE_LIMITS.days} days`
+                  }
+                />
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-faint">
                   <span className="max-[640px]:hidden">{STATUS_PAGE_LIMITS.days} days ago</span>
                   <span className="min-[640px]:hidden">30 days ago</span>
