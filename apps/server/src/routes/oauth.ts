@@ -379,7 +379,7 @@ export const oauth = new Hono<AppEnv>()
     const err = c.req.query("error");
     if (err) return fail(c, next, "The provider denied access.");
     const code = c.req.query("code");
-    if (!code) return fail(c, next, "Missing authorization code.");
+    if (!code) return fail(c, next, "Missing authorisation code.");
 
     const row = await getProvider.get(provider);
     if (!row || row.enabled !== 1) return fail(c, next, "This sign-in method is not enabled.");

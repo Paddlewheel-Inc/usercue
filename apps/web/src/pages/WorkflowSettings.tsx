@@ -108,7 +108,7 @@ function StatusEditor({
         />
       </fieldset>
       <fieldset>
-        <legend className="mb-2 text-[11px] text-muted">Color</legend>
+        <legend className="mb-2 text-[11px] text-muted">Colour</legend>
         <div className="flex flex-wrap items-center gap-2">
           {COLORS.map((item) => (
             <button
@@ -126,7 +126,7 @@ function StatusEditor({
           <label className="inline-flex items-center gap-2 text-[11px] text-muted">
             <input
               type="color"
-              aria-label="Custom status color"
+              aria-label="Custom status colour"
               value={color}
               onChange={(e) => setColor(e.target.value)}
               className="size-7 cursor-pointer overflow-hidden rounded-lg border border-line bg-transparent p-0.5"
@@ -304,7 +304,7 @@ export function WorkflowSettings() {
       <div>
         <h2 className="text-[13px] font-medium">The pile, your way</h2>
         <p className="mt-1 text-[12px] text-muted">
-          Give each step a name, color, and a little character. Your icons appear wherever a status
+          Give each step a name, colour, and a little character. Your icons appear wherever a status
           is shown.
         </p>
       </div>

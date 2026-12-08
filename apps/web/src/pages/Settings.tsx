@@ -1059,7 +1059,7 @@ function CustomAccent({
           disabled={disabled}
           className="size-full cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
         />
-        <span className="sr-only">Pick a custom accent color</span>
+        <span className="sr-only">Pick a custom accent colour</span>
       </label>
       <span className="w-28">
         <input
@@ -1068,7 +1068,7 @@ function CustomAccent({
           maxLength={7}
           disabled={disabled}
           spellCheck={false}
-          aria-label="Custom hex color"
+          aria-label="Custom hex colour"
           placeholder="#ff2b87"
           onChange={(e) => setHex(e.target.value.replace(/[^#0-9a-fA-F]/g, ""))}
           onKeyDown={(e) => {
@@ -1328,7 +1328,7 @@ function BrandingSettings() {
 
       <section className="flex flex-col gap-3">
         <SectionHead title="Workspace palette">
-          Give your workspace a calm wash of color, from backgrounds and cards to borders, buttons,
+          Give your workspace a calm wash of colour, from backgrounds and cards to borders, buttons,
           and links. Each palette adapts to light and dark mode. Pink is the UserCue default.
         </SectionHead>
         <div className="flex flex-wrap gap-2">
@@ -2288,7 +2288,7 @@ function TagsSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Tags</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Name a tag and pick a color, then apply it to a suggestion so it is easier to spot.
+            Name a tag and pick a colour, then apply it to a suggestion so it is easier to spot.
           </p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -2448,7 +2448,7 @@ function TagRow({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          Color
+          Colour
         </button>
         <button
           type="button"

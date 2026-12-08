@@ -99,7 +99,7 @@ function DashboardHome() {
               {wanted.length === 0 ? (
                 <Quiet
                   title="Nothing’s being asked for yet."
-                  body="Once people start voting, the favorites climb to the top here."
+                  body="Once people start voting, the favourites climb to the top here."
                 />
               ) : (
                 <ul className="card flex flex-col p-1.5">

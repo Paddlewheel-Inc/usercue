@@ -58,7 +58,7 @@ export function StaffSettings() {
         {seats && seats.max !== null && (
           <p className="mt-1 text-[12px] text-faint">
             {seats.used} of {seats.max} {seats.unit} used on the {data.plan.label} plan. Pending
-            invites count toward this.
+            invites count towards this.
           </p>
         )}
       </div>

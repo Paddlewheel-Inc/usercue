@@ -51,7 +51,7 @@ export const PLAN_LIMIT_META: Record<
     label: "Staff users",
     unit: "staff seats",
     reached: (planLabel, limit) =>
-      `This instance has reached its limit of ${limit} staff users on the ${planLabel} plan. Pending invites count toward the limit. Upgrade this instance to Pro, or get an additional instance, to invite more people.`,
+      `This instance has reached its limit of ${limit} staff users on the ${planLabel} plan. Pending invites count towards the limit. Upgrade this instance to Pro, or get an additional instance, to invite more people.`,
   },
 };
 

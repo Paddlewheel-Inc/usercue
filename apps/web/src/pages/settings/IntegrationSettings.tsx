@@ -74,7 +74,7 @@ function AiSettings() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <SectionHead title="AI assist">
-        Summarize long threads, suggest tags, and draft changelog entries. Bring your own key for
+        Summarise long threads, suggest tags, and draft changelog entries. Bring your own key for
         any OpenAI-compatible provider, including a local model. Post text is sent to the provider
         you choose.
       </SectionHead>

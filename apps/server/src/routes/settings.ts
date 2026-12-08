@@ -471,7 +471,7 @@ const accentValue = v.pipe(
   v.trim(),
   v.check(
     (value) => ACCENT_IDS.some((id) => id === value) || isHexColor(value),
-    "Pick a preset or a #rrggbb hex color.",
+    "Pick a preset or a #rrggbb hex colour.",
   ),
 );
 

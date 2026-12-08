@@ -267,7 +267,7 @@ export const PERMISSION_META: Record<
   },
   manage_branding: {
     label: "Branding",
-    description: "Change the workspace name, description, icons, logo, and color.",
+    description: "Change the workspace name, description, icons, logo, and colour.",
     group: "Workspace",
   },
   manage_users: {
@@ -320,7 +320,7 @@ export const MAX_REQUEST_BYTES = (UPLOAD_LIMIT_MB.max + 1) * 1_000_000;
 export const SITE_DEFAULTS = {
   name: "UserCue",
   description:
-    "Collect feedback, prioritize with your team, and keep customers in the loop from one place.",
+    "Collect feedback, prioritise with your team, and keep customers in the loop from one place.",
   faviconUrl: "/usercue.svg",
   shareImageUrl: "/og.png",
 } as const;
