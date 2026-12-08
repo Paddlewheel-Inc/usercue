@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowUp, Comment, Heart } from "../components/icons";
 import { ReportsNotice } from "../components/ReportsNotice";
+import { TeamBoard } from "../components/TeamBoard";
 import { Avatar, TagChip } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import { TaskRow } from "../components/work";
@@ -87,6 +88,8 @@ function DashboardHome() {
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="flex min-w-0 flex-col gap-8">
+            <TeamBoard />
+
             <Panel
               title="Most wanted"
               hint="Open and planned requests with the most votes."

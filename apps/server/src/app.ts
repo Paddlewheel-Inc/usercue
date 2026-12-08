@@ -46,6 +46,7 @@ import { staffPage } from "./routes/staffPage";
 import { statusPage } from "./routes/statusPage";
 import { tags } from "./routes/tags";
 import { tasks } from "./routes/tasks";
+import { teamBoard } from "./routes/teamBoard";
 import { triage } from "./routes/triage";
 import { twoFactor } from "./routes/twoFactor";
 import { unsubscribe } from "./routes/unsubscribe";
@@ -113,6 +114,7 @@ const api = new Hono<AppEnv>()
   .route("/tasks", tasks)
   .route("/notifications", notifications)
   .route("/messages", messages)
+  .route("/team-board", teamBoard)
   .route("/unsubscribe", unsubscribe)
   .route("/people", people)
   .route("/profiles", profiles)
