@@ -182,7 +182,11 @@ class UserCue:
         """Send a request to ``/api/v1`` and return the parsed JSON reply."""
         verb = method.upper()
         url = self.url(path, query)
-        headers = {"Authorization": f"Bearer {self._api_key}", "Accept": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Accept": "application/json",
+            "User-Agent": "usercue-python",
+        }
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"

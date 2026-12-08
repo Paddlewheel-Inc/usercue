@@ -220,7 +220,7 @@ export class UserCue {
         const timedOut = error instanceof Timeout;
         throw new UserCueError(
           timedOut
-            ? `UserCue did not answer within ${this.#timeoutMs} ms.`
+            ? `UserCue did not answer within ${this.#timeoutMs / 1000} seconds.`
             : `Could not reach UserCue: ${error instanceof Error ? error.message : String(error)}`,
           {
             status: 0,

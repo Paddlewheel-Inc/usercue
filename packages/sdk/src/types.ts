@@ -27,7 +27,7 @@ export type TaskStatus = "todo" | "in_progress" | "blocked" | "done" | "cancelle
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 export type TaskHealth = "on_track" | "at_risk" | "delayed";
 export type ReportReason = "spam" | "abuse" | "off_topic" | "inappropriate" | "other";
-export type ReportAction = "dismiss" | "delete" | "suspend";
+export type ReportAction = "dismiss" | "resolve" | "delete" | "suspend";
 export type ChangelogPublicationStatus = "draft" | "scheduled" | "published";
 export type ChangelogReaction = "up" | "party" | "heart" | "rocket";
 

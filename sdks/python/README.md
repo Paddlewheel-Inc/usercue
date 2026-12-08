@@ -38,7 +38,7 @@ usercue.posts.update(post["id"], status="planned")
 | --- | --- | --- |
 | `base_url` | | Your workspace address. A trailing `/api/v1` is fine |
 | `api_key` | | A key from **Settings → API keys**, starting with `uc_` |
-| `timeout` | `30.0` | Seconds each attempt may wait on the network |
+| `timeout` | `30.0` | Seconds to wait for the connection and for each read. A slow reply can take longer in total |
 | `retries` | `2` | Extra attempts for requests that are safe to repeat |
 | `retry_delay` | `0.5` | First wait in seconds between attempts when the reply has no `Retry-After`. It doubles each time |
 | `transport` | `urllib_transport` | A function that takes a `Request` and returns a `Response`, for tests or proxies |
@@ -53,7 +53,7 @@ Every path is under `/api/v1`. The permission column is what the key needs, as l
 | `posts.list(**filters)` | `GET /posts` | none |
 | `posts.iterate(page_size=100, offset=0, **filters)` | `GET /posts`, page by page | none |
 | `posts.get(post_id)` | `GET /posts/:id` | none |
-| `posts.create(board, title, body, fields=, tag_ids=, visibility=, role_ids=)` | `POST /posts` | none, `manage_posts` for anything but public |
+| `posts.create(board, title, body, fields=, tag_ids=, visibility=, role_ids=)` | `POST /posts` | none, or `manage_posts` for a `visibility` other than `public` |
 | `posts.update(post_id, **changes)` | `PATCH /posts/:id` | `change_post_status` or `manage_posts` |
 | `posts.delete(post_id, reason=None)` | `DELETE /posts/:id` | `delete_posts`. A reason is sent to the author as a private message |
 | `posts.delete_comment(post_id, comment_id)` | `DELETE /posts/:id/comments/:commentId` | `delete_posts` |
@@ -89,7 +89,7 @@ Every path is under `/api/v1`. The permission column is what the key needs, as l
 | `reports.create(post_id, reason, comment_id=, details=)` | `POST /reports` | none |
 | `reports.list()` | `GET /reports` | `dashboard` and `manage_posts` |
 | `reports.count()` | `GET /reports/count` | `dashboard` and `manage_posts` |
-| `reports.resolve(post_id, action, comment_id=)` | `POST /reports/resolve` | `dashboard` and `manage_posts` |
+| `reports.resolve(post_id, action, comment_id=)` | `POST /reports/resolve` | `dashboard` and `manage_posts`. `delete` also needs `delete_posts`, and `suspend` needs `manage_users` |
 
 `posts.list` takes every filter in the API guide: `board`, `status`, `q`, `tag` (one id or a list of up to eight), `tag_mode`, `assignee`, `author`, `created_after`, `created_before`, `min_votes`, `sort`, `archived`, `private_status`, `visibility`, `limit`, and `offset`. Dates can be strings like `"2026-01-31"` or `datetime.date` objects. `tasks.list` and `tasks.counts` take `person`, `status`, `priority`, `q`, `title`, and `subtasks` (`False` for top-level tasks only).
 
@@ -163,7 +163,7 @@ The default transport uses `urllib`. When the server redirects to another addres
 
 ## Webhooks
 
-`verify_webhook(secret, headers, raw_body, tolerance=300, now=None)` checks the `X-UserCue-Signature` header the way the server signs it: an HMAC-SHA256 of `{timestamp}.{raw_body}` with the whole signing secret, `whsec_` included. It also refuses a `X-UserCue-Timestamp` more than five minutes away from the current time, and compares in constant time.
+`verify_webhook(secret, headers, raw_body, tolerance=300, now=None)` checks the `X-UserCue-Signature` header the way the server signs it: an HMAC-SHA256 of `{timestamp}.{raw_body}` with the whole signing secret, `whsec_` included. It also refuses an `X-UserCue-Timestamp` more than five minutes away from the current time, and compares in constant time.
 
 `headers` can be any mapping with `items()`, such as a dict or a framework's request headers. Pass the body exactly as it arrived, as bytes or text. JSON that has been parsed and turned back into text will not match.
 

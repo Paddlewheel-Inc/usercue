@@ -61,6 +61,7 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.url, "https://feedback.example.com/api/v1/me")
         self.assertEqual(request.method, "GET")
         self.assertEqual(request.headers["Authorization"], "Bearer uc_test")
+        self.assertEqual(request.headers["User-Agent"], "usercue-python")
         self.assertEqual(request.headers["Accept"], "application/json")
         self.assertNotIn("Content-Type", request.headers)
         self.assertIsNone(request.body)

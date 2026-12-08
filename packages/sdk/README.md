@@ -10,7 +10,9 @@ A small TypeScript client for the [UserCue API](../../docs/api.md). It has no de
 The package is not on npm yet. Install it from a checkout of this repository. Build it first, since the package points at the compiled files in `dist`:
 
 ```sh
-cd usercue/packages/sdk
+cd usercue
+bun install
+cd packages/sdk
 bun run build
 cd ~/my-app
 npm install ../usercue/packages/sdk
@@ -57,7 +59,7 @@ Every path is under `/api/v1`. The permission column is what the key needs, as l
 | `posts.list(params)` | `GET /posts` | none |
 | `posts.iterate(params, options)` | `GET /posts`, page by page | none |
 | `posts.get(id)` | `GET /posts/:id` | none |
-| `posts.create(input)` | `POST /posts` | none, `manage_posts` for anything but public |
+| `posts.create(input)` | `POST /posts` | none, or `manage_posts` for a `visibility` other than `public` |
 | `posts.update(id, patch)` | `PATCH /posts/:id` | `change_post_status` or `manage_posts` |
 | `posts.delete(id, { reason? })` | `DELETE /posts/:id` | `delete_posts`. A reason is sent to the author as a private message |
 | `posts.deleteComment(id, commentId)` | `DELETE /posts/:id/comments/:commentId` | `delete_posts` |
@@ -93,7 +95,7 @@ Every path is under `/api/v1`. The permission column is what the key needs, as l
 | `reports.create(input)` | `POST /reports` | none |
 | `reports.list()` | `GET /reports` | `dashboard` and `manage_posts` |
 | `reports.count()` | `GET /reports/count` | `dashboard` and `manage_posts` |
-| `reports.resolve(input)` | `POST /reports/resolve` | `dashboard` and `manage_posts` |
+| `reports.resolve(input)` | `POST /reports/resolve` | `dashboard` and `manage_posts`. `delete` also needs `delete_posts`, and `suspend` needs `manage_users` |
 
 `posts.list` takes every filter in the API guide: `board`, `status`, `q`, `tag` (one id or an array of up to eight), `tagMode`, `assignee`, `author`, `createdAfter`, `createdBefore`, `minVotes`, `sort`, `archived`, `privateStatus`, `visibility`, `limit`, and `offset`. `tasks.list` takes `person`, `status`, `priority`, `q`, `title`, `subtasks` (`false` for top-level tasks only), `limit`, and `offset`. Field names match the API exactly, so a post has `voteCount`, `boardName`, and so on.
 
@@ -162,7 +164,7 @@ To cancel a request, pass an `AbortSignal` as `signal`. The client rethrows the 
 
 ## Webhooks
 
-`verifyWebhook(secret, headers, rawBody, options?)` checks the `X-UserCue-Signature` header the way the server signs it: an HMAC-SHA256 of `${timestamp}.${rawBody}` with the whole signing secret, `whsec_` included. It also refuses a `X-UserCue-Timestamp` more than five minutes away from the current time. Change that with `toleranceSeconds`.
+`verifyWebhook(secret, headers, rawBody, options?)` checks the `X-UserCue-Signature` header the way the server signs it: an HMAC-SHA256 of `${timestamp}.${rawBody}` with the whole signing secret, `whsec_` included. It also refuses an `X-UserCue-Timestamp` more than five minutes away from the current time. Change that with `toleranceSeconds`.
 
 It uses Web Crypto and compares in constant time. `headers` can be a `Headers` object or a plain object such as Node's `req.headers`. Pass the body exactly as it arrived, as a string or bytes. JSON that has been parsed and turned back into text will not match.
 
