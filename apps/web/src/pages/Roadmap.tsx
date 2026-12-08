@@ -1,28 +1,45 @@
 import { ROADMAP_DEFAULTS, roadmapHint, type Status } from "@usercue/shared";
-import { Link } from "wouter";
+import { type DragEvent, useState } from "react";
+import { Link, useLocation } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
-import { Avatar, TagChip, VoteButton } from "../components/ui";
+import { Avatar, TagChip, useToast, VoteButton } from "../components/ui";
 import { PrivateMarker, privacyLabel } from "../components/Visibility";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
-import { can, useCounts, useMe, usePostPages, useVote } from "../lib/queries";
+import { can, useCounts, useMe, useMovePost, usePostPages, useVote } from "../lib/queries";
 import { useRoadmapPage, useWorkflow } from "../lib/workflow";
 
 function hueFor(name: string): number {
   return [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 }
 
-function Card({ post, index }: { post: Post; index: number }) {
+const POST_DRAG_TYPE = "application/x-usercue-post";
+
+function Card({ post, index, movable }: { post: Post; index: number; movable: boolean }) {
   const vote = useVote();
   const preview = excerpt(post.body);
+  const [dragging, setDragging] = useState(false);
 
   return (
     <Link
       href={`/post/${post.id}`}
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
-      className="flex min-w-0 animate-in flex-col gap-2.5 rounded-2xl bg-surface/70 p-4 transition-colors hover:bg-surface"
+      draggable={movable || undefined}
+      onDragStart={
+        movable
+          ? (event: DragEvent) => {
+              event.dataTransfer.setData(POST_DRAG_TYPE, JSON.stringify([post.id, post.status]));
+              event.dataTransfer.effectAllowed = "move";
+              setDragging(true);
+            }
+          : undefined
+      }
+      onDragEnd={movable ? () => setDragging(false) : undefined}
+      className={`flex min-w-0 animate-in flex-col gap-2.5 rounded-2xl bg-surface/70 p-4 transition-[background-color,opacity] hover:bg-surface ${
+        dragging ? "opacity-40" : ""
+      }`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
@@ -64,13 +81,59 @@ function Card({ post, index }: { post: Post; index: number }) {
   );
 }
 
-function Lane({ status, hint }: { status: Status; hint: string }) {
+function Lane({
+  status,
+  name,
+  hint,
+  movable,
+}: {
+  status: Status;
+  name: string;
+  hint: string;
+  movable: boolean;
+}) {
   const page = usePostPages({ status });
   const { data: counts } = useCounts();
+  const move = useMovePost();
+  const toast = useToast();
+  const [over, setOver] = useState(false);
   const posts = page.data ?? [];
 
+  const isPostDrag = (event: DragEvent) =>
+    movable && event.dataTransfer.types.includes(POST_DRAG_TYPE);
+
+  function onDrop(event: DragEvent) {
+    if (!isPostDrag(event)) return;
+    event.preventDefault();
+    setOver(false);
+    const [id, from] = JSON.parse(event.dataTransfer.getData(POST_DRAG_TYPE)) as [number, string];
+    if (!id || from === status) return;
+    move.mutate(
+      { id, status },
+      {
+        onSuccess: () => toast({ message: `Moved to ${name}` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
+    );
+  }
+
   return (
-    <section className="flex min-w-0 flex-col rounded-3xl bg-hover/55 p-3">
+    <section
+      aria-label={name}
+      onDragOver={(event) => {
+        if (!isPostDrag(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(false);
+      }}
+      onDrop={onDrop}
+      className={`flex min-w-0 flex-col rounded-3xl p-3 transition-colors ${
+        over ? "bg-hover ring-2 ring-accent/40" : "bg-hover/55"
+      }`}
+    >
       <header className="mb-3 flex items-baseline justify-between gap-2 px-2 pt-1">
         <div>
           <h2 className="flex items-center gap-2 text-[13px] font-medium">
@@ -85,7 +148,7 @@ function Lane({ status, hint }: { status: Status; hint: string }) {
       </header>
       <div className="flex flex-col gap-2.5">
         {posts.map((post, i) => (
-          <Card key={post.id} post={post} index={i} />
+          <Card key={post.id} post={post} index={i} movable={movable} />
         ))}
         <LoadMore page={page} />
         {page.isSuccess && posts.length === 0 && (
@@ -102,6 +165,8 @@ export function Roadmap() {
   const { statuses } = useWorkflow();
   const { data: page } = useRoadmapPage();
   const { data: me } = useMe();
+  const [location] = useLocation();
+  const movable = can(me, "change_post_status") && !location.startsWith("/embed");
   const intro = page ? page.intro : ROADMAP_DEFAULTS.intro;
   const lanes = statuses.filter((item) => item.roadmap);
   const scroll = lanes.length > 3;
@@ -136,7 +201,13 @@ export function Roadmap() {
           }
         >
           {lanes.map((lane) => (
-            <Lane key={lane.id} status={lane.id} hint={roadmapHint(lane)} />
+            <Lane
+              key={lane.id}
+              status={lane.id}
+              name={lane.name}
+              hint={roadmapHint(lane)}
+              movable={movable}
+            />
           ))}
         </div>
       )}

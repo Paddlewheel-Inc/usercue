@@ -463,6 +463,20 @@ export function useUpdatePost(id: number) {
   });
 }
 
+export function useMovePost() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: Status }) =>
+      unwrap(api.posts[":id"].$patch({ param: { id: String(id) }, json: { status } })),
+    onSuccess: (_, { id }) => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["triage", id] });
+      window.setTimeout(() => qc.invalidateQueries({ queryKey: ["post-card", id] }), 3000);
+    },
+  });
+}
+
 export function useDeletePost(id: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
