@@ -1,12 +1,5 @@
 import type { IconChoice } from "@usercue/shared";
-import {
-  type FormEvent,
-  type ReactNode,
-  useDeferredValue,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { IconPreview } from "../components/CustomIcons";
 import {
@@ -51,6 +44,7 @@ import {
   useSavedViews,
 } from "../lib/queries";
 import { useApprovalCount } from "../lib/securityQueries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts } from "../lib/workQueries";
 
@@ -536,7 +530,7 @@ function BoardsNav({
 
 function RequestList({ filter, selected }: { filter: Filter; selected?: number }) {
   const [, navigate] = useLocation();
-  const q = useDeferredValue(filter.q?.trim() ?? "");
+  const q = useDebouncedValue(filter.q?.trim() ?? "", 250);
   const page = usePostPages({
     ...filter,
     sort: filter.sort ?? "new",

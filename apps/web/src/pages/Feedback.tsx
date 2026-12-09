@@ -6,7 +6,7 @@ import {
   STAFF_SORTS,
   type Status,
 } from "@usercue/shared";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
 import { Lock, Search } from "../components/icons";
@@ -19,6 +19,7 @@ import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useBoards, useCounts, usePostPages } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 
 const SORT_OPTIONS: { value: Sort; label: string }[] = [
@@ -79,7 +80,7 @@ export function Feedback() {
     extras.minVotes,
   ].filter(Boolean).length;
   const [showExtras, setShowExtras] = useState(extraCount > 0);
-  const q = useDeferredValue(search.trim());
+  const q = useDebouncedValue(search.trim(), 250);
 
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
