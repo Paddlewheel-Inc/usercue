@@ -92,6 +92,10 @@ read_setting() { read_kv "$DIR/.env" "$1"; }
 set_setting() { write_kv "$DIR/.env" "$1" "$2"; }
 
 locked() {
+  if [ -n "${USERCUE_LOCK_HELD:-}" ]; then
+    "$@"
+    return
+  fi
   mkdir -p "$(dirname "$LOCK")"
   exec 9>"$LOCK"
   if ! flock -w "$LOCK_WAIT" 9; then
@@ -434,7 +438,7 @@ after_change() {
   refresh_releases
   set_state idle
   prune_images || true
-  refresh_units
+  refresh_units_from_checkout
 }
 
 valid_target() {
@@ -696,6 +700,16 @@ EOF
 
 refresh_units() {
   if has_systemd && [ -f "$SYSTEMD_DIR/usercue-update.service" ]; then write_units; fi
+}
+
+refresh_units_from_checkout() {
+  local next="$DIR/scripts/usercue-update.sh"
+  if [ -z "${USERCUE_LOCK_HELD:-}" ] && has_systemd && [ -f "$SYSTEMD_DIR/usercue-update.service" ] &&
+     [ -f "$next" ] && grep -q USERCUE_LOCK_HELD "$next" &&
+     USERCUE_LOCK_HELD=1 bash "$next" units < /dev/null; then
+    return 0
+  fi
+  refresh_units
 }
 
 cmd_units() {

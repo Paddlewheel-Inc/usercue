@@ -341,6 +341,49 @@ test("run updates to the newest release, keeps a backup and prunes to three", ()
   expect(calls()).toContain("image rm usercue-rollback:20261201T020000Z");
 });
 
+function releaseWithScript(tag: string, content: string) {
+  mkdirSync(join(upstream, "scripts"), { recursive: true });
+  writeFileSync(join(upstream, "scripts", "usercue-update.sh"), content);
+  git(upstream, "add", "scripts/usercue-update.sh");
+  git(upstream, "commit", "-qm", tag);
+  git(upstream, "tag", tag);
+}
+
+test("after an update, the new release's script writes the timers", () => {
+  makeUpstream(["v1.4.2"]);
+  releaseWithScript(
+    "v1.4.3",
+    readFileSync(script, "utf8").replace(
+      "Description=Update UserCue to the newest stable release",
+      "Description=Update UserCue from v1.4.3",
+    ),
+  );
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  const started = Date.now();
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  expect(Date.now() - started).toBeLessThan(8000);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readFileSync(join(systemdDir, "usercue-update.service"), "utf8")).toContain(
+    "Description=Update UserCue from v1.4.3",
+  );
+  expect(readFileSync(join(dir, "logs", "update.log"), "utf8")).not.toContain(
+    "Another update task is still running.",
+  );
+  expect(readStatus(dir)).toMatchObject({ state: "idle", running: "v1.4.3" });
+});
+
+test("a release whose script predates this leaves the timers to the running script", () => {
+  makeUpstream(["v1.4.2"]);
+  releaseWithScript("v1.4.3", '#!/bin/bash\necho "old release script $*" >> "$COMMAND_LOG"\n');
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  rmSync(join(systemdDir, "usercue-update.timer"));
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  expect(calls()).not.toContain("old release script");
+  expect(existsSync(join(systemdDir, "usercue-update.timer"))).toBe(true);
+});
+
 test("run does nothing on the newest release", () => {
   makeUpstream(["v1.4.2"]);
   const dir = makeInstall("v1.4.2");
