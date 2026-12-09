@@ -24,6 +24,7 @@ import { DiscordRoleSettings } from "./DiscordRoleSettings";
 import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
+import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { ProjectManagementSettings } from "./ProjectManagementSettings";
 
 export function IntegrationSettings() {
@@ -31,6 +32,7 @@ export function IntegrationSettings() {
     <div className="flex flex-col gap-10">
       <WebhookSettings />
       <GithubSettings />
+      <IssueTrackerSettings />
       <ProjectManagementSettings />
       <DiscordRoleSettings />
       <InboundSettings />

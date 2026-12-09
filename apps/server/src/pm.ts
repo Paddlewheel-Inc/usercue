@@ -335,6 +335,11 @@ const insertLink = db.query(
    ON CONFLICT (post_id) DO NOTHING`,
 );
 const deleteLink = db.query("DELETE FROM pm_links WHERE post_id = ?");
+const trackIssue = db.query(
+  `INSERT INTO post_issue_links (post_id, provider, key, external_id, url, title, created_by)
+   VALUES (?, ?, ?, ?, ?, ?, NULL)
+   ON CONFLICT (post_id, provider, key) DO NOTHING`,
+);
 const postForCard = db.query<{ title: string; body: string; vote_count: number }>(
   "SELECT title, body, vote_count FROM posts WHERE id = ?",
 );
@@ -428,6 +433,11 @@ export async function createCard(postId: number, origin: string, connection?: Co
         votes: post.vote_count,
       });
       await insertLink.run(postId, active.provider, card.id, card.key, card.url);
+      if (active.provider !== "clickup" && card.key) {
+        await trackIssue
+          .run(postId, active.provider, card.key.toUpperCase(), card.id, card.url, post.title)
+          .catch(() => undefined);
+      }
       await writeError.run("", "");
       return cardFor(postId);
     } catch (error) {

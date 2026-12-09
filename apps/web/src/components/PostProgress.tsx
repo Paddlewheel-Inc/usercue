@@ -10,6 +10,7 @@ const DOT: Record<Item["kind"], string> = {
   linked: "bg-zinc-400",
   merged: "bg-violet-500",
   released: "bg-sky-500",
+  completed: "bg-violet-500",
   preview: "bg-amber-500",
   invited: "bg-amber-500",
   shipped: "bg-accent",

@@ -26,6 +26,7 @@ import { health } from "./routes/health";
 import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
+import { issuePosts, jiraWebhook, linearWebhook, trackers } from "./routes/issues";
 import { links } from "./routes/links";
 import { messages } from "./routes/messages";
 import { notifications } from "./routes/notifications";
@@ -69,6 +70,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", issuePosts)
   .route("/posts", previews)
   .route("/posts", postPins)
   .route("/posts", postArchive)
@@ -106,6 +108,7 @@ const api = new Hono<AppEnv>()
   .route("/boards", boardForms)
   .route("/posts", triage)
   .route("/posts", githubPosts)
+  .route("/posts", issuePosts)
   .route("/posts", previews)
   .route("/posts", postPins)
   .route("/posts", postArchive)
@@ -149,6 +152,7 @@ const api = new Hono<AppEnv>()
   .route("/icons", icons)
   .route("/links", links)
   .route("/github", github)
+  .route("/trackers", trackers)
   .route("/backup", backup);
 
 const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
@@ -170,6 +174,8 @@ export const app = new Hono()
   .use("/api/*", announceChanges)
   .route("/api/inbound", inbound)
   .route("/api/github", githubWebhook)
+  .route("/api/linear", linearWebhook)
+  .route("/api/jira", jiraWebhook)
   .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
   .route("/api", api)

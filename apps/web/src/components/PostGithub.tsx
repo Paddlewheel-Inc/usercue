@@ -1,22 +1,33 @@
+import {
+  ISSUE_STATE_LABELS,
+  ISSUE_TRACKER_LABELS,
+  type IssueState,
+  type IssueTracker,
+  looksLikeIssueKey,
+} from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { timeAgo } from "../lib/format";
 import {
   useAddGithubLink,
+  useAddIssueLink,
   useAnswerValidation,
   usePostGithub,
-  useRefreshGithubLinks,
+  useRefreshDevelopment,
   useRemoveGithubLink,
+  useRemoveIssueLink,
   useUpdateGithubLink,
+  useUpdateIssueLink,
   type ValidationAnswer,
 } from "../lib/githubQueries";
 import { useUpdatePost } from "../lib/queries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
-import { GitHub, Trash } from "./icons";
+import { CheckSquare, GitHub, Trash } from "./icons";
 import { Avatar, Checkbox, ErrorText, useToast } from "./ui";
 import { SectionTitle } from "./work";
 
 type GithubData = NonNullable<ReturnType<typeof usePostGithub>["data"]>;
 type Link = GithubData["links"][number];
+type Issue = GithubData["issues"][number];
 
 const KIND_LABELS: Record<Link["kind"], string> = {
   issue: "Issue",
@@ -40,6 +51,24 @@ const STATE_TONES: Record<string, string> = {
   prerelease: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
   closed: "bg-rose-500/10 text-rose-500",
 };
+
+const ISSUE_TONES: Record<IssueState, string> = {
+  backlog: "bg-hover text-muted",
+  todo: "bg-hover text-muted",
+  in_progress: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  done: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  canceled: "bg-rose-500/10 text-rose-500",
+};
+
+function IssueChip({ issue }: { issue: Issue }) {
+  if (!issue.state && !issue.stateName) return null;
+  const tone = issue.state ? ISSUE_TONES[issue.state] : "bg-hover text-muted";
+  return (
+    <span className={`chip h-5 shrink-0 px-2 text-[10px] ${tone}`}>
+      {issue.stateName || (issue.state ? ISSUE_STATE_LABELS[issue.state] : "")}
+    </span>
+  );
+}
 
 export const ANSWER_LABELS: Record<ValidationAnswer, string> = {
   yes: "Yes",
@@ -73,19 +102,22 @@ export function PostDevelopment({
   const { data } = usePostGithub(postId);
   const [expanded, setExpanded] = useState(false);
   if (!data) return null;
-  if (!canTriage && data.links.length === 0) return null;
+  const count = data.links.length + data.issues.length;
+  if (!canTriage && count === 0) return null;
   const open = !canTriage || expanded;
   return (
     <section className="flex flex-col gap-2">
       <DevelopmentHeader
         postId={postId}
-        count={data.links.length}
+        count={count}
+        github={data.links.length > 0}
+        issues={data.issues.length > 0}
         canTriage={canTriage}
         open={open}
         onToggle={canTriage ? () => setExpanded(!expanded) : undefined}
       />
       {canTriage && canShip && data.shippable && (
-        <ShipPrompt postId={postId} status={status} links={data.links} />
+        <ShipPrompt postId={postId} status={status} links={data.links} issues={data.issues} />
       )}
       {open && (
         <>
@@ -93,8 +125,13 @@ export function PostDevelopment({
             {data.links.map((link) => (
               <LinkRow key={link.id} postId={postId} link={link} canTriage={canTriage} />
             ))}
+            {data.issues.map((issue) => (
+              <IssueRow key={issue.id} postId={postId} issue={issue} canTriage={canTriage} />
+            ))}
           </ul>
-          {canTriage && <AddLink postId={postId} />}
+          {canTriage && (
+            <AddLink postId={postId} trackers={data.trackers ?? { linear: false, jira: false }} />
+          )}
         </>
       )}
     </section>
@@ -104,17 +141,22 @@ export function PostDevelopment({
 function DevelopmentHeader({
   postId,
   count,
+  github,
+  issues,
   canTriage,
   open,
   onToggle,
 }: {
   postId: number;
   count: number;
+  github: boolean;
+  issues: boolean;
   canTriage: boolean;
   open: boolean;
   onToggle?: () => void;
 }) {
-  const refresh = useRefreshGithubLinks(postId);
+  const refresh = useRefreshDevelopment(postId);
+  const toast = useToast();
   return (
     <SectionTitle
       title="Development"
@@ -122,32 +164,55 @@ function DevelopmentHeader({
       open={open}
       onToggle={onToggle}
     >
-      {canTriage && count > 0 && (
+      {canTriage && (github || issues) && (
         <button
           type="button"
           className="rounded-full px-2.5 py-1 text-[12px] text-faint transition-colors hover:bg-hover hover:text-fg disabled:opacity-50"
           disabled={refresh.isPending}
-          onClick={() => refresh.mutate()}
+          onClick={() =>
+            refresh.mutate(
+              { github, issues },
+              { onError: (e) => toast({ message: e.message, tone: "error" }) },
+            )
+          }
         >
-          {refresh.isPending ? "Checking…" : "Check GitHub"}
+          {refresh.isPending ? "Checking…" : "Check for updates"}
         </button>
       )}
     </SectionTitle>
   );
 }
 
-function ShipPrompt({ postId, status, links }: { postId: number; status: string; links: Link[] }) {
+function shipReason(links: Link[], issues: Issue[]) {
+  if (links.some((link) => link.state === "released")) return "A linked release is published.";
+  if (links.some((link) => link.state === "merged")) return "A linked pull request is merged.";
+  const done = issues.find((issue) => issue.state === "done");
+  return done
+    ? `The linked ${ISSUE_TRACKER_LABELS[done.provider]} issue ${done.key} is done.`
+    : "Linked work is done.";
+}
+
+function ShipPrompt({
+  postId,
+  status,
+  links,
+  issues,
+}: {
+  postId: number;
+  status: string;
+  links: Link[];
+  issues: Issue[];
+}) {
   const current = useWorkflowStatus(status);
   const { statuses } = useWorkflow();
   const update = useUpdatePost(postId);
   const toast = useToast();
   const target = statuses.find((item) => item.category === "complete");
   if (!target || current.category === "complete") return null;
-  const released = links.some((link) => link.state === "released");
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-4 py-3">
       <p className="min-w-0 flex-1 text-[13px]">
-        {released ? "A linked release is published." : "A linked pull request is merged."}{" "}
+        {shipReason(links, issues)}{" "}
         <span className="text-muted">Voters get a notice when you mark it shipped.</span>
       </p>
       <button
@@ -226,23 +291,126 @@ function LinkRow({ postId, link, canTriage }: { postId: number; link: Link; canT
   );
 }
 
-function AddLink({ postId }: { postId: number }) {
-  const add = useAddGithubLink(postId);
+function IssueRow({
+  postId,
+  issue,
+  canTriage,
+}: {
+  postId: number;
+  issue: Issue;
+  canTriage: boolean;
+}) {
+  const update = useUpdateIssueLink(postId);
+  const remove = useRemoveIssueLink(postId);
+  const toast = useToast();
+  const fail = (e: Error) => toast({ message: e.message, tone: "error" });
+  const label = ISSUE_TRACKER_LABELS[issue.provider];
+  return (
+    <li className="group flex min-w-0 items-start gap-2.5 rounded-xl px-1.5 py-2 transition-colors hover:bg-hover/50">
+      <CheckSquare width={15} height={15} className="mt-0.5 shrink-0 text-muted" />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          {issue.url ? (
+            <a
+              href={issue.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="truncate text-[13px] font-medium hover:underline"
+            >
+              {issue.title}
+            </a>
+          ) : (
+            <span className="truncate text-[13px] font-medium">{issue.title}</span>
+          )}
+          <IssueChip issue={issue} />
+        </div>
+        <p className="mt-0.5 truncate text-[11px] text-faint">
+          {label} · {issue.key}
+          {canTriage && (issue.public ? " · Public" : " · Staff only")}
+          {issue.error && (
+            <span className="text-amber-600 dark:text-amber-400"> · {issue.error}</span>
+          )}
+        </p>
+      </div>
+      {canTriage && (
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            className="btn-quiet h-7 px-2 text-[12px]"
+            disabled={update.isPending}
+            onClick={() =>
+              update.mutate({ linkId: issue.id, public: !issue.public }, { onError: fail })
+            }
+          >
+            {issue.public ? "Make staff only" : "Make public"}
+          </button>
+          <button
+            type="button"
+            className="btn-quiet h-7 px-2 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+            aria-label={`Remove ${issue.key}`}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(issue.id, { onError: fail })}
+          >
+            <Trash />
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function linkPlaceholder(trackers: Record<IssueTracker, boolean>) {
+  if (trackers.linear && trackers.jira) {
+    return "Paste a GitHub, Linear, or Jira link, or an issue key";
+  }
+  if (trackers.linear) return "Paste a GitHub or Linear link, or a Linear issue key";
+  if (trackers.jira) return "Paste a GitHub or Jira link, or a Jira issue key";
+  return "Paste a GitHub issue, pull request, or release link";
+}
+
+function isGithubLink(value: string) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === "github.com" || host === "www.github.com";
+  } catch {
+    return false;
+  }
+}
+
+function AddLink({
+  postId,
+  trackers,
+}: {
+  postId: number;
+  trackers: Record<IssueTracker, boolean>;
+}) {
+  const addGithub = useAddGithubLink(postId);
+  const addIssue = useAddIssueLink(postId);
   const [url, setUrl] = useState("");
   const [visible, setVisible] = useState(false);
+  const [provider, setProvider] = useState<IssueTracker>("linear");
+  const value = url.trim();
+  const bareKey = !value.includes("/") && looksLikeIssueKey(value);
+  const choose = bareKey && trackers.linear && trackers.jira;
+  const pending = addGithub.isPending || addIssue.isPending;
+  const github = value === "" || isGithubLink(value) || (!trackers.linear && !trackers.jira);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!url.trim()) return;
-    add.mutate(
-      { url: url.trim(), public: visible },
-      {
-        onSuccess: () => {
-          setUrl("");
-          setVisible(false);
-        },
+    if (!value) return;
+    const done = {
+      onSuccess: () => {
+        setUrl("");
+        setVisible(false);
       },
-    );
+    };
+    if (github) {
+      addIssue.reset();
+      addGithub.mutate({ url: value, public: visible }, done);
+    } else {
+      addGithub.reset();
+      addIssue.mutate({ ref: value, public: visible, ...(choose ? { provider } : {}) }, done);
+    }
   }
 
   return (
@@ -252,23 +420,42 @@ function AddLink({ postId }: { postId: number }) {
           className="input"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Paste a GitHub issue, pull request, or release link"
-          aria-label="GitHub link"
+          placeholder={linkPlaceholder(trackers)}
+          aria-label="Development link"
           spellCheck={false}
           autoComplete="off"
         />
-        <button
-          type="submit"
-          className="btn-ghost h-9 shrink-0 px-3"
-          disabled={!url.trim() || add.isPending}
-        >
-          {add.isPending ? "Linking…" : "Add link"}
+        <button type="submit" className="btn-ghost h-9 shrink-0 px-3" disabled={!value || pending}>
+          {pending ? "Linking…" : "Add link"}
         </button>
       </div>
+      {choose && (
+        <div
+          className="flex items-center gap-1.5 px-1"
+          role="radiogroup"
+          aria-label="Issue tracker"
+        >
+          <span className="text-[12px] text-muted">{value.toUpperCase()} is in</span>
+          {(["linear", "jira"] as const).map((tool) => (
+            <button
+              key={tool}
+              type="button"
+              role="radio"
+              aria-checked={provider === tool}
+              className={`h-7 rounded-full px-3 text-[12px] font-medium transition-colors ${
+                provider === tool ? "bg-accent text-white" : "bg-hover hover:bg-hover/70"
+              }`}
+              onClick={() => setProvider(tool)}
+            >
+              {ISSUE_TRACKER_LABELS[tool]}
+            </button>
+          ))}
+        </div>
+      )}
       <Checkbox checked={visible} onChange={setVisible} className="px-1 text-[12px] text-muted">
         Show this link to everyone
       </Checkbox>
-      <ErrorText error={add.error} />
+      <ErrorText error={addGithub.error ?? addIssue.error} />
     </form>
   );
 }

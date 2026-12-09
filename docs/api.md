@@ -40,13 +40,14 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/backup/password-setup/links` | Owner key with `manage_settings` | Create the same links without sending them. Returns `links` as `{ "name", "email", "url" }` and `expiresIn` in seconds. Creating links replaces any sent before. |
 | `GET /api/v1/posts/:id/github` | none | GitHub issues, pull requests, and releases linked to a post, with their title and state. Keys without both `dashboard` and `view_development` only see public links. Staff with `manage_posts` also get the validation tally. |
 | `POST /api/v1/posts/:id/github` | `manage_posts` and `view_development` | Link `{ "url": "https://github.com/org/repo/pull/12", "public": false }`. `PATCH /api/v1/posts/:id/github/:linkId` changes `public`, `DELETE` removes the link, and `POST /api/v1/posts/:id/github/refresh` checks GitHub again. |
+| `POST /api/v1/posts/:id/issues` | `manage_posts` and `view_development` | Link a Linear or Jira issue: `{ "ref": "ABC-123", "provider": "linear", "public": false }`. `ref` is an issue link or key. `provider` is only needed for a bare key when both Linear and Jira are connected. `PATCH /api/v1/posts/:id/issues/:linkId` changes `public`, `DELETE` removes the link, and `POST /api/v1/posts/:id/issues/refresh` checks Linear and Jira again. Linked issues are listed as `issues` on `GET /api/v1/posts/:id/github`, each with `provider`, `key`, `url`, `title`, `state` (`backlog`, `todo`, `in_progress`, `done`, or `canceled`), and `stateName`. |
 | `POST /api/v1/reports` | none | Report a post, or one of its comments, as the key's owner: `{ "postId": 12, "commentId": null, "reason": "spam", "details": "" }`. `reason` is `spam`, `abuse`, `off_topic`, `inappropriate`, or `other`. Returns 409 if the key's owner already reported it, and 400 for their own content. |
 | `GET /api/v1/reports` | `dashboard` and `manage_posts` | Open reports grouped by post or comment, most reported first, with reasons, recent entries, and the author. `GET /api/v1/reports/count` returns `{ "open": 3 }`. |
 | `POST /api/v1/reports/resolve` | `dashboard` and `manage_posts` | Resolve the reports on `{ "postId": 12, "commentId": null, "action": "dismiss" }`. `delete` also needs `delete_posts` and deletes the post or comment. `suspend` also needs `manage_users`, suspends the author, and signs them out. Owners and the primary owner are protected the same way as in Settings, Users. |
 | `GET /api/v1/posts/:id/previews` | none | Preview and test links on a post. Links shared with followers and voters only show to the post's author, followers, voters, and keys with both `dashboard` and `view_previews`. Keys with `manage_posts` also get `invite`, with the last test invite and how many people it would reach. |
 | `POST /api/v1/posts/:id/previews` | `manage_posts` and `view_previews` | Add `{ "label": "Beta build", "url": "https://beta.example.com", "public": false }`. Only `http` and `https` links are accepted, up to ten per post. `PATCH /api/v1/posts/:id/previews/:previewId` changes `label`, `url`, or `public`, and `DELETE` removes it. |
 | `POST /api/v1/posts/:id/previews/invite` | `manage_posts` and `view_previews` | Ask followers and voters to try the previews and answer **Does this solve your problem?**. Sends an in-app notification and, for people who get update emails, an email. Once per post per hour. Returns `{ "notified": 3, "emailed": true }`. |
-| `GET /api/v1/posts/:id/progress` | none | The post's progress timeline, oldest first: created, status changes, shipped, linked GitHub work (linked, merged, released), previews, test invites, and for `manage_posts` keys a summary of validation answers. Each item has `kind`, `at`, `title`, `detail`, `url`, and `staffOnly`. |
+| `GET /api/v1/posts/:id/progress` | none | The post's progress timeline, oldest first: created, status changes, shipped, linked GitHub work (linked, merged, released), linked Linear and Jira issues (linked, completed), previews, test invites, and for `manage_posts` keys a summary of validation answers. Each item has `kind`, `at`, `title`, `detail`, `url`, and `staffOnly`. |
 
 Workflow statuses (`POST /api/v1/workflow` and `PATCH /api/v1/workflow/:id`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
 
@@ -179,9 +180,9 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
 
 ## Backups
 
-Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub links, validation answers, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
+Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub, Linear, and Jira links, validation answers, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
 
-Backups never include password hashes, sessions, API keys, invitations, webhooks, or integration secrets such as email, captcha, AI, and GitHub keys. Integration settings stay as they are on the server you restore into. Connected sign-in links (provider and account ID) are included, so people who sign in with a provider keep doing so. Everyone else restored from a backup needs a new password: after a restore, `GET /api/backup/status` reports them in `passwords.pending`, and Settings → Backups offers to email each of them a link that works once, for 7 days, or to download the links when email is not set up. The owner who restores keeps their own sign-in, sessions, and API keys.
+Backups never include password hashes, sessions, API keys, invitations, webhooks, or integration secrets such as email, captcha, AI, GitHub, Linear, and Jira keys. Integration settings stay as they are on the server you restore into. Connected sign-in links (provider and account ID) are included, so people who sign in with a provider keep doing so. Everyone else restored from a backup needs a new password: after a restore, `GET /api/backup/status` reports them in `passwords.pending`, and Settings → Backups offers to email each of them a link that works once, for 7 days, or to download the links when email is not set up. The owner who restores keeps their own sign-in, sessions, and API keys.
 
 The format is versioned (`"format": "usercue-backup"`, `"version": 1`). A server refuses backups from a newer format version. Restoring keeps every ID, so links between posts, comments, tasks, and changelog entries still match. When the workspace already has posts, comments, changelog entries, tasks, or other accounts, restoring replaces all of it and needs `?replace=true` (in Settings you type `replace` to confirm). A restore can be up to 2 GB by default, set with `RESTORE_MAX_MB`. It is written to a temporary file in `DATA_DIR` while it loads, and every other request keeps the normal size limit. Downloads with uploads stream the zip as it is built.
 
@@ -204,6 +205,26 @@ Staff can also add preview links, such as a staging site or a beta build, under 
 The **Progress** section on a post lists its history in order: when it was suggested, status changes, linked GitHub work, previews, test invites, and when it shipped. Staff also see staff-only links and a summary of validation answers.
 
 To update links as soon as they change, create a webhook secret in the same settings card and add a GitHub webhook pointing at `/api/github/webhook` with content type `application/json`. Choose the Issues, Pull requests, and Releases events. Requests without a valid `X-Hub-Signature-256` signature are refused.
+
+## Linear and Jira
+
+Staff can link a suggestion to Linear and Jira Cloud issues in the same Development section as GitHub links. Paste the issue link, or its key such as `ABC-123`. Links follow the same rules as GitHub links: they are staff only unless you make them public, and changing them needs Edit posts and View development. UserCue reads the title and status from Linear or Jira and keeps them for ten minutes.
+
+Connect each tool in **Settings, Integrations**, then press **Test connection**:
+
+- **Linear**: a personal API key, from Linear under Settings, Account, Security & access.
+- **Jira**: your Jira Cloud address (`https://your-team.atlassian.net`), the email address of the account, and an API token from id.atlassian.com. Only `atlassian.net` addresses are accepted.
+
+If Project management is already connected to Linear or Jira, issue links use the same credentials until you add separate ones, and cards it creates are linked automatically as staff-only issues.
+
+When a linked issue is done (a Linear issue in a completed state, or a Jira issue in the Done status category), staff see **Mark as shipped** on the post, as for a merged pull request. The Progress timeline lists linked issues and when they were done.
+
+To update issues as soon as they change:
+
+- **Linear**: in Linear, open Settings, API, and add a webhook pointing at `/api/linear/webhook`. Choose the Issues event, then paste the webhook's signing secret into UserCue. Requests need a valid `Linear-Signature` and a `webhookTimestamp` within a minute of the server's clock.
+- **Jira**: create a secret in UserCue, then a Jira admin adds a webhook under Jira settings, System, WebHooks, pointing at `/api/jira/webhook` with that secret. Choose Issue updated and Issue deleted. Requests need a valid `X-Hub-Signature`.
+
+A webhook only tells UserCue to check the issue again, so the title and status always come from Linear or Jira.
 
 ## Zapier and Make
 

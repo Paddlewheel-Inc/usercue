@@ -1,6 +1,8 @@
+import { ISSUE_TRACKER_LABELS } from "@usercue/shared";
 import { db } from "./db";
 import { fallbackTitle, type GithubLinkRow } from "./github";
 import type { PreviewRow } from "./previews";
+import type { IssueLinkRow } from "./trackers";
 
 export type ProgressKind =
   | "created"
@@ -9,6 +11,7 @@ export type ProgressKind =
   | "linked"
   | "merged"
   | "released"
+  | "completed"
   | "preview"
   | "invited"
   | "validation";
@@ -103,11 +106,42 @@ export function githubEvents(link: GithubLinkRow): ProgressItem[] {
   return items;
 }
 
+export function issueEvents(link: IssueLinkRow): ProgressItem[] {
+  const label = ISSUE_TRACKER_LABELS[link.provider];
+  const name = link.title ? `${link.key} ${link.title}` : link.key;
+  const staffOnly = link.public !== 1;
+  const url = link.url || null;
+  const items: ProgressItem[] = [
+    {
+      id: `issue-${link.id}`,
+      kind: "linked",
+      at: Number(link.created_at),
+      title: `${label} issue linked`,
+      detail: name,
+      url,
+      staffOnly,
+    },
+  ];
+  if (link.state === "done") {
+    items.push({
+      id: `issue-${link.id}-done`,
+      kind: "completed",
+      at: Number(link.state_changed_at ?? link.fetched_at ?? link.created_at),
+      title: `${label} issue done`,
+      detail: name,
+      url,
+      staffOnly,
+    });
+  }
+  return items;
+}
+
 export async function buildProgress(options: {
   postId: number;
   staff: boolean;
   triage: boolean;
   links: GithubLinkRow[];
+  issues?: IssueLinkRow[];
   previews: PreviewRow[];
 }): Promise<ProgressItem[] | null> {
   const post = await findPost.get(options.postId);
@@ -148,6 +182,11 @@ export async function buildProgress(options: {
   for (const link of options.links) {
     if (!options.staff && link.public !== 1) continue;
     items.push(...githubEvents(link));
+  }
+
+  for (const link of options.issues ?? []) {
+    if (!options.staff && link.public !== 1) continue;
+    items.push(...issueEvents(link));
   }
 
   for (const preview of options.previews) {
@@ -199,6 +238,7 @@ export async function buildProgress(options: {
     linked: 2,
     merged: 3,
     released: 4,
+    completed: 4,
     preview: 5,
     invited: 6,
     shipped: 7,

@@ -23,7 +23,9 @@ import {
 import { type AppEnv, clientIp, randomToken, rateLimit, requirePermission } from "../middleware";
 import { fixedWindow } from "../request-limit";
 import { hasPermission } from "../roles";
+import { connectedTrackers, DONE_STATE, refreshStaleIssues, serializeIssueLink } from "../trackers";
 import { hasVoted } from "../voting";
+import { listIssueLinks } from "./issues";
 
 const LINKS_PER_POST = 20;
 const RESPONSES_SHOWN = 50;
@@ -136,6 +138,9 @@ export const githubPosts = new Hono<AppEnv>()
     const rows = await listLinks.all(id);
     refreshStale(rows);
     const visible = staff ? rows : rows.filter((row) => row.public === 1);
+    const issueRows = await listIssueLinks.all(id);
+    refreshStaleIssues(issueRows);
+    const issues = staff ? issueRows : issueRows.filter((row) => row.public === 1);
     const phase = validationPhase(post);
     const open = phase !== null;
     const visitorId = c.get("visitorId");
@@ -157,7 +162,11 @@ export const githubPosts = new Hono<AppEnv>()
     }
     return c.json({
       links: visible.map((row) => serializeLink(row, staff)),
-      shippable: visible.some((row) => SHIPPABLE_STATES.includes(row.state)),
+      shippable:
+        visible.some((row) => SHIPPABLE_STATES.includes(row.state)) ||
+        issues.some((row) => row.state === DONE_STATE),
+      issues: issues.map((row) => serializeIssueLink(row, staff)),
+      trackers: staff && triage ? await connectedTrackers() : null,
       validation: {
         open,
         phase,

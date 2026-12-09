@@ -9,6 +9,7 @@ export * from "./entitlements";
 export * from "./fields";
 export * from "./icons";
 export * from "./importing";
+export * from "./issueTrackers";
 export * from "./linkify";
 export * from "./markdown";
 export * from "./priority";

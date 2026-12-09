@@ -21,6 +21,7 @@ import {
 } from "../previews";
 import { buildProgress } from "../progress";
 import { hasPermission } from "../roles";
+import { listIssueLinks } from "./issues";
 
 const idNumber = v.pipe(
   v.string(),
@@ -223,11 +224,13 @@ export const previews = new Hono<AppEnv>()
     const audience = rows.some((row) => row.public !== 1) ? await inAudience(id, viewer) : false;
     const links = await listLinks.all(id);
     const development = hasPermission(user?.permissions, "view_development");
+    const issues = await listIssueLinks.all(id);
     const items = await buildProgress({
       postId: id,
       staff: Boolean(user?.staff),
       triage: hasPermission(user?.permissions, "manage_posts"),
       links: development ? links : links.filter((link) => link.public === 1),
+      issues: development ? issues : issues.filter((link) => link.public === 1),
       previews: visiblePreviews(rows, viewer.staff, audience),
     });
     if (!items) return c.json({ error: "Not found" }, 404);

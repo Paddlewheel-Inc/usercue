@@ -52,6 +52,7 @@ export const BACKUP_TABLES = [
   "staff_page_entries",
   "saved_views",
   "post_github_links",
+  "post_issue_links",
   "pm_links",
   "post_validations",
   "post_previews",
@@ -71,7 +72,7 @@ const INTERNAL_SETTINGS = new Set([
   "digest_last_sent_at",
 ]);
 const INTEGRATION_SETTINGS =
-  /^(smtp|postbound|inbound|ai|discord|teams|slack|captcha|recaptcha|hcaptcha|github)_/;
+  /^(smtp|postbound|inbound|ai|discord|teams|slack|captcha|recaptcha|hcaptcha|github|linear|jira)_/;
 const UPLOAD_NAME = /^[A-Za-z0-9_-]{1,100}\.[a-z0-9]{2,5}$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const CHUNK = 500;
