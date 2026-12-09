@@ -21,6 +21,7 @@ export const UPDATE_RESULTS = [
   "no_space",
   "backup_failed",
   "restored",
+  "interrupted",
 ] as const;
 export type UpdateResult = (typeof UPDATE_RESULTS)[number];
 

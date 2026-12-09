@@ -95,6 +95,7 @@ test("every result the script records is accepted", () => {
     "no_space",
     "backup_failed",
     "restored",
+    "interrupted",
   ]) {
     expect(
       parseUpdateStatus(JSON.stringify({ ...good, last: { ...good.last, result } })),

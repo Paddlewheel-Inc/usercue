@@ -874,6 +874,7 @@ last_update_line() {
     no_space) echo "Last update: there wasn't enough disk space for a backup on $when, so $to wasn't installed." ;;
     backup_failed) echo "Last update: the backup failed on $when, so $to wasn't installed." ;;
     restored) echo "Last change: $to was restored from a backup on $when." ;;
+    interrupted) echo "Last update: interrupted on $when before $to was installed, so nothing changed." ;;
   esac
 }
 
@@ -1090,6 +1091,7 @@ update_with_script() {
       case "$result" in
         image_unavailable) die "UserCue $TARGET_RELEASE couldn't be downloaded, so nothing was changed. Try again later." ;;
         no_space) die "There isn't enough free disk space for a backup, so nothing was changed. Free some space and try again." ;;
+        interrupted) die "The update was interrupted, so nothing was changed. Details are in $INSTALL_DIR/logs/update.log." ;;
         *) die "The backup failed, so nothing was changed. Details are in $INSTALL_DIR/logs/update.log." ;;
       esac ;;
     4) die "Another update is running. Try again in a few minutes." ;;

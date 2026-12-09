@@ -35,6 +35,8 @@ configure() {
   LOG_FILE="$DIR/logs/update.log"
   STATE=idle
   STEP=""
+  SIGNALLED=0
+  RECOVERED=0
   cd "$DIR"
 }
 
@@ -87,7 +89,18 @@ locked() {
     log "Another update task is still running."
     exit 4
   fi
+  trap 'SIGNALLED=1; exit 143' TERM INT HUP
+  trap finish_task EXIT
+  recover_interrupted
   "$@"
+}
+
+finish_task() {
+  set +e
+  if [ "$SIGNALLED" -eq 0 ] && [ -n "$(read_kv "$STATE_FILE" RUN_STEP)" ]; then
+    recover_interrupted
+    exit "$RECOVERED"
+  fi
 }
 
 major_of() {
@@ -243,9 +256,15 @@ skip_version() {
   grep -qxF "$1" "$SKIP_FILE" || printf '%s\n' "$1" >> "$SKIP_FILE"
 }
 
+mark_run() {
+  write_kv "$STATE_FILE" "$1" "$2"
+  chmod 600 "$STATE_FILE"
+}
+
 set_state() {
   STATE="$1"
   STEP="${2:-}"
+  if [ "$STATE" = idle ]; then mark_run RUN_STEP ""; else mark_run RUN_STEP "$STEP"; fi
   write_status
 }
 
@@ -315,6 +334,42 @@ return_to() {
   compose up -d --pull never --remove-orphans && health_wait "$version"
 }
 
+recover_interrupted() {
+  local step kind backup from to
+  step="$(read_kv "$STATE_FILE" RUN_STEP)"
+  [ -n "$step" ] || return 0
+  kind="$(read_kv "$STATE_FILE" RUN_KIND)"
+  backup="$(read_kv "$STATE_FILE" RUN_BACKUP)"
+  from="$(read_kv "$STATE_FILE" RUN_FROM)"
+  to="$(read_kv "$STATE_FILE" RUN_TO)"
+  if [[ "$backup" != "$DIR/backups/"* ]]; then backup=""; fi
+  log "The last update task stopped before it finished."
+  case "$step" in
+    switching|starting|restoring)
+      if [ -n "$backup" ] && [ -f "$backup/meta" ] && return_to "$backup"; then
+        log "UserCue is running from the backup $(basename "$backup")."
+        if [ "$kind" = restore ]; then
+          record_result restored "$from" "$to"
+          RECOVERED=0
+        else
+          record_result rolled_back "$from" "$to"
+          RECOVERED=1
+        fi
+      else
+        log "UserCue didn't start from the backup."
+        record_result restore_failed "$from" "$to"
+        RECOVERED=2
+      fi ;;
+    *)
+      if [ "$step" = backing_up ] && [ -n "$backup" ]; then rm -rf "$backup"; fi
+      compose up -d --pull never app || true
+      log "Nothing was changed, and UserCue was started again."
+      record_result interrupted "$from" "$to"
+      RECOVERED=3 ;;
+  esac
+  after_change
+}
+
 prune_backups() {
   local old
   find "$DIR/backups" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
@@ -372,6 +427,10 @@ cmd_run() {
   fi
 
   log "Updating UserCue from ${previous:-the current version} to $target."
+  mark_run RUN_KIND run
+  mark_run RUN_FROM "$previous"
+  mark_run RUN_TO "$target"
+  mark_run RUN_BACKUP ""
   set_state updating downloading
   if ! docker pull -q "$REGISTRY:$target" > /dev/null; then
     log "Couldn't download $REGISTRY:$target. Nothing was changed."
@@ -395,9 +454,11 @@ cmd_run() {
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   backup="$DIR/backups/$stamp-${previous:-unknown}"
 
+  mark_run RUN_BACKUP "$backup"
   set_state updating backing_up
   compose stop app
-  if ! take_backup "$backup" "$image" "$image_id" "$revision" "$previous"; then
+  if ! take_backup "$backup" "$image" "$image_id" "$revision" "$previous" ||
+     { [ -n "$image_id" ] && ! docker tag "$image_id" "usercue-rollback:$stamp"; }; then
     log "The backup failed, so UserCue wasn't updated."
     rm -rf "$backup"
     compose up -d --pull never app || true
@@ -405,7 +466,6 @@ cmd_run() {
     after_change
     return 3
   fi
-  if [ -n "$image_id" ]; then docker tag "$image_id" "usercue-rollback:$stamp"; fi
 
   set_state updating switching
   if git -C "$DIR" fetch -q --depth 1 origin "refs/tags/$target:refs/tags/$target" &&
@@ -453,6 +513,10 @@ cmd_restore() {
   previous="$RUNNING"
   version="$(read_kv "$backup/meta" version)"
   log "Restoring the backup $name."
+  mark_run RUN_KIND restore
+  mark_run RUN_FROM "$previous"
+  mark_run RUN_TO "$version"
+  mark_run RUN_BACKUP "$backup"
   if return_to "$backup"; then
     if [ -n "$previous" ] && [ "$previous" != "$version" ]; then skip_version "$previous"; fi
     log "UserCue ${version:-} is running from the backup."

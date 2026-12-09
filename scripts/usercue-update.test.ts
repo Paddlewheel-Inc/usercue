@@ -170,6 +170,8 @@ echo "/dev/fixture 100000000 1 \${STUB_FREE_KB:-100000000} 1% /"`,
 stub(
   "docker",
   `echo "docker $*" >> "$COMMAND_LOG"
+if [ -n "\${STUB_FAIL_ON:-}" ]; then case "$*" in *"$STUB_FAIL_ON"*) exit 1 ;; esac; fi
+if [ -n "\${STUB_KILL_ON:-}" ]; then case "$*" in *"$STUB_KILL_ON"*) kill -9 "$PPID"; exit 1 ;; esac; fi
 case "$*" in
   "pull "*)
     cp "$STUB_DIR/control/status/status.json" "$STUB_DIR/status-during-pull.json" 2>/dev/null
@@ -642,4 +644,56 @@ test("check fills in the default window for installs that never chose one", () =
     end: "03:00",
     timeZone: "UTC",
   });
+});
+
+test("an update stopped by an error after UserCue was stopped starts it again", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run"], { STUB_FAIL_ON: "compose stop app" }, dir).code).toBe(3);
+  expect(readStatus(dir)).toMatchObject({
+    state: "idle",
+    step: null,
+    last: { result: "interrupted", from: "v1.4.2", to: "v1.4.3" },
+  });
+  expect(calls()).toMatch(/compose stop app[\s\S]*compose up -d --pull never app/);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+});
+
+test("a run killed while downloading is cleared by the next task without stopping UserCue", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["run"], { STUB_KILL_ON: "pull " }, dir);
+  expect(readStatus(dir)).toMatchObject({ state: "updating", step: "downloading" });
+  expect(runScript(["check"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({
+    state: "idle",
+    step: null,
+    last: { result: "interrupted", to: "v1.4.3" },
+  });
+  expect(calls()).not.toContain("compose stop app");
+});
+
+test("a run killed after the switch is rolled back by the next task", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["run"], { STUB_KILL_ON: "compose up -d --pull never --remove-orphans" }, dir);
+  expect(readStatus(dir)).toMatchObject({ state: "updating", step: "starting" });
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(runScript(["check"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({
+    state: "idle",
+    step: null,
+    last: { result: "rolled_back", from: "v1.4.2", to: "v1.4.3" },
+  });
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(calls()).toContain("pg_restore");
+});
+
+test("if the running image can't be kept for a rollback, nothing is changed", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run"], { STUB_FAIL_ON: "tag sha256:abc123" }, dir).code).toBe(3);
+  expect(readStatus(dir).last).toMatchObject({ result: "backup_failed", to: "v1.4.3" });
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(calls()).not.toContain("--remove-orphans");
 });

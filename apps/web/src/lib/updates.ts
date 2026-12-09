@@ -45,6 +45,8 @@ export function resultText(last: UpdateLast): string {
       return `The backup before updating to ${to} failed, so nothing changed.`;
     case "restored":
       return `${to} was restored from a backup on ${when}.`;
+    case "interrupted":
+      return `The update to ${to} was interrupted, so nothing changed.`;
   }
 }
 

@@ -74,6 +74,9 @@ describe("resultText", () => {
     expect(resultText(last({ result: "backup_failed" }))).toBe(
       "The backup before updating to v1.4.3 failed, so nothing changed.",
     );
+    expect(resultText(last({ result: "interrupted" }))).toBe(
+      "The update to v1.4.3 was interrupted, so nothing changed.",
+    );
     expect(resultText(last({ result: "restored", from: "v1.4.3", to: "v1.4.2" }))).toBe(
       "v1.4.2 was restored from a backup on 9 December 2026.",
     );
