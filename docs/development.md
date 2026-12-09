@@ -38,6 +38,13 @@ bun run docker:dev:down
 | `bun run typecheck` | TypeScript across the workspace |
 | `bun run lint` | Biome |
 | `bun run format` | Biome, with fixes applied |
+| `bun run check` | Lint, typecheck, then the test suite |
+
+Run `bun run check` before you open a pull request. Without `TEST_DATABASE_URL` the database tests are skipped, so point it at a disposable PostgreSQL database, as CI does:
+
+```sh
+TEST_DATABASE_URL=postgres://usercue:usercue@localhost:5432/usercue_test bun run check
+```
 
 ## Project layout
 
