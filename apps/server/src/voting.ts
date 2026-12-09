@@ -11,7 +11,6 @@ const lockPost = db.query<{ active: boolean }>(
   `SELECT s.category IN ('open', 'planned', 'in_progress') AS active
    FROM posts p JOIN workflow_statuses s ON s.id = p.status WHERE p.id = ? FOR UPDATE OF p`,
 );
-// NO KEY so it does not block foreign key checks, which a status edit makes after locking its post
 const lockUser = db.query("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE");
 const insertVote = db.query(
   "INSERT INTO votes (post_id, voter_id, user_id) VALUES (?, ?, ?) ON CONFLICT (post_id, voter_id) DO NOTHING",
@@ -48,7 +47,6 @@ export async function hasVoted(postId: number, voterId: string, userId: number |
   return Boolean((await findVote.get({ post: postId, voter: voterId, user: userId }))?.voted);
 }
 
-// The caller owns the transaction so a new suggestion and its first vote can commit together.
 export async function changeVote(postId: number, voterId: string, userId: number | null) {
   await lockVisitor.get(voterId);
   if (userId !== null) await lockUser.get(userId);

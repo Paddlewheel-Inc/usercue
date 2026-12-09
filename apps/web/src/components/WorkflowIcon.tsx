@@ -183,7 +183,6 @@ export function WorkflowGlyph({
   );
 }
 
-/** Pass `labelled` when no visible text next to the icon names the status. */
 export function StatusIcon({
   status,
   size = 14,

@@ -9,7 +9,6 @@ let list: Gemoji[] | null = null;
 let byName: Map<string, string> | null = null;
 let loading: Promise<void> | null = null;
 
-// The shortcode table is large, so it stays out of the main bundle until an editor needs it.
 export function loadEmoji() {
   loading ??= import("gemoji").then(({ gemoji }) => {
     list = gemoji;

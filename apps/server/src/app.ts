@@ -156,8 +156,6 @@ const api = new Hono<AppEnv>()
   .route("/trackers", trackers)
   .route("/backup", backup);
 
-// Postgres refuses text it can't store: bytes that aren't valid in its encoding, NUL included
-// (22021), and characters it can't convert, such as \u0000 in JSON (22P05).
 const UNSTORABLE_TEXT_ERRORS = new Set(["22021", "22P05"]);
 const isUnstorableText = (err: Error) =>
   UNSTORABLE_TEXT_ERRORS.has(String((err as { errno?: unknown }).errno));

@@ -79,7 +79,6 @@ export const messages = new Hono<AppEnv>()
           ? await findPost.get(body.postId)
           : null;
       if (body.postId && !post) return c.json({ error: "Post not found" }, 404);
-      // Only link the post if the recipient can see it, so its title isn't shown to them otherwise.
       const shared = post && (await userCanViewPost(to.id, post.id)) ? post : null;
       const sent = await sendMessage({
         userId: to.id,

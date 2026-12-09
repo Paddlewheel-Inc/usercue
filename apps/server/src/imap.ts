@@ -96,7 +96,6 @@ export async function openImap(options: ImapOptions): Promise<ImapFlow> {
 export async function closeImap(client: ImapFlow | null) {
   if (!client) return;
   if (client.usable) {
-    // A cleared timer, not Bun.sleep, so a finished logout does not keep the process alive.
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([

@@ -6,7 +6,6 @@ mock.module("./workspace", () => ({
 const { uploads } = await import("./routes/uploads");
 
 test("refuses an upload larger than the limits before reading it", async () => {
-  // the body is finite so a broken check reads 2 MB rather than hanging the machine
   let read = 0;
   const body = new ReadableStream({
     pull(controller) {

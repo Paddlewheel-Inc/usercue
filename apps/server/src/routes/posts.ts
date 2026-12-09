@@ -345,8 +345,6 @@ const findShippedEntry = db.query<{ id: number; title: string; published_at: num
    LIMIT 1`,
 );
 
-// A linked update that is still a draft or scheduled for later is the version the post is
-// planned for. The soonest scheduled one wins, then the oldest draft.
 const findPlannedEntry = db.query<{ id: number; title: string; published_at: number | null }>(
   `SELECT e.id, e.title, e.published_at
    FROM changelog_entries e

@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { GeneralSettings } from "./GeneralSettings";
 
 function render(prepare: (client: QueryClient) => void) {
-  // No retry on mount, so the cached state stands for a tab whose fetch already ran.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   prepare(client);
   const html = renderToStaticMarkup(

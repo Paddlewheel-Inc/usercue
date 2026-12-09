@@ -1697,7 +1697,6 @@ function Menu({
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       setOpen(false);
-      // Send focus back to the trigger, the first button, if it was inside the menu.
       if (ref.current?.contains(document.activeElement)) {
         ref.current.querySelector<HTMLElement>("button")?.focus();
       }
@@ -2146,7 +2145,6 @@ function RoleIconControl({
     setPicking(false);
   }
 
-  // Role icons must come from the icon library, so an upload is added there first.
   async function upload(file: File) {
     setBusy(true);
     setError(null);

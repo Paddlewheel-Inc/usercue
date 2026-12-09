@@ -108,7 +108,6 @@ export function Welcome() {
     savedAccent.current = settings?.accent;
   }, [settings?.accent]);
 
-  // Leaving the page by any route puts back the saved colour, not a preview.
   useEffect(
     () => () => {
       if (savedAccent.current) applyAccent(savedAccent.current);
@@ -196,9 +195,7 @@ export function Welcome() {
       }
       await saveCommunity.mutateAsync({ visitorGuide: guide });
       next();
-    } catch {
-      // The failed request's error shows above the buttons.
-    }
+    } catch {}
   }
 
   return (

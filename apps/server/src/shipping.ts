@@ -7,8 +7,6 @@ import { emailOrigin } from "./origin";
 import { unsubscribeLinks } from "./unsubscribe";
 import { notifyVotersEnabled } from "./workspace";
 
-// Lock the post before claiming its notice, the order a status edit uses. The notice's foreign key
-// takes this same lock, and taking it after the insert let the two paths deadlock.
 const findShipped = db.query<{ title: string; status_name: string }>(
   `SELECT p.title, s.name AS status_name FROM posts p JOIN workflow_statuses s ON s.id = p.status
    WHERE p.id = ? AND s.category = 'complete' FOR KEY SHARE OF p`,
@@ -32,7 +30,6 @@ const queueEmails = db.query(
    SELECT u.id, $post::int, $body ${audience} AND u.email_updates = 1 AND u.email <> ''`,
 );
 
-// The caller commits these rows together with the status change or changelog announcement.
 export async function queueShipped(postId: number, requestOrigin: string) {
   const post = await findShipped.get(postId);
   if (!post || !(await notifyVotersEnabled()) || !(await claimNotice.get(postId))) return;

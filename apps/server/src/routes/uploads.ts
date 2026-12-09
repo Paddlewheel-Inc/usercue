@@ -7,7 +7,6 @@ import { type AppEnv, randomToken, rateLimit } from "../middleware";
 import { fixedWindow } from "../request-limit";
 import { guestsAllowed, uploadLimits } from "../workspace";
 
-// room for the multipart boundary and headers around the file
 const FORM_OVERHEAD = 64 * 1024;
 
 const tooLarge = (kind: string, max: number) => `${kind} is too large (max ${max / 1_000_000} MB)`;
@@ -155,7 +154,6 @@ export const uploadedFiles = new Hono().get("/:name", async (c) => {
 
 export const uploads = new Hono<AppEnv>()
   .post("/", rateLimit(10, 60), async (c) => {
-    // refuse oversized uploads before reading them into memory
     const limits = await uploadLimits();
     const largest = Math.max(limits.imageBytes, limits.videoBytes);
     if (Number(c.req.header("content-length")) > largest + FORM_OVERHEAD) {

@@ -17,8 +17,6 @@ function hueFor(name: string): number {
 
 const POST_DRAG_TYPE = "application/x-usercue-post";
 
-// The pointer carries a tilted, raised copy of the card. The browser takes its picture when
-// dragstart returns, so the copy only has to exist until the next frame.
 function liftCard(event: DragEvent<HTMLElement>) {
   const card = event.currentTarget;
   const box = card.getBoundingClientRect();
@@ -54,7 +52,6 @@ function Card({
 }) {
   const vote = useVote();
   const preview = excerpt(post.body);
-  // Chosen once, so the card's entrance never replays when its look changes.
   const [entrance] = useState(landed ? "animate-land" : "animate-in");
   const look = held
     ? "bg-transparent outline-2 -outline-offset-2 outline-dashed outline-line *:opacity-0"

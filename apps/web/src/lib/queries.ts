@@ -465,7 +465,6 @@ export function useUpdatePost(id: number) {
   });
 }
 
-// Roadmap columns list the most voted posts first, then the newest.
 export function insertByVotes(pages: Post[][], post: Post): Post[][] {
   const after = (row: Post) =>
     row.voteCount < post.voteCount || (row.voteCount === post.voteCount && row.id < post.id);
@@ -487,7 +486,6 @@ export function useMovePost() {
   return useMutation({
     mutationFn: ({ post, status }: { post: Post; status: Status }) =>
       unwrap(api.posts[":id"].$patch({ param: { id: String(post.id) }, json: { status } })),
-    // Move the card between roadmap columns straight away, and put it back if the save fails.
     onMutate: async ({ post, status }) => {
       await qc.cancelQueries({ queryKey: ["posts", "pages"] });
       const lanes = qc.getQueriesData<InfiniteData<Post[]>>({ queryKey: ["posts", "pages"] });

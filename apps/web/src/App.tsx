@@ -36,10 +36,6 @@ const Tasks = lazyPage(() => import("./pages/Tasks").then((module) => module.Tas
 const Reports = lazyPage(() => import("./pages/Reports").then((module) => module.Reports));
 const STAFF_PAGES = [Dashboard, Admin, Settings, Tasks, Reports];
 
-/**
- * Fetches the code for pages that load on demand once the browser is idle, so opening one
- * later shows it at once instead of a blank screen. Staff pages are only fetched for staff.
- */
 function usePreloadPages(staff: boolean, changelog: boolean) {
   useEffect(() => {
     const pages = [...(changelog ? [Changelog] : []), ...(staff ? STAFF_PAGES : [])];

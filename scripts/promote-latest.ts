@@ -1,7 +1,5 @@
 import { compareVersions, parseVersion } from "./version";
 
-// Runs inside the serialized publication job, after the version image is verified and pushed.
-// A registry failure must stop promotion rather than be interpreted as a missing latest tag.
 const image = process.env.IMAGE!;
 const tag = process.env.RELEASE_TAG!;
 const reference = process.env.IMAGE_REFERENCE!;
@@ -20,7 +18,6 @@ const command = async (args: string[]) => {
   return stdout.trim();
 };
 
-// manifest inspect distinguishes a missing manifest from authentication/network failures.
 const child = Bun.spawn(["docker", "manifest", "inspect", `${image}:latest`], {
   stdout: "ignore",
   stderr: "pipe",
@@ -38,8 +35,6 @@ if (code === 0) {
       "{{json .Config}}",
     ]),
   ) as { Env?: string[]; Labels?: Record<string, string> };
-  // Older images inherit Bun's version label. Only our build revision environment
-  // variable identifies an image built with UserCue release metadata.
   const managed = config.Env?.some((entry) => entry.startsWith("USERCUE_REVISION="));
   const current = config.Labels?.["org.opencontainers.image.version"];
   if (!managed) {

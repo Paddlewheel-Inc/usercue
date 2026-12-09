@@ -68,7 +68,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await call(robin, "DELETE", "/messages/" + removal.id)).status, 200);
     assert.equal((await call(robin, "GET", "/messages")).json.messages.length, 1);
 
-    // A post the recipient can't see isn't linked, and one hidden later stops showing.
     const secret = await post("Secret plan", staffId);
     await db.query("UPDATE posts SET visibility = 'roles' WHERE id = ?").run(secret.id);
     assert.equal((await call(headers, "POST", "/messages", { userId: person.id, body: "fyi", postId: secret.id })).status, 201);
@@ -78,7 +77,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const older = (await call(robin, "GET", "/messages")).json.messages.find((m) => m.subject === "About your idea");
     assert.equal(older.post, null);
 
-    // Someone who can message but can't see a post can't attach it.
     const mods = await db.query("INSERT INTO roles (name, permissions) VALUES ('Mods', ?) RETURNING id").get(JSON.stringify(["delete_posts"]));
     const mod = await db.query("INSERT INTO users (name, email, role_id) VALUES ('Mod', 'mod@example.test', ?) RETURNING id").get(mods.id);
     await db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)").run(mod.id, mods.id);

@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 import { useMe } from "./queries";
 
-// Keyed by person, so signing in as someone else never shows the last person's recap.
 export function useRecap(year: number | undefined, enabled: boolean) {
   const { data: me } = useMe();
   return useQuery({

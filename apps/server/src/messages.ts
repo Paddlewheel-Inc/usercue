@@ -100,8 +100,6 @@ export async function sendMessage(message: {
 
 export async function userMessages(userId: number) {
   const rows = await listMessages.all(userId);
-  // A post the person can no longer see is left off, so its title doesn't leak. A deleted post
-  // keeps the title saved when the message was sent, which they could see then.
   const showPost = (row: MessageRow) => row.post_id && (row.post_visible || !row.post_exists);
   return rows.map((row) => ({
     id: row.id,

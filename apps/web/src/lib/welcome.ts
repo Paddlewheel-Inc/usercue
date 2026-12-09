@@ -1,9 +1,7 @@
 import type { BoardVisibility } from "@usercue/shared";
 
-/** Who the setup wizard lets see the boards: anyone, or only people who are signed in. */
 export type Audience = "public" | "members";
 
-/** The visibility every board shares, or null when boards differ or are limited to roles. */
 export function boardAudience(visibilities: BoardVisibility[]): Audience | null {
   const [first] = visibilities;
   if (!first || first === "roles") return null;
@@ -51,11 +49,6 @@ export interface AccessPatch {
 
 const NONE_LOCKED: SpamChecks = { posts: false, comments: false, login: false };
 
-/**
- * Settings for the "How people take part" step. Captcha checks are only sent when spam
- * protection changes, so checks turned on one by one in Settings are left as they are.
- * Checks that CAPTCHA_ACTIONS keeps on can't be changed, so they are left out.
- */
 export function accessPatch(
   spamBefore: boolean,
   choices: AccessChoices,

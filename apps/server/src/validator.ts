@@ -4,7 +4,6 @@ import type { BaseIssue, GenericSchema, GenericSchemaAsync } from "valibot";
 
 type Issue = BaseIssue<unknown>;
 
-// Valibot's built-in message, used when a schema gives none of its own.
 const DEFAULT_MESSAGE = /^Invalid [^:]+: (?:Expected [\s\S]* but r|R)eceived [\s\S]*$/;
 
 const ACRONYMS: Record<string, string> = {
@@ -80,17 +79,12 @@ function describe(issue: Issue): string {
   return issue.kind === "schema" ? `${field} is missing or not valid.` : `${field} is not valid.`;
 }
 
-/** Turns valibot issues into one sentence a person can act on. */
 export function validationMessage(issues: readonly Issue[]): string {
   const issue = issues[0];
   if (!issue) return "The request is not valid.";
   return ownMessage(issue) ?? describe(issue);
 }
 
-/**
- * `vValidator` from `@hono/valibot-validator`, but a failure returns `{ error }` with status 400,
- * which the web client shows as is, instead of the raw parse result with the input echoed back.
- */
 export const vValidator = <
   T extends GenericSchema | GenericSchemaAsync,
   Target extends keyof ValidationTargets,

@@ -20,7 +20,6 @@ export async function setVisitorGuide(enabled: boolean) {
   await writeGuide.run(enabled ? 1 : 0);
 }
 
-/** New workspaces start with the welcome steps and the visitor guide turned on. */
 export async function startOnboarding() {
   await ensureRow.run();
   await writePending.run(1);

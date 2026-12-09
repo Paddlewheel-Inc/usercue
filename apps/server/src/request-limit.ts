@@ -3,7 +3,6 @@ import { isIP } from "node:net";
 export function fixedWindow(limit: number, seconds: number, capacity = 10_000) {
   const hits = new Map<string, { count: number; until: number }>();
   return (key: string, now = Date.now()) => {
-    // All buckets have the same lifetime and stay in order of creation.
     for (const [old, bucket] of hits) {
       if (bucket.until > now) break;
       hits.delete(old);

@@ -120,8 +120,6 @@ async function solve() {
   };
 }
 
-// Solving a real PBKDF2 challenge takes seconds, so the tests share one solution.
-// Each test passes its own map of used challenges and copies anything it changes.
 let solved: ReturnType<typeof solve> | undefined;
 
 function solvedPayload() {

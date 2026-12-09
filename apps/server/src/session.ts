@@ -53,7 +53,6 @@ export async function startEmbedSession(c: Context<AppEnv>, userId: number) {
   return token;
 }
 
-// Requests only accept sessions that expire after now, so expired rows can go.
 export async function pruneSessions(now = Math.floor(Date.now() / 1000)) {
   await deleteExpired.run(now);
 }

@@ -5,7 +5,6 @@ import { env } from "./env";
 import { bunHybridTls, requireHybridExchange } from "./transport";
 
 const tx = new AsyncLocalStorage<TransactionSQL>();
-// Without `bigint`, Bun returns BIGINT and COUNT(*) as strings. mapRow turns BigInt into numbers.
 const hybridDatabase = requireHybridExchange("DATABASE_TLS_KEY_EXCHANGE");
 
 function connectDatabase(address: string) {

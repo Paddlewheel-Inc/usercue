@@ -108,8 +108,6 @@ const cleanBio = (html: string) => {
   return isEmptyHtml(clean) ? "" : clean;
 };
 
-// some OAuth providers fall back to the email address as the account name
-
 const hiddenReason = (row: EntryRow) =>
   row.suspended === 1 ? "Suspended" : row.team ? null : "No team access";
 

@@ -47,7 +47,6 @@ export async function addNotification(notification: NewNotification) {
   await pruneNotifications.run(notification.userId, notification.userId, KEEP_PER_USER);
 }
 
-// One statement for a whole audience, so a status change does not run a DELETE per recipient.
 export async function pruneInboxes(userIds: number[]) {
   if (!userIds.length) return;
   await pruneAudience.run({ ids: JSON.stringify(userIds), keep: KEEP_PER_USER });

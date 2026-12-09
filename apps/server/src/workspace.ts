@@ -630,7 +630,6 @@ export async function pickNextAssignee(): Promise<StaffAssignee | null> {
   return next;
 }
 
-// 0 means no limit of the workspace's own, so the largest size the server allows applies
 const megabytes = (value: number) =>
   Math.round((value === 0 ? UPLOAD_LIMIT_MB.max : value) * 1_000_000);
 

@@ -105,7 +105,6 @@ function readFormats(root: HTMLElement | null) {
       return Boolean(match && match !== root && root.contains(match));
     });
   const link = inside("a");
-  // browsers report links as underlined
   const on = STATES.filter(
     (command) =>
       document.queryCommandState(command) && !(command === "underline" && link && !inside("u")),
@@ -122,7 +121,6 @@ function readFormats(root: HTMLElement | null) {
   return on.join(" ");
 }
 
-// images and videos have no text, so a range holding only them still has content
 const MEDIA = "img, video, audio, iframe, svg, picture, hr";
 const isEmptyRange = (range: Range) =>
   !range.toString() && !range.cloneContents().querySelector(MEDIA);
@@ -498,7 +496,6 @@ export function Editor({
     if (!el || !sel?.rangeCount) return;
     const range = sel.getRangeAt(0).cloneRange();
     const found = [...el.querySelectorAll(HIGHLIGHT)].filter((item) => range.intersectsNode(item));
-    // the range collapses once its nodes are replaced
     const { collapsed } = range;
 
     if (collapsed) {
@@ -511,7 +508,6 @@ export function Editor({
       const rest = document.createRange();
       rest.selectNodeContents(element);
       rest.setStart(range.startContainer, range.startOffset);
-      // at the end of a highlight only the text typed next should be plain
       if (!rest.toString()) {
         formatted.current = element;
         setFormats((current) => current.replace("highlight", ""));

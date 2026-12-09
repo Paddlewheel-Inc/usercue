@@ -16,7 +16,6 @@ export const nodeHybridTls = {
   minVersion: "TLSv1.3" as const,
   rejectUnauthorized: true,
 };
-// Bun's native fetch and SQL clients accept an OpenSSL protocol version number.
 export const bunHybridTls = { ...nodeHybridTls, minVersion: constants.TLS1_3_VERSION };
 
 export async function fetchIntegration(url: string | URL, init?: RequestInit): Promise<Response> {

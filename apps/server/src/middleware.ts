@@ -143,7 +143,6 @@ const findApiKeySession = db.query<ApiKeySessionRow>(
    LEFT JOIN roles r ON r.id = u.role_id
    WHERE k.key_hash = ?`,
 );
-// Recording last use to the minute is enough, and spares a busy key a write on every request.
 const API_KEY_USE_INTERVAL = 60;
 const markApiKeyUsed = db.query(
   `UPDATE api_keys SET last_used_at = EXTRACT(EPOCH FROM NOW())::BIGINT
