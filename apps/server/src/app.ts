@@ -198,8 +198,9 @@ export const app = new Hono()
         400,
       );
     }
+    const request = `${c.req.method} ${c.req.path}`;
     if (err instanceof SecretKeyError) {
-      console.error(err.message);
+      console.error(`${request} failed: ${err.message}`);
       return c.json(
         {
           error:
@@ -208,7 +209,7 @@ export const app = new Hono()
         500,
       );
     }
-    console.error(err);
+    console.error(`${request} failed:`, err);
     return c.json({ error: "Internal server error" }, 500);
   });
 

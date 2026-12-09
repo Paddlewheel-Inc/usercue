@@ -57,8 +57,12 @@ async function drain() {
         await finish.run(job.id, job.attempts);
         continue;
       }
-      console.error(`Announcement delivery ${job.id} failed`, error);
       const delay = Math.min(3600, 60 * 2 ** Math.min(6, job.attempts - 1));
+      // One line per attempt; the full error is logged once, when the delivery gives up.
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(
+        `Announcement delivery ${job.id} failed on attempt ${job.attempts}, retrying in ${delay}s: ${message}`,
+      );
       await retry.run(delay, job.id, job.attempts);
     }
   }
