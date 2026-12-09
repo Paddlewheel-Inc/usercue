@@ -8,7 +8,7 @@ import {
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
-import { Checkbox, CopyField, ErrorText } from "../../components/ui";
+import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 export function GeneralSettings() {
@@ -169,6 +169,7 @@ function TriageSettings() {
 function VotingSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [limit, setLimit] = useState("0");
 
   useEffect(() => {
@@ -181,7 +182,10 @@ function VotingSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ voteLimit: parsed });
+    save.mutate(
+      { voteLimit: parsed },
+      { onSuccess: () => toast({ message: "Vote limit saved." }) },
+    );
   }
 
   return (
@@ -214,6 +218,7 @@ function VotingSettings() {
 function UploadSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [image, setImage] = useState(String(UPLOAD_LIMIT_MB.image));
   const [video, setVideo] = useState(String(UPLOAD_LIMIT_MB.video));
 
@@ -230,7 +235,10 @@ function UploadSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ uploadLimitImageMb: Number(image), uploadLimitVideoMb: Number(video) });
+    save.mutate(
+      { uploadLimitImageMb: Number(image), uploadLimitVideoMb: Number(video) },
+      { onSuccess: () => toast({ message: "Upload limits saved." }) },
+    );
   }
 
   return (

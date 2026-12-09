@@ -1,12 +1,13 @@
 import { type FormEvent, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
-import { Checkbox, ErrorText } from "../../components/ui";
+import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 const MEASUREMENT_ID = /^G-[A-Z0-9]{4,20}$/i;
 
 function IdForm({ saved }: { saved: string }) {
   const save = useSaveSettings();
+  const toast = useToast();
   const [value, setValue] = useState(saved);
   const clean = value.trim();
   const valid = clean === "" || MEASUREMENT_ID.test(clean);
@@ -14,7 +15,10 @@ function IdForm({ saved }: { saved: string }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate(clean ? { analyticsId: clean } : { analyticsId: "", analyticsEnabled: false });
+    save.mutate(clean ? { analyticsId: clean } : { analyticsId: "", analyticsEnabled: false }, {
+      onSuccess: () =>
+        toast({ message: clean ? "Measurement ID saved." : "Measurement ID removed." }),
+    });
   }
 
   return (

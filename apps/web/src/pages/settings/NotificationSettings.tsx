@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
-import { Checkbox, ErrorText } from "../../components/ui";
+import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 import { ChatSettings } from "./ChatSettings";
 import { EmailLimitSettings, EmailTypeSettings } from "./EmailPolicySettings";
@@ -56,6 +56,7 @@ function VoterAlerts() {
 function DigestSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [day, setDay] = useState("1");
   const [hour, setHour] = useState("9");
@@ -71,7 +72,10 @@ function DigestSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ digestEnabled: enabled, digestDay: Number(day), digestHour: Number(hour) });
+    save.mutate(
+      { digestEnabled: enabled, digestDay: Number(day), digestHour: Number(hour) },
+      { onSuccess: () => toast({ message: "Weekly digest saved." }) },
+    );
   }
 
   return (
