@@ -14,6 +14,7 @@ import {
   useBoards,
   useDeleteComment,
   useDeletePost,
+  useEditComment,
   useMe,
   usePost,
   useSettings,
@@ -25,9 +26,10 @@ import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
+import { EditedLabel } from "./EditHistory";
 import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
-import { Archive, Check, Flag, More, Pin, Plus, Trash } from "./icons";
+import { Archive, Check, Flag, More, Pencil, Pin, Plus, Trash } from "./icons";
 import { MergePanel } from "./MergeDialog";
 import { DeletePostDialog, MessageDialog } from "./MessageDialog";
 import { OAuthButtons } from "./OAuthButtons";
@@ -64,6 +66,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const [reporting, setReporting] = useState(false);
   const [messaging, setMessaging] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const canReport = useCanReport(post?.authorId);
   const canMessage = useCanMessage();
   const presence = usePresence([
@@ -86,6 +89,8 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const canDelete = can(me, "delete_posts");
   const canTriage = canEdit || canStatus;
   const messageable = post.authorId != null && post.authorId !== me?.user?.id;
+  const ownPost = me?.user != null && post.authorId === me.user.id;
+  const canEditContent = !me?.user?.suspended && (canEdit || (ownPost && !post.archived));
 
   return (
     <PresenceContext.Provider value={presence}>
@@ -98,6 +103,17 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                   {post.title}
                 </h1>
                 <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                  {canEditContent && !editing && (
+                    <button
+                      type="button"
+                      className="inline-flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
+                      aria-label="Edit"
+                      title="Edit"
+                      onClick={() => setEditing(true)}
+                    >
+                      <Pencil width={14} height={14} />
+                    </button>
+                  )}
                   <FollowButton postId={post.id} />
                   <ShareButton url={`${window.location.origin}/post/${post.id}`} />
                   {!canTriage && !canDelete && canReport && (
@@ -153,15 +169,25 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 <RoleStack roles={post.authorRoles} />
                 <span className="text-faint">·</span>
                 <span>{timeAgo(post.createdAt)}</span>
+                {post.editedAt != null && (
+                  <>
+                    <span className="text-faint">·</span>
+                    <EditedLabel target={{ postId: post.id }} editedAt={post.editedAt} />
+                  </>
+                )}
                 <span className="text-faint">·</span>
                 <span>{post.boardName}</span>
               </p>
             </header>
 
-            {post.body && (
-              <div className="text-[15px] leading-7">
-                <RichText html={post.body} />
-              </div>
+            {editing ? (
+              <PostEditForm post={post} needsCaptcha={!canEdit} onDone={() => setEditing(false)} />
+            ) : (
+              post.body && (
+                <div className="text-[15px] leading-7">
+                  <RichText html={post.body} />
+                </div>
+              )
             )}
 
             <FieldValues fields={post.fields ?? []} />
@@ -287,6 +313,70 @@ type StatusStop = {
 };
 
 type PostData = NonNullable<ReturnType<typeof usePost>["data"]>;
+
+function PostEditForm({
+  post,
+  needsCaptcha,
+  onDone,
+}: {
+  post: PostData;
+  needsCaptcha: boolean;
+  onDone: () => void;
+}) {
+  const update = useUpdatePost(post.id);
+  const captchaRef = useRef<CaptchaHandle>(null);
+  const [title, setTitle] = useState(post.title);
+  const [body, setBody] = useState(post.body);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const { enabled } = useCaptcha("posts");
+  const captchaEnabled = needsCaptcha && enabled;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    update.mutate(
+      {
+        title: title.trim(),
+        body,
+        captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
+      },
+      {
+        onSuccess: onDone,
+        onError: () => {
+          captchaRef.current?.reset();
+          setCaptchaToken(null);
+        },
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3" aria-label="Edit suggestion">
+      <input
+        className="input text-[15px] font-medium"
+        aria-label="Title"
+        value={title}
+        maxLength={LIMITS.title}
+        onChange={(e) => setTitle(e.target.value)}
+        required
+      />
+      <Editor value={body} onChange={setBody} maxLength={LIMITS.body} mentions />
+      {captchaEnabled && <Captcha ref={captchaRef} action="posts" onVerify={setCaptchaToken} />}
+      <ErrorText error={update.error} />
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" className="btn-quiet h-8 px-3" onClick={onDone}>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn-primary h-8 px-3"
+          disabled={update.isPending || !title.trim() || (captchaEnabled && !captchaToken)}
+        >
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
 
 const noAvatar = (
   <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />
@@ -806,6 +896,10 @@ function CommentItem({
   const remove = useDeleteComment(postId);
   const canDelete = can(me, "delete_posts") && !me?.user?.suspended;
   const canReport = useCanReport(comment.authorId) && !can(me, "delete_posts");
+  const editor = can(me, "manage_posts");
+  const canEditComment =
+    !me?.user?.suspended && (editor || (me?.user != null && comment.authorId === me.user.id));
+  const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const online = useOnline(comment.authorId);
 
@@ -827,12 +921,29 @@ function CommentItem({
           />
           <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
+          {comment.editedAt != null && (
+            <span className="text-[12px]">
+              <EditedLabel target={{ postId, commentId: comment.id }} editedAt={comment.editedAt} />
+            </span>
+          )}
         </p>
-        <div className="text-[14px] leading-6">
-          <RichText html={comment.body} />
-        </div>
+        {editing ? (
+          <CommentEditForm
+            postId={postId}
+            comment={comment}
+            needsCaptcha={!editor}
+            onDone={() => setEditing(false)}
+          />
+        ) : (
+          <div className="text-[14px] leading-6">
+            <RichText html={comment.body} />
+          </div>
+        )}
         <div className="mt-1 flex items-center gap-1 text-[12px]">
           <CommentAction active={active} onClick={onReply} label="Reply" />
+          {canEditComment && !editing && (
+            <CommentAction label="Edit" onClick={() => setEditing(true)} />
+          )}
           {canReport && <CommentAction label="Report" onClick={() => setReporting(true)} />}
           {canDelete && (
             <CommentAction
@@ -858,6 +969,79 @@ function CommentItem({
         )}
       </div>
     </div>
+  );
+}
+
+function CommentEditForm({
+  postId,
+  comment,
+  needsCaptcha,
+  onDone,
+}: {
+  postId: number;
+  comment: Comment;
+  needsCaptcha: boolean;
+  onDone: () => void;
+}) {
+  const edit = useEditComment(postId);
+  const captchaRef = useRef<CaptchaHandle>(null);
+  const [body, setBody] = useState(comment.body);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const { enabled } = useCaptcha("comments");
+  const captchaEnabled = needsCaptcha && enabled;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    edit.mutate(
+      {
+        commentId: comment.id,
+        body,
+        captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
+      },
+      {
+        onSuccess: onDone,
+        onError: () => {
+          captchaRef.current?.reset();
+          setCaptchaToken(null);
+        },
+      },
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label="Edit comment"
+      className="mt-1 rounded-2xl bg-hover/60 px-3 pt-2.5 pb-2 transition-colors focus-within:bg-hover"
+    >
+      <Editor
+        value={body}
+        onChange={setBody}
+        placeholder="Write a comment…"
+        maxLength={LIMITS.comment}
+        mentions
+        people
+        excludeId={postId}
+        autoFocus
+      />
+      {captchaEnabled && (
+        <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
+      )}
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex-1" />
+        <ErrorText error={edit.error} />
+        <button type="button" className="btn-quiet h-7 px-2.5" onClick={onDone}>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn-primary h-7 px-2.5"
+          disabled={edit.isPending || isEmptyHtml(body) || (captchaEnabled && !captchaToken)}
+        >
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 

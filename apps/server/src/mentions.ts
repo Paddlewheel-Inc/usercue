@@ -60,6 +60,7 @@ interface MentionOptions {
   authorName: string;
   authorId: number | null;
   authorStaff: boolean;
+  alreadyMentioned?: string[];
 }
 
 export async function notifyMentions(options: MentionOptions): Promise<void> {
@@ -73,11 +74,17 @@ export async function notifyMentions(options: MentionOptions): Promise<void> {
 async function deliver(options: MentionOptions): Promise<void> {
   if (!options.path.startsWith("/")) return;
 
+  const earlier = options.alreadyMentioned ?? [];
+  const skipUsers = new Set(earlier.flatMap((html) => parseMentionIds(html)));
+  const skipRoles = new Set(earlier.flatMap((html) => parseRoleMentionIds(html)));
   const userIds = parseMentionIds(options.html)
     .filter((id) => id !== options.authorId)
-    .slice(0, LIMITS.mentions);
+    .slice(0, LIMITS.mentions)
+    .filter((id) => !skipUsers.has(id));
   const roleIds = options.authorStaff
-    ? parseRoleMentionIds(options.html).slice(0, LIMITS.roleMentions)
+    ? parseRoleMentionIds(options.html)
+        .slice(0, LIMITS.roleMentions)
+        .filter((id) => !skipRoles.has(id))
     : [];
   if (!userIds.length && !roleIds.length) return;
 

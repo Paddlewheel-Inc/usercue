@@ -30,6 +30,8 @@ export const BACKUP_TABLES = [
   "post_followers",
   "votes",
   "comments",
+  "post_revisions",
+  "comment_revisions",
   "reports",
   "post_tags",
   "auto_replies",

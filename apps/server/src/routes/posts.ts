@@ -18,7 +18,7 @@ import {
   TRENDING_DAYS,
   VOTE_LIMIT_CODE,
 } from "@usercue/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { runAutoReplies } from "../autoreplies";
@@ -44,11 +44,20 @@ import {
   clientIp,
   rateLimit,
   requirePermission,
+  requireUser,
 } from "../middleware";
-import { notifyComment, notifyNewPost, notifyStatusChange } from "../notify";
+import { notifyComment, notifyNewPost, notifyStatusChange, refreshPostMessage } from "../notify";
 import { publicOrigin } from "../oauth";
 import { pmPostCreated, pmStatusChanged } from "../pm";
 import { fixedWindow } from "../request-limit";
+import {
+  commentVersions,
+  deleteCommentRevision,
+  deletePostRevision,
+  editComment,
+  postVersions,
+  recordPostEdit,
+} from "../revisions";
 import {
   hasPermission,
   parsePermissions,
@@ -155,6 +164,7 @@ const updatePost = v.object({
   tagIds: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1)))),
   impact: v.optional(v.nullable(v.picklist(PRIORITY_LEVELS))),
   effort: v.optional(v.nullable(v.picklist(PRIORITY_LEVELS))),
+  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
 });
 
 export function postPatchDenied(
@@ -164,7 +174,7 @@ export function postPatchDenied(
   const statusKeys = ["status", "assigneeId", "privateStatus"];
   const statusFields = statusKeys.some((key) => patch[key as keyof typeof patch] !== undefined);
   const editFields = (Object.keys(patch) as (keyof typeof patch)[]).some(
-    (key) => !statusKeys.includes(key) && patch[key] !== undefined,
+    (key) => !statusKeys.includes(key) && key !== "captchaToken" && patch[key] !== undefined,
   );
   if (statusFields && !hasPermission(permissions, "change_post_status")) {
     return "You need the Change post status permission.";
@@ -174,6 +184,23 @@ export function postPatchDenied(
   }
   return null;
 }
+
+const AUTHOR_FIELDS = new Set(["title", "body", "captchaToken"]);
+
+export function ownContentOnly(patch: v.InferOutput<typeof updatePost>): boolean {
+  const keys = (Object.keys(patch) as (keyof typeof patch)[]).filter(
+    (key) => patch[key] !== undefined,
+  );
+  return (
+    (patch.title !== undefined || patch.body !== undefined) &&
+    keys.every((key) => AUTHOR_FIELDS.has(key))
+  );
+}
+
+const commentEdit = v.object({
+  body: text(LIMITS.comment),
+  captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
+});
 
 const createComment = v.object({
   body: text(LIMITS.comment),
@@ -187,10 +214,19 @@ const commentParam = v.object({
   id: numberParam(1, Number.MAX_SAFE_INTEGER),
   commentId: numberParam(1, Number.MAX_SAFE_INTEGER),
 });
+const revisionParam = v.object({
+  id: numberParam(1, Number.MAX_SAFE_INTEGER),
+  revisionId: numberParam(1, Number.MAX_SAFE_INTEGER),
+});
+const commentRevisionParam = v.object({
+  id: numberParam(1, Number.MAX_SAFE_INTEGER),
+  commentId: numberParam(1, Number.MAX_SAFE_INTEGER),
+  revisionId: numberParam(1, Number.MAX_SAFE_INTEGER),
+});
 
 const POST_COLUMNS = `
   p.id, p.title, p.body, p.status,
-  p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at,
+  p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at, p.edited_at,
   p.assignee_id, p.pinned_at, p.archived_at,
   p.visibility, p.private_status, b.visibility AS board_visibility,
   COALESCE((
@@ -215,6 +251,7 @@ const POST_COLUMNS = `
   CASE WHEN ${votedSql("p.id")} THEN 1 ELSE 0 END AS voted`;
 
 type PostListRow = PostRow & {
+  edited_at: number | null;
   pinned_at: number | null;
   archived_at: number | null;
   visibility: string;
@@ -313,26 +350,32 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
   LIMIT 100`);
 
 type CommentListRow = CommentRow & {
+  edited_at: number | null;
   author_avatar: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
 };
 
-const listComments = db.query<CommentListRow>(
-  `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at,
+const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
           u.avatar_url AS author_avatar,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
    FROM comments c
-   LEFT JOIN users u ON u.id = c.author_id
+   LEFT JOIN users u ON u.id = c.author_id`;
+
+const listComments = db.query<CommentListRow>(
+  `${COMMENT_SELECT}
    WHERE c.post_id = ?
    ORDER BY c.created_at, c.id`,
 );
+const getComment = db.query<CommentListRow>(`${COMMENT_SELECT} WHERE c.id = ?`);
 const findComment = db.query<{
   id: number;
   post_id: number;
   parent_id: number | null;
-}>("SELECT id, post_id, parent_id FROM comments WHERE id = ?");
+  author_id: number | null;
+  author_name: string;
+}>("SELECT id, post_id, parent_id, author_id, author_name FROM comments WHERE id = ?");
 
 const findShippedEntry = db.query<{ id: number; title: string; published_at: number }>(
   `SELECT e.id, e.title, e.published_at
@@ -379,7 +422,7 @@ const listVoters = db.query<{ name: string; avatar_url: string | null }>(
 const insertComment = db.query<CommentListRow>(
   `INSERT INTO comments (post_id, parent_id, author_name, body, is_team, author_id)
    VALUES (?, ?, ?, ?, ?, ?)
-   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at,
+   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at,
      CAST(NULL AS TEXT) AS author_avatar,
      CAST(NULL AS TEXT) AS author_roles,
      CAST(NULL AS TEXT) AS author_role_perms`,
@@ -470,6 +513,7 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
     voteCount: row.vote_count,
     commentCount: row.comment_count,
     createdAt: row.created_at,
+    editedAt: row.edited_at ?? null,
     board: row.board,
     boardName: row.board_name,
     voted: row.voted === 1 || row.voted === true,
@@ -507,6 +551,7 @@ const serializeComment = (row: CommentListRow) => ({
   body: row.body,
   isTeam: row.is_team === 1,
   createdAt: row.created_at,
+  editedAt: row.edited_at ?? null,
 });
 
 function readTags(value: unknown): { id: number; name: string; color: string }[] {
@@ -587,6 +632,18 @@ const serializeChange = (row: StatusChangeRow) => ({
   createdAt: row.created_at,
 });
 
+const findEditable = db.query<{
+  author_id: number | null;
+  archived_at: number | null;
+  title: string;
+  body: string;
+  board: string;
+}>(
+  `SELECT p.author_id, p.archived_at, p.title, p.body, b.slug AS board
+   FROM posts p JOIN boards b ON b.id = p.board_id
+   WHERE p.id = ?`,
+);
+
 const setPrivateStatus = db.query("UPDATE posts SET private_status = ? WHERE id = ?");
 const setAssignee = db.query("UPDATE posts SET assignee_id = ? WHERE id = ?");
 const clearArchive = db.query("UPDATE posts SET archived_at = NULL WHERE id = ?");
@@ -612,6 +669,27 @@ async function applyUpdate(
     values[key] = value;
   }
   if (sets.length) await db.query(`UPDATE posts SET ${sets.join(", ")} WHERE id = $id`).run(values);
+}
+
+const allowOwnPostEdit = fixedWindow(10, 60);
+
+async function announcePostEdit(
+  c: Context<AppEnv>,
+  post: PostListRow,
+  before: { author_id: number | null; title: string },
+) {
+  const origin = publicOrigin(c);
+  const actor = c.get("user");
+  const summary = serialize(post, "all");
+  void refreshPostMessage(origin, summary);
+  void emitWebhook("post.updated", {
+    ...webhookPost(origin, summary),
+    previousTitle: before.title,
+    editedBy: actor?.name ?? "Team",
+  });
+  if (actor && before.author_id !== actor.id) {
+    await recordAudit(c, "post.edited", `Edited post “${before.title}”`);
+  }
 }
 
 const GUEST_VOTES_PER_WINDOW = 60;
@@ -996,14 +1074,185 @@ export const posts = new Hono<AppEnv>()
   })
 
   .patch(
+    "/:id/comments/:commentId",
+    requireUser,
+    rateLimit(20, 60),
+    vValidator("param", commentParam),
+    vValidator("json", commentEdit),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const { id, commentId } = c.req.valid("param");
+      const { body, captchaToken } = c.req.valid("json");
+      const row = await findComment.get(commentId);
+      if (!row || row.post_id !== id) return c.json({ error: "Not found" }, 404);
+      const editor = hasPermission(user.permissions, "manage_posts");
+      if (!editor && row.author_id !== user.id) {
+        return c.json({ error: "You can only edit your own comments." }, 403);
+      }
+      if (!editor) {
+        const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
+        if (captchaFailure) return captchaFailure;
+      }
+      const clean = sanitizeHtml(body);
+      if (isEmptyHtml(clean)) return c.json({ error: "Comment cannot be empty" }, 400);
+
+      const edit = await editComment(commentId, clean, { id: user.id, name: user.name });
+      const updated = await getComment.get(commentId);
+      if (!updated) return c.json({ error: "Not found" }, 404);
+      const meta = edit ? await findPostMeta.get(id) : undefined;
+      if (edit && meta) {
+        const origin = publicOrigin(c);
+        void emitWebhook("comment.updated", {
+          id: commentId,
+          postId: id,
+          postTitle: meta.title,
+          authorName: row.author_name,
+          isTeam: updated.is_team === 1,
+          body: stripHtml(clean),
+          editedBy: user.name,
+          url: `${origin}/post/${id}#comment-${commentId}`,
+        });
+        void notifyMentions({
+          html: clean,
+          origin,
+          path: `/post/${id}`,
+          commentId,
+          title: meta.title,
+          authorName: user.name,
+          authorId: user.id,
+          authorStaff: user.staff,
+          alreadyMentioned: edit.earlier,
+        });
+        if (row.author_id !== user.id) {
+          await recordAudit(
+            c,
+            "post.comment_edited",
+            `Edited a comment by ${row.author_name} on “${meta.title}”`,
+          );
+        }
+      }
+      return c.json(serializeComment(updated));
+    },
+  )
+
+  .get("/:id/revisions", vValidator("param", idParam), async (c) => {
+    const versions = await postVersions(c.req.valid("param").id);
+    if (!versions) return c.json({ error: "Not found" }, 404);
+    return c.json({ versions });
+  })
+
+  .get("/:id/comments/:commentId/revisions", vValidator("param", commentParam), async (c) => {
+    const { id, commentId } = c.req.valid("param");
+    const row = await findComment.get(commentId);
+    if (!row || row.post_id !== id) return c.json({ error: "Not found" }, 404);
+    const versions = await commentVersions(commentId);
+    if (!versions) return c.json({ error: "Not found" }, 404);
+    return c.json({ versions });
+  })
+
+  .delete(
+    "/:id/revisions/:revisionId",
+    requirePermission("manage_posts"),
+    vValidator("param", revisionParam),
+    async (c) => {
+      const { id, revisionId } = c.req.valid("param");
+      const meta = await findPostMeta.get(id);
+      if (!meta || !(await deletePostRevision(id, revisionId))) {
+        return c.json({ error: "Not found" }, 404);
+      }
+      await recordAudit(
+        c,
+        "post.revision_deleted",
+        `Deleted an earlier version of post “${meta.title}”`,
+      );
+      return c.json({ ok: true });
+    },
+  )
+
+  .delete(
+    "/:id/comments/:commentId/revisions/:revisionId",
+    requirePermission("manage_posts"),
+    vValidator("param", commentRevisionParam),
+    async (c) => {
+      const { id, commentId, revisionId } = c.req.valid("param");
+      const meta = await findPostMeta.get(id);
+      if (!meta || !(await deleteCommentRevision(id, commentId, revisionId))) {
+        return c.json({ error: "Not found" }, 404);
+      }
+      await recordAudit(
+        c,
+        "post.revision_deleted",
+        `Deleted an earlier version of a comment on “${meta.title}”`,
+      );
+      return c.json({ ok: true });
+    },
+  )
+
+  .patch(
     "/:id",
-    requirePermission("manage_posts", "change_post_status"),
+    requireUser,
     vValidator("param", idParam),
     vValidator("json", updatePost),
     async (c) => {
       const { id } = c.req.valid("param");
-      const patch = c.req.valid("json");
-      const denied = postPatchDenied(c.get("user")?.permissions ?? [], patch);
+      const { captchaToken, ...patch } = c.req.valid("json");
+      const user = c.get("user");
+      const permissions = user?.permissions ?? [];
+      const editor = hasPermission(permissions, "manage_posts");
+      if (user && !editor && ownContentOnly(patch)) {
+        const own = await findEditable.get(id);
+        if (!own) return c.json({ error: "Not found" }, 404);
+        if (own.author_id !== user.id) {
+          return c.json({ error: "You can only edit your own suggestions." }, 403);
+        }
+        if (own.archived_at !== null) {
+          return c.json({ error: "Archived suggestions can’t be edited." }, 403);
+        }
+        if (!allowOwnPostEdit(`user:${user.id}`)) {
+          c.header("Retry-After", "60");
+          return c.json({ error: "Too many edits. Try again in a minute." }, 429);
+        }
+        const captchaFailure = await checkCaptcha(c, "posts", captchaToken);
+        if (captchaFailure) return captchaFailure;
+        const title = patch.title ?? own.title;
+        const body = patch.body === undefined ? undefined : sanitizeHtml(patch.body);
+        if (body !== undefined && body.length > LIMITS.body) {
+          return c.json({ error: "The description is too long." }, 400);
+        }
+        const form = await loadBoardForm(own.board);
+        if (form && !c.get("apiKeyId") && !user.staff) {
+          const unmet = requirementProblem(
+            form.requirements,
+            title,
+            form.form ? null : (body ?? own.body),
+            form.template,
+          );
+          if (unmet) return c.json({ error: unmet }, 400);
+        }
+        const before = await db.transaction(async () => {
+          const changed = await recordPostEdit(
+            id,
+            { title: patch.title, body },
+            { id: user.id, name: user.name },
+          );
+          if (changed) await applyUpdate(id, { title: patch.title, body });
+          return changed;
+        });
+        const post = await getPost.get({
+          ...viewerParams(viewerOf(c)),
+          id,
+          voter: c.get("visitorId"),
+          user: user.id,
+        });
+        if (!post) return c.json({ error: "Not found" }, 404);
+        if (before) await announcePostEdit(c, post, before);
+        return c.json(serialize(post, viewerOf(c)));
+      }
+      if (!editor && !hasPermission(permissions, "change_post_status")) {
+        return c.json({ error: "Forbidden" }, 403);
+      }
+      const denied = postPatchDenied(permissions, patch);
       if (denied) return c.json({ error: denied }, 403);
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
 
@@ -1046,15 +1295,21 @@ export const posts = new Hono<AppEnv>()
       }
 
       const actor = c.get("user");
+      const body = patch.body === undefined ? undefined : sanitizeHtml(patch.body);
       const previous = await db.transaction(async () => {
         const status = await findPostStatus.get(id);
         if (!status) return undefined;
 
         if (boardId !== null) await setBoard.run(boardId, id);
+        const edited = await recordPostEdit(
+          id,
+          { title: patch.title, body },
+          { id: actor?.id ?? null, name: actor?.name ?? "Team" },
+        );
         await applyUpdate(id, {
           status: patch.status,
           title: patch.title,
-          body: patch.body === undefined ? undefined : sanitizeHtml(patch.body),
+          body,
           impact: patch.impact,
           effort: patch.effort,
         });
@@ -1085,7 +1340,7 @@ export const posts = new Hono<AppEnv>()
           await clearPostTags.run(id);
           for (const tagId of tagIds) await insertPostTag.run(id, tagId);
         }
-        return status;
+        return { status: status.status, edited };
       });
       if (!previous) return c.json({ error: "Not found" }, 404);
       if (tagIds?.length) await runAutoReplies(id, publicOrigin(c));
@@ -1097,6 +1352,7 @@ export const posts = new Hono<AppEnv>()
         user: c.get("user")?.id ?? null,
       });
       if (!post) return c.json({ error: "Not found" }, 404);
+      if (previous.edited) await announcePostEdit(c, post, previous.edited);
       if (patch.status && patch.status !== previous.status) {
         const origin = publicOrigin(c);
         const summary = serialize(post, "all");

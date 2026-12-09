@@ -550,6 +550,14 @@ export async function notifyNewPost(origin: string, post: PostInfo): Promise<voi
   ]);
 }
 
+export async function refreshPostMessage(origin: string, post: PostInfo): Promise<void> {
+  if (!(await isPublicPost(post.id))) return;
+  const url = (await chatUrl("discord", "suggestions"))?.replace(/\/+$/, "");
+  const existing = (await readMessageId.get(post.id))?.message_id;
+  if (!url || !existing) return;
+  await editMessage(url, existing, { embeds: [await postEmbed(origin, post)] });
+}
+
 export async function notifyStatusChange(
   origin: string,
   post: PostInfo,

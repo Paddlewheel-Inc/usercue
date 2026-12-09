@@ -440,6 +440,70 @@ export function useDeleteComment(postId: number) {
   });
 }
 
+export function useEditComment(postId: number) {
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: ({
+      commentId,
+      ...json
+    }: {
+      commentId: number;
+      body: string;
+      captchaToken?: string;
+    }) =>
+      unwrap(
+        api.posts[":id"].comments[":commentId"].$patch({
+          param: { id: String(postId), commentId: String(commentId) },
+          json,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export type HistoryTarget = { postId: number; commentId?: number };
+
+const historyKey = (target: HistoryTarget) => [
+  "post",
+  target.postId,
+  "history",
+  target.commentId ?? null,
+];
+
+export const useHistory = (target: HistoryTarget) =>
+  useQuery({
+    queryKey: historyKey(target),
+    queryFn: async () => {
+      const id = String(target.postId);
+      if (target.commentId === undefined) {
+        return (await unwrap(api.posts[":id"].revisions.$get({ param: { id } }))).versions;
+      }
+      const commentId = String(target.commentId);
+      const { versions } = await unwrap(
+        api.posts[":id"].comments[":commentId"].revisions.$get({ param: { id, commentId } }),
+      );
+      return versions.map((version) => ({ ...version, title: "" }));
+    },
+  });
+
+export function useDeleteRevision(target: HistoryTarget) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (revisionId: number) => {
+      const id = String(target.postId);
+      const param = { id, revisionId: String(revisionId) };
+      return target.commentId === undefined
+        ? unwrap(api.posts[":id"].revisions[":revisionId"].$delete({ param }))
+        : unwrap(
+            api.posts[":id"].comments[":commentId"].revisions[":revisionId"].$delete({
+              param: { ...param, commentId: String(target.commentId) },
+            }),
+          );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: historyKey(target) }),
+  });
+}
+
 export function useUpdatePost(id: number) {
   const qc = useQueryClient();
   const invalidate = useInvalidatePosts();
@@ -454,6 +518,7 @@ export function useUpdatePost(id: number) {
       impact?: PriorityLevel | null;
       effort?: PriorityLevel | null;
       privateStatus?: string | null;
+      captchaToken?: string;
     }) => unwrap(api.posts[":id"].$patch({ param: { id: String(id) }, json: patch })),
     onSuccess: (_, patch) => {
       invalidate();

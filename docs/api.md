@@ -20,7 +20,10 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `GET /api/v1/posts/authors` | none | Authors with posts, optionally scoped by `board`, for building author filters. |
 | `GET /api/v1/posts/:id` | none | One post with its `comments` and status `history`. When the changelog is on, `shippedIn` is the newest published update that links the post, and `plannedIn` is a linked update that is still a draft or scheduled: the soonest scheduled one, otherwise the oldest draft. `plannedIn` has `id`, `title`, and `scheduledFor` (Unix seconds, or `null` for a draft). Both are `null` when nothing matches. |
 | `POST /api/v1/posts` | none | Create a post with `board`, `title`, and `body`. Send answers to a board's fields in `fields`, keyed by field id, for example `{ "fields": { "3": "1.2", "4": true } }`. Posts include their answers in `fields`, and staff searches with `q` also look in them. |
-| `PATCH /api/v1/posts/:id` | `change_post_status` or `manage_posts` | `change_post_status` covers status and assignee. `manage_posts` covers title, body, board, tags, `impact`, and `effort` (1 to 5). |
+| `PATCH /api/v1/posts/:id` | `change_post_status` or `manage_posts` | `change_post_status` covers status and assignee. `manage_posts` covers title, body, board, tags, `impact`, and `effort` (1 to 5). The key's owner can also change `title` and `body` on their own post without either permission, unless it is archived. Posts have `editedAt` (Unix seconds, or `null` if never edited). |
+| `PATCH /api/v1/posts/:id/comments/:commentId` | none for the key owner's own comments, `manage_posts` for anyone's | Edit a comment with `{ "body": "<p>...</p>" }`. Comments have `editedAt`. Only people mentioned for the first time are notified. |
+| `GET /api/v1/posts/:id/revisions` | none | The post's edit history as `versions`, newest first. The first one has `current: true` and `id: null`. Each has `id`, `title`, `body`, `authorId`, `authorName`, `authorAvatar`, and `createdAt` (when that version was written). `GET /api/v1/posts/:id/comments/:commentId/revisions` does the same for a comment, without `title`. |
+| `DELETE /api/v1/posts/:id/revisions/:revisionId` | `manage_posts` | Delete one earlier version, for example to remove personal details. `DELETE /api/v1/posts/:id/comments/:commentId/revisions/:revisionId` does the same for a comment. Both are written to the audit log. |
 | `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. Add `?reason=` (up to 500 characters) to send the author a private message explaining why, unless you wrote the post. The response has `messaged: true` when a message was sent. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
 | `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
 | `POST /api/v1/posts/:id/archive` | `manage_posts` | Archive or restore with `{ "archived": true }`. Archived posts keep their links. |
@@ -122,7 +125,7 @@ UserCue recognises a returning account by the provider and its account ID. A fir
 
 ## Captchas
 
-When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2, hCaptcha, or ALTCHA). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `POST /api/reports`, `POST /api/auth/login`, `POST /api/auth/password/forgot`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token before running the action. With ALTCHA, the token is the base64 payload the widget produces after solving a challenge from `GET /api/captcha/altcha`, and each one can only be used once. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
+When captchas are turned on under **Settings → Captchas**, public submissions have to include a captcha token from the configured provider (reCAPTCHA v2, hCaptcha, or ALTCHA). Send `captchaToken` in the JSON body of `POST /api/posts`, `POST /api/posts/:id/comments`, `PATCH /api/posts/:id` and `PATCH /api/posts/:id/comments/:commentId` when authors edit their own post or comment (staff with `manage_posts` are not asked), `POST /api/reports`, `POST /api/auth/login`, `POST /api/auth/password/forgot`, `POST /api/auth/setup`, and `POST /api/auth/invite/:token`, or `captcha` in the query string of `GET /api/auth/oauth/:provider`. The server verifies the token before running the action. With ALTCHA, the token is the base64 payload the widget produces after solving a challenge from `GET /api/captcha/altcha`, and each one can only be used once. UserCue's forms handle this automatically; requests authenticated with an API key are not challenged.
 
 ## Webhooks
 
@@ -131,9 +134,11 @@ Add one in **Settings → Integrations**, or with `POST /api/v1/integrations/web
 Events:
 
 - `post.created`
+- `post.updated`, when a post's title or description changes
 - `post.status_changed`
 - `post.merged`
 - `comment.created`
+- `comment.updated`, when a comment is edited
 - `changelog.published`
 - `ping`, sent by the **Send test** button
 
@@ -156,7 +161,9 @@ Headers:
 | `X-UserCue-Timestamp` | Unix seconds |
 | `X-UserCue-Signature` | `sha256=` and the hex HMAC-SHA256 of `${timestamp}.${rawBody}` with your secret |
 
-`post.created` and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`, and the post's `visibility` and `boardVisibility`.
+`post.updated` also has `previousTitle` and `editedBy`, and `comment.updated` has `editedBy`. Existing webhooks don't get the new events until you tick them in Settings.
+
+`post.created`, `post.updated`, and `post.status_changed` include the post's field answers in `data.fields` as `{ "id", "label", "value" }`, and the post's `visibility` and `boardVisibility`.
 
 Webhooks fire for hidden posts too, because they go to endpoints staff set up. Check `visibility` and `boardVisibility` if the receiver shows posts to other people. Discord, Slack, and Teams messages are not sent for hidden posts, since those channels are often open to the community.
 
@@ -180,7 +187,7 @@ export function verify(secret: string, headers: Headers, rawBody: string) {
 
 ## Backups
 
-Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub, Linear, and Jira links, validation answers, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
+Owners can download everything in the workspace from **Settings → Backups**, or with `GET /api/v1/backup`. The file holds boards, posts, comments, their edit history, votes, tags, the workflow, changelog, tasks, roles, people, staff page, saved views, GitHub, Linear, and Jira links, validation answers, the audit log, and settings. Uploaded files are optional because they can be large; with them the download is a zip with `backup.json` and an `uploads/` folder.
 
 Backups never include password hashes, sessions, API keys, invitations, webhooks, or integration secrets such as email, captcha, AI, GitHub, Linear, and Jira keys. Integration settings stay as they are on the server you restore into. Connected sign-in links (provider and account ID) are included, so people who sign in with a provider keep doing so. Everyone else restored from a backup needs a new password: after a restore, `GET /api/backup/status` reports them in `passwords.pending`, and Settings → Backups offers to email each of them a link that works once, for 7 days, or to download the links when email is not set up. The owner who restores keeps their own sign-in, sessions, and API keys.
 
