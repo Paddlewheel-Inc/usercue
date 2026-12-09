@@ -59,7 +59,7 @@ function AiSettings() {
     setBaseUrl(data.ai.baseUrl ?? "");
     setModel(data.ai.model ?? "");
     setApiKey("");
-  }, [data]);
+  }, [data?.ai]);
 
   if (!data) return null;
 
@@ -384,7 +384,7 @@ function InboundSettings() {
     if (!data) return;
     setEnabled(data.inbound.enabled);
     setSecret("");
-  }, [data]);
+  }, [data?.inbound]);
 
   if (!data) return null;
 

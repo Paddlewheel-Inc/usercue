@@ -1,7 +1,7 @@
 import { stripHtml } from "@usercue/shared";
 import { db } from "./db";
 import { renderEmail, withWatermark } from "./emailTemplates";
-import { KEEP_PER_USER } from "./inbox";
+import { pruneInboxes } from "./inbox";
 import {
   emailEnabled,
   emailPage,
@@ -94,12 +94,6 @@ const insertNotices = db.query<{ user_id: number }>(
        OR NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.id AND n.path = $path))
    RETURNING user_id`,
 );
-const pruneUser = db.query(
-  `DELETE FROM notifications
-   WHERE user_id = $user AND id NOT IN (
-     SELECT id FROM notifications WHERE user_id = $user ORDER BY created_at DESC, id DESC LIMIT $keep::int
-   )`,
-);
 const queueEmail = db.query(
   `INSERT INTO announcement_deliveries (user_id, post_id, body)
    SELECT u.id, $post::int, $body FROM users u
@@ -124,7 +118,7 @@ async function fanOut(
     dedupe: notice.kind === "comment" ? 1 : 0,
   });
   const ids = rows.map((row) => row.user_id);
-  for (const id of ids) await pruneUser.run({ user: id, keep: KEEP_PER_USER });
+  await pruneInboxes(ids);
   const origin = emailOrigin(requestOrigin);
   if (!ids.length || !origin || !(await emailEnabled())) return;
   const body: NoticeBody = {

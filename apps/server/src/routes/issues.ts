@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { ISSUE_TRACKER_LABELS, ISSUE_TRACKERS, type IssueTracker } from "@usercue/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -33,6 +32,7 @@ import {
   trackerWebhookSecret,
   verifyLinearSignature,
 } from "../trackers";
+import { vValidator } from "../validator";
 
 const LINKS_PER_POST = 20;
 

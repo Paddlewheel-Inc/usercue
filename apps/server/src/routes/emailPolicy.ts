@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -9,6 +8,7 @@ import {
   setEnabledKinds,
 } from "../mailpolicy";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 
 const flag = v.optional(v.boolean());
 const kindFlags = v.object({

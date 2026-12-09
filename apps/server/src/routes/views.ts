@@ -1,9 +1,9 @@
-import { vValidator } from "@hono/valibot-validator";
 import { normalizeViewQuery, SAVED_VIEW_LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { db } from "../db";
 import { type AppEnv, rateLimit, requireTeam } from "../middleware";
+import { vValidator } from "../validator";
 
 interface ViewRow {
   id: number;

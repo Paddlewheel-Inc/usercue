@@ -58,7 +58,7 @@ export function RequestLinks({
                     disabled={pending}
                     onClick={() => onLink(post.id, () => setQuery(""))}
                   >
-                    <StatusIcon status={post.status} size={14} />
+                    <StatusIcon status={post.status} size={14} labelled />
                     <span className="min-w-0 flex-1 truncate text-[13px]">{post.title}</span>
                     <span className="shrink-0 text-[11px] font-medium text-accent-text">Link</span>
                   </button>
@@ -77,7 +77,7 @@ export function RequestLinks({
                 href={`/admin/requests/${post.id}`}
                 className="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-hover/60"
               >
-                <StatusIcon status={post.status} size={14} />
+                <StatusIcon status={post.status} size={14} labelled />
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                   {post.title}
                 </span>

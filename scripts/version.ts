@@ -1,8 +1,6 @@
 import { resolve } from "node:path";
 import { readFile, writeFile } from "fs/promises";
 
-// Deliberately support stable releases and numbered release candidates only.
-// Build metadata (+...) is excluded because Docker tags cannot contain '+'.
 const format = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.(0|[1-9]\d*))?$/;
 
 export function parseVersion(value: string) {

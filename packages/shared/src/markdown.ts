@@ -89,8 +89,6 @@ export function inlineMarkdown(text: string): string {
   return restoreHeld(out, held);
 }
 
-// A fragment can only refer to fragments held before it, so this always ends.
-// Inside a tag, such as an image's alt text, a fragment becomes plain text.
 function restoreHeld(html: string, held: string[]): string {
   const fragment = (index: string) => restoreHeld(held[Number(index)] ?? "", held);
   return html

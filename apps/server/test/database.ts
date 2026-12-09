@@ -16,6 +16,24 @@ export const staffSession = `
   const headers = { Cookie: cookie, "Content-Type": "application/json" };
 `;
 
+const UNSET_SERVICES = Object.fromEntries(
+  [
+    "CAPTCHA_PROVIDER",
+    "CAPTCHA_ACTIONS",
+    "RECAPTCHA_ACTIONS",
+    "RECAPTCHA_SITE_KEY",
+    "RECAPTCHA_SECRET_KEY",
+    "HCAPTCHA_SITE_KEY",
+    "HCAPTCHA_SECRET_KEY",
+    "SMTP_HOST",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "SMTP_FROM",
+    "POSTBOUND_API_KEY",
+    "POSTBOUND_FROM",
+  ].map((name) => [name, ""]),
+);
+
 export async function withDatabase(script: string) {
   const admin = new SQL(process.env.TEST_DATABASE_URL!);
   const schema = `fixture_${randomUUID().replaceAll("-", "")}`;
@@ -37,7 +55,7 @@ export async function withDatabase(script: string) {
       ],
       {
         cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-        env: { ...process.env, DATABASE_URL: url.toString() },
+        env: { ...process.env, ...UNSET_SERVICES, DATABASE_URL: url.toString() },
         stdout: "ignore",
         stderr: "pipe",
       },

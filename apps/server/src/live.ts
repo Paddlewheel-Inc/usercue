@@ -40,13 +40,10 @@ export function sameHostOrigin(origin: string | null, host: string | null): bool
 
 export function liveArea(path: string): LiveArea | null {
   const [first, second] = path.replace(/^\/api(\/v1)?\//, "").split("/");
-  // emailed feedback and imports both create posts
   if (first === "inbound" || (first === "integrations" && second === "import")) return "posts";
   return LIVE_AREAS.find((area) => area === first) ?? null;
 }
 
-// each change makes every open page refetch, so an area is announced at most once a
-// second, with one more announcement after a burst so its last change is not missed
 const BATCH_MS = 1000;
 
 const cooling = new Map<string, { again: boolean }>();
@@ -75,7 +72,6 @@ export function markPrivateChange(request: Request) {
   privateChanges.add(request);
 }
 
-// only the area is sent, so each client refetches with its own permissions
 export const announceChanges = createMiddleware(async (c, next) => {
   if (READS.has(c.req.method)) return next();
   const postId = postPathId(c.req.path);

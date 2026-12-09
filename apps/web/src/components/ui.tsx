@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { copyOrPrompt } from "../lib/clipboard";
 import { useVoters } from "../lib/queries";
 import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
@@ -148,14 +149,14 @@ export function VoteButton({ count, voted, onClick, compact = false, postId }: V
   const hover = useHoverCard();
   const showCard = postId !== undefined && count > 0 && hover.anchor !== null;
   const { data } = useVoters(postId ?? 0, showCard);
+  const votes = `${count} ${count === 1 ? "vote" : "votes"}`;
 
   return (
     <>
       <button
-        key={voted ? "on" : "off"}
         type="button"
         aria-pressed={voted}
-        aria-label={voted ? "Remove vote" : "Upvote"}
+        aria-label={`Upvote, ${votes}`}
         {...(postId !== undefined ? hover.bind : {})}
         onClick={(e) => {
           e.preventDefault();
@@ -189,7 +190,7 @@ export function VoteButton({ count, voted, onClick, compact = false, postId }: V
       {showCard && hover.anchor && (
         <PeopleCard
           anchor={hover.anchor}
-          title={`${count} ${count === 1 ? "vote" : "votes"}`}
+          title={votes}
           people={data?.people ?? []}
           loading={!data}
           footer={data ? votersFooter(data.total, data.people.length, data.anonymous) : undefined}
@@ -418,7 +419,11 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 export function ErrorText({ error }: { error: Error | null }) {
-  return error ? <p className="text-xs text-rose-500">{error.message}</p> : null;
+  return error ? (
+    <p role="alert" className="text-xs text-rose-500">
+      {error.message}
+    </p>
+  ) : null;
 }
 
 type Toast = { id: number; message: string; tone: "success" | "error" };
@@ -507,12 +512,9 @@ export function ShareButton({ url, label = "Share" }: { url: string; label?: str
   const [copied, setCopied] = useState(false);
 
   async function share() {
-    try {
-      await navigator.clipboard.writeText(url);
-    } finally {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    }
+    if (!(await copyOrPrompt(url, "Copy this link"))) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
   }
 
   return (
@@ -540,8 +542,8 @@ export function CopyField({ label, value }: { label: string; value: string }) {
           type="button"
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-fg"
           aria-label="Copy"
-          onClick={() => {
-            void navigator.clipboard.writeText(value);
+          onClick={async () => {
+            if (!(await copyOrPrompt(value, label))) return;
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
           }}

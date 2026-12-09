@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   CUSTOM_ICON_URL,
   ROADMAP_LIMITS,
@@ -12,6 +11,7 @@ import { recordAudit } from "../audit";
 import { db } from "../db";
 import { iconChoiceError } from "../icons";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 import { viewerOf } from "../visibility";
 import {
   findWorkflowStatus,

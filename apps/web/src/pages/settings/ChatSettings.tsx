@@ -85,7 +85,7 @@ function SlackSettings() {
     if (!data) return;
     setWebhook("");
     setEnabled(data.slack.enabled);
-  }, [data]);
+  }, [data?.slack]);
 
   if (!data) return null;
 
@@ -153,7 +153,7 @@ function DiscordSettings() {
     if (!data) return;
     setWebhook("");
     setEnabled(data.discord.enabled);
-  }, [data]);
+  }, [data?.discord]);
 
   if (!data) return null;
 
@@ -221,7 +221,7 @@ function TeamsSettings() {
     if (!data) return;
     setWebhook("");
     setEnabled(data.teams.enabled);
-  }, [data]);
+  }, [data?.teams]);
 
   if (!data) return null;
 

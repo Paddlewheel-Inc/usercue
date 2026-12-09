@@ -1,6 +1,5 @@
 import { db } from "./db";
 
-/** People count as online for five minutes after their last request. */
 export const ONLINE_WINDOW_SECONDS = 5 * 60;
 const WRITE_EVERY_MS = 60_000;
 const MAX_TRACKED = 10_000;
@@ -28,7 +27,6 @@ const findOnline = db.query<{ id: number }>(
 
 const lastWrite = new Map<number, number>();
 
-/** Records activity for people who chose to show when they're online, at most once a minute. */
 export function notePresence(userId: number) {
   const now = Date.now();
   if (now - (lastWrite.get(userId) ?? 0) < WRITE_EVERY_MS) return;

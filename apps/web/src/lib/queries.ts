@@ -191,6 +191,11 @@ export function useCreatePost() {
   });
 }
 
+export const voteErrorMessage = (error: unknown) =>
+  error instanceof ApiError
+    ? error.message
+    : "Your vote didn't save. Check your connection and try again.";
+
 export function useVote() {
   const qc = useQueryClient();
   const invalidate = useInvalidatePosts();
@@ -209,11 +214,7 @@ export function useVote() {
       );
       qc.setQueryData<PostDetail>(["post", id], (old) => old && toggle(id, old));
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) {
-        notify({ message: error.message, tone: "error" });
-      }
-    },
+    onError: (error) => notify({ message: voteErrorMessage(error), tone: "error" }),
     onSettled: () => {
       invalidate();
       qc.invalidateQueries({ queryKey: ["voters"] });
@@ -464,7 +465,6 @@ export function useUpdatePost(id: number) {
   });
 }
 
-// Roadmap columns list the most voted posts first, then the newest.
 export function insertByVotes(pages: Post[][], post: Post): Post[][] {
   const after = (row: Post) =>
     row.voteCount < post.voteCount || (row.voteCount === post.voteCount && row.id < post.id);
@@ -486,7 +486,6 @@ export function useMovePost() {
   return useMutation({
     mutationFn: ({ post, status }: { post: Post; status: Status }) =>
       unwrap(api.posts[":id"].$patch({ param: { id: String(post.id) }, json: { status } })),
-    // Move the card between roadmap columns straight away, and put it back if the save fails.
     onMutate: async ({ post, status }) => {
       await qc.cancelQueries({ queryKey: ["posts", "pages"] });
       const lanes = qc.getQueriesData<InfiniteData<Post[]>>({ queryKey: ["posts", "pages"] });

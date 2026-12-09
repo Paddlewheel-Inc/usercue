@@ -1,9 +1,7 @@
 import type { BoardVisibility } from "@usercue/shared";
 
-/** Who the setup wizard lets see the boards: anyone, or only people who are signed in. */
 export type Audience = "public" | "members";
 
-/** The visibility every board shares, or null when boards differ or are limited to roles. */
 export function boardAudience(visibilities: BoardVisibility[]): Audience | null {
   const [first] = visibilities;
   if (!first || first === "roles") return null;
@@ -51,11 +49,6 @@ export interface AccessPatch {
 
 const NONE_LOCKED: SpamChecks = { posts: false, comments: false, login: false };
 
-/**
- * Settings for the "How people take part" step. Captcha checks are only sent when spam
- * protection changes, so checks turned on one by one in Settings are left as they are.
- * Checks that CAPTCHA_ACTIONS keeps on can't be changed, so they are left out.
- */
 export function accessPatch(
   spamBefore: boolean,
   choices: AccessChoices,
@@ -98,17 +91,21 @@ export function brandingPatch(before: BrandingBefore, choices: BrandingChoices) 
 }
 
 export type InviteOutcome =
-  | { email: string; kind: "link"; url: string; emailed: boolean }
+  | { email: string; kind: "link"; url: string; emailing: boolean }
   | { email: string; kind: "promoted"; name: string }
   | { email: string; kind: "pending" };
 
 type InviteResponse =
   | { pending: true }
   | { promoted: true; name?: string | null }
-  | { url: string; emailSent?: boolean };
+  | { url: string; emailSent?: boolean; emailing?: boolean };
 
 export function inviteOutcome(email: string, response: InviteResponse): InviteOutcome {
   if ("pending" in response) return { email, kind: "pending" };
   if ("promoted" in response) return { email, kind: "promoted", name: response.name || email };
-  return { email, kind: "link", url: response.url, emailed: Boolean(response.emailSent) };
+  return { email, kind: "link", url: response.url, emailing: Boolean(response.emailing) };
+}
+
+export function inviteNeedsReading(outcome: InviteOutcome): boolean {
+  return outcome.kind === "pending" || (outcome.kind === "link" && !outcome.emailing);
 }

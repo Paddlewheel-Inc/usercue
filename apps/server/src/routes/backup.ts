@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
@@ -26,6 +25,7 @@ import {
   setupLinks,
 } from "../restoreAccess";
 import { hasOwnerRole, hasPermission } from "../roles";
+import { vValidator } from "../validator";
 import {
   extractZipEntry,
   fileSource,

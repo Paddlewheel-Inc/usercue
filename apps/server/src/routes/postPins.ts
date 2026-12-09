@@ -1,10 +1,10 @@
-import { vValidator } from "@hono/valibot-validator";
 import { PIN_LIMIT } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 
 const idParam = v.object({
   id: v.pipe(

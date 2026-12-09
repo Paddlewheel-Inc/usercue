@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { CUSTOM_ICON_LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -11,6 +10,7 @@ import {
   setBoardIcon,
 } from "../icons";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 
 const manageIcons = requirePermission("manage_settings", "manage_boards", "manage_roles");
 

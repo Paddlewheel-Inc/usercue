@@ -131,7 +131,6 @@ export async function updateWebhook(
       patch.enabled === undefined ? current.enabled : patch.enabled ? 1 : 0,
       id,
     );
-    // A queued retry must not outlive the subscription it was queued for.
     if (row && (!row.enabled || !parseEvents(row.events).includes("changelog.published"))) {
       await cancelQueued.run(id);
     }
@@ -191,7 +190,6 @@ export async function emitWebhook(event: WebhookEvent, data: unknown) {
   await Promise.allSettled(targets.map((row) => deliver(row, event, webhookBody(event, data))));
 }
 
-// The key lock makes this wait for a subscription edit in progress and then read its result.
 const queueWebhook = db.query(
   `INSERT INTO announcement_deliveries (webhook_id, body)
    SELECT id, ?::text FROM webhooks WHERE enabled = 1 AND events::jsonb @> '["changelog.published"]'::jsonb

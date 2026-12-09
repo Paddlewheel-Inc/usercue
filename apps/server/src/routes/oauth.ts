@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
@@ -37,6 +36,7 @@ import {
   verifyPayload,
 } from "../secret";
 import { beginSignIn } from "../two-factor";
+import { vValidator } from "../validator";
 import { oauthOnly } from "../workspace";
 
 interface ProviderRow {

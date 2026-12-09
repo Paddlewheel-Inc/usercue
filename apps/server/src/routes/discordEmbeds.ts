@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   DISCORD_EMBED_INFO,
   DISCORD_EMBED_KINDS,
@@ -11,6 +10,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { embedTemplates, resetEmbedTemplate, saveEmbedTemplate } from "../discordEmbeds";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 
 const text = (max: number) =>
   v.pipe(

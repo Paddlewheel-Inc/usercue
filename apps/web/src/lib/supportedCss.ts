@@ -1,7 +1,3 @@
-// The parts of the public pages that custom CSS can rely on. The settings page lists these, and
-// supportedCss.test.ts fails if one disappears. Everything else, such as Tailwind utility classes,
-// can change in any release. Keep the Custom CSS section of the docs in step with these lists.
-
 export const SUPPORTED_CLASSES = [
   { name: "uc-public", wraps: "The whole public page" },
   { name: "uc-header", wraps: "The header" },
@@ -24,5 +20,4 @@ export const SUPPORTED_VARIABLES = [
   { name: "--accent-text", colour: "Accent text, such as links" },
 ] as const;
 
-// Set on the html element in dark mode, so [data-theme="dark"] scopes styles to dark mode.
 export const DARK_THEME_SELECTOR = '[data-theme="dark"]';

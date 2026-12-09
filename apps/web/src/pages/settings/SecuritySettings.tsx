@@ -10,8 +10,9 @@ import {
 } from "../../lib/securityQueries";
 
 export function SecuritySettings() {
-  const { data, isLoading } = useSecurity();
-  if (isLoading || !data) return null;
+  const { data, isLoading, error } = useSecurity();
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-10">

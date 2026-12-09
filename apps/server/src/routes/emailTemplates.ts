@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   EMAIL_TEMPLATE_FIELDS,
   EMAIL_TEMPLATE_INFO,
@@ -13,6 +12,7 @@ import { recordAudit } from "../audit";
 import { brandingHidden } from "../customize";
 import { customTemplates, saveTemplate } from "../emailTemplates";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 
 const field = (max: number) => v.pipe(v.string(), v.trim(), v.maxLength(max));
 const templateBody = v.object({

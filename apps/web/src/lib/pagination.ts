@@ -1,4 +1,4 @@
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 const PAGE_SIZE = 50;
 
@@ -24,6 +24,7 @@ export function usePagedList<T extends { id: number }>(
     getNextPageParam: (last, _pages, offset) =>
       last.length > PAGE_SIZE ? offset + PAGE_SIZE : undefined,
     select: visibleRows<T>,
+    placeholderData: keepPreviousData,
   });
 }
 

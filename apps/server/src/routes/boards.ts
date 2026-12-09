@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { BOARD_VISIBILITIES, BOARD_VISIBILITY_LABELS, GUIDELINES_LIMIT } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -6,6 +5,7 @@ import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
 import { stepUpError } from "../two-factor";
+import { vValidator } from "../validator";
 import {
   boardRoleMap,
   boardVisibleSql,

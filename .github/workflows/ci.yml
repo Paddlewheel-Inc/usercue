@@ -9,9 +9,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request replaces a run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
@@ -43,16 +49,16 @@ jobs:
       - name: Validate application version
         run: bun run version:check
 
-      - name: Run tests
-        run: bun test --timeout 30000
-        env:
-          TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
+      - name: lint
+        run: bun run lint
 
       - name: typecheck
         run: bun run typecheck
 
-      - name: lint
-        run: bun run lint
+      - name: Run tests
+        run: bun test --timeout 30000
+        env:
+          TEST_DATABASE_URL: postgres://usercue:usercue@localhost:5432/usercue_test
 
       - name: build
         run: bun run build

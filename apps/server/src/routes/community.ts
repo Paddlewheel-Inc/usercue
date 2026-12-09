@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { AUTO_ARCHIVE_MAX_DAYS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -9,6 +8,7 @@ import { type AppEnv, requirePermission } from "../middleware";
 import { setVisitorGuide, visitorGuideEnabled } from "../onboarding";
 import { onlineIndicatorsEnabled, setOnlineIndicators } from "../presence";
 import { recapEnabled, setRecapEnabled } from "../recap";
+import { vValidator } from "../validator";
 
 const readNotify = db.query<{ report_notify: number }>(
   "SELECT report_notify FROM workspace WHERE id = 1",

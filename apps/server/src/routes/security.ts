@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { pendingApprovalCount } from "../approval-alerts";
@@ -21,6 +20,7 @@ import { isActiveOwner, listOwners, primaryOwnerId, setPrimaryOwner } from "../p
 import { hasOwnerRole, parsePermissions } from "../roles";
 import { isOwnerAccount, saveSecuritySettings, securitySettings } from "../security-settings";
 import { stepUpError } from "../two-factor";
+import { vValidator } from "../validator";
 import { sendResetEmail } from "./password";
 import {
   assignRoles,

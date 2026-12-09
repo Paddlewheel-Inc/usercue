@@ -7,7 +7,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("an SMTP send is cancelled at its de
     import { env } from "./apps/server/src/env";
     import { sendSmtpEmail } from "./apps/server/src/smtp";
     const closed = Promise.withResolvers();
-    // Greets, then keeps the socket busy without ever answering EHLO.
     const server = createServer((socket) => {
       socket.on("error", () => {});
       socket.on("close", closed.resolve);

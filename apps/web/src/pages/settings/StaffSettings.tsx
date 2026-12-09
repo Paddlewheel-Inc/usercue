@@ -11,7 +11,7 @@ import {
 
 export function StaffSettings() {
   const { data: me } = useMe();
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const invite = useInviteStaff();
   const revoke = useRevokeInvite();
   const remove = useRemoveStaff();
@@ -20,7 +20,8 @@ export function StaffSettings() {
   const [promoted, setPromoted] = useState<string>();
   const [queued, setQueued] = useState<string>();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
 
   const seats = data.plan.limits.find((limit) => limit.key === "staffSeats");
   const seatsFull = Boolean(seats?.reached);
@@ -109,6 +110,7 @@ export function StaffSettings() {
         <input
           className="input"
           type="email"
+          aria-label="Email address to invite"
           placeholder="staff@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -137,8 +139,8 @@ export function StaffSettings() {
       {lastLink && (
         <CopyField
           label={
-            invite.data && "emailSent" in invite.data && invite.data.emailSent
-              ? "Invite emailed. You can still copy the link"
+            invite.data && "emailing" in invite.data && invite.data.emailing
+              ? "Emailing the invite. You can also copy the link"
               : "Registration link"
           }
           value={lastLink}

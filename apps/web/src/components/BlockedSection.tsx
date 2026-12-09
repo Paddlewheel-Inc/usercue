@@ -117,7 +117,6 @@ function AddBlocker({ task }: { task: TaskDetail }) {
   ).slice(0, 6);
   const exact = candidates.some((item) => item.title.toLowerCase() === needle);
   const pending = add.isPending || create.isPending;
-  // Until results for the current text arrive, an existing task of that name may not be listed yet.
   const searching = open === undefined || isPlaceholderData;
 
   function close() {

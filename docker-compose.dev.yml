@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     restart: unless-stopped
-    command: bun run dev
+    command: sh -c "bun install --frozen-lockfile && bun run dev"
     ports:
       - "3000:3000"
       - "5173:5173"
@@ -34,6 +34,8 @@ services:
       LIVE_UPDATES: ${LIVE_UPDATES:-true}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
       VITE_USE_POLLING: "true"
+      VITE_ALLOWED_HOSTS: ${VITE_ALLOWED_HOSTS:-}
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: ${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}
       RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-${VITE_RECAPTCHA_SITE_KEY:-}}
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
       HCAPTCHA_SITE_KEY: ${HCAPTCHA_SITE_KEY:-}

@@ -211,7 +211,6 @@ export function splitList(text: string): string[] {
 
 export type StatusCategory = "open" | "planned" | "in_progress" | "complete" | "closed";
 
-// One list feeds both patterns below, so every completion word is also guarded when negated.
 const COMPLETE_WORDS = "completed?|done|shipped|released|launched|delivered|resolved|live";
 
 const CATEGORY_HINTS: [StatusCategory, RegExp][] = [

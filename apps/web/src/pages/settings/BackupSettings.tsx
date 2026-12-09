@@ -26,7 +26,7 @@ export function BackupSettings() {
   const [withUploads, setWithUploads] = useState(false);
 
   if (isLoading) return <p className="py-4 text-[12px] text-muted">Loading…</p>;
-  if (error || !status) return <ErrorText error={error} />;
+  if (!status) return <ErrorText error={error} />;
 
   if (!status.canManage) {
     return (

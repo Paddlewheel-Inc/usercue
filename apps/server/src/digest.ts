@@ -120,15 +120,20 @@ export async function runDigest(now = new Date()): Promise<void> {
     .filter((row) => hasPermission(parsePermissions(row.permissions), "dashboard"))
     .slice(0, MAX_RECIPIENTS);
   for (const recipient of recipients) {
-    await sendDigestEmail({
-      to: recipient.email,
-      siteName: workspace.site_name,
-      url: `${origin}/admin`,
-      accountUrl: `${origin}/account`,
-      unsubscribe: unsubscribeLinks(origin, recipient.id, "digest"),
-      sections,
-    })
-      .then((result) => (result.sent ? noteEmailSent() : undefined))
-      .catch(() => undefined);
+    try {
+      const result = await sendDigestEmail({
+        to: recipient.email,
+        siteName: workspace.site_name,
+        url: `${origin}/admin`,
+        accountUrl: `${origin}/account`,
+        unsubscribe: unsubscribeLinks(origin, recipient.id, "digest"),
+        sections,
+      });
+      if (result.sent) await noteEmailSent();
+      else console.error(`Weekly digest to user ${recipient.id} was not sent: ${result.error}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Weekly digest to user ${recipient.id} failed: ${message}`);
+    }
   }
 }

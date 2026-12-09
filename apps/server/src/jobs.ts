@@ -7,6 +7,7 @@ import { syncAllDiscordMembers } from "./discordRoles";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { jobOrigin } from "./origin";
+import { pruneSessions } from "./session";
 
 const TICK_MS = 60_000;
 const PRUNE_EVERY_MS = 60 * 60 * 1000;
@@ -45,6 +46,7 @@ async function tick() {
       lastPrune = Date.now();
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
+      await attempt("Expired session cleanup", () => pruneSessions());
       void attempt("Discord role sync", async () => {
         await syncAllDiscordMembers();
       });

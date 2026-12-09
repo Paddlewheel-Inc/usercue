@@ -1,9 +1,9 @@
-import { vValidator } from "@hono/valibot-validator";
 import { TAG_COLOR_IDS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 import { customerTagMode } from "../workspace";
 
 const tagName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(24));

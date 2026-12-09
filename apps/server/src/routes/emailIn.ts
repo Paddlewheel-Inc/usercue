@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -12,6 +11,7 @@ import {
 } from "../inboundfilter";
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { hybridIntegrations } from "../transport";
+import { vValidator } from "../validator";
 
 async function snapshot() {
   return { allowedAddresses: await inboundAllowList(), imap: await mailboxSnapshot() };

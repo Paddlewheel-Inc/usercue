@@ -1101,6 +1101,7 @@ function CommentForm({
           <input
             className="input max-w-36"
             placeholder="Your name"
+            aria-label="Your name"
             value={name}
             maxLength={LIMITS.name}
             onChange={(e) => setName(e.target.value)}

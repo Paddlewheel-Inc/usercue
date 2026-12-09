@@ -61,7 +61,6 @@ async function call<T>(url: string, init: RequestInit, label: string): Promise<T
   return (await response.json()) as T;
 }
 
-/** Pulls the explanation out of a Linear, Jira, or ClickUp error reply. */
 function providerMessage(body: unknown): string {
   if (!body || typeof body !== "object") return "";
   const reply = body as {
@@ -414,7 +413,6 @@ async function noteError(error: unknown) {
 
 const inFlight = new Map<number, Promise<Awaited<ReturnType<typeof cardFor>>>>();
 
-/** Creates a card for a post unless it already has one. */
 export async function createCard(postId: number, origin: string, connection?: Connection | null) {
   const active = connection ?? (await pmConnection());
   if (!active?.enabled || !active.secret) throw new PmError("Connect a project tool first.");

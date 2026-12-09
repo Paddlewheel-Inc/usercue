@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   HEALTH_VALUES,
   isOpenTask,
@@ -20,6 +19,7 @@ import {
   type SessionUser,
 } from "../middleware";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 import type { LinkedPostRow } from "../work";
 import {
   dateValue,
@@ -76,7 +76,6 @@ const taskFilter = `WHERE ($person::int IS NULL
     AND ($roots::boolean = false OR t.parent_id IS NULL)
     AND ($q::text IS NULL OR strpos(lower(t.title), lower($q)) > 0 OR strpos(lower(pt.title), lower($q)) > 0)
     AND ($title::text IS NULL OR strpos(lower(t.title), lower($title)) > 0)`;
-// A title search lists an exact match first, so the page limit cannot hide a task of that name.
 const listTasks = db.query<TaskRow>(
   `${TASK_SELECT} ${taskFilter}
    ORDER BY CASE WHEN lower(t.title) = lower($title::text) THEN 0 ELSE 1 END, ${TASK_SORT}

@@ -366,7 +366,7 @@ function PostRow({ post }: { post: Post }) {
         href={`/admin/requests/${post.id}`}
         className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-hover"
       >
-        <StatusIcon status={post.status} size={14} filled />
+        <StatusIcon status={post.status} size={14} filled labelled />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{post.title}</span>
         {post.assignee ? (
           <Avatar name={post.assignee.name} src={post.assignee.avatarUrl} size="xs" />

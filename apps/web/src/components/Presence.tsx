@@ -7,7 +7,6 @@ const NONE: ReadonlySet<number> = new Set();
 
 export const PresenceContext = createContext<ReadonlySet<number>>(NONE);
 
-/** Looks up which of these people chose to show they're online and were active recently. */
 export function usePresence(ids: (number | null | undefined)[]): ReadonlySet<number> {
   const { data: me } = useMe();
   const list = [...new Set(ids.filter((id): id is number => typeof id === "number" && id > 0))]
@@ -20,7 +19,6 @@ export function usePresence(ids: (number | null | undefined)[]): ReadonlySet<num
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
-  // A disabled query keeps its last answer, so check the setting here too.
   return me?.onlineIndicators && data ? new Set(data.online) : NONE;
 }
 

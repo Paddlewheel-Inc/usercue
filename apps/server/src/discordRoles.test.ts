@@ -71,7 +71,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     ] });
     assert.equal(linked.json.links.length, 2);
 
-    // An admin can keep links someone else made, but can't link a role with more than they hold.
     const { sessionKey } = await import("./apps/server/src/secret");
     const admins = await role("Admins", ["dashboard", "manage_settings", "manage_roles"]);
     const admin = (await db.query("INSERT INTO users (name, email, role_id) VALUES ('Admin', 'admin@example.test', ?) RETURNING id").get(admins.id)).id;

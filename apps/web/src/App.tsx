@@ -1,5 +1,5 @@
 import { ERROR_PAGE_DEFAULTS } from "@usercue/shared";
-import { Component, lazy, type ReactNode, Suspense, useEffect } from "react";
+import { Component, type ReactNode, Suspense, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Analytics } from "./components/Analytics";
 import { CookieNotice } from "./components/CookieNotice";
@@ -7,6 +7,7 @@ import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
 import { PublicLayout } from "./components/PublicLayout";
 import { StepUpDialog } from "./components/StepUpDialog";
 import { applyAccent } from "./lib/accent";
+import { lazyPage } from "./lib/lazyPage";
 import { useLiveUpdates } from "./lib/live";
 import { useMe } from "./lib/queries";
 import { applySite } from "./lib/site";
@@ -26,21 +27,30 @@ import { Staff } from "./pages/Staff";
 import { UnsubscribePage } from "./pages/Unsubscribe";
 import { Welcome } from "./pages/Welcome";
 
-const Changelog = lazy(() =>
-  import("./pages/Changelog").then((module) => ({ default: module.Changelog })),
-);
-const Embed = lazy(() => import("./pages/Embed").then((module) => ({ default: module.Embed })));
-const Admin = lazy(() => import("./pages/Admin").then((module) => ({ default: module.Admin })));
-const Dashboard = lazy(() =>
-  import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })),
-);
-const Settings = lazy(() =>
-  import("./pages/Settings").then((module) => ({ default: module.Settings })),
-);
-const Tasks = lazy(() => import("./pages/Tasks").then((module) => ({ default: module.Tasks })));
-const Reports = lazy(() =>
-  import("./pages/Reports").then((module) => ({ default: module.Reports })),
-);
+const Changelog = lazyPage(() => import("./pages/Changelog").then((module) => module.Changelog));
+const Embed = lazyPage(() => import("./pages/Embed").then((module) => module.Embed));
+const Admin = lazyPage(() => import("./pages/Admin").then((module) => module.Admin));
+const Dashboard = lazyPage(() => import("./pages/Dashboard").then((module) => module.Dashboard));
+const Settings = lazyPage(() => import("./pages/Settings").then((module) => module.Settings));
+const Tasks = lazyPage(() => import("./pages/Tasks").then((module) => module.Tasks));
+const Reports = lazyPage(() => import("./pages/Reports").then((module) => module.Reports));
+const STAFF_PAGES = [Dashboard, Admin, Settings, Tasks, Reports];
+
+function usePreloadPages(staff: boolean, changelog: boolean) {
+  useEffect(() => {
+    const pages = [...(changelog ? [Changelog] : []), ...(staff ? STAFF_PAGES : [])];
+    if (!pages.length) return;
+    const run = () => {
+      for (const page of pages) page.preload().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(run, 1000);
+    return () => window.clearTimeout(id);
+  }, [staff, changelog]);
+}
 
 type PageBoundaryProps = {
   children: ReactNode;
@@ -97,6 +107,8 @@ export function App() {
   useEffect(() => {
     if (me?.siteName && me.faviconUrl) applySite(me.siteName, me.faviconUrl);
   }, [me?.siteName, me?.faviconUrl]);
+  const staff = Boolean(me?.user?.staff);
+  usePreloadPages(staff, Boolean(me?.changelogEnabled) || staff);
   if (isLoading) {
     return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   }

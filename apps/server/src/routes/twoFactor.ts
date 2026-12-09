@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -17,6 +16,7 @@ import {
   twoFactorState,
   verifySecondFactor,
 } from "../two-factor";
+import { vValidator } from "../validator";
 import { workspaceBranding } from "../workspace";
 
 const codeBody = v.object({ code: v.pipe(v.string(), v.trim(), v.minLength(6), v.maxLength(20)) });

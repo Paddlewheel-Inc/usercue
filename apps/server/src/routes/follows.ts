@@ -1,9 +1,9 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { followPost, isFollowing } from "../followers";
 import { redirectTarget } from "../merge";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
+import { vValidator } from "../validator";
 
 const idParam = v.object({
   id: v.pipe(

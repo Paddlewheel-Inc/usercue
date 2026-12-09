@@ -25,6 +25,14 @@ const pruneNotifications = db.query(
      )`,
 );
 
+const pruneAudience = db.query(
+  `DELETE FROM notifications n
+   USING (SELECT DISTINCT value::int AS id FROM jsonb_array_elements_text($ids::text::jsonb)) a
+   CROSS JOIN LATERAL (SELECT id FROM notifications WHERE user_id = a.id
+     ORDER BY created_at DESC, id DESC OFFSET $keep::int) old
+   WHERE n.id = old.id`,
+);
+
 export async function addNotification(notification: NewNotification) {
   await insertNotification.run(
     notification.userId,
@@ -37,4 +45,9 @@ export async function addNotification(notification: NewNotification) {
     notification.path,
   );
   await pruneNotifications.run(notification.userId, notification.userId, KEEP_PER_USER);
+}
+
+export async function pruneInboxes(userIds: number[]) {
+  if (!userIds.length) return;
+  await pruneAudience.run({ ids: JSON.stringify(userIds), keep: KEEP_PER_USER });
 }

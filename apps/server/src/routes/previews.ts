@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -21,6 +20,7 @@ import {
 } from "../previews";
 import { buildProgress } from "../progress";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 import { listIssueLinks } from "./issues";
 
 const idNumber = v.pipe(

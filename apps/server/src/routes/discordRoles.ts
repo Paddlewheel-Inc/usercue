@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -16,6 +15,7 @@ import {
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { parsePermissions } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret } from "../secret";
+import { vValidator } from "../validator";
 
 const readConfig = db.query<{
   discord_bot_cipher: string;
@@ -45,7 +45,6 @@ const countLinked = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_accounts WHERE provider = 'discord'",
 );
 
-/** Small servers finish within this wait. Larger ones keep syncing in the background. */
 const SYNC_WAIT_MS = 5000;
 
 const snowflake = v.pipe(v.string(), v.trim(), v.regex(/^\d{17,20}$/, "Use the numeric ID."));
@@ -154,8 +153,6 @@ export const discordRoles = new Hono<AppEnv>()
       if (new Set(links.map((link) => link.discordRoleId)).size !== links.length) {
         return c.json({ error: "Each Discord role can only be linked once." }, 400);
       }
-      // Sync hands out linked roles, so a new link may only point at a role the person saving
-      // could assign by hand. Links someone else made are kept as they are.
       const held = new Set(c.get("user")?.permissions ?? []);
       const existing = new Set((await roleLinks()).map((l) => `${l.discordRoleId}:${l.roleId}`));
       const permissionsOf = new Map(

@@ -6,7 +6,7 @@ import {
   STAFF_SORTS,
   type Status,
 } from "@usercue/shared";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
 import { Lock, Search } from "../components/icons";
@@ -19,6 +19,7 @@ import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useBoards, useCounts, usePostPages } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 
 const SORT_OPTIONS: { value: Sort; label: string }[] = [
@@ -36,6 +37,7 @@ const EXTRA_KEYS = [
   "createdBefore",
   "minVotes",
 ] as const;
+const NO_EXTRAS = Object.fromEntries(EXTRA_KEYS.map((key) => [key, undefined]));
 
 function readExtras(params: URLSearchParams): ExtraFilters {
   const read = (key: string) => params.get(key)?.trim() || undefined;
@@ -79,7 +81,7 @@ export function Feedback() {
     extras.minVotes,
   ].filter(Boolean).length;
   const [showExtras, setShowExtras] = useState(extraCount > 0);
-  const q = useDeferredValue(search.trim());
+  const q = useDebouncedValue(search.trim(), 250);
 
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
@@ -100,7 +102,12 @@ export function Feedback() {
   const setStatus = (value: string | undefined) => update({ status: value });
   const setSort = (value: Sort) => update({ sort: value });
   const setExtras = (patch: Partial<ExtraFilters>) => update(patch);
-  const clearExtras = () => update(Object.fromEntries(EXTRA_KEYS.map((key) => [key, undefined])));
+  const clearExtras = () => update(NO_EXTRAS);
+  const filtered = Boolean(q || status || extraCount);
+  const clearFilters = () => {
+    setSearch("");
+    update({ ...NO_EXTRAS, status: undefined });
+  };
   const { data: counts } = useCounts(board);
   const page = usePostPages({
     board,
@@ -170,6 +177,7 @@ export function Feedback() {
             <input
               className="input pl-9"
               placeholder="Search"
+              aria-label="Search posts"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -179,6 +187,7 @@ export function Feedback() {
               <button
                 key={o.value}
                 type="button"
+                aria-pressed={sort === o.value}
                 onClick={() => setSort(o.value)}
                 className={`h-8 rounded-full px-3.5 text-[13px] transition-colors ${
                   sort === o.value ? "bg-surface text-fg" : "text-muted hover:text-fg"
@@ -222,11 +231,22 @@ export function Feedback() {
           <PostRow key={post.id} post={post} href={`/post/${post.id}`} index={i} />
         ))}
         <LoadMore page={page} />
-        {!isLoading && posts?.length === 0 && (
-          <Empty title={q ? "No matches" : "Nothing here yet"}>
-            {q ? "Try a different search." : "Be the first to share an idea."}
-          </Empty>
-        )}
+        {!isLoading &&
+          posts?.length === 0 &&
+          (filtered ? (
+            <Empty title="No matches">
+              Try a different search or filter.{" "}
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-medium text-fg underline-offset-2 hover:underline"
+              >
+                Clear filters
+              </button>
+            </Empty>
+          ) : (
+            <Empty title="Nothing here yet">Be the first to share an idea.</Empty>
+          ))}
       </div>
     </div>
   );
@@ -246,6 +266,7 @@ function Filter({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] transition-colors ${
         active ? "bg-accent text-white" : "text-muted hover:bg-hover hover:text-fg"

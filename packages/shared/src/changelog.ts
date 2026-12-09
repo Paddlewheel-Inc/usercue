@@ -20,7 +20,6 @@ export function changelogPublicationStatus(
   return publishedAt === null ? "draft" : publishedAt > now ? "scheduled" : "published";
 }
 
-/** Resolve a publishing action without changing the date of an already published entry. */
 export function resolveChangelogPublication(
   action: { publicationStatus?: ChangelogPublicationStatus; publishAt?: number },
   current: number | null,

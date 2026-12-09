@@ -267,6 +267,7 @@ function BoardPostForm({
         <input
           className="h-12 w-full bg-transparent px-4 text-[13px] outline-none placeholder:text-faint"
           placeholder="Share an idea or report a problem…"
+          aria-label="Post title"
           value={title}
           maxLength={LIMITS.title}
           onFocus={() => setOpen(true)}
@@ -449,6 +450,7 @@ function BoardPostForm({
               <input
                 className="input max-w-40"
                 placeholder="Your name"
+                aria-label="Your name"
                 value={name}
                 maxLength={LIMITS.name}
                 onChange={(e) => setName(e.target.value)}

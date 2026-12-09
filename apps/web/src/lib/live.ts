@@ -43,7 +43,6 @@ export function useLiveUpdates() {
 
     function queue(area: LiveArea) {
       changed.add(area);
-      // spread out the refetches when many people are watching
       flush ??= window.setTimeout(
         () => {
           const keys = new Set([...changed].flatMap((item) => KEYS[item] ?? []));

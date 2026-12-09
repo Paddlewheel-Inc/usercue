@@ -189,6 +189,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
                     <input
                       className={`${FIELD} font-mono`}
                       placeholder="Setup key"
+                      aria-label="Setup key"
                       value={setupKey}
                       onChange={(e) => setSetupKey(e.target.value)}
                       autoComplete="off"
@@ -208,6 +209,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
                   <input
                     className={FIELD}
                     placeholder="Your name"
+                    aria-label="Your name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     autoComplete="name"
@@ -220,6 +222,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
                   className={FIELD}
                   type="email"
                   placeholder="Email address"
+                  aria-label="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
@@ -248,6 +251,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
                   className={`${FIELD} pr-10!`}
                   type={showSecret ? "text" : "password"}
                   placeholder="Password (min. 8 characters)"
+                  aria-label="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete={isSetup ? "new-password" : "current-password"}
@@ -356,6 +360,7 @@ function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () 
           <input
             className={`${FIELD} font-mono tracking-widest`}
             placeholder="123456"
+            aria-label="Two-factor or recovery code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoComplete="one-time-code"

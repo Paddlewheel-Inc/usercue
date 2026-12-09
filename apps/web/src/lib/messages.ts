@@ -4,7 +4,6 @@ import { can, useMe } from "./queries";
 
 const KEY = ["messages"] as const;
 
-// Keyed by person, so signing in as someone else never shows the last person's messages.
 export function useMessages(enabled = true) {
   const { data: me } = useMe();
   return useQuery({

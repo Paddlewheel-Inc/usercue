@@ -170,7 +170,10 @@ export function AutoReplySettings() {
                         { onSuccess: () => setEditing(null) },
                       )
                     }
-                    onCancel={() => setEditing(null)}
+                    onCancel={() => {
+                      update.reset();
+                      setEditing(null);
+                    }}
                   />
                 </li>
               ) : (
@@ -217,7 +220,10 @@ export function AutoReplySettings() {
                   <button
                     type="button"
                     className="btn-quiet h-7 px-2.5"
-                    onClick={() => setEditing(reply.id)}
+                    onClick={() => {
+                      update.reset();
+                      setEditing(reply.id);
+                    }}
                   >
                     Edit
                   </button>
@@ -239,6 +245,7 @@ export function AutoReplySettings() {
             )}
           </ul>
         )}
+        {editing === null && <ErrorText error={update.error} />}
         <ErrorText error={remove.error} />
       </section>
     </div>

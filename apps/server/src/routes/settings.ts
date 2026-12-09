@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   ACCENT_IDS,
   API_KEY_EXPIRIES,
@@ -38,6 +37,7 @@ import {
   sendEmail,
   sendInviteEmail,
 } from "../mail";
+import { emailKindEnabled } from "../mailpolicy";
 import {
   type AppEnv,
   randomToken,
@@ -76,6 +76,8 @@ import {
 import { hashSecret } from "../secret";
 import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { stepUpError } from "../two-factor";
+import { vValidator } from "../validator";
+import { userStaffSql } from "../visibility";
 import { parseWebhookUrl } from "../webhooks";
 import {
   getWorkspace,
@@ -180,7 +182,6 @@ interface StaffRow {
   created_at: number;
   role_id: number | null;
   role_name: string | null;
-  permissions: string | null;
   roles: unknown;
 }
 
@@ -196,7 +197,7 @@ interface InviteRow {
 
 export interface UserListRow {
   id: number;
-  email: string;
+  email: string | null;
   name: string;
   avatar_url: string | null;
   created_at: number;
@@ -215,11 +216,12 @@ export interface RoleRow {
   icon_url: string;
 }
 
-const listPeople = db.query<StaffRow>(
+const listStaff = db.query<StaffRow>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.role_id, r.name AS role_name,
-          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
+          ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
+   WHERE ${userStaffSql("u.id")}
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
@@ -433,7 +435,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
     customerTags: workspace.customer_tags === 1,
     customerTagsRequired: workspace.customer_tags === 1 && workspace.customer_tags_required === 1,
     staff: includeStaff
-      ? (await listPeople.all()).filter(isStaffRow).map((row) => ({
+      ? (await listStaff.all()).map((row) => ({
           id: row.id,
           email: row.email,
           name: row.name,
@@ -598,23 +600,22 @@ export async function inviteStaff(c: Context<AppEnv>, email: string) {
   if (!row) return c.json({ error: "Could not create the invite." }, 500);
   await recordAudit(c, "staff.invited", `Invited ${email} to the workspace`);
 
-  void sendInviteEmail(email, inviteUrl(origin, row.token))
-    .then(async (result) => {
-      if (result.sent) await markInviteSent.run(row.id);
-      else if (
-        result.error !== "SMTP email is not configured" &&
-        result.error !== "Invite email is turned off"
-      ) {
-        console.error("Could not send invite email:", result.error);
-      }
-    })
-    .catch((error: unknown) => {
-      console.error("Could not send invite email:", error);
-    });
+  const emailing = (await emailEnabled()) && (await emailKindEnabled("invite"));
+  if (emailing) {
+    void sendInviteEmail(email, inviteUrl(origin, row.token))
+      .then(async (result) => {
+        if (result.sent) await markInviteSent.run(row.id);
+        else console.error("Could not send invite email:", result.error);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not send invite email:", error);
+      });
+  }
 
   return c.json({
     ...serializeInvite(origin, row),
     emailSent: false,
+    emailing,
   });
 }
 

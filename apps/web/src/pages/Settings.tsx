@@ -44,6 +44,7 @@ import {
   Palette,
   Plug,
   Plus,
+  Search,
   Shield,
   Tag,
   Trash,
@@ -86,6 +87,7 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
+import { filterUsers } from "../lib/userSearch";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
@@ -1237,10 +1239,11 @@ function SiteDetails() {
 }
 
 function BrandingSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveBranding();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
 
   const siteName = data.siteName || SITE_DEFAULTS.name;
 
@@ -1350,6 +1353,7 @@ function BrandingSettings() {
           disabled={save.isPending}
           onSelect={(accent) => save.mutate({ accent })}
         />
+        <ErrorText error={save.error} />
       </section>
 
       <SeasonalThemeSettings />
@@ -1519,15 +1523,19 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
 
 function UsersSettings() {
   const { data: me } = useMe();
-  const { data, isLoading } = useWorkspaceUsers();
+  const { data, isLoading, error } = useWorkspaceUsers();
   const { data: roles } = useRoles();
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
   const resetLink = useResetLink();
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
+  const [search, setSearch] = useState("");
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
+
+  const shown = filterUsers(data.users, search);
 
   return (
     <div className="flex flex-col gap-5">
@@ -1565,8 +1573,27 @@ function UsersSettings() {
       )}
 
       {data.users.length > 0 && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <input
+            className="input pl-8"
+            type="search"
+            aria-label="Search users"
+            placeholder="Search by name or email…"
+            value={search}
+            maxLength={200}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+
+      {data.users.length > 0 && shown.length === 0 && (
+        <p className="text-[13px] text-muted">No users match “{search.trim()}”.</p>
+      )}
+
+      {shown.length > 0 && (
         <ul className="card">
-          {data.users.map((person) => {
+          {shown.map((person) => {
             const self = person.id === me?.user?.id;
             const primary = person.id === data.primaryOwnerId;
             const locked = self || primary;
@@ -1667,8 +1694,19 @@ function Menu({
     function onPointer(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      if (ref.current?.contains(document.activeElement)) {
+        ref.current.querySelector<HTMLElement>("button")?.focus();
+      }
+    }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
@@ -1886,7 +1924,7 @@ function moveRole(
 }
 
 function RolesSettings() {
-  const { data, isLoading } = useRoles();
+  const { data, isLoading, error } = useRoles();
   const create = useCreateRole();
   const update = useUpdateRole();
   const remove = useDeleteRole();
@@ -1896,7 +1934,8 @@ function RolesSettings() {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
 
   function submitCreate(e: FormEvent) {
     e.preventDefault();
@@ -1941,6 +1980,8 @@ function RolesSettings() {
         <ul className="flex flex-col gap-4">
           {data.roles.map((role, index) => {
             const open = editing === role.id;
+            const deleteBlocked =
+              role.userCount > 0 ? "Reassign this role's users before deleting it." : undefined;
             return (
               <li key={role.id} className="flex flex-col gap-3 border-b pb-4 last:border-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1985,16 +2026,19 @@ function RolesSettings() {
                     {open ? "Close" : "Edit"}
                   </button>
                   {!role.locked && (
-                    <button
-                      type="button"
-                      className="btn-quiet h-7 px-2.5"
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        if (confirm(`Delete the ${role.name} role?`)) remove.mutate(role.id);
-                      }}
-                    >
-                      Delete
-                    </button>
+                    <span className="flex" title={deleteBlocked}>
+                      <button
+                        type="button"
+                        className="btn-quiet h-7 px-2.5"
+                        disabled={remove.isPending || Boolean(deleteBlocked)}
+                        title={deleteBlocked}
+                        onClick={() => {
+                          if (confirm(`Delete the ${role.name} role?`)) remove.mutate(role.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </span>
                   )}
                 </div>
                 {open && (
@@ -2038,6 +2082,7 @@ function RolesSettings() {
         </div>
         <input
           className="input"
+          aria-label="New role name"
           placeholder="Role name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -2100,7 +2145,6 @@ function RoleIconControl({
     setPicking(false);
   }
 
-  // Role icons must come from the icon library, so an upload is added there first.
   async function upload(file: File) {
     setBusy(true);
     setError(null);
@@ -2290,6 +2334,7 @@ function TagsSettings() {
         <form onSubmit={submit} className="flex flex-col gap-3">
           <input
             className="input"
+            aria-label="New tag name"
             placeholder="Tag name"
             value={name}
             maxLength={24}

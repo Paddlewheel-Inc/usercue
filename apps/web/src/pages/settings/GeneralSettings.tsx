@@ -8,14 +8,15 @@ import {
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
-import { Checkbox, CopyField, ErrorText } from "../../components/ui";
+import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 export function GeneralSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveSettings();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (!data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-10">
@@ -88,6 +89,7 @@ export function GeneralSettings() {
             <button
               key={mode}
               type="button"
+              aria-pressed={data.assignmentMode === mode}
               disabled={save.isPending}
               onClick={() => save.mutate({ assignmentMode: mode })}
               className={`flex flex-col items-start gap-0.5 rounded-2xl px-3.5 py-3 text-left transition-colors ${
@@ -168,11 +170,12 @@ function TriageSettings() {
 function VotingSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [limit, setLimit] = useState("0");
 
   useEffect(() => {
     if (data) setLimit(String(data.voteLimit));
-  }, [data]);
+  }, [data?.voteLimit]);
 
   if (!data) return null;
   const parsed = Number(limit);
@@ -180,7 +183,10 @@ function VotingSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ voteLimit: parsed });
+    save.mutate(
+      { voteLimit: parsed },
+      { onSuccess: () => toast({ message: "Vote limit saved." }) },
+    );
   }
 
   return (
@@ -213,6 +219,7 @@ function VotingSettings() {
 function UploadSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [image, setImage] = useState(String(UPLOAD_LIMIT_MB.image));
   const [video, setVideo] = useState(String(UPLOAD_LIMIT_MB.video));
 
@@ -220,7 +227,7 @@ function UploadSettings() {
     if (!data) return;
     setImage(String(data.uploadLimitImageMb));
     setVideo(String(data.uploadLimitVideoMb));
-  }, [data]);
+  }, [data?.uploadLimitImageMb, data?.uploadLimitVideoMb]);
 
   if (!data) return null;
   const valid = [image, video].every(
@@ -229,7 +236,10 @@ function UploadSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ uploadLimitImageMb: Number(image), uploadLimitVideoMb: Number(video) });
+    save.mutate(
+      { uploadLimitImageMb: Number(image), uploadLimitVideoMb: Number(video) },
+      { onSuccess: () => toast({ message: "Upload limits saved." }) },
+    );
   }
 
   return (

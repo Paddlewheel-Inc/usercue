@@ -1,9 +1,9 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { db } from "../db";
 import { type AppEnv, rateLimit } from "../middleware";
 import { EMAIL_KIND_LABELS, type EmailKind, parseUnsubscribeToken } from "../unsubscribe";
+import { vValidator } from "../validator";
 
 interface PrefRow {
   email: string | null;

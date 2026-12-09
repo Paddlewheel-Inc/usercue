@@ -156,6 +156,10 @@ const api = new Hono<AppEnv>()
   .route("/trackers", trackers)
   .route("/backup", backup);
 
+const UNSTORABLE_TEXT_ERRORS = new Set(["22021", "22P05"]);
+const isUnstorableText = (err: Error) =>
+  UNSTORABLE_TEXT_ERRORS.has(String((err as { errno?: unknown }).errno));
+
 const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
 
 export const app = new Hono()
@@ -185,8 +189,19 @@ export const app = new Hono()
   .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
+    const request = `${c.req.method} ${c.req.path}`;
+    if (isUnstorableText(err)) {
+      console.warn(`${request} refused text the database can't store: ${err.message}`);
+      return c.json(
+        {
+          error:
+            "The request contains a character that can't be saved, such as a NUL character. Remove it and try again.",
+        },
+        400,
+      );
+    }
     if (err instanceof SecretKeyError) {
-      console.error(err.message);
+      console.error(`${request} failed: ${err.message}`);
       return c.json(
         {
           error:
@@ -195,7 +210,7 @@ export const app = new Hono()
         500,
       );
     }
-    console.error(err);
+    console.error(`${request} failed:`, err);
     return c.json({ error: "Internal server error" }, 500);
   });
 

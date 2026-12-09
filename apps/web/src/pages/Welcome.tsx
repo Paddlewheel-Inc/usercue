@@ -29,6 +29,7 @@ import {
   boardsToChange,
   brandingPatch,
   type InviteOutcome,
+  inviteNeedsReading,
   inviteOutcome,
   spamProtected,
 } from "../lib/welcome";
@@ -108,7 +109,6 @@ export function Welcome() {
     savedAccent.current = settings?.accent;
   }, [settings?.accent]);
 
-  // Leaving the page by any route puts back the saved colour, not a preview.
   useEffect(
     () => () => {
       if (savedAccent.current) applyAccent(savedAccent.current);
@@ -196,9 +196,7 @@ export function Welcome() {
       }
       await saveCommunity.mutateAsync({ visitorGuide: guide });
       next();
-    } catch {
-      // The failed request's error shows above the buttons.
-    }
+    } catch {}
   }
 
   return (
@@ -272,6 +270,7 @@ export function Welcome() {
                 <button
                   type="button"
                   className="btn-quiet"
+                  disabled={branding.isPending}
                   onClick={() => {
                     resetAccent();
                     next();
@@ -365,7 +364,7 @@ export function Welcome() {
               </div>
               <ErrorText error={save.error ?? saveBoard.error ?? saveCommunity.error} />
               <div className="flex justify-end gap-2">
-                <button type="button" className="btn-quiet" onClick={next}>
+                <button type="button" className="btn-quiet" disabled={accessPending} onClick={next}>
                   Skip
                 </button>
                 <button type="submit" className="btn-primary" disabled={accessPending}>
@@ -559,9 +558,10 @@ function TeamStep({
     const address = email.trim();
     invite.mutate(address, {
       onSuccess: (row) => {
+        const outcome = inviteOutcome(address, row);
         setEmail("");
-        setSent((list) => [...list, inviteOutcome(address, row)]);
-        then?.();
+        setSent((list) => [...list, outcome]);
+        if (!inviteNeedsReading(outcome)) then?.();
       },
     });
   }
@@ -614,8 +614,8 @@ function TeamStep({
               {item.kind === "link" ? (
                 <CopyField
                   label={
-                    item.emailed
-                      ? `Invite emailed to ${item.email}. You can still copy the link`
+                    item.emailing
+                      ? `Emailing an invite to ${item.email}. You can also copy the link`
                       : `Send ${item.email} this link`
                   }
                   value={item.url}
@@ -633,7 +633,7 @@ function TeamStep({
       )}
       <div className="flex justify-end gap-2">
         {sent.length === 0 && (
-          <button type="button" className="btn-quiet" onClick={onNext}>
+          <button type="button" className="btn-quiet" disabled={invite.isPending} onClick={onNext}>
             Skip
           </button>
         )}

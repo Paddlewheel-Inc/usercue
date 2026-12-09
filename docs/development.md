@@ -32,12 +32,19 @@ bun run docker:dev:down
 | `bun run dev` | App and API with reload |
 | `bun run docker:dev` | The same stack in Docker |
 | `bun run build` | Production web build |
-| `bun run start` | App and API from one process |
+| `bun run start` | App and API from one process. Run `bun run build` first, or every page fails to load |
 | `bun test` | Run the test suite. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to include integration tests |
 | `bun audit` | Check the lockfile for known dependency advisories. CI checks high and critical advisories |
 | `bun run typecheck` | TypeScript across the workspace |
 | `bun run lint` | Biome |
 | `bun run format` | Biome, with fixes applied |
+| `bun run check` | Lint, typecheck, then the test suite |
+
+Run `bun run check` before you open a pull request. Without `TEST_DATABASE_URL` the database tests are skipped, so point it at a disposable PostgreSQL database, as CI does:
+
+```sh
+TEST_DATABASE_URL=postgres://usercue:usercue@localhost:5432/usercue_test bun run check
+```
 
 ## Project layout
 

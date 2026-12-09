@@ -20,7 +20,14 @@ function stubServerPackage(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const publicHost = env.PUBLIC_URL ? new URL(env.PUBLIC_URL).hostname : undefined;
+  const codespacesDomain = env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  const allowedHosts = [
+    env.PUBLIC_URL ? new URL(env.PUBLIC_URL).hostname : "",
+    codespacesDomain ? `.${codespacesDomain}` : "",
+    ...(env.VITE_ALLOWED_HOSTS ?? "").split(","),
+  ]
+    .map((host) => host.trim())
+    .filter(Boolean);
   const apiTarget = env.API_URL ?? "http://localhost:3000";
 
   const proxy = { target: apiTarget, xfwd: true };
@@ -70,7 +77,7 @@ export default defineConfig(({ mode }) => {
     clearScreen: false,
     server: {
       host: true,
-      allowedHosts: publicHost ? [publicHost] : [],
+      allowedHosts,
       port: 5173,
       strictPort: true,
       watch: {

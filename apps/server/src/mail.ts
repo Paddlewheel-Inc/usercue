@@ -86,7 +86,9 @@ export async function sendEmail(options: {
 
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { message?: string } | null;
-      return { sent: false, error: body?.message ?? "Could not send the email" };
+      const error = body?.message ?? "Could not send the email";
+      console.error(`Postbound refused an email with HTTP ${res.status}: ${error}`);
+      return { sent: false, error };
     }
     return { sent: true };
   }

@@ -1,10 +1,13 @@
-FROM oven/bun:1
+# Keep in step with bun-version in .github/workflows and the Dockerfile.
+ARG BUN_VERSION=1.4.5
+
+FROM oven/bun:${BUN_VERSION}
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
 COPY packages/shared/package.json packages/shared/
-RUN bun install
+RUN bun install --frozen-lockfile
 COPY . .
 EXPOSE 3000 5173
 CMD ["bun", "run", "dev"]

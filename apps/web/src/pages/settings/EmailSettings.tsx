@@ -31,7 +31,7 @@ function PostboundSettings() {
     setFrom(data.postbound.from ?? "");
     setApiKey("");
     setEnabled(data.postbound.enabled);
-  }, [data]);
+  }, [data?.postbound]);
 
   if (!data) return null;
 
@@ -130,7 +130,7 @@ function SmtpSettings() {
     setFrom(data.smtp.from ?? "");
     setSecure(data.smtp.secure);
     setEnabled(data.smtp.enabled);
-  }, [data]);
+  }, [data?.smtp]);
 
   if (!data) return null;
 

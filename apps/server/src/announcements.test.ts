@@ -77,7 +77,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     };
     const locked = Promise.withResolvers();
     const release = Promise.withResolvers();
-    // Holding the editor's row pauses the status change after it has locked the post.
     const holder = db.transaction(async () => {
       await db.query("SELECT id FROM users WHERE email = 'staff@example.test' FOR UPDATE").get();
       locked.resolve();

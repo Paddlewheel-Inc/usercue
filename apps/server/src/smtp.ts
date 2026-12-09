@@ -6,8 +6,6 @@ import { withSenderName } from "./sender";
 import { hybridIntegrations, nodeHybridTls } from "./transport";
 import { getWorkspace, type WorkspaceRow } from "./workspace";
 
-// Well inside the five-minute lease on a queued delivery, so a claimed email has been sent or
-// cancelled before another worker can claim it again.
 const SEND_TIMEOUT_MS = 60_000;
 
 export interface SmtpCredentials {

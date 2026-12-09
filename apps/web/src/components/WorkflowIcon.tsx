@@ -187,13 +187,22 @@ export function StatusIcon({
   status,
   size = 14,
   filled = false,
+  labelled = false,
 }: {
   status: string;
   size?: number;
   filled?: boolean;
+  labelled?: boolean;
 }) {
   const item = useWorkflowStatus(status);
-  return <WorkflowGlyph icon={item.icon} color={item.color} size={size} filled={filled} />;
+  const glyph = <WorkflowGlyph icon={item.icon} color={item.color} size={size} filled={filled} />;
+  if (!labelled) return glyph;
+  return (
+    <span title={item.name} className="inline-flex shrink-0">
+      {glyph}
+      <span className="sr-only">{item.name}</span>
+    </span>
+  );
 }
 
 export function StatusName({ status }: { status: string }) {

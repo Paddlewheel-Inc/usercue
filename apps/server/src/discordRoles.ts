@@ -124,7 +124,6 @@ export async function roleLinks() {
   }));
 }
 
-/** Gives a member the UserCue roles mapped to their Discord roles, and takes away mapped ones they lost. */
 async function syncMember(config: SyncConfig, userId: number, subject: string) {
   const member = await discord<{ roles: string[] }>(
     config.token,

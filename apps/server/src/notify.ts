@@ -193,7 +193,6 @@ const embedSize = (embed: EmbedText) =>
   (embed.footer?.text.length ?? 0) +
   (embed.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0);
 
-/** Discord rejects an embed whose text adds up to more than 6,000 characters. */
 function fitEmbed<T extends EmbedText>(embed: T): T {
   let over = embedSize(embed) - DISCORD_LIMITS.total;
   if (over <= 0) return embed;

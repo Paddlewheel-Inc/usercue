@@ -13,6 +13,7 @@ const activeUser = db.query<{ password_hash: string }>(
 const insert = db.query(
   "INSERT INTO sessions (id, user_id, expires_at, confirmed_at, source) VALUES (?, ?, ?, ?, ?)",
 );
+const deleteExpired = db.query("DELETE FROM sessions WHERE expires_at <= ?");
 
 async function createSession(
   userId: number,
@@ -50,4 +51,8 @@ export async function startEmbedSession(c: Context<AppEnv>, userId: number) {
   if (!token) return null;
   await claimVotes(c.get("visitorId"), userId);
   return token;
+}
+
+export async function pruneSessions(now = Math.floor(Date.now() / 1000)) {
+  await deleteExpired.run(now);
 }

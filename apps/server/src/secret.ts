@@ -30,7 +30,6 @@ function loadKey(): Buffer {
   const temporary = join(env.dataDir, `.secret-${randomBytes(16).toString("hex")}.tmp`);
   writeFileSync(temporary, key.toString("hex"), { flag: "wx", mode: 0o600 });
   try {
-    // Publish a complete key. A second worker starting here must use the same one.
     linkSync(temporary, file);
     return key;
   } catch (error) {

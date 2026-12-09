@@ -18,6 +18,8 @@
     "typecheck": "bun run --filter '*' typecheck && tsc -p scripts",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "test": "bun test",
+    "check": "bun run lint && bun run typecheck && bun test",
     "version:check": "bun scripts/version.ts check",
     "version:prepare": "bun scripts/version.ts prepare",
     "test:release": "bun test scripts/version.test.ts scripts/promote-latest.test.ts apps/server/src/version.test.ts"
