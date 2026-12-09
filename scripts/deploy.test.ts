@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -45,6 +53,7 @@ function install(name: string, args: string[] = [], overrides = {}) {
   return {
     code: result.exitCode,
     log: readFileSync(log, "utf8"),
+    output: result.stdout.toString(),
     error: result.stderr.toString(),
     setting: (key: string) =>
       readFileSync(join(dir, ".env"), "utf8")
@@ -52,6 +61,40 @@ function install(name: string, args: string[] = [], overrides = {}) {
         .find((l) => l.startsWith(key + "="))
         ?.slice(key.length + 1),
   };
+}
+
+async function drive(
+  name: string,
+  keys: string[],
+  args: string[] = [],
+  overrides: Record<string, string> = {},
+) {
+  const dir = join(root, name);
+  const log = join(root, `${name}.log`);
+  writeFileSync(log, "");
+  const command = ["bash", installer, "--dir", dir, ...args].map((part) => `'${part}'`).join(" ");
+  const child = Bun.spawn(["script", "-qefc", command, "/dev/null"], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...env, COMMAND_LOG: log, TERM: "xterm-256color", LANG: "C.UTF-8", ...overrides },
+  });
+  for (const key of keys) {
+    await Bun.sleep(400);
+    child.stdin.write(key);
+    child.stdin.flush();
+  }
+  await Bun.sleep(400);
+  child.stdin.end();
+  const screen = await new Response(child.stdout).text();
+  const code = await child.exited;
+  const setting = (key: string) =>
+    readFileSync(join(dir, ".env"), "utf8")
+      .split("\n")
+      .find((line) => line.startsWith(`${key}=`))
+      ?.slice(key.length + 1);
+  const text = screen.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+  return { code, screen, text, log: readFileSync(log, "utf8"), dir, setting };
 }
 
 beforeAll(() => {
@@ -219,4 +262,41 @@ test("a direct HTTP address follows its port and a missing proxy address stays u
   expect(unconfigured.log).not.toContain("ifconfig.me");
   editEnv(name, (env) => env + "\nUSERCUE_DOMAIN=portal.example.test\n");
   expect(install(name).setting("PUBLIC_URL")).toBe("https://portal.example.test");
+});
+
+test("the address menu moves with the arrow keys and chooses with Enter", async () => {
+  const result = await drive("menu-address", ["\x1b[B", "\r"]);
+  expect(result.screen).toContain("How will people reach UserCue?");
+  expect(result.screen).toContain("At this server's address");
+  expect(result.code).toBe(0);
+  expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");
+  expect(result.text).toContain("✔ Started UserCue");
+});
+
+test("choosing a domain asks for it, rejects a bad one and sets up HTTPS", async () => {
+  const result = await drive("menu-domain", ["\r", "not a domain\r", "feedback.example.test\r"]);
+  expect(result.screen).toContain("Use a hostname, like feedback.example.com.");
+  expect(result.code).toBe(0);
+  expect(result.setting("PUBLIC_URL")).toBe("https://feedback.example.test");
+  expect(existsSync(join(result.dir, "Caddyfile"))).toBe(true);
+});
+
+test("q quits before anything is written and restores the cursor", async () => {
+  const result = await drive("menu-quit", ["q"]);
+  expect(result.code).toBe(130);
+  expect(result.screen).toContain("\x1b[?25h");
+  expect(existsSync(result.dir)).toBe(false);
+});
+
+test("Ctrl-C restores the cursor and stops", async () => {
+  const result = await drive("menu-interrupt", ["\x03"]);
+  expect(result.code).toBe(130);
+  expect(result.screen).toContain("\x1b[?25h");
+  expect(existsSync(result.dir)).toBe(false);
+});
+
+test("without a terminal nothing is drawn", () => {
+  const result = install("plain-output");
+  expect(result.code).toBe(0);
+  expect(result.output).not.toContain("\x1b[?25l");
 });

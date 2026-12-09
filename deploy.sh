@@ -36,8 +36,12 @@ else
 fi
 
 case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
-  *UTF-8*|*utf-8*|*UTF8*|*utf8*) SYM_OK="✔"; SYM_ERR="✖"; SYM_WARN="⚠"; SYM_ARROW="➜" ;;
-  *)                             SYM_OK="OK"; SYM_ERR="x"; SYM_WARN="!"; SYM_ARROW="==>" ;;
+  *UTF-8*|*utf-8*|*UTF8*|*utf8*)
+    SYM_OK="✔"; SYM_ERR="✖"; SYM_WARN="⚠"; SYM_ARROW="➜"; SYM_POINTER="❯"; KEYS_MOVE="↑↓"
+    SPINNER=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) ;;
+  *)
+    SYM_OK="OK"; SYM_ERR="x"; SYM_WARN="!"; SYM_ARROW="==>"; SYM_POINTER=">"; KEYS_MOVE="Up/Down"
+    SPINNER=('|' '/' '-' '\') ;;
 esac
 
 step() { printf '\n%s%s%s %s%s%s\n' "$G" "$SYM_ARROW" "$N" "$B" "$*" "$N"; }
@@ -81,6 +85,175 @@ done
 DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
 
 have_tty() { { true </dev/tty; } 2>/dev/null; }
+
+# ---------- terminal interface ----------
+TUI=0
+LINES_DRAWN=0
+COLS=80
+INSTALL_LOG="$(mktemp)"
+
+tui_start() {
+  if [ "$ASSUME_YES" -eq 1 ] || [ ! -t 1 ] || [ "${TERM:-dumb}" = dumb ] || ! have_tty; then return 0; fi
+  exec 3</dev/tty
+  TTY_SETTINGS="$(stty -g <&3)"
+  stty -echo -icanon min 1 time 0 <&3
+  COLS="$(stty size <&3 2>/dev/null | awk '{print $2}')"
+  [[ "$COLS" =~ ^[0-9]+$ ]] && [ "$COLS" -ge 40 ] || COLS=80
+  TUI=1
+  trap tui_restore EXIT
+  trap 'tui_restore; printf "\n"; exit 130' INT TERM
+}
+
+tui_restore() {
+  [ "$TUI" -eq 1 ] || return 0
+  printf '\033[?25h'
+  stty "$TTY_SETTINGS" <&3 2>/dev/null || stty sane <&3 2>/dev/null || true
+}
+
+tui_quit() {
+  tui_clear
+  printf '\n  Stopped.\n'
+  exit 130
+}
+
+fit() {
+  local text="$1" max=$(( COLS - 6 ))
+  if [ "${#text}" -gt "$max" ]; then text="${text:0:max-1}…"; fi
+  printf '%s' "$text"
+}
+
+tui_clear() {
+  if [ "$LINES_DRAWN" -gt 0 ]; then printf '\033[%dA\r\033[J' "$LINES_DRAWN"; fi
+  LINES_DRAWN=0
+}
+
+tui_line() {
+  printf '%s\033[K\n' "$1"
+  LINES_DRAWN=$(( LINES_DRAWN + 1 ))
+}
+
+tui_done() {
+  tui_clear
+  printf '  %s%s%s %s %s%s%s\n' "$G" "$SYM_OK" "$N" "$1" "$B" "$2" "$N"
+}
+
+read_key() {
+  local key="" rest=""
+  if ! IFS= read -rsn1 -u 3 key; then KEY=quit; return; fi
+  case "$key" in
+    $'\e')
+      if IFS= read -rsn2 -t 0.1 -u 3 rest; then
+        case "$rest" in
+          '[A'|OA) KEY=up ;; '[B'|OB) KEY=down ;; '[C'|OC) KEY=right ;; '[D'|OD) KEY=left ;; *) KEY=esc ;;
+        esac
+      else
+        KEY=esc
+      fi ;;
+    ""|$'\n'|$'\r') KEY=enter ;;
+    $'\t') KEY=tab ;;
+    $'\004'|q|Q) KEY=quit ;;
+    k) KEY=up ;;
+    j) KEY=down ;;
+    *) KEY="$key" ;;
+  esac
+}
+
+# tui_menu "title" "label|detail"... ; sets REPLY to the chosen index, returns 2 on Esc when MENU_BACK=1
+tui_menu() {
+  local title="$1" selected="${MENU_DEFAULT:-0}" i label detail
+  shift
+  local options=("$@")
+  printf '\033[?25l'
+  while true; do
+    tui_clear
+    tui_line ""
+    tui_line "  $B$(fit "$title")$N"
+    for i in "${!options[@]}"; do
+      label="${options[$i]%%|*}"
+      detail=""
+      if [[ "${options[$i]}" == *"|"* ]]; then detail="  $D${options[$i]#*|}$N"; fi
+      if [ "$i" -eq "$selected" ]; then
+        tui_line "  $C$SYM_POINTER $B$(fit "$label")$N$detail"
+      else
+        tui_line "    $(fit "$label")$detail"
+      fi
+    done
+    tui_line "  $D$KEYS_MOVE move · Enter choose${MENU_BACK:+ · Esc back} · q quit$N"
+    read_key
+    case "$KEY" in
+      up) selected=$(( (selected - 1 + ${#options[@]}) % ${#options[@]} )) ;;
+      down) selected=$(( (selected + 1) % ${#options[@]} )) ;;
+      [1-9]) if [ "$KEY" -le "${#options[@]}" ]; then selected=$(( KEY - 1 )); fi ;;
+      enter) break ;;
+      esc) if [ -n "${MENU_BACK:-}" ]; then tui_clear; printf '\033[?25h'; return 2; fi ;;
+      quit) tui_quit ;;
+    esac
+  done
+  tui_done "$title" "${options[$selected]%%|*}"
+  printf '\033[?25h'
+  REPLY="$selected"
+}
+
+# tui_prompt "question" "default" validator ; the validator prints a reason and fails for a bad answer
+tui_prompt() {
+  local question="$1" default="${2:-}" validator="${3:-}" answer="" error=""
+  while true; do
+    tui_clear
+    tui_line ""
+    tui_line "  $B$(fit "$question")$N${default:+  $D(Enter for $default)$N}"
+    if [ -n "$error" ]; then tui_line "  $R$error$N"; fi
+    printf '  %s%s%s ' "$C" "$SYM_POINTER" "$N"
+    printf '\033[?25h'
+    stty echo icanon <&3
+    if ! IFS= read -r -u 3 answer; then stty -echo -icanon min 1 time 0 <&3; tui_quit; fi
+    stty -echo -icanon min 1 time 0 <&3
+    LINES_DRAWN=$(( LINES_DRAWN + 1 ))
+    answer="${answer:-$default}"
+    if [ -z "$validator" ] || error="$("$validator" "$answer")"; then break; fi
+  done
+  tui_done "$question" "$answer"
+  REPLY="$answer"
+}
+
+# run_step "Doing" "Done" command... ; spinner in the terminal interface, plain output otherwise
+run_step() {
+  local doing="$1" done_label="$2" status=0 frame=0 pid
+  shift 2
+  if [ "$TUI" -ne 1 ]; then
+    "$@"
+    return
+  fi
+  printf '\033[?25l'
+  "$@" >> "$INSTALL_LOG" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r  %s%s%s %s\033[K' "$C" "${SPINNER[frame % ${#SPINNER[@]}]}" "$N" "$doing"
+    frame=$(( frame + 1 ))
+    sleep 0.1
+  done
+  wait "$pid" || status=$?
+  if [ "$status" -eq 0 ]; then
+    printf '\r  %s%s%s %s\033[K\n' "$G" "$SYM_OK" "$N" "$done_label"
+  else
+    printf '\r  %s%s%s %s\033[K\n' "$R" "$SYM_ERR" "$N" "$doing"
+    tail -n 20 "$INSTALL_LOG" | sed "s/^/    $D/; s/\$/$N/"
+  fi
+  printf '\033[?25h'
+  return "$status"
+}
+
+check_domain() {
+  local host="${1#http://}"
+  host="${host#https://}"
+  host="${host%%/*}"
+  if [[ "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$ ]]; then
+    return 0
+  fi
+  echo "Use a hostname, like feedback.example.com."
+  return 1
+}
+
+tui_start
 
 ask() {   # ask "question" "default"
   local q="$1" def="${2:-}" ans=""
@@ -187,7 +360,17 @@ if [[ ( -n "$DOMAIN" && "$DOMAIN" != "$saved_domain" ) || ( ! -f "$INSTALL_DIR/.
   SERVER_IP="$(curl -4 -fsS --max-time 5 https://ifconfig.me 2>/dev/null || curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 fi
 if [ -z "$DOMAIN" ] && [ -z "$PUBLIC_URL" ] && [ ! -f "$INSTALL_DIR/.env" ]; then
-  DOMAIN="$(ask $'\n'"Domain for UserCue (e.g. feedback.example.com), or press Enter to use http://${SERVER_IP:-<server-ip>}:${PORT} : " "")"
+  if [ "$TUI" -eq 1 ]; then
+    tui_menu "How will people reach UserCue?" \
+      "At a domain, with HTTPS|for example feedback.example.com" \
+      "At this server's address|http://${SERVER_IP:-<server-ip>}:${PORT}"
+    if [ "$REPLY" -eq 0 ]; then
+      tui_prompt "Domain name" "" check_domain
+      DOMAIN="$REPLY"
+    fi
+  else
+    DOMAIN="$(ask $'\n'"Domain for UserCue (e.g. feedback.example.com), or press Enter to use http://${SERVER_IP:-<server-ip>}:${PORT} : " "")"
+  fi
   DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
 fi
 
@@ -247,6 +430,11 @@ else
 fi
 cd "$INSTALL_DIR"
 INSTALL_DIR="$PWD"
+cat "$INSTALL_LOG" >> install.log 2>/dev/null || true
+rm -f "$INSTALL_LOG"
+INSTALL_LOG="$INSTALL_DIR/install.log"
+touch "$INSTALL_LOG"
+chmod 600 "$INSTALL_LOG"
 revision="$(git rev-parse HEAD)"
 
 # ---------- .env ----------
@@ -389,12 +577,15 @@ step "Starting UserCue with $image"
 services=(postgres)
 if [ -n "$DOMAIN" ]; then services+=(caddy); fi
 if [ "$pull_policy" = never ]; then
-  docker build --build-arg "SOURCE_REVISION=$revision" --tag "$image" .
+  run_step "Building UserCue" "Built UserCue" \
+    docker build --build-arg "SOURCE_REVISION=$revision" --tag "$image" . || die "The build failed. The log is in $INSTALL_LOG."
 else
   services+=(app)
 fi
-docker compose pull "${services[@]}"
-docker compose up -d --pull never --remove-orphans
+run_step "Downloading UserCue" "Downloaded UserCue" docker compose pull "${services[@]}" ||
+  die "The download failed. The log is in $INSTALL_LOG."
+run_step "Starting UserCue" "Started UserCue" docker compose up -d --pull never --remove-orphans ||
+  die "UserCue didn't start. The log is in $INSTALL_LOG."
 
 step "Waiting for UserCue to come up"
 probe=("http://127.0.0.1:$PORT/api/version")
