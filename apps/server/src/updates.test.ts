@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { windowMinutes } from "@usercue/shared";
+import { env } from "./env";
+import {
+  parseUpdateStatus,
+  pendingRequests,
+  readUpdateStatus,
+  runningVersion,
+  updateMode,
+  writeScheduleRequest,
+  writeUpdateRequest,
+} from "./updates";
+
+const SCRIPT_OUTPUT = `{
+  "schema": 1,
+  "checkedAt": "2026-12-09T20:07:16Z",
+  "running": "v1.4.2",
+  "latest": {"version": "v1.4.3", "publishedAt": null, "notesUrl": "https://github.com/Paddlewheel-Inc/usercue/releases/tag/v1.4.3"},
+  "nextMajor": {"version": "v2.0.0", "publishedAt": "2027-01-04T09:00:00Z", "notesUrl": "https://github.com/Paddlewheel-Inc/usercue/releases/tag/v2.0.0"},
+  "state": "idle",
+  "step": null,
+  "schedule": {"enabled": true, "start": "02:00", "end": "03:00", "timeZone": "Europe/London", "supported": false, "reason": "not_official"},
+  "last": {"from": "v1.4.1", "to": "v1.4.2", "result": "rolled_back", "at": "2026-12-09T02:41:00Z", "reason": null}
+}
+`;
+
+let dir = "";
+const savedPlan = process.env.USERCUE_PLAN_FILE;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "usercue-control-"));
+  mkdirSync(join(dir, "status"));
+  mkdirSync(join(dir, "requests"));
+  env.controlDir = dir;
+  delete process.env.USERCUE_PLAN_FILE;
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  env.controlDir = "";
+  if (savedPlan === undefined) delete process.env.USERCUE_PLAN_FILE;
+  else process.env.USERCUE_PLAN_FILE = savedPlan;
+});
+
+test("the update script's status file is understood", () => {
+  const status = parseUpdateStatus(SCRIPT_OUTPUT);
+  expect(status?.running).toBe("v1.4.2");
+  expect(status?.latest?.version).toBe("v1.4.3");
+  expect(status?.nextMajor?.publishedAt).toBe("2027-01-04T09:00:00Z");
+  expect(status?.schedule).toEqual({
+    enabled: true,
+    start: "02:00",
+    end: "03:00",
+    timeZone: "Europe/London",
+    supported: false,
+    reason: "not_official",
+  });
+  expect(status?.last?.result).toBe("rolled_back");
+});
+
+test("a status file that doesn't match the script's format reads as nothing", () => {
+  const good = JSON.parse(SCRIPT_OUTPUT);
+  for (const bad of [
+    "not json",
+    JSON.stringify({ ...good, schema: 2 }),
+    JSON.stringify({ ...good, running: "$(id)" }),
+    JSON.stringify({ ...good, state: "dancing" }),
+    JSON.stringify({ ...good, latest: { ...good.latest, notesUrl: "https://evil.example/x" } }),
+    JSON.stringify({ ...good, last: { ...good.last, result: "<b>" } }),
+    JSON.stringify({ ...good, schedule: { ...good.schedule, start: "25:00" } }),
+  ]) {
+    expect(parseUpdateStatus(bad)).toBeNull();
+  }
+});
+
+test("every result the script records is accepted", () => {
+  const good = JSON.parse(SCRIPT_OUTPUT);
+  for (const result of [
+    "ok",
+    "rolled_back",
+    "restore_failed",
+    "image_unavailable",
+    "no_space",
+    "backup_failed",
+    "restored",
+  ]) {
+    expect(
+      parseUpdateStatus(JSON.stringify({ ...good, last: { ...good.last, result } })),
+    ).not.toBeNull();
+  }
+});
+
+test("windows are measured across midnight", () => {
+  expect(windowMinutes("02:00", "03:00")).toBe(60);
+  expect(windowMinutes("23:00", "01:00")).toBe(120);
+  expect(windowMinutes("02:00", "02:00")).toBe(0);
+});
+
+test("the mode is manual without a control folder, managed with a status file, hosted with a plan", () => {
+  env.controlDir = "";
+  expect(updateMode()).toBe("manual");
+  env.controlDir = dir;
+  expect(updateMode()).toBe("manual");
+  writeFileSync(join(dir, "status", "status.json"), SCRIPT_OUTPUT);
+  expect(updateMode()).toBe("managed");
+  expect(readUpdateStatus()?.running).toBe("v1.4.2");
+  process.env.USERCUE_PLAN_FILE = "/etc/usercue/plan.json";
+  expect(updateMode()).toBe("hosted");
+});
+
+test("requests are written whole, in the script's format, and show as pending", () => {
+  expect(pendingRequests()).toEqual({ update: null, schedule: false });
+  writeUpdateRequest("v1.4.3");
+  writeScheduleRequest({ enabled: true, start: "23:00", end: "01:00", timeZone: "Europe/London" });
+  expect(readFileSync(join(dir, "requests", "update"), "utf8")).toBe("version=v1.4.3\n");
+  expect(readFileSync(join(dir, "requests", "schedule"), "utf8")).toBe(
+    "enabled=true\nstart=23:00\nend=01:00\ntimezone=Europe/London\n",
+  );
+  expect(readdirSync(join(dir, "requests")).sort()).toEqual(["schedule", "update"]);
+  expect(pendingRequests()).toEqual({ update: "v1.4.3", schedule: true });
+});
+
+test("the running version comes from the package", async () => {
+  const { version } = await import("../../../package.json");
+  expect(runningVersion()).toBe(`v${version}`);
+});

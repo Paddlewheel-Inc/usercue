@@ -1,0 +1,124 @@
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type ScheduleChange,
+  STABLE_VERSION,
+  UPDATE_RESULTS,
+  UPDATE_STATES,
+  UPDATE_STEPS,
+  UPDATE_TIME,
+  UPDATE_TIME_ZONE,
+  UPDATE_UNSUPPORTED_REASONS,
+  type UpdateMode,
+  type UpdateStatus,
+  type UpdatesResponse,
+} from "@usercue/shared";
+import * as v from "valibot";
+import { version } from "../../../package.json";
+import { planFilePath } from "./entitlements";
+import { env } from "./env";
+
+const stableVersion = v.pipe(v.string(), v.regex(STABLE_VERSION));
+const timestamp = v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/));
+const notesUrl = v.pipe(
+  v.string(),
+  v.regex(/^https:\/\/github\.com\/Paddlewheel-Inc\/usercue\/releases\/tag\/v\d+\.\d+\.\d+$/),
+);
+const release = v.nullable(
+  v.object({ version: stableVersion, publishedAt: v.nullable(timestamp), notesUrl }),
+);
+
+const StatusSchema = v.object({
+  schema: v.literal(1),
+  checkedAt: timestamp,
+  running: v.nullable(stableVersion),
+  latest: release,
+  nextMajor: release,
+  state: v.picklist(UPDATE_STATES),
+  step: v.nullable(v.picklist(UPDATE_STEPS)),
+  schedule: v.object({
+    enabled: v.boolean(),
+    start: v.pipe(v.string(), v.regex(UPDATE_TIME)),
+    end: v.pipe(v.string(), v.regex(UPDATE_TIME)),
+    timeZone: v.pipe(v.string(), v.regex(UPDATE_TIME_ZONE)),
+    supported: v.boolean(),
+    reason: v.nullable(v.picklist(UPDATE_UNSUPPORTED_REASONS)),
+  }),
+  last: v.nullable(
+    v.object({
+      from: v.nullable(stableVersion),
+      to: v.nullable(stableVersion),
+      result: v.picklist(UPDATE_RESULTS),
+      at: timestamp,
+      reason: v.nullable(v.pipe(v.string(), v.regex(/^[a-z_]+$/))),
+    }),
+  ),
+});
+
+export function parseUpdateStatus(raw: string): UpdateStatus | null {
+  try {
+    const parsed = v.safeParse(StatusSchema, JSON.parse(raw));
+    return parsed.success ? parsed.output : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readUpdateStatus(): UpdateStatus | null {
+  if (!env.controlDir) return null;
+  try {
+    return parseUpdateStatus(readFileSync(join(env.controlDir, "status", "status.json"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export function updateMode(): UpdateMode {
+  if (planFilePath()) return "hosted";
+  return readUpdateStatus() ? "managed" : "manual";
+}
+
+export function runningVersion(): string {
+  return `v${version}`;
+}
+
+export function pendingRequests(): UpdatesResponse["pending"] {
+  if (!env.controlDir) return { update: null, schedule: false };
+  const requests = join(env.controlDir, "requests");
+  let update: string | null = null;
+  try {
+    const match = /^version=(v\d+\.\d+\.\d+)$/m.exec(
+      readFileSync(join(requests, "update"), "utf8"),
+    );
+    update = match?.[1] ?? null;
+  } catch {
+    update = null;
+  }
+  return { update, schedule: existsSync(join(requests, "schedule")) };
+}
+
+function writeRequest(name: "update" | "schedule", content: string) {
+  const requests = join(env.controlDir, "requests");
+  const temporary = join(requests, `.${randomUUID()}.tmp`);
+  writeFileSync(temporary, content, { mode: 0o600 });
+  renameSync(temporary, join(requests, name));
+}
+
+export function writeUpdateRequest(target: string) {
+  writeRequest("update", `version=${target}\n`);
+}
+
+export function writeScheduleRequest(schedule: ScheduleChange) {
+  writeRequest(
+    "schedule",
+    `enabled=${schedule.enabled}\nstart=${schedule.start}\nend=${schedule.end}\ntimezone=${schedule.timeZone}\n`,
+  );
+}
+
+export function isTimeZone(zone: string): boolean {
+  return (
+    UPDATE_TIME_ZONE.test(zone) &&
+    (zone === "UTC" || Intl.supportedValuesOf("timeZone").includes(zone))
+  );
+}

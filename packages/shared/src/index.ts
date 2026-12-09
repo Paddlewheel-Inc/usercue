@@ -18,6 +18,7 @@ export * from "./seasons";
 export * from "./similar";
 export * from "./tasks";
 export * from "./template";
+export * from "./updates";
 export * from "./views";
 export * from "./visibility";
 export * from "./webhooks";

@@ -11,6 +11,7 @@ import { noteStaffOrigin } from "./origin";
 import { notePresence } from "./presence";
 import { clientAddress, fixedWindow, trustedProxies } from "./request-limit";
 import {
+  hasOwnerRole,
   hasPermission,
   parsePermissions,
   type RoleRef,
@@ -309,6 +310,18 @@ export function requirePermission(...needed: Permission[]): MiddlewareHandler<Ap
     if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
     if (!needed.some((permission) => hasPermission(user.permissions, permission))) {
       return c.json({ error: "Forbidden" }, 403);
+    }
+    await next();
+  });
+}
+
+export function requireOwner(message: string): MiddlewareHandler<AppEnv> {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+    if (!hasPermission(user.permissions, "manage_settings") || !(await hasOwnerRole(user.roles))) {
+      return c.json({ error: message }, 403);
     }
     await next();
   });

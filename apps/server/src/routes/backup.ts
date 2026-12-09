@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import {
@@ -13,7 +12,12 @@ import {
 } from "../backup";
 import { BodyTooLarge } from "../bodyLimit";
 import { env } from "../env";
-import { type AppEnv, rateLimit, requirePermission } from "../middleware";
+import {
+  type AppEnv,
+  rateLimit,
+  requireOwner as requireOwnerOf,
+  requirePermission,
+} from "../middleware";
 import { publicOrigin } from "../oauth";
 import { emailOrigin } from "../origin";
 import { discard, type SavedBody, saveBody } from "../requestFile";
@@ -24,7 +28,7 @@ import {
   SETUP_LINK_TTL,
   setupLinks,
 } from "../restoreAccess";
-import { hasOwnerRole, hasPermission } from "../roles";
+import { hasOwnerRole } from "../roles";
 import { vValidator } from "../validator";
 import {
   extractZipEntry,
@@ -40,15 +44,7 @@ import {
 const tooLarge = (max: number) =>
   `The backup is larger than ${Math.floor(max / 1_000_000)} MB, the most this server restores. Raise RESTORE_MAX_MB to allow more.`;
 
-const requireOwner = createMiddleware<AppEnv>(async (c, next) => {
-  const user = c.get("user");
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
-  if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
-  if (!hasPermission(user.permissions, "manage_settings") || !(await hasOwnerRole(user.roles))) {
-    return c.json({ error: "Only owners can download or restore backups." }, 403);
-  }
-  await next();
-});
+const requireOwner = requireOwnerOf("Only owners can download or restore backups.");
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 

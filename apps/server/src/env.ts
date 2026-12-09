@@ -8,6 +8,7 @@ export const env = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? "postgres://usercue:usercue@localhost:5432/usercue",
   dataDir: process.env.DATA_DIR ?? "data",
+  controlDir: process.env.USERCUE_CONTROL_DIR ?? "",
   restoreMaxBytes: megabytes(process.env.RESTORE_MAX_MB, 2048),
   cookieSecure: process.env.COOKIE_SECURE === "true",
   liveUpdates: process.env.LIVE_UPDATES !== "false",
