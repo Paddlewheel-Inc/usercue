@@ -332,7 +332,10 @@ export function Editor({
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    if (value === "" && el.innerHTML !== "") el.innerHTML = "";
+    if (value === "" && el.innerHTML !== "") {
+      el.innerHTML = "";
+      el.classList.add("is-empty");
+    }
     if (value === "") setLinkHint(null);
   }, [value]);
 
