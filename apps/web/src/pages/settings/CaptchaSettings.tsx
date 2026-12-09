@@ -183,10 +183,11 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
 }
 
 export function CaptchaSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveSettings();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
   const captcha = data.captcha;
 
   return (
