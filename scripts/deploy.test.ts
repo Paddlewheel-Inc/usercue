@@ -97,6 +97,64 @@ async function drive(
   return { code, screen, text, log: readFileSync(log, "utf8"), dir, setting };
 }
 
+const registry = "ghcr.io/paddlewheel-inc/usercue";
+
+const updateScript = `#!/bin/sh
+echo "usercue-update.sh $*" >> "$COMMAND_LOG"
+case "$1" in
+  run)
+    git -C "$USERCUE_DIR" fetch -q --depth 1 origin "refs/tags/$3:refs/tags/$3" &&
+      git -C "$USERCUE_DIR" checkout -q --detach --force "$3" || exit 3
+    sed -i -e "s|^USERCUE_IMAGE=.*|USERCUE_IMAGE=${registry}:$3|" \\
+      -e "s|^USERCUE_MANAGED_IMAGE=.*|USERCUE_MANAGED_IMAGE=${registry}:$3|" \\
+      -e "/^USERCUE_VERSION=/d" "$USERCUE_DIR/.env"
+    echo "USERCUE_VERSION=$3" >> "$USERCUE_DIR/.env"
+    exit "\${STUB_RUN_EXIT:-0}" ;;
+  units) exit "\${STUB_UNITS_EXIT:-0}" ;;
+esac
+`;
+
+function commit(message: string) {
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.test",
+    "commit",
+    "--allow-empty",
+    "-qm",
+    message,
+  );
+}
+
+function legacyInstall(name: string) {
+  const dir = join(root, name);
+  const clone = Bun.spawnSync(
+    ["git", "clone", "-q", "--depth", "1", "--branch", "main", official, dir],
+    {
+      env,
+    },
+  );
+  if (clone.exitCode) throw new Error(clone.stderr.toString());
+  writeFileSync(
+    join(dir, ".env"),
+    [
+      "PORT=3000",
+      "PUBLIC_URL=http://192.0.2.10:3000",
+      "COOKIE_SECURE=false",
+      "POSTGRES_PASSWORD=old-password",
+      "SECRET_KEY=old-secret",
+      `USERCUE_IMAGE=${registry}:latest`,
+      `USERCUE_MANAGED_IMAGE=${registry}:latest`,
+      "USERCUE_DEPLOY_REF=",
+      "USERCUE_TLS_KEY_EXCHANGE=auto",
+      "USERCUE_PULL_POLICY=always",
+      "",
+    ].join("\n"),
+  );
+  return dir;
+}
+
 beforeAll(() => {
   mkdirSync(bin);
   mkdirSync(upstream);
@@ -113,20 +171,19 @@ beforeAll(() => {
   );
   git("tag", "v1.3.7");
   git("branch", "preview");
-  git(
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.test",
-    "commit",
-    "--allow-empty",
-    "-qm",
-    "main",
-  );
+  mkdirSync(join(upstream, "scripts"));
+  writeFileSync(join(upstream, "scripts", "usercue-update.sh"), updateScript);
+  chmodSync(join(upstream, "scripts", "usercue-update.sh"), 0o755);
+  git("add", "scripts/usercue-update.sh");
+  commit("updates");
+  git("tag", "v1.4.2");
+  commit("main");
+  git("tag", "v1.5.0-rc.1");
   stub("id", "echo 0");
   stub("systemctl", "exit 0");
   stub("ufw", "exit 0");
-  stub("getent", "echo '192.0.2.10 STREAM feedback.example.test'");
+  stub("getent", 'echo "${FIXTURE_RESOLVED:-192.0.2.10} STREAM feedback.example.test"');
+  stub("timedatectl", "echo Europe/London");
   stub("sleep", "exit 0");
   stub(
     "docker",
@@ -148,7 +205,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 test("default install uses the published image; a branch build survives a plain rerun", () => {
   const first = install("branch");
   expect(first.code).toBe(0);
-  expect(first.setting("USERCUE_IMAGE")).toBe("ghcr.io/paddlewheel-inc/usercue:latest");
+  expect(first.setting("USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
   const secret = first.setting("SECRET_KEY");
   const branch = install("branch", ["--branch", "preview"]);
   const revision = git("rev-parse", "preview");
@@ -169,6 +226,8 @@ test("default install uses the published image; a branch build survives a plain 
 test("a release tag selects its image, verifies TLS, and rejects a different revision", () => {
   const result = install("https", ["--branch", "v1.3.7", "--domain", "feedback.example.test"]);
   expect(result.code).toBe(0);
+  expect(result.output).toContain("Automatic updates arrive with a newer release.");
+  expect(result.log).not.toContain("usercue-update.sh");
   expect(result.setting("USERCUE_IMAGE")).toBe("ghcr.io/paddlewheel-inc/usercue:v1.3.7");
   expect(result.log).toContain(
     "--resolve feedback.example.test:443:127.0.0.1 https://feedback.example.test/api/version",
@@ -180,6 +239,7 @@ test("a release tag selects its image, verifies TLS, and rejects a different rev
   expect(pinned).toEqual(["172.31.240.3", "172.31.240.2"]);
   expect(result.setting("TRUSTED_PROXY_IPS")).toBe("172.31.240.2");
   const stale = install("https", [], { FIXTURE_REVISION: "wrong" });
+  expect(stale.log).toContain("usercue-update.sh run --to v1.4.2 --allow-major");
   expect(stale.code).not.toBe(0);
   expect(stale.log).toContain("logs --tail 60 caddy");
 });
@@ -264,17 +324,25 @@ test("a direct HTTP address follows its port and a missing proxy address stays u
   expect(install(name).setting("PUBLIC_URL")).toBe("https://portal.example.test");
 });
 
-test("the address menu moves with the arrow keys and chooses with Enter", async () => {
-  const result = await drive("menu-address", ["\x1b[B", "\r"]);
+test("the interactive install asks for the address, port and updates, then shows a summary", async () => {
+  const result = await drive("menu-address", ["\x1b[B", "\r", "\r", "\r", "\r"]);
   expect(result.screen).toContain("How will people reach UserCue?");
   expect(result.screen).toContain("At this server's address");
+  expect(result.text).toMatch(/Automatic updates[\s\S]*02:00–03:00 Europe\/London[\s\S]*Install/);
   expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");
   expect(result.text).toContain("✔ Started UserCue");
 });
 
 test("choosing a domain asks for it, rejects a bad one and sets up HTTPS", async () => {
-  const result = await drive("menu-domain", ["\r", "not a domain\r", "feedback.example.test\r"]);
+  const result = await drive("menu-domain", [
+    "\r",
+    "not a domain\r",
+    "feedback.example.test\r",
+    "\r",
+    "\r",
+  ]);
   expect(result.screen).toContain("Use a hostname, like feedback.example.com.");
   expect(result.code).toBe(0);
   expect(result.setting("PUBLIC_URL")).toBe("https://feedback.example.test");
@@ -300,3 +368,151 @@ test("without a terminal nothing is drawn", () => {
   expect(result.code).toBe(0);
   expect(result.output).not.toContain("\x1b[?25l");
 });
+
+test("a fresh unattended install pins the newest stable release and turns on updates", () => {
+  const result = install("fresh");
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
+  expect(result.setting("USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
+  expect(result.setting("USERCUE_DEPLOY_REF")).toBe("");
+  expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
+  expect(result.setting("USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
+  expect(result.setting("USERCUE_UPDATE_TIMEZONE")).toBe("Europe/London");
+  const units = result.log.indexOf("usercue-update.sh units");
+  expect(units).toBeGreaterThan(-1);
+  expect(units).toBeLessThan(result.log.indexOf("docker compose up"));
+});
+
+test("update options are checked before anything is written, then saved", () => {
+  for (const [name, args] of [
+    ["bad-window", ["--update-window", "02:00-02:00"]],
+    ["long-window", ["--update-window", "01:00-14:00"]],
+    ["bad-zone", ["--update-timezone", "Mars/Base"]],
+    ["bad-switch", ["--auto-updates", "maybe"]],
+  ] as const) {
+    const result = install(name, [...args]);
+    expect(result.code).not.toBe(0);
+    expect(existsSync(join(root, name))).toBe(false);
+  }
+  const result = install("window", [
+    "--auto-updates",
+    "off",
+    "--update-window",
+    "23:00-01:00",
+    "--update-timezone",
+    "America/New_York",
+  ]);
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("off");
+  expect(result.setting("USERCUE_UPDATE_WINDOW")).toBe("23:00-01:00");
+  expect(result.setting("USERCUE_UPDATE_TIMEZONE")).toBe("America/New_York");
+  expect(install("window").setting("USERCUE_UPDATE_WINDOW")).toBe("23:00-01:00");
+});
+
+test("an install folder with a space is refused before anything is written", () => {
+  const spaced = join(root, "with space");
+  const result = install("spaced", ["--dir", spaced]);
+  expect(result.code).not.toBe(0);
+  expect(result.error).toContain("letters, numbers");
+  expect(existsSync(spaced)).toBe(false);
+});
+
+test("re-running an install from the previous installer moves it to the newest release with a backup", () => {
+  const dir = legacyInstall("legacy");
+  const result = install("legacy");
+  expect(result.code).toBe(0);
+  expect(result.log).toContain("usercue-update.sh run --to v1.4.2 --allow-major");
+  expect(result.log.indexOf("usercue-update.sh run")).toBeLessThan(
+    result.log.indexOf("usercue-update.sh units"),
+  );
+  expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
+  expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("off");
+  expect(result.setting("SECRET_KEY")).toBe("old-secret");
+  expect(readFileSync(join(dir, ".env"), "utf8")).toContain("POSTGRES_PASSWORD=old-password");
+});
+
+test("a failed update stops the installer and says the backup was restored", () => {
+  legacyInstall("legacy-failed");
+  const result = install("legacy-failed", [], { STUB_RUN_EXIT: "1" });
+  expect(result.code).not.toBe(0);
+  expect(result.error).toContain("was restored from the backup");
+  expect(result.log).not.toContain("docker compose up");
+});
+
+test("a release install isn't moved back to an older release", () => {
+  expect(install("no-downgrade").code).toBe(0);
+  const result = install("no-downgrade", ["--branch", "v1.3.7"]);
+  expect(result.code).not.toBe(0);
+  expect(result.error).toContain("newer than v1.3.7");
+  expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
+});
+
+test("without systemd the install carries on and says why updates are off", () => {
+  const result = install("no-systemd", [], { STUB_UNITS_EXIT: "6" });
+  expect(result.code).toBe(0);
+  expect(result.output).toContain("Automatic updates need systemd");
+});
+
+test("DNS that doesn't point here offers to continue anyway", async () => {
+  const result = await drive(
+    "menu-dns",
+    ["\r", "feedback.example.test\r", "\x1b[B", "\r", "\r", "\r"],
+    [],
+    { FIXTURE_RESOLVED: "203.0.113.9" },
+  );
+  expect(result.text).toContain("doesn't point at this server");
+  expect(result.text).toContain("Check again");
+  expect(result.code).toBe(0);
+  expect(result.setting("PUBLIC_URL")).toBe("https://feedback.example.test");
+});
+
+test("the window picker changes hours with the arrow keys and refuses an empty window", async () => {
+  const result = await drive("menu-window", [
+    "\x1b[B",
+    "\r",
+    "\r",
+    "\x1b[B",
+    "\r",
+    "\x1b[C",
+    "\r",
+    "\t",
+    "\x1b[C",
+    "\x1b[C",
+    "\r",
+    "\r",
+  ]);
+  expect(result.text).toContain("Choose a window of 1 to 12 hours.");
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
+  expect(result.setting("USERCUE_UPDATE_WINDOW")).toBe("03:00-05:00");
+}, 20_000);
+
+test("re-running on an existing install opens a menu with updates, backups and the last update", async () => {
+  expect(install("menu").code).toBe(0);
+  const dir = join(root, "menu");
+  const backup = "20261201T020000Z-v1.4.1";
+  mkdirSync(join(dir, "backups", backup), { recursive: true });
+  writeFileSync(join(dir, "backups", backup, "meta"), "version=v1.4.1\n");
+  writeFileSync(
+    join(dir, ".update-state"),
+    "LAST_RESULT=ok\nLAST_FROM=v1.4.1\nLAST_TO=v1.4.2\nLAST_AT=2026-12-01T02:14:00Z\nLAST_REASON=\n",
+  );
+  git("tag", "v1.4.3");
+  try {
+    const menu = await drive("menu", ["q"]);
+    expect(menu.text).toContain("Update to v1.4.3");
+    expect(menu.text).toContain("Restore the backup from 1 December 2026 (v1.4.1)");
+    expect(menu.text).toContain("Last update: v1.4.1 to v1.4.2 on 1 December 2026");
+    expect(menu.log).not.toContain("docker compose up");
+
+    const off = await drive("menu", ["\x1b[B", "\r", "\x1b[B", "\x1b[B", "\r", "q"]);
+    expect(off.setting("USERCUE_AUTO_UPDATES")).toBe("off");
+    expect(off.log).toContain("usercue-update.sh units");
+
+    const restore = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"]);
+    expect(restore.log).toContain(`usercue-update.sh restore ${backup}`);
+    expect(restore.code).toBe(0);
+  } finally {
+    git("tag", "-d", "v1.4.3");
+  }
+}, 30_000);
