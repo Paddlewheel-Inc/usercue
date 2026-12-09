@@ -148,14 +148,14 @@ export function VoteButton({ count, voted, onClick, compact = false, postId }: V
   const hover = useHoverCard();
   const showCard = postId !== undefined && count > 0 && hover.anchor !== null;
   const { data } = useVoters(postId ?? 0, showCard);
+  const votes = `${count} ${count === 1 ? "vote" : "votes"}`;
 
   return (
     <>
       <button
-        key={voted ? "on" : "off"}
         type="button"
         aria-pressed={voted}
-        aria-label={voted ? "Remove vote" : "Upvote"}
+        aria-label={`Upvote, ${votes}`}
         {...(postId !== undefined ? hover.bind : {})}
         onClick={(e) => {
           e.preventDefault();
@@ -189,7 +189,7 @@ export function VoteButton({ count, voted, onClick, compact = false, postId }: V
       {showCard && hover.anchor && (
         <PeopleCard
           anchor={hover.anchor}
-          title={`${count} ${count === 1 ? "vote" : "votes"}`}
+          title={votes}
           people={data?.people ?? []}
           loading={!data}
           footer={data ? votersFooter(data.total, data.people.length, data.anonymous) : undefined}
