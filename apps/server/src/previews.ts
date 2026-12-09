@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { followAudienceSql, isFollowing } from "./followers";
-import { KEEP_PER_USER } from "./inbox";
+import { pruneInboxes } from "./inbox";
 import {
   emailEnabled,
   emailPage,
@@ -87,12 +87,6 @@ const insertNotices = db.query<{ user_id: number }>(
      AND ($skip::int IS NULL OR u.id <> $skip::int)
    RETURNING user_id`,
 );
-const pruneUser = db.query(
-  `DELETE FROM notifications
-   WHERE user_id = $user AND id NOT IN (
-     SELECT id FROM notifications WHERE user_id = $user ORDER BY created_at DESC, id DESC LIMIT $keep::int
-   )`,
-);
 const queueEmail = db.query(
   `INSERT INTO announcement_deliveries (user_id, post_id, body)
    SELECT u.id, $post::int, $body FROM users u
@@ -149,7 +143,7 @@ export async function inviteTesters(options: {
       skip: options.actor.id,
     });
     const ids = rows.map((row) => row.user_id);
-    for (const id of ids) await pruneUser.run({ user: id, keep: KEEP_PER_USER });
+    await pruneInboxes(ids);
     if (ids.length && sendEmails && origin) {
       const body: InviteBody = { kind: "testing", origin, title: post.title, label, path };
       await queueEmail.run({
