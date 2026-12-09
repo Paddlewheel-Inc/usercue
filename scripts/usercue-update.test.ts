@@ -179,6 +179,10 @@ if [ -n "\${STUB_KILL_ON:-}" ]; then case "$*" in *"$STUB_KILL_ON"*) kill -9 "$P
 case "$*" in
   "pull "*)
     cp "$STUB_DIR/control/status/status.json" "$STUB_DIR/status-during-pull.json" 2>/dev/null
+    if [ -n "\${STUB_SCHEDULE_DURING_PULL:-}" ]; then
+      printf 'enabled=true\\nstart=04:00\\nend=05:00\\ntimezone=UTC\\n' > "$STUB_DIR/control/requests/schedule"
+      printf 'x\\n' > "$STUB_DIR/control/requests/junk"
+    fi
     [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
   *"psql"*) echo "\${STUB_DB_BYTES:-1000000}" ;;
   *"--entrypoint du app"*) printf '%s\\t/data\\n' "\${STUB_UPLOADS_KB:-100}" ;;
@@ -772,6 +776,65 @@ test("a request's size is measured by what is read, not by an earlier look at th
   } finally {
     rmSync(join(bin, "stat"));
   }
+});
+
+const scheduleId = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
+
+test("the status says whether a schedule request was applied or refused", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(
+    dir,
+    "schedule",
+    `id=${scheduleId}\nenabled=true\nstart=04:00\nend=05:00\ntimezone=UTC\n`,
+  );
+  runScript(["requests"], {}, dir);
+  expect(readStatus(dir).scheduleRequest).toEqual({ id: scheduleId, result: "applied" });
+  const other = scheduleId.replace("3f1c", "9a9a");
+  writeRequest(
+    dir,
+    "schedule",
+    `id=${other}\nenabled=true\nstart=04:00\nend=05:00\ntimezone=Mars/Base\n`,
+  );
+  runScript(["requests"], {}, dir);
+  expect(readStatus(dir).scheduleRequest).toEqual({ id: other, result: "refused" });
+  writeRequest(
+    dir,
+    "schedule",
+    `id=${scheduleId}\nenabled=true\nstart=06:00\nend=07:00\ntimezone=UTC\n`,
+  );
+  runScript(["requests"], { STUB_CALENDAR_FAIL: "1" }, dir);
+  expect(readStatus(dir).scheduleRequest).toEqual({ id: scheduleId, result: "refused" });
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("04:00-05:00");
+});
+
+test("a schedule request with an older name for a zone uses the current name", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeFileSync(join(zoneinfo, "tzdata.zi"), "Z Europe/London 0 - GMT\nL Europe/London GB\n");
+  try {
+    writeRequest(
+      dir,
+      "schedule",
+      `id=${scheduleId}\nenabled=true\nstart=04:00\nend=05:00\ntimezone=GB\n`,
+    );
+    runScript(["requests"], {}, dir);
+    expect(readSetting(dir, "USERCUE_UPDATE_TIMEZONE")).toBe("Europe/London");
+    expect(readStatus(dir).scheduleRequest).toEqual({ id: scheduleId, result: "applied" });
+  } finally {
+    rmSync(join(zoneinfo, "tzdata.zi"));
+  }
+});
+
+test("a schedule saved while an update runs waits for the next run, and junk is still removed", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v1.4.3\n");
+  runScript(["requests"], { STUB_SCHEDULE_DURING_PULL: "1" }, dir);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual(["schedule"]);
+  runScript(["requests"], {}, dir);
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("04:00-05:00");
 });
 
 test("when GitHub can't be reached, the status keeps the last successful check", () => {

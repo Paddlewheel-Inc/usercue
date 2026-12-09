@@ -79,7 +79,7 @@ export const updates = new Hono<AppEnv>()
       if (!isTimeZone(schedule.timeZone)) {
         return c.json({ error: "Choose a time zone from the list." }, 400);
       }
-      writeScheduleRequest(schedule);
+      const id = writeScheduleRequest(schedule);
       await recordAudit(
         c,
         "update.schedule",
@@ -87,6 +87,6 @@ export const updates = new Hono<AppEnv>()
           ? `Set automatic updates to run between ${schedule.start} and ${schedule.end} (${schedule.timeZone})`
           : "Turned off automatic updates",
       );
-      return c.json({ ok: true });
+      return c.json({ ok: true, id });
     },
   );

@@ -124,10 +124,16 @@ test("the mode is manual without a control folder, managed with a status file, h
 test("requests are written whole, in the script's format, and show as pending", () => {
   expect(pendingRequests()).toEqual({ update: null, schedule: false });
   writeUpdateRequest("v1.4.3");
-  writeScheduleRequest({ enabled: true, start: "23:00", end: "01:00", timeZone: "Europe/London" });
+  const id = writeScheduleRequest({
+    enabled: true,
+    start: "23:00",
+    end: "01:00",
+    timeZone: "Europe/London",
+  });
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
   expect(readFileSync(join(dir, "requests", "update"), "utf8")).toBe("version=v1.4.3\n");
   expect(readFileSync(join(dir, "requests", "schedule"), "utf8")).toBe(
-    "enabled=true\nstart=23:00\nend=01:00\ntimezone=Europe/London\n",
+    `id=${id}\nenabled=true\nstart=23:00\nend=01:00\ntimezone=Europe/London\n`,
   );
   expect(readdirSync(join(dir, "requests")).sort()).toEqual(["schedule", "update"]);
   expect(pendingRequests()).toEqual({ update: "v1.4.3", schedule: true });

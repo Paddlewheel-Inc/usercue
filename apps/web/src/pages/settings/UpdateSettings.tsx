@@ -18,6 +18,7 @@ import {
   progressPhase,
   progressSteps,
   resultText,
+  scheduleSaveState,
   unsupportedText,
 } from "../../lib/updates";
 
@@ -46,7 +47,12 @@ export function UpdateSettings() {
     startedAt: number;
     before: UpdateStatus["last"];
   } | null>(null);
-  const query = useUpdateStatus({ polling: tracking !== null });
+  const [savedScheduleId, setSavedScheduleId] = useState<string | null>(null);
+  const query = useUpdateStatus({
+    polling: tracking !== null,
+    pollWhile: (latest) =>
+      savedScheduleId !== null && latest?.status?.scheduleRequest?.id !== savedScheduleId,
+  });
   const { data, isLoading, error } = query;
 
   if (isLoading) return <p className="py-4 text-[12px] text-muted">Loading…</p>;
@@ -84,7 +90,12 @@ export function UpdateSettings() {
           setTracking({ target, startedAt: Date.now(), before: data.status?.last ?? null })
         }
       />
-      <ScheduleSection data={data} status={data.status} />
+      <ScheduleSection
+        data={data}
+        status={data.status}
+        savedId={savedScheduleId}
+        onSaved={setSavedScheduleId}
+      />
     </div>
   );
 }
@@ -202,15 +213,40 @@ function VersionSection({
   );
 }
 
-function ScheduleSection({ data, status }: { data: UpdatesResponse; status: UpdateStatus }) {
+const SCHEDULE_REFUSED = new Error(
+  "The server couldn't use this schedule, so the previous one still applies. Details are in logs/update.log in the UserCue folder on the server.",
+);
+
+function ScheduleSection({
+  data,
+  status,
+  savedId,
+  onSaved,
+}: {
+  data: UpdatesResponse;
+  status: UpdateStatus;
+  savedId: string | null;
+  onSaved: (id: string) => void;
+}) {
   const schedule = status.schedule;
   const save = useSaveSchedule();
+  const initialZone =
+    schedule.enabled || schedule.timeZone !== "UTC" ? schedule.timeZone : browserTimeZone();
   const [enabled, setEnabled] = useState(schedule.enabled);
   const [start, setStart] = useState(schedule.start);
   const [end, setEnd] = useState(schedule.end);
-  const [timeZone, setTimeZone] = useState(
-    schedule.enabled || schedule.timeZone !== "UTC" ? schedule.timeZone : browserTimeZone(),
-  );
+  const [timeZone, setTimeZone] = useState(initialZone);
+  useEffect(() => {
+    setEnabled(schedule.enabled);
+    setStart(schedule.start);
+    setEnd(schedule.end);
+    setTimeZone(initialZone);
+  }, [schedule.enabled, schedule.start, schedule.end, initialZone]);
+  const saveState = scheduleSaveState({
+    pending: data.pending.schedule,
+    savedId,
+    report: status.scheduleRequest,
+  });
   const zones = timeZoneOptions(timeZone);
   const changed =
     enabled !== schedule.enabled ||
@@ -280,15 +316,20 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
           type="button"
           className="btn-primary h-8 px-3"
           disabled={!changed || save.isPending}
-          onClick={() => save.mutate({ enabled, start, end, timeZone })}
+          onClick={() =>
+            save.mutate(
+              { enabled, start, end, timeZone },
+              { onSuccess: (saved) => onSaved(saved.id) },
+            )
+          }
         >
           Save
         </button>
-        {data.pending.schedule && (
+        {saveState === "waiting" && (
           <span className="text-[12px] text-muted">The server applies this within a minute.</span>
         )}
       </div>
-      <ErrorText error={save.error} />
+      <ErrorText error={saveState === "refused" ? SCHEDULE_REFUSED : save.error} />
     </section>
   );
 }

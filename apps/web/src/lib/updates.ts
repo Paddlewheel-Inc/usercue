@@ -1,6 +1,7 @@
 import type {
   UpdateLast,
   UpdateSchedule,
+  UpdateScheduleRequest,
   UpdateStatus,
   UpdateUnsupportedReason,
 } from "@usercue/shared";
@@ -70,6 +71,18 @@ export function checkNotice(checkedAt: string | null, now: number): string | nul
   const at = Date.parse(checkedAt);
   if (now - at <= STALE_CHECK_MS) return null;
   return `The server hasn't been able to check for new releases since ${day.format(new Date(at))}. Check that it can reach github.com.`;
+}
+
+export type ScheduleSaveState = "none" | "waiting" | "applied" | "refused";
+
+export function scheduleSaveState(input: {
+  pending: boolean;
+  savedId: string | null;
+  report: UpdateScheduleRequest | null;
+}): ScheduleSaveState {
+  if (input.savedId && input.report?.id === input.savedId) return input.report.result;
+  if (input.savedId || input.pending) return "waiting";
+  return "none";
 }
 
 export function progressPhase(input: {

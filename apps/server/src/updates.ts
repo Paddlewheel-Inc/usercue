@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  SCHEDULE_REQUEST_RESULTS,
   type ScheduleChange,
   STABLE_VERSION,
   UPDATE_RESULTS,
@@ -45,6 +46,18 @@ const StatusSchema = v.object({
     supported: v.boolean(),
     reason: v.nullable(v.picklist(UPDATE_UNSUPPORTED_REASONS)),
   }),
+  scheduleRequest: v.optional(
+    v.fallback(
+      v.nullable(
+        v.object({
+          id: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{8,64}$/)),
+          result: v.picklist(SCHEDULE_REQUEST_RESULTS),
+        }),
+      ),
+      null,
+    ),
+    null,
+  ),
   last: v.nullable(
     v.object({
       from: v.nullable(stableVersion),
@@ -109,11 +122,13 @@ export function writeUpdateRequest(target: string) {
   writeRequest("update", `version=${target}\n`);
 }
 
-export function writeScheduleRequest(schedule: ScheduleChange) {
+export function writeScheduleRequest(schedule: ScheduleChange): string {
+  const id = randomUUID();
   writeRequest(
     "schedule",
-    `enabled=${schedule.enabled}\nstart=${schedule.start}\nend=${schedule.end}\ntimezone=${schedule.timeZone}\n`,
+    `id=${id}\nenabled=${schedule.enabled}\nstart=${schedule.start}\nend=${schedule.end}\ntimezone=${schedule.timeZone}\n`,
   );
+  return id;
 }
 
 export function isTimeZone(zone: string): boolean {

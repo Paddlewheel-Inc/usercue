@@ -12,6 +12,7 @@
 set -euo pipefail
 
 STABLE_TAG='^v[0-9]+\.[0-9]+\.[0-9]+$'
+ZONE_NAME='^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'
 OFFICIAL_REPO=https://github.com/Paddlewheel-Inc/usercue.git
 NOTES_URL=https://github.com/Paddlewheel-Inc/usercue/releases/tag
 
@@ -221,6 +222,17 @@ schedule_json() {
     "$(json_str "$(update_zone)")" "$supported" "$(json_str "$reason")"
 }
 
+schedule_request_json() {
+  local id result
+  id="$(read_kv "$STATE_FILE" SCHEDULE_ID)"
+  result="$(read_kv "$STATE_FILE" SCHEDULE_RESULT)"
+  if [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ && "$result" =~ ^(applied|refused)$ ]]; then
+    printf '{"id": "%s", "result": "%s"}' "$id" "$result"
+  else
+    printf null
+  fi
+}
+
 last_json() {
   local result
   result="$(read_kv "$STATE_FILE" LAST_RESULT)"
@@ -248,6 +260,7 @@ write_status() {
     printf '  "state": %s,\n' "$(json_str "$STATE")"
     printf '  "step": %s,\n' "$(json_str "$STEP")"
     printf '  "schedule": %s,\n' "$(schedule_json)"
+    printf '  "scheduleRequest": %s,\n' "$(schedule_request_json)"
     printf '  "last": %s\n}\n' "$(last_json)"
   } > "$tmp"
   chmod 644 "$tmp"
@@ -729,10 +742,10 @@ take_request() {
 
 parse_request() {
   local key value
-  R_version="" R_enabled="" R_start="" R_end="" R_timezone=""
+  R_id="" R_version="" R_enabled="" R_start="" R_end="" R_timezone=""
   while IFS='=' read -r key value; do
     case "$key" in
-      version|enabled|start|end|timezone) printf -v "R_$key" '%s' "$value" ;;
+      id|version|enabled|start|end|timezone) printf -v "R_$key" '%s' "$value" ;;
       "") ;;
       *) return 1 ;;
     esac
@@ -752,26 +765,45 @@ handle_update_request() {
   cmd_run --requested
 }
 
+current_zone() {
+  local zone="$1" target
+  [[ "$zone" =~ $ZONE_NAME ]] || return 0
+  if [ -f "$ZONEINFO/$zone" ]; then echo "$zone"; return 0; fi
+  target="$(awk -v alias="$zone" '$1 == "L" && $3 == alias {print $2; exit}' "$ZONEINFO/tzdata.zi" 2>/dev/null || true)"
+  if [[ "$target" =~ $ZONE_NAME ]] && [ -f "$ZONEINFO/$target" ]; then echo "$target"; fi
+}
+
+schedule_outcome() {
+  [[ "$R_id" =~ ^[A-Za-z0-9-]{8,64}$ ]] || return 0
+  write_kv "$STATE_FILE" SCHEDULE_ID "$R_id"
+  write_kv "$STATE_FILE" SCHEDULE_RESULT "$1"
+  chmod 600 "$STATE_FILE"
+}
+
 handle_schedule_request() {
-  local time='^([01][0-9]|2[0-3]):[0-5][0-9]$' zone='^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$' minutes
-  if ! parse_request || ! [[ "$R_enabled" =~ ^(true|false)$ && "$R_start" =~ $time && "$R_end" =~ $time &&
-       "$R_timezone" =~ $zone ]] || [ ! -f "$ZONEINFO/$R_timezone" ]; then
+  local time='^([01][0-9]|2[0-3]):[0-5][0-9]$' minutes zone=""
+  if parse_request; then zone="$(current_zone "$R_timezone")"; fi
+  if [ -z "$zone" ] || ! [[ "$R_enabled" =~ ^(true|false)$ && "$R_start" =~ $time && "$R_end" =~ $time ]]; then
     log "Ignored a schedule request that wasn't understood."
+    schedule_outcome refused
     return 0
   fi
   minutes="$(window_minutes "$R_start" "$R_end")"
   if (( minutes < 60 || minutes > 720 )); then
     log "Ignored a schedule request for a window that isn't 1 to 12 hours long."
+    schedule_outcome refused
     return 0
   fi
-  if has_systemd && ! systemd-analyze calendar "$(calendar "$R_start" "$R_timezone")" > /dev/null 2>&1; then
+  if has_systemd && ! systemd-analyze calendar "$(calendar "$R_start" "$zone")" > /dev/null 2>&1; then
     log "Ignored a schedule request this server's systemd can't schedule."
+    schedule_outcome refused
     return 0
   fi
   if [ "$R_enabled" = true ]; then set_setting USERCUE_AUTO_UPDATES on; else set_setting USERCUE_AUTO_UPDATES off; fi
   set_setting USERCUE_UPDATE_WINDOW "$R_start-$R_end"
-  set_setting USERCUE_UPDATE_TIMEZONE "$R_timezone"
-  log "Automatic updates are now $(read_setting USERCUE_AUTO_UPDATES), between $R_start and $R_end ($R_timezone)."
+  set_setting USERCUE_UPDATE_TIMEZONE "$zone"
+  log "Automatic updates are now $(read_setting USERCUE_AUTO_UPDATES), between $R_start and $R_end ($zone)."
+  schedule_outcome applied
   refresh_units
 }
 
@@ -781,7 +813,7 @@ cmd_requests() {
   find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 -name '.*' -mmin +60 -exec rm -rf {} +
   if take_request schedule; then handle_schedule_request; fi
   if take_request update; then handle_update_request || code=$?; fi
-  find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 ! -name '.*' -exec rm -rf {} +
+  find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 ! -name '.*' ! -name schedule ! -name update -exec rm -rf {} +
   refresh_releases
   write_status
   return "$code"

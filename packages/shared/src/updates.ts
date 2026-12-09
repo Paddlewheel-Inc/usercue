@@ -28,6 +28,9 @@ export type UpdateResult = (typeof UPDATE_RESULTS)[number];
 export const UPDATE_UNSUPPORTED_REASONS = ["not_a_release", "not_official", "no_systemd"] as const;
 export type UpdateUnsupportedReason = (typeof UPDATE_UNSUPPORTED_REASONS)[number];
 
+export const SCHEDULE_REQUEST_RESULTS = ["applied", "refused"] as const;
+export type ScheduleRequestResult = (typeof SCHEDULE_REQUEST_RESULTS)[number];
+
 export const STABLE_VERSION = /^v\d+\.\d+\.\d+$/;
 export const UPDATE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const UPDATE_TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/;
@@ -48,6 +51,11 @@ export interface UpdateSchedule {
   reason: UpdateUnsupportedReason | null;
 }
 
+export interface UpdateScheduleRequest {
+  id: string;
+  result: ScheduleRequestResult;
+}
+
 export interface UpdateLast {
   from: string | null;
   to: string | null;
@@ -65,6 +73,7 @@ export interface UpdateStatus {
   state: UpdateState;
   step: UpdateStep | null;
   schedule: UpdateSchedule;
+  scheduleRequest: UpdateScheduleRequest | null;
   last: UpdateLast | null;
 }
 

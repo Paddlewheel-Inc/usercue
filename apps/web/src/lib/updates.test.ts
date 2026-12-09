@@ -8,6 +8,7 @@ import {
   progressPhase,
   progressSteps,
   resultText,
+  scheduleSaveState,
   unsupportedText,
 } from "./updates";
 
@@ -38,6 +39,7 @@ const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
   state: "idle",
   step: null,
   schedule,
+  scheduleRequest: null,
   last: null,
   ...overrides,
 });
@@ -244,6 +246,29 @@ describe("progressSteps", () => {
     expect(states("updating")).toEqual(["done", "current", "upcoming"]);
     expect(states("slow")).toEqual(["done", "current", "upcoming"]);
     expect(states("done")).toEqual(["done", "done", "done"]);
+  });
+});
+
+describe("scheduleSaveState", () => {
+  const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
+
+  test("waits while the request is on its way, then follows the server's answer", () => {
+    expect(scheduleSaveState({ pending: false, savedId: null, report: null })).toBe("none");
+    expect(scheduleSaveState({ pending: true, savedId: null, report: null })).toBe("waiting");
+    expect(scheduleSaveState({ pending: false, savedId: id, report: null })).toBe("waiting");
+    expect(
+      scheduleSaveState({
+        pending: false,
+        savedId: id,
+        report: { id: "older-request", result: "refused" },
+      }),
+    ).toBe("waiting");
+    expect(
+      scheduleSaveState({ pending: false, savedId: id, report: { id, result: "applied" } }),
+    ).toBe("applied");
+    expect(
+      scheduleSaveState({ pending: false, savedId: id, report: { id, result: "refused" } }),
+    ).toBe("refused");
   });
 });
 

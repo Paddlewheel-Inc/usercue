@@ -4,12 +4,19 @@ import { api, unwrap } from "./api";
 
 const KEY = ["update-status"];
 
-export const useUpdateStatus = (options: { enabled?: boolean; polling?: boolean } = {}) =>
+export const useUpdateStatus = (
+  options: {
+    enabled?: boolean;
+    polling?: boolean;
+    pollWhile?: (latest: UpdatesResponse | undefined) => boolean;
+  } = {},
+) =>
   useQuery({
     queryKey: KEY,
     queryFn: async (): Promise<UpdatesResponse> => unwrap(api.updates.status.$get()),
     enabled: options.enabled ?? true,
-    refetchInterval: options.polling ? 3000 : false,
+    refetchInterval: (query) =>
+      options.polling || options.pollWhile?.(query.state.data) ? 3000 : false,
     retry: options.polling ? false : 3,
   });
 

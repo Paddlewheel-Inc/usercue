@@ -172,18 +172,21 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
         const saved = await call("PUT", "/schedule", { enabled: true, start: "23:00", end: "01:00", timeZone: "Europe/London" });
         assert.equal(saved.status, 200, JSON.stringify(saved.json));
+        assert.match(saved.json.id, /^[0-9a-f-]{36}$/);
         assert.equal(
           readFileSync(dir + "/requests/schedule", "utf8"),
-          "enabled=true\\nstart=23:00\\nend=01:00\\ntimezone=Europe/London\\n",
+          "id=" + saved.json.id + "\\nenabled=true\\nstart=23:00\\nend=01:00\\ntimezone=Europe/London\\n",
         );
         assert.equal((await call("GET", "/status")).json.pending.schedule, true);
         const audit = await db.query("SELECT action FROM audit_log ORDER BY id DESC LIMIT 1").get();
         assert.equal(audit.action, "update.schedule");
 
-        assert.equal((await call("PUT", "/schedule", window)).status, 200);
+        const again = await call("PUT", "/schedule", window);
+        assert.equal(again.status, 200);
+        assert.notEqual(again.json.id, saved.json.id);
         assert.equal(
           readFileSync(dir + "/requests/schedule", "utf8"),
-          "enabled=true\\nstart=02:00\\nend=03:00\\ntimezone=UTC\\n",
+          "id=" + again.json.id + "\\nenabled=true\\nstart=02:00\\nend=03:00\\ntimezone=UTC\\n",
         );
       `,
       );
