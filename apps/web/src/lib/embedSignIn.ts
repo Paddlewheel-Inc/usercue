@@ -12,6 +12,7 @@ let taken: string | null | undefined;
 
 export function takeSsoToken(): string | null {
   if (taken !== undefined) return taken;
+  if (typeof window === "undefined") return null;
   const match = HASH.exec(window.location.hash);
   taken = match ? (match[1] ?? "") : null;
   if (match) {
