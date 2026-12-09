@@ -90,7 +90,7 @@ Automatic updates need systemd. On servers without it, update from the installer
 
 ### Update from the web
 
-Owners can update from Settings › Updates. It shows the running version, the newest stable release with a What's new link, and Update now. After pressing Update now, keep the page open: it waits for the server to start the update, says when UserCue is unavailable, and reloads once the new version answers. If the update was rolled back, the page says so. Owners can also turn automatic updates on or off and choose the window and time zone there. The server applies the change within a minute.
+Owners can update from Settings › Updates. It shows the running version, the newest stable release with a What's new link, and Update now. After pressing Update now, keep the page open. A progress bar follows the download, the backup and install, and the restart, and the page reloads once the new version answers. UserCue is offline while it backs up and installs, so that part of the bar is an estimate. If the update was rolled back, the page says so. Owners can also turn automatic updates on or off and choose the window and time zone there. The server applies the change within a minute.
 
 Members who can manage settings but aren't owners see the status but can't change it. Owners also see a notice on the dashboard when an update is available, or when the last one didn't finish.
 
