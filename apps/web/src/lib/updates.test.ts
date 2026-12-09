@@ -7,7 +7,6 @@ import {
   progressPhase,
   progressSteps,
   resultText,
-  timeZoneOptions,
   unsupportedText,
 } from "./updates";
 
@@ -42,8 +41,10 @@ const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
   ...overrides,
 });
 
-test("formatWindow shows the window with an en dash and the zone", () => {
-  expect(formatWindow(schedule)).toBe("23:00–01:00 Europe/London");
+test("formatWindow shows the window with an en dash and the zone's name", () => {
+  expect(formatWindow(schedule)).toBe(
+    "23:00–01:00 (GMT+00:00) Greenwich Mean Time, Dublin, Edinburgh, Lisbon, London",
+  );
 });
 
 test("hourOptions lists 24 whole hours", () => {
@@ -51,13 +52,6 @@ test("hourOptions lists 24 whole hours", () => {
   expect(hourOptions()[0]).toBe("00:00");
   expect(hourOptions()[2]).toBe("02:00");
   expect(hourOptions()[23]).toBe("23:00");
-});
-
-test("timeZoneOptions includes UTC and the saved zone once each", () => {
-  const zones = timeZoneOptions("Europe/London");
-  expect(zones.filter((zone) => zone === "UTC")).toHaveLength(1);
-  expect(zones.filter((zone) => zone === "Europe/London")).toHaveLength(1);
-  expect(timeZoneOptions("Etc/Unknown")).toContain("Etc/Unknown");
 });
 
 describe("resultText", () => {

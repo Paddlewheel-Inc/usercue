@@ -4,6 +4,7 @@ import type {
   UpdateStatus,
   UpdateUnsupportedReason,
 } from "@usercue/shared";
+import { timeZoneLabel } from "./timeZones";
 
 export type ProgressPhase = "waiting" | "downloading" | "updating" | "done" | "failed" | "slow";
 
@@ -14,17 +15,11 @@ const SLOW_AFTER_MS = 15 * 60_000;
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function formatWindow(schedule: Pick<UpdateSchedule, "start" | "end" | "timeZone">): string {
-  return `${schedule.start}–${schedule.end} ${schedule.timeZone}`;
+  return `${schedule.start}–${schedule.end} ${timeZoneLabel(schedule.timeZone)}`;
 }
 
 export function hourOptions(): string[] {
   return Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
-}
-
-export function timeZoneOptions(saved: string): string[] {
-  const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
-  zones.add(saved);
-  return [...zones];
 }
 
 export function browserTimeZone(): string {

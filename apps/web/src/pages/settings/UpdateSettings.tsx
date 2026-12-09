@@ -5,6 +5,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { timeAgo } from "../../lib/format";
+import { timeZoneOptions } from "../../lib/timeZones";
 import { useRequestUpdate, useSaveSchedule, useUpdateStatus } from "../../lib/updateQueries";
 import {
   browserTimeZone,
@@ -16,7 +17,6 @@ import {
   progressPhase,
   progressSteps,
   resultText,
-  timeZoneOptions,
   unsupportedText,
 } from "../../lib/updates";
 
@@ -199,7 +199,7 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
   const [timeZone, setTimeZone] = useState(
     schedule.enabled || schedule.timeZone !== "UTC" ? schedule.timeZone : browserTimeZone(),
   );
-  const zones = timeZoneOptions(timeZone).map((value) => ({ value, label: value }));
+  const zones = timeZoneOptions(timeZone);
   const changed =
     enabled !== schedule.enabled ||
     start !== schedule.start ||
@@ -223,9 +223,7 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
         <SectionHead title="Automatic updates">
           Update to new stable releases at a time you choose.
         </SectionHead>
-        <p className="text-[13px]">
-          {schedule.enabled ? `On, between ${formatWindow(schedule)}` : "Off"}
-        </p>
+        <p className="text-[13px]">{schedule.enabled ? `On, ${formatWindow(schedule)}` : "Off"}</p>
       </section>
     );
   }
@@ -240,7 +238,8 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
         Update automatically
       </Checkbox>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-28">
+        <div className="flex w-28 flex-col gap-1.5">
+          <span className="px-1 text-[11px] text-muted">From</span>
           <Select
             label="From"
             value={start}
@@ -249,18 +248,20 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
             onChange={setStart}
           />
         </div>
-        <div className="w-28">
+        <div className="flex w-28 flex-col gap-1.5">
+          <span className="px-1 text-[11px] text-muted">Until</span>
           <Select label="Until" value={end} options={HOURS} disabled={!enabled} onChange={setEnd} />
         </div>
-        <div className="w-64">
-          <Select
-            label="Time zone"
-            value={timeZone}
-            options={zones}
-            disabled={!enabled}
-            onChange={setTimeZone}
-          />
-        </div>
+      </div>
+      <div className="flex w-full max-w-lg flex-col gap-1.5">
+        <span className="px-1 text-[11px] text-muted">Time zone</span>
+        <Select
+          label="Time zone"
+          value={timeZone}
+          options={zones}
+          disabled={!enabled}
+          onChange={setTimeZone}
+        />
       </div>
       <div className="flex items-center gap-3">
         <button
