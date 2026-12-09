@@ -331,18 +331,19 @@ after_change() {
 }
 
 valid_target() {
-  local previous="$1" target="$2"
+  local previous="$1" target="$2" any_major="${3:-0}"
   [[ "$target" =~ $STABLE_TAG ]] && printf '%s\n' "$TAGS" | grep -qxF "$target" || return 1
   [ -z "$previous" ] && return 0
-  [ "$(major_of "$target")" = "$(major_of "$previous")" ] && [ "$target" != "$previous" ] &&
+  { [ "$any_major" -eq 1 ] || [ "$(major_of "$target")" = "$(major_of "$previous")" ]; } && [ "$target" != "$previous" ] &&
     [ "$(printf '%s\n%s\n' "$previous" "$target" | sort -V | tail -n 1)" = "$target" ]
 }
 
 cmd_run() {
-  local target="" previous image image_id container revision stamp backup reason
+  local target="" any_major=0 previous image image_id container revision stamp backup reason
   while [ $# -gt 0 ]; do
     case "$1" in
       --scheduled|--requested) shift ;;
+      --allow-major) any_major=1; shift ;;
       --to) target="${2:-}"; shift 2 || { usage >&2; exit 64; } ;;
       *) usage >&2; exit 64 ;;
     esac
@@ -350,7 +351,7 @@ cmd_run() {
   refresh_releases
   previous="$RUNNING"
   if [ -n "$target" ]; then
-    if ! valid_target "$previous" "$target"; then
+    if ! valid_target "$previous" "$target" "$any_major"; then
       log "Can't update to $target from ${previous:-this install}."
       exit 64
     fi

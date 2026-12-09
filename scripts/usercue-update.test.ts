@@ -419,6 +419,17 @@ test("run --to accepts only a newer stable release in the same major", () => {
   expect(calls()).not.toContain("pull");
 });
 
+test("run --to crosses a major version only with --allow-major, and never goes back", () => {
+  makeUpstream(["v1.4.2", "v2.0.0"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run", "--to", "v1.4.1", "--allow-major"], {}, dir).code).toBe(64);
+  expect(runScript(["run", "--to", "v1.4.2", "--allow-major"], {}, dir).code).toBe(64);
+  const result = runScript(["run", "--to", "v2.0.0", "--allow-major"], {}, dir);
+  expect(result.code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v2.0.0");
+  expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v2.0.0`);
+});
+
 test("rollback from a latest install pins the image that was running", () => {
   makeUpstream(["v1.4.2", "v1.4.3"]);
   const dir = makeInstall("", {
