@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { VoteButton } from "./ui";
+import { ErrorText, VoteButton } from "./ui";
 
 function render(element: ReactElement) {
   const client = new QueryClient();
@@ -18,4 +18,11 @@ test("the vote button's name includes the vote count", () => {
   expect(vote(12, false)).toContain('aria-pressed="false"');
   expect(vote(1, true)).toContain('aria-label="Upvote, 1 vote"');
   expect(vote(1, true)).toContain('aria-pressed="true"');
+});
+
+test("error text is announced as an alert", () => {
+  expect(render(createElement(ErrorText, { error: new Error("Name is taken") }))).toBe(
+    '<p role="alert" class="text-xs text-rose-500">Name is taken</p>',
+  );
+  expect(render(createElement(ErrorText, { error: null }))).toBe("");
 });

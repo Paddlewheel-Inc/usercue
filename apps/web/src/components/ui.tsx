@@ -418,7 +418,11 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 export function ErrorText({ error }: { error: Error | null }) {
-  return error ? <p className="text-xs text-rose-500">{error.message}</p> : null;
+  return error ? (
+    <p role="alert" className="text-xs text-rose-500">
+      {error.message}
+    </p>
+  ) : null;
 }
 
 type Toast = { id: number; message: string; tone: "success" | "error" };
