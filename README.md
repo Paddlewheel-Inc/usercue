@@ -50,7 +50,7 @@ You can run it yourself or let us host it.
 | --- | --- |
 | **Boards** | Suggestions land on a board. People vote, comment, and reply. Guests can post, or you can ask them to sign in first |
 | **Roadmap** | Status is public: open, planned, in progress, complete, closed. The roadmap is the same work shown as a path. Choose which statuses get a column, what each column says, and the page's heading in Settings → Workflow. People who can change a post's status can drag cards between columns |
-| **Writing** | Suggestions, comments, and the changelog use a rich editor with lists, links, highlights, mentions, images, videos, quotes, and subtext. Markdown shortcuts work as you type, and pasted Markdown keeps its formatting |
+| **Writing** | Suggestions, comments, and the changelog use a rich editor with lists, links, highlights, mentions, images, videos, quotes, subtext, inline code, and code blocks. Markdown shortcuts work as you type, and pasted Markdown keeps its formatting |
 | **Changelog** | Write in the rich editor or in markdown. Headings such as `## New`, `## Changed`, `## Fixed`, and `## Removed` become section chips. Readers can follow the RSS feed. Suggestions linked to a draft or scheduled update show "Planned for" with its title, then "Shipped in" once it's published |
 | **Triage** | Similar posts appear while someone types, so people vote instead of duplicating. Merge duplicates, score impact against effort, keep internal notes, filter by status, tag, author, date, or assignee, and save views |
 | **Closing the loop** | Voters hear when their request ships. Changelog entries link to the posts they close, and posts show a shipped badge. A weekly digest keeps the team current |
