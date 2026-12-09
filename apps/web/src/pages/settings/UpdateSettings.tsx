@@ -173,7 +173,10 @@ function VersionSection({
         </dd>
       </dl>
       {staleCheck && <Notice>{staleCheck}</Notice>}
-      {latest && data.canManage && (
+      {latest && data.canManage && !status.schedule.supported && (
+        <Notice>To update this server, run the install command again on it.</Notice>
+      )}
+      {latest && data.canManage && status.schedule.supported && (
         <div className="flex flex-col gap-1.5">
           <button
             type="button"

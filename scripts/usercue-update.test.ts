@@ -211,6 +211,8 @@ case "$*" in
     [ -n "\${STUB_BROKEN:-}" ] && [ "$tag" = "$STUB_BROKEN" ] && exit 7
     printf '{"version":"%s","revision":"fixture"}' "\${tag#v}" ;;
   */releases/tags/*)
+    [ -f "$STUB_DIR/status-during-check.json" ] ||
+      cp "$STUB_DIR/control/status/status.json" "$STUB_DIR/status-during-check.json" 2>/dev/null
     [ -n "\${STUB_RELEASE_DATE:-}" ] || exit 22
     printf '{"tag_name":"%s","published_at": "%s"}' "\${*##*/}" "$STUB_RELEASE_DATE" ;;
   *) exit 6 ;;
@@ -835,6 +837,41 @@ test("a schedule saved while an update runs waits for the next run, and junk is 
   expect(readdirSync(join(dir, "control", "requests"))).toEqual(["schedule"]);
   runScript(["requests"], {}, dir);
   expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("04:00-05:00");
+});
+
+test("an update request shows as started before the release check", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["check"], {}, dir);
+  rmSync(join(dir, "status-during-check.json"), { force: true });
+  writeRequest(dir, "update", "version=v1.4.3\n");
+  runScript(["requests"], {}, dir);
+  expect(JSON.parse(readFileSync(join(dir, "status-during-check.json"), "utf8"))).toMatchObject({
+    state: "updating",
+    step: "downloading",
+  });
+});
+
+test("an update request for a release that is no longer the newest still installs it", () => {
+  makeUpstream(["v1.4.2", "v1.4.3", "v1.4.4"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v1.4.3\n");
+  runScript(["requests"], {}, dir);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+});
+
+test("an update request can't cross a major version or reach an install that doesn't follow releases", () => {
+  makeUpstream(["v1.4.2", "v1.4.3", "v2.0.0"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v2.0.0\n");
+  runScript(["requests"], {}, dir);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
+  const custom = makeInstall("v1.4.2", { USERCUE_IMAGE: "example.test/usercue:custom" });
+  writeRequest(custom, "update", "version=v1.4.3\n");
+  runScript(["requests"], {}, custom);
+  expect(readSetting(custom, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(calls()).not.toContain("pull");
 });
 
 test("when GitHub can't be reached, the status keeps the last successful check", () => {

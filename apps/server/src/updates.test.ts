@@ -123,7 +123,7 @@ test("the mode is manual without a control folder, managed with a status file, h
 
 test("requests are written whole, in the script's format, and show as pending", () => {
   expect(pendingRequests()).toEqual({ update: null, schedule: false });
-  writeUpdateRequest("v1.4.3");
+  expect(writeUpdateRequest("v1.4.3")).toBe(true);
   const id = writeScheduleRequest({
     enabled: true,
     start: "23:00",
@@ -157,4 +157,10 @@ test("isTimeZone accepts every zone name a server can report, and nothing else",
   for (const zone of ["Mars/Base", "../../etc/passwd", "Europe/London\nenabled=true", ""]) {
     expect(isTimeZone(zone)).toBe(false);
   }
+});
+
+test("only one Update now request can wait at a time", () => {
+  expect(writeUpdateRequest("v1.4.3")).toBe(true);
+  expect(writeUpdateRequest("v1.4.3")).toBe(false);
+  expect(readdirSync(join(dir, "requests"))).toEqual(["update"]);
 });

@@ -753,16 +753,24 @@ parse_request() {
 }
 
 handle_update_request() {
+  local reason
   if ! parse_request || ! [[ "$R_version" =~ $STABLE_TAG ]]; then
     log "Ignored an update request that wasn't understood."
     return 0
   fi
+  mark_run RUN_KIND run
+  mark_run RUN_FROM "$(read_setting USERCUE_VERSION)"
+  mark_run RUN_TO "$R_version"
+  mark_run RUN_BACKUP ""
+  set_state updating downloading
   refresh_releases
-  if [ -z "$LATEST" ] || [ "$R_version" != "$LATEST" ]; then
-    log "Ignored a request to update to $R_version, which isn't the newest release here."
+  reason="$(support_reason)"
+  if [ "$reason" = not_a_release ] || [ "$reason" = not_official ] || ! valid_target "$RUNNING" "$R_version"; then
+    log "Ignored a request to update to $R_version, which can't be installed here."
+    set_state idle
     return 0
   fi
-  cmd_run --requested
+  cmd_run --requested --to "$R_version"
 }
 
 current_zone() {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   SCHEDULE_REQUEST_RESULTS,
@@ -111,23 +111,31 @@ export function pendingRequests(): UpdatesResponse["pending"] {
   return { update, schedule: existsSync(join(requests, "schedule")) };
 }
 
-function writeRequest(name: "update" | "schedule", content: string) {
-  const requests = join(env.controlDir, "requests");
-  const temporary = join(requests, `.${randomUUID()}.tmp`);
+function temporaryRequest(content: string): string {
+  const temporary = join(env.controlDir, "requests", `.${randomUUID()}.tmp`);
   writeFileSync(temporary, content, { mode: 0o600 });
-  renameSync(temporary, join(requests, name));
+  return temporary;
 }
 
-export function writeUpdateRequest(target: string) {
-  writeRequest("update", `version=${target}\n`);
+export function writeUpdateRequest(target: string): boolean {
+  const temporary = temporaryRequest(`version=${target}\n`);
+  try {
+    linkSync(temporary, join(env.controlDir, "requests", "update"));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+    throw error;
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 
 export function writeScheduleRequest(schedule: ScheduleChange): string {
   const id = randomUUID();
-  writeRequest(
-    "schedule",
+  const temporary = temporaryRequest(
     `id=${id}\nenabled=${schedule.enabled}\nstart=${schedule.start}\nend=${schedule.end}\ntimezone=${schedule.timeZone}\n`,
   );
+  renameSync(temporary, join(env.controlDir, "requests", "schedule"));
   return id;
 }
 

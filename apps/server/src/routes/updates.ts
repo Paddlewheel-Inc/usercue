@@ -45,13 +45,24 @@ export const updates = new Hono<AppEnv>()
       const { version } = c.req.valid("json");
       const status = updateMode() === "managed" ? readUpdateStatus() : null;
       if (!status) return c.json({ error: notManaged }, 409);
+      if (!status.schedule.supported) {
+        return c.json(
+          {
+            error:
+              "This server isn't set up to update itself. Run the install command again on the server to update it.",
+          },
+          409,
+        );
+      }
       if (pendingRequests().update || status.state !== "idle") {
         return c.json({ error: "An update is already waiting or running." }, 409);
       }
       if (!status.latest || status.latest.version !== version) {
         return c.json({ error: "That version can't be installed from here." }, 400);
       }
-      writeUpdateRequest(version);
+      if (!writeUpdateRequest(version)) {
+        return c.json({ error: "An update is already waiting or running." }, 409);
+      }
       await recordAudit(c, "update.request", `Asked the server to update UserCue to ${version}`);
       return c.json({ ok: true });
     },

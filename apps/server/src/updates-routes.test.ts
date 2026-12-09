@@ -139,6 +139,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         writeStatus({ latest: null });
         assert.equal((await call("POST", "/update", { version: "v1.4.3" })).status, 400);
 
+        writeStatus({ schedule: { ...base.schedule, supported: false, reason: "not_a_release" } });
+        const unsupported = await call("POST", "/update", { version: "v1.4.3" });
+        assert.equal(unsupported.status, 409);
+        assert.equal(unsupported.json.error, "This server isn't set up to update itself. Run the install command again on the server to update it.");
+        assert.equal(existsSync(dir + "/requests/update"), false);
+
         env.controlDir = "";
         assert.equal((await call("POST", "/update", { version: "v1.4.3" })).status, 409);
       `,
