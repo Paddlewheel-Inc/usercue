@@ -37,6 +37,7 @@ import {
   sendEmail,
   sendInviteEmail,
 } from "../mail";
+import { emailKindEnabled } from "../mailpolicy";
 import {
   type AppEnv,
   randomToken,
@@ -599,23 +600,22 @@ export async function inviteStaff(c: Context<AppEnv>, email: string) {
   if (!row) return c.json({ error: "Could not create the invite." }, 500);
   await recordAudit(c, "staff.invited", `Invited ${email} to the workspace`);
 
-  void sendInviteEmail(email, inviteUrl(origin, row.token))
-    .then(async (result) => {
-      if (result.sent) await markInviteSent.run(row.id);
-      else if (
-        result.error !== "SMTP email is not configured" &&
-        result.error !== "Invite email is turned off"
-      ) {
-        console.error("Could not send invite email:", result.error);
-      }
-    })
-    .catch((error: unknown) => {
-      console.error("Could not send invite email:", error);
-    });
+  const emailing = (await emailEnabled()) && (await emailKindEnabled("invite"));
+  if (emailing) {
+    void sendInviteEmail(email, inviteUrl(origin, row.token))
+      .then(async (result) => {
+        if (result.sent) await markInviteSent.run(row.id);
+        else console.error("Could not send invite email:", result.error);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not send invite email:", error);
+      });
+  }
 
   return c.json({
     ...serializeInvite(origin, row),
     emailSent: false,
+    emailing,
   });
 }
 

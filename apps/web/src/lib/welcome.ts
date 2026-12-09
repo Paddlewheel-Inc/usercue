@@ -91,17 +91,17 @@ export function brandingPatch(before: BrandingBefore, choices: BrandingChoices) 
 }
 
 export type InviteOutcome =
-  | { email: string; kind: "link"; url: string; emailed: boolean }
+  | { email: string; kind: "link"; url: string; emailing: boolean }
   | { email: string; kind: "promoted"; name: string }
   | { email: string; kind: "pending" };
 
 type InviteResponse =
   | { pending: true }
   | { promoted: true; name?: string | null }
-  | { url: string; emailSent?: boolean };
+  | { url: string; emailSent?: boolean; emailing?: boolean };
 
 export function inviteOutcome(email: string, response: InviteResponse): InviteOutcome {
   if ("pending" in response) return { email, kind: "pending" };
   if ("promoted" in response) return { email, kind: "promoted", name: response.name || email };
-  return { email, kind: "link", url: response.url, emailed: Boolean(response.emailSent) };
+  return { email, kind: "link", url: response.url, emailing: Boolean(response.emailing) };
 }

@@ -611,8 +611,8 @@ function TeamStep({
               {item.kind === "link" ? (
                 <CopyField
                   label={
-                    item.emailed
-                      ? `Invite emailed to ${item.email}. You can still copy the link`
+                    item.emailing
+                      ? `Emailing an invite to ${item.email}. You can also copy the link`
                       : `Send ${item.email} this link`
                   }
                   value={item.url}

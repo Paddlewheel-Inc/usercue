@@ -139,8 +139,8 @@ export function StaffSettings() {
       {lastLink && (
         <CopyField
           label={
-            invite.data && "emailSent" in invite.data && invite.data.emailSent
-              ? "Invite emailed. You can still copy the link"
+            invite.data && "emailing" in invite.data && invite.data.emailing
+              ? "Emailing the invite. You can also copy the link"
               : "Registration link"
           }
           value={lastLink}

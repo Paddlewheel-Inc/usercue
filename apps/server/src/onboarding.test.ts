@@ -84,6 +84,16 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(invited.status, 200, JSON.stringify(invited.json));
     assert.ok(invited.json.url.includes("/join/") || invited.json.url.includes("token"), invited.json.url);
     assert.equal(invited.json.emailSent, false);
+    assert.equal(invited.json.emailing, false);
+
+    await db.query("UPDATE workspace SET smtp_host = '127.0.0.1', smtp_port = 9, smtp_from = 'team@example.test', smtp_enabled = 1").run();
+    const emailed = await call("POST", "/settings/invites", { email: "kai@example.test" });
+    assert.equal(emailed.status, 200, JSON.stringify(emailed.json));
+    assert.equal(emailed.json.emailing, true);
+
+    const { setEnabledKinds } = await import("./apps/server/src/mailpolicy");
+    await setEnabledKinds({ invite: false });
+    assert.equal((await call("POST", "/settings/invites", { email: "lee@example.test" })).json.emailing, false);
   `),
   30000,
 );

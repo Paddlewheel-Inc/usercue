@@ -37,6 +37,7 @@
 - The API explains what's wrong with a request it can't accept, such as "Search is too long. Use at most 100 characters.", instead of the web app showing "Something went wrong". Text the database can't store, such as a NUL character, is refused with a clear message and a warning in the log instead of a server error.
 - Expired sign-in sessions are deleted in the hourly cleanup. New database indexes speed up votes, sign-in, and profiles, and the voters list, the RSS feed, the settings team list, and API key requests do less work. Server logs now name the request that failed.
 - Self-hosting and development: the Docker image and the development image pin their Bun version, and the Docker image leaves docs, tests, and local tool folders out. The development stack refreshes its packages when `bun.lock` changes and accepts GitHub Codespaces addresses and the hosts listed in `VITE_ALLOWED_HOSTS`. `bun run check` runs lint, typecheck, and tests. Lint skips files that git ignores, and `.env.example` lists `POSTGRES_PASSWORD` and `USERCUE_DOMAIN`.
+- In Settings, Team, a new invite says when it is being emailed. Before, it only showed the link, even when email was set up.
 
 ## [1.4.2]
 

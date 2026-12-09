@@ -111,10 +111,22 @@ describe("branding patch", () => {
 });
 
 describe("invite outcome", () => {
-  test("a new invite has a link and says whether it was emailed", () => {
+  test("a new invite has a link and says whether it is being emailed", () => {
     expect(
-      inviteOutcome("sam@example.com", { url: "https://x/join/abc", emailSent: true }),
-    ).toEqual({ email: "sam@example.com", kind: "link", url: "https://x/join/abc", emailed: true });
+      inviteOutcome("sam@example.com", {
+        url: "https://x/join/abc",
+        emailSent: false,
+        emailing: true,
+      }),
+    ).toEqual({
+      email: "sam@example.com",
+      kind: "link",
+      url: "https://x/join/abc",
+      emailing: true,
+    });
+    expect(
+      inviteOutcome("sam@example.com", { url: "https://x/join/abc", emailSent: false }),
+    ).toMatchObject({ kind: "link", emailing: false });
   });
 
   test("an existing account is promoted, and an invite can wait for an owner", () => {
