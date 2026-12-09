@@ -22,6 +22,7 @@
 #   --update-timezone <name>     Time zone of that window (default: the server's)
 #   --yes, -y                    Never prompt
 #   --force, -f                  Continue even if the domain doesn't point at this server
+#   USERCUE_REGISTRY             Registry of the release images (default ghcr.io/paddlewheel-inc/usercue)
 #   NO_COLOR=1                   Disable colors
 
 set -euo pipefail
@@ -107,7 +108,7 @@ while [ $# -gt 0 ]; do
 done
 
 # ---------- checks ----------
-registry=ghcr.io/paddlewheel-inc/usercue
+registry="${USERCUE_REGISTRY:-ghcr.io/paddlewheel-inc/usercue}"
 official_repo=https://github.com/Paddlewheel-Inc/usercue.git
 stable_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 release_tag='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'

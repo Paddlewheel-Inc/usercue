@@ -23,6 +23,7 @@ const env = {
   GIT_CONFIG_KEY_0: `url.file://${upstream}.insteadOf`,
   GIT_CONFIG_VALUE_0: official,
   USERCUE_REPO: official,
+  USERCUE_REGISTRY: "",
   USERCUE_BRANCH: "",
   USERCUE_IMAGE: "",
   USERCUE_DOMAIN: "",
@@ -381,6 +382,13 @@ test("a fresh unattended install pins the newest stable release and turns on upd
   const units = result.log.indexOf("usercue-update.sh units");
   expect(units).toBeGreaterThan(-1);
   expect(units).toBeLessThan(result.log.indexOf("docker compose up"));
+});
+
+test("another registry can stand in for the published one, as in the update script", () => {
+  const result = install("other-registry", [], { USERCUE_REGISTRY: "localhost:5000/usercue" });
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_IMAGE")).toBe("localhost:5000/usercue:v1.4.2");
+  expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
 });
 
 test("update options are checked before anything is written, then saved", () => {
