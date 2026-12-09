@@ -40,3 +40,50 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "the welcome steps can brand, protect, share, and staff a new workspace",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    const call = async (method, path, body) => {
+      const res = await app.request("/api" + path, { method, headers, body: body && JSON.stringify(body) });
+      return { status: res.status, json: await res.json() };
+    };
+
+    const start = (await call("GET", "/settings")).json;
+    assert.equal(start.captcha.configured, true);
+    assert.equal(start.captcha.provider, "altcha");
+    assert.deepEqual(start.captcha.actions, { posts: false, comments: false, login: false, setup: false });
+
+    const branded = await call("PATCH", "/settings/branding", {
+      siteName: "Acme", siteDescription: "Ideas", logoUrl: "/api/uploads/logo.png", accent: "teal",
+    });
+    assert.equal(branded.status, 200);
+    assert.equal(branded.json.accent, "teal");
+    assert.equal(branded.json.logoUrl, "/api/uploads/logo.png");
+    assert.equal((await call("PATCH", "/settings/branding", { siteName: "Acme", siteDescription: "Ideas", logoUrl: "" })).json.logoUrl, null);
+
+    const access = await call("PATCH", "/settings", {
+      allowGuestFeedback: false, changelogEnabled: true,
+      captchaPosts: true, captchaComments: true, captchaLogin: true,
+    });
+    assert.equal(access.status, 200);
+    const after = (await call("GET", "/settings")).json;
+    assert.equal(after.allowGuestFeedback, false);
+    assert.deepEqual(after.captcha.actions, { posts: true, comments: true, login: true, setup: false });
+
+    const boards = (await call("GET", "/boards")).json;
+    assert.deepEqual(boards.map((board) => board.visibility), ["public"]);
+    const shared = await call("PUT", "/boards/" + boards[0].slug + "/visibility", { visibility: "members", roleIds: [] });
+    assert.equal(shared.status, 200);
+    const guest = await (await app.request("/api/boards")).json();
+    assert.equal(guest.length, 0);
+
+    const invited = await call("POST", "/settings/invites", { email: "sam@example.test" });
+    assert.equal(invited.status, 200, JSON.stringify(invited.json));
+    assert.ok(invited.json.url.includes("/join/") || invited.json.url.includes("token"), invited.json.url);
+    assert.equal(invited.json.emailSent, false);
+  `),
+  30000,
+);
