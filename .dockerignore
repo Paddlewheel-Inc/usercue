@@ -1,6 +1,7 @@
-node_modules
+**/node_modules
 data
-dist
+**/dist
+**/dev-dist
 .git
 .env
 .env.*
@@ -8,4 +9,9 @@ dist
 *.log
 .DS_Store
 apps/server/data
-apps/web/dist
+**/*.test.ts
+*.md
+docs
+.github
+.claude
+.remember
