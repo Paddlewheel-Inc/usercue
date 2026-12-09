@@ -21,7 +21,7 @@ Use either of these:
 | Where | How |
 | --- | --- |
 | GitHub | Open a [private vulnerability report](https://github.com/Paddlewheel-Inc/usercue/security/advisories/new). Only you and the maintainers can see it |
-| Discord | Join the [Paddlewheel Community Discord](https://discord.gg/grc2FZcveD) and send a direct message to someone with the **Paddlewheel Inc.** role |
+| Discord | Join the [Paddlewheel Community Discord](https://discord.gg/paddlewheel) and send a direct message to someone with the **Paddlewheel Inc.** role |
 
 Please include:
 
