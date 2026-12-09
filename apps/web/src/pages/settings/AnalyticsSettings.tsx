@@ -49,10 +49,11 @@ function IdForm({ saved }: { saved: string }) {
 }
 
 export function AnalyticsSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveSettings();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
   const { enabled, id } = data.analytics;
 
   return (

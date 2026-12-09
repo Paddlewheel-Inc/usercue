@@ -11,7 +11,7 @@ import {
 
 export function StaffSettings() {
   const { data: me } = useMe();
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const invite = useInviteStaff();
   const revoke = useRevokeInvite();
   const remove = useRemoveStaff();
@@ -20,7 +20,8 @@ export function StaffSettings() {
   const [promoted, setPromoted] = useState<string>();
   const [queued, setQueued] = useState<string>();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
 
   const seats = data.plan.limits.find((limit) => limit.key === "staffSeats");
   const seatsFull = Boolean(seats?.reached);

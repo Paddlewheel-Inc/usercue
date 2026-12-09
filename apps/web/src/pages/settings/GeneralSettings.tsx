@@ -12,10 +12,11 @@ import { Checkbox, CopyField, ErrorText } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 export function GeneralSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveSettings();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-10">

@@ -1237,10 +1237,11 @@ function SiteDetails() {
 }
 
 function BrandingSettings() {
-  const { data, isLoading } = useSettings();
+  const { data, isLoading, error } = useSettings();
   const save = useSaveBranding();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
 
   const siteName = data.siteName || SITE_DEFAULTS.name;
 
@@ -1519,7 +1520,7 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
 
 function UsersSettings() {
   const { data: me } = useMe();
-  const { data, isLoading } = useWorkspaceUsers();
+  const { data, isLoading, error } = useWorkspaceUsers();
   const { data: roles } = useRoles();
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
@@ -1527,7 +1528,8 @@ function UsersSettings() {
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-5">
@@ -1886,7 +1888,7 @@ function moveRole(
 }
 
 function RolesSettings() {
-  const { data, isLoading } = useRoles();
+  const { data, isLoading, error } = useRoles();
   const create = useCreateRole();
   const update = useUpdateRole();
   const remove = useDeleteRole();
@@ -1896,7 +1898,8 @@ function RolesSettings() {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
 
-  if (isLoading || !data) return null;
+  if (isLoading) return null;
+  if (error || !data) return <ErrorText error={error} />;
 
   function submitCreate(e: FormEvent) {
     e.preventDefault();
