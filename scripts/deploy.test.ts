@@ -113,7 +113,11 @@ case "$1" in
       -e "/^USERCUE_VERSION=/d" "$USERCUE_DIR/.env"
     echo "USERCUE_VERSION=$3" >> "$USERCUE_DIR/.env"
     exit "\${STUB_RUN_EXIT:-0}" ;;
-  units) exit "\${STUB_UNITS_EXIT:-0}" ;;
+  units)
+    if [ -n "\${STUB_UNITS_ZONE:-}" ]; then
+      sed -i "s|^USERCUE_UPDATE_TIMEZONE=.*|USERCUE_UPDATE_TIMEZONE=$STUB_UNITS_ZONE|" "$USERCUE_DIR/.env"
+    fi
+    exit "\${STUB_UNITS_EXIT:-0}" ;;
 esac
 `;
 
@@ -436,6 +440,17 @@ test("a time zone the server wouldn't accept is refused even when the file exist
   });
   expect(saved.code).toBe(0);
   expect(saved.setting("USERCUE_UPDATE_TIMEZONE")).toBe("Europe/London");
+});
+
+test("the summary shows the time zone the update timer ended up using", () => {
+  const result = install(
+    "zone-fallback",
+    ["--auto-updates", "on", "--update-timezone", "America/New_York"],
+    { STUB_UNITS_ZONE: "UTC" },
+  );
+  expect(result.code).toBe(0);
+  expect(result.output).toContain("automatic updates on, 02:00 to 03:00 UTC");
+  expect(result.output).not.toContain("America/New_York");
 });
 
 test("an install folder with a space is refused before anything is written", () => {

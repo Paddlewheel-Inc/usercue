@@ -160,7 +160,7 @@ stub("sleep", "exit 0");
 stub("systemctl", 'echo "systemctl $*" >> "$COMMAND_LOG"');
 stub(
   "systemd-analyze",
-  'echo "systemd-analyze $*" >> "$COMMAND_LOG"; [ -z "${STUB_CALENDAR_FAIL:-}" ]',
+  'echo "systemd-analyze $*" >> "$COMMAND_LOG"; [ -z "${STUB_CALENDAR_FAIL:-}" ] && { [ -z "${STUB_ZONES_FAIL:-}" ] || [ "${*##* }" = UTC ]; }',
 );
 stub(
   "df",
@@ -538,6 +538,20 @@ test("a schedule request the system calendar rejects changes nothing", () => {
   runScript(["requests"], { STUB_CALENDAR_FAIL: "1" }, dir);
   expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
   expect(readSetting(dir, "USERCUE_AUTO_UPDATES")).toBe("off");
+});
+
+test("a time zone this server's systemd can't schedule in falls back to UTC", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2", { USERCUE_UPDATE_TIMEZONE: "Europe/London" });
+  expect(runScript(["units"], { STUB_ZONES_FAIL: "1" }, dir).code).toBe(0);
+  expect(calls()).toContain("systemd-analyze calendar *-*-* 02:00:00 Europe/London");
+  expect(readSetting(dir, "USERCUE_UPDATE_TIMEZONE")).toBe("UTC");
+  const timer = readFileSync(join(systemdDir, "usercue-update.timer"), "utf8");
+  expect(timer).toContain("OnCalendar=*-*-* 02:00:00 UTC");
+  expect(readStatus(dir).schedule.timeZone).toBe("UTC");
+  expect(readFileSync(join(dir, "logs", "update.log"), "utf8")).toContain(
+    "This server's systemd can't schedule updates in Europe/London, so they now run on UTC.",
+  );
 });
 
 test("hostile request files are deleted without being followed or used", () => {

@@ -878,6 +878,7 @@ save_updates() {
   set_setting USERCUE_UPDATE_WINDOW "$UPDATE_WINDOW"
   set_setting USERCUE_UPDATE_TIMEZONE "$UPDATE_ZONE"
   if env USERCUE_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/usercue-update.sh" units < /dev/null >> "$INSTALL_LOG" 2>&1; then
+    UPDATE_ZONE="$(read_setting USERCUE_UPDATE_TIMEZONE)"
     ok "Automatic updates: $(describe_updates)"
   else
     warn "Saved, but the update timer couldn't be changed. Details are in $INSTALL_DIR/logs/update.log."
@@ -1178,7 +1179,7 @@ open_firewall() {
 
 # ---------- automatic updates ----------
 setup_updates() {
-  local status=0
+  local status=0 summary
   if [ ! -f scripts/usercue-update.sh ]; then
     UPDATES_NOTE="Automatic updates arrive with a newer release."
     info "$UPDATES_NOTE"
@@ -1186,7 +1187,10 @@ setup_updates() {
   fi
   env USERCUE_DIR="$INSTALL_DIR" bash scripts/usercue-update.sh units < /dev/null >> "$INSTALL_LOG" 2>&1 || status=$?
   case "$status" in
-    0) ok "Update service ready: automatic updates $(describe_updates | tr '[:upper:]' '[:lower:]')" ;;
+    0)
+      UPDATE_ZONE="$(read_setting USERCUE_UPDATE_TIMEZONE)"
+      summary="$(describe_updates)"
+      ok "Update service ready: automatic updates ${summary,}" ;;
     6)
       UPDATES_NOTE="Automatic updates need systemd, which this server doesn't use."
       info "$UPDATES_NOTE" ;;

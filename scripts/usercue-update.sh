@@ -612,6 +612,11 @@ write_units() {
   start="${window%%-*}"
   end="${window#*-}"
   zone="$(update_zone)"
+  if ! systemd-analyze calendar "$(calendar "$start" "$zone")" > /dev/null 2>&1; then
+    log "This server's systemd can't schedule updates in $zone, so they now run on UTC."
+    zone=UTC
+    set_setting USERCUE_UPDATE_TIMEZONE UTC
+  fi
   mkdir -p "$SYSTEMD_DIR"
   write_unit usercue-update.service <<EOF
 [Unit]
