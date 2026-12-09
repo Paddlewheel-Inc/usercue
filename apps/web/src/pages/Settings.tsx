@@ -1945,6 +1945,8 @@ function RolesSettings() {
         <ul className="flex flex-col gap-4">
           {data.roles.map((role, index) => {
             const open = editing === role.id;
+            const deleteBlocked =
+              role.userCount > 0 ? "Reassign this role's users before deleting it." : undefined;
             return (
               <li key={role.id} className="flex flex-col gap-3 border-b pb-4 last:border-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1989,16 +1991,19 @@ function RolesSettings() {
                     {open ? "Close" : "Edit"}
                   </button>
                   {!role.locked && (
-                    <button
-                      type="button"
-                      className="btn-quiet h-7 px-2.5"
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        if (confirm(`Delete the ${role.name} role?`)) remove.mutate(role.id);
-                      }}
-                    >
-                      Delete
-                    </button>
+                    <span className="flex" title={deleteBlocked}>
+                      <button
+                        type="button"
+                        className="btn-quiet h-7 px-2.5"
+                        disabled={remove.isPending || Boolean(deleteBlocked)}
+                        title={deleteBlocked}
+                        onClick={() => {
+                          if (confirm(`Delete the ${role.name} role?`)) remove.mutate(role.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </span>
                   )}
                 </div>
                 {open && (
