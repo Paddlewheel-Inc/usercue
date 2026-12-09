@@ -80,6 +80,41 @@ describe("code markdown", () => {
   });
 });
 
+describe("nested inline markdown", () => {
+  const link = (href: string, label: string) =>
+    `<a href="${href}" target="_blank" rel="nofollow noopener noreferrer">${label}</a>`;
+
+  test("formatting keeps the code and links inside it", () => {
+    expect(markdownToHtml("**Run `bun test`**")).toBe("<b>Run <code>bun test</code></b>");
+    expect(markdownToHtml("**[docs](https://x.com)**")).toBe(
+      `<b>${link("https://x.com/", "docs")}</b>`,
+    );
+    expect(markdownToHtml("*see [the `bun` docs](https://x.com)*")).toBe(
+      `<i>see ${link("https://x.com/", "the <code>bun</code> docs")}</i>`,
+    );
+  });
+
+  test("code in a link label stays code", () => {
+    expect(markdownToHtml("[`code`](https://x.com)")).toBe(
+      link("https://x.com/", "<code>code</code>"),
+    );
+  });
+
+  test("code never ends up inside an attribute", () => {
+    expect(markdownToHtml("![a `b` c](https://x.com/a.png)")).toBe(
+      '<img src="https://x.com/a.png" alt="a b c">',
+    );
+    expect(markdownToHtml("[x](https://a.com/`y`)")).toBe("[x](https://a.com/<code>y</code>)");
+    expect(markdownToHtml("![a](https://x.com/`b`.png)")).toBe(
+      "![a](https://x.com/<code>b</code>.png)",
+    );
+  });
+
+  test("private-use placeholder characters people type are dropped", () => {
+    expect(markdownToHtml("`\uE0000\uE001` and \uE0000\uE001")).toBe("<code>0</code> and 0");
+  });
+});
+
 describe("subtext markdown", () => {
   test("-# makes a line of subtext that keeps inline formatting", () => {
     expect(

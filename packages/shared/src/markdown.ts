@@ -9,7 +9,11 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const HELD = /\uE000(\d+)\uE001/g;
+const HELD_MARK = /[\uE000\uE001]/;
+
 function linkHref(value: string) {
+  if (HELD_MARK.test(value)) return null;
   if (isPostHref(value)) return value;
   if (/^(?:https?:\/\/|mailto:)\S+$/i.test(value)) return value;
   if (/^[\w-]+(?:\.[\w-]+)+(?:[/?#]\S*)?$/.test(value)) return `https://${value}`;
@@ -17,6 +21,7 @@ function linkHref(value: string) {
 }
 
 function imageSrc(value: string) {
+  if (HELD_MARK.test(value)) return null;
   return /^(?:https?:\/\/\S+|\/(?:api\/)?uploads\/[\w.-]+)$/i.test(value) ? value : null;
 }
 
@@ -72,7 +77,7 @@ export const MARKDOWN_HINT = new RegExp(
 
 export function inlineMarkdown(text: string): string {
   const held: string[] = [];
-  let out = escapeHtml(text);
+  let out = escapeHtml(text.replace(/[\uE000\uE001]/g, ""));
   for (const rule of PASTED) {
     out = out.replace(rule.pattern, (...args) => {
       const html = rule.render(args.slice(0, -2) as RegExpMatchArray);
@@ -81,7 +86,18 @@ export function inlineMarkdown(text: string): string {
       return `\uE000${held.length - 1}\uE001`;
     });
   }
-  return out.replace(/\uE000(\d+)\uE001/g, (_, i) => held[Number(i)] ?? "");
+  return restoreHeld(out, held);
+}
+
+// A fragment can only refer to fragments held before it, so this always ends.
+// Inside a tag, such as an image's alt text, a fragment becomes plain text.
+function restoreHeld(html: string, held: string[]): string {
+  const fragment = (index: string) => restoreHeld(held[Number(index)] ?? "", held);
+  return html
+    .replace(/<[^>]*>/g, (tag) =>
+      tag.replace(HELD, (_, index: string) => fragment(index).replace(/<[^>]*>/g, "")),
+    )
+    .replace(HELD, (_, index: string) => fragment(index));
 }
 
 export interface MarkdownOptions {
