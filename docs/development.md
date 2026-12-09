@@ -32,7 +32,7 @@ bun run docker:dev:down
 | `bun run dev` | App and API with reload |
 | `bun run docker:dev` | The same stack in Docker |
 | `bun run build` | Production web build |
-| `bun run start` | App and API from one process |
+| `bun run start` | App and API from one process. Run `bun run build` first, or every page fails to load |
 | `bun test` | Run the test suite. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to include integration tests |
 | `bun audit` | Check the lockfile for known dependency advisories. CI checks high and critical advisories |
 | `bun run typecheck` | TypeScript across the workspace |
