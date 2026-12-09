@@ -62,6 +62,14 @@ test("the update script's status file is understood", () => {
   expect(status?.last?.result).toBe("rolled_back");
 });
 
+test("a status file written while an update downloads is understood", () => {
+  const status = parseUpdateStatus(
+    JSON.stringify({ ...JSON.parse(SCRIPT_OUTPUT), state: "updating", step: "downloading" }),
+  );
+  expect(status?.state).toBe("updating");
+  expect(status?.step).toBe("downloading");
+});
+
 test("a status file that doesn't match the script's format reads as nothing", () => {
   const good = JSON.parse(SCRIPT_OUTPUT);
   for (const bad of [

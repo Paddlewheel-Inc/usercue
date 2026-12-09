@@ -4,7 +4,13 @@ export type UpdateMode = (typeof UPDATE_MODES)[number];
 export const UPDATE_STATES = ["idle", "updating", "restoring"] as const;
 export type UpdateState = (typeof UPDATE_STATES)[number];
 
-export const UPDATE_STEPS = ["backing_up", "switching", "starting", "restoring"] as const;
+export const UPDATE_STEPS = [
+  "downloading",
+  "backing_up",
+  "switching",
+  "starting",
+  "restoring",
+] as const;
 export type UpdateStep = (typeof UPDATE_STEPS)[number];
 
 export const UPDATE_RESULTS = [

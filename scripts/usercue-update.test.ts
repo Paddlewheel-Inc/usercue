@@ -171,7 +171,9 @@ stub(
   "docker",
   `echo "docker $*" >> "$COMMAND_LOG"
 case "$*" in
-  "pull "*) [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
+  "pull "*)
+    cp "$STUB_DIR/control/status/status.json" "$STUB_DIR/status-during-pull.json" 2>/dev/null
+    [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
   *"psql"*) echo "\${STUB_DB_BYTES:-1000000}" ;;
   *"--entrypoint du app"*) printf '%s\\t/data\\n' "\${STUB_UPLOADS_KB:-100}" ;;
   *"pg_dump"*) echo DUMP ;;
@@ -364,15 +366,26 @@ test("run reports restore_failed and keeps the backup when the old version fails
   expect(backupNames(dir)).toHaveLength(1);
 });
 
+test("run reports the download before anything stops", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run", "--requested"], {}, dir).code).toBe(0);
+  const during = JSON.parse(readFileSync(join(dir, "status-during-pull.json"), "utf8"));
+  expect(during).toMatchObject({ state: "updating", step: "downloading" });
+  expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
+});
+
 test("run changes nothing when the image can't be pulled or space is short", () => {
   makeUpstream(["v1.4.2", "v1.4.3"]);
   const dir = makeInstall("v1.4.2");
   expect(runScript(["run"], { STUB_PULL_FAIL: "1" }, dir).code).toBe(3);
   expect(readStatus(dir).last).toMatchObject({ result: "image_unavailable", to: "v1.4.3" });
+  expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
   expect(runScript(["run"], { STUB_FREE_KB: "1000", STUB_DB_BYTES: "1000000000" }, dir).code).toBe(
     3,
   );
   expect(readStatus(dir).last).toMatchObject({ result: "no_space", to: "v1.4.3" });
+  expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
   expect(calls()).not.toContain("compose stop app");
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(existsSync(join(dir, ".update-skip"))).toBe(false);

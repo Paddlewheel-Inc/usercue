@@ -371,17 +371,18 @@ cmd_run() {
   fi
 
   log "Updating UserCue from ${previous:-the current version} to $target."
+  set_state updating downloading
   if ! docker pull -q "$REGISTRY:$target" > /dev/null; then
     log "Couldn't download $REGISTRY:$target. Nothing was changed."
     record_result image_unavailable "$previous" "$target"
-    write_status
+    set_state idle
     return 3
   fi
   mkdir -p "$DIR/backups"
   if ! enough_space; then
     log "Not enough free disk space for a backup. Nothing was changed."
     record_result no_space "$previous" "$target"
-    write_status
+    set_state idle
     return 3
   fi
 
