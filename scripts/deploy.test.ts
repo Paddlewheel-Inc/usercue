@@ -331,7 +331,11 @@ test("the interactive install asks for the address, port and updates, then shows
   const result = await drive("menu-address", ["\x1b[B", "\r", "\r", "\r", "\r"]);
   expect(result.screen).toContain("How will people reach UserCue?");
   expect(result.screen).toContain("At this server's address");
-  expect(result.text).toMatch(/Automatic updates[\s\S]*02:00–03:00 Europe\/London[\s\S]*Install/);
+  expect(result.text).toContain("Yes, from 02:00 to 03:00");
+  expect(result.text).toMatch(
+    /Automatic updates[\s\S]*02:00 to 03:00 Europe\/London[\s\S]*Install/,
+  );
+  expect(result.text).not.toMatch(/[\u2013\u2014]/);
   expect(result.code).toBe(0);
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");

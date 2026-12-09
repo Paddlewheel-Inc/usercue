@@ -49,11 +49,11 @@ fi
 case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
   *UTF-8*|*utf-8*|*UTF8*|*utf8*)
     SYM_OK="✔"; SYM_ERR="✖"; SYM_WARN="⚠"; SYM_ARROW="➜"; SYM_POINTER="❯"; KEYS_MOVE="↑↓"
-    KEYS_SIDE="←→"; DASH="–"; LEFT="‹"; RIGHT="›"; ELLIPSIS="…"
+    KEYS_SIDE="←→"; LEFT="‹"; RIGHT="›"; ELLIPSIS="…"
     SPINNER=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) ;;
   *)
     SYM_OK="OK"; SYM_ERR="x"; SYM_WARN="!"; SYM_ARROW="==>"; SYM_POINTER=">"; KEYS_MOVE="Up/Down"
-    KEYS_SIDE="Left/Right"; DASH="-"; LEFT="<"; RIGHT=">"; ELLIPSIS="..."
+    KEYS_SIDE="Left/Right"; LEFT="<"; RIGHT=">"; ELLIPSIS="..."
     SPINNER=('|' '/' '-' '\') ;;
 esac
 
@@ -378,7 +378,7 @@ tui_window() {
       quit) tui_quit ;;
     esac
   done
-  tui_done "When should updates run?" "$(printf '%02d:00%s%02d:00' "$start" "$DASH" "$end")"
+  tui_done "When should updates run?" "$(printf '%02d:00 to %02d:00' "$start" "$end")"
   printf '\033[?25h'
   REPLY="$(printf '%02d:00-%02d:00' "$start" "$end")"
 }
@@ -683,7 +683,7 @@ resolve_address() {
 }
 
 # ---------- questions ----------
-describe_window() { printf '%s%s%s' "${UPDATE_WINDOW%%-*}" "$DASH" "${UPDATE_WINDOW#*-}"; }
+describe_window() { printf '%s to %s' "${UPDATE_WINDOW%%-*}" "${UPDATE_WINDOW#*-}"; }
 
 describe_updates() {
   if [ "$AUTO_UPDATES" = on ]; then printf 'On, %s %s' "$(describe_window)" "$UPDATE_ZONE"; else printf 'Off'; fi
@@ -749,7 +749,7 @@ ask_updates() {
   MENU_DEFAULT="$current" \
   MENU_NOTE="Only stable releases are installed, never a new major version, and a backup is taken first. If the new version doesn't start, the backup is restored." \
     tui_menu "Update UserCue automatically?" \
-      "Yes, between $(describe_window)|$UPDATE_ZONE" \
+      "Yes, from $(describe_window)|$UPDATE_ZONE" \
       "Yes, at another time" \
       "No, I'll update it myself|from Settings or this installer"
   case "$REPLY" in

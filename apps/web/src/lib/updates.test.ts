@@ -41,9 +41,9 @@ const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
   ...overrides,
 });
 
-test("formatWindow shows the window with an en dash and the zone's name", () => {
+test("formatWindow shows the window and the zone's name", () => {
   expect(formatWindow(schedule)).toBe(
-    "23:00–01:00 (GMT+00:00) Greenwich Mean Time, Dublin, Edinburgh, Lisbon, London",
+    "23:00 to 01:00 (GMT+00:00) Greenwich Mean Time, Dublin, Edinburgh, Lisbon, London",
   );
 });
 

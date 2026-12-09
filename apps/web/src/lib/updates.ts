@@ -15,7 +15,7 @@ const SLOW_AFTER_MS = 15 * 60_000;
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function formatWindow(schedule: Pick<UpdateSchedule, "start" | "end" | "timeZone">): string {
-  return `${schedule.start}–${schedule.end} ${timeZoneLabel(schedule.timeZone)}`;
+  return `${schedule.start} to ${schedule.end} ${timeZoneLabel(schedule.timeZone)}`;
 }
 
 export function hourOptions(): string[] {
