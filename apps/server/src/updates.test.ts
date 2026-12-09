@@ -76,9 +76,7 @@ test("a status file that doesn't match the script's format reads as nothing", ()
     "not json",
     JSON.stringify({ ...good, schema: 2 }),
     JSON.stringify({ ...good, running: "$(id)" }),
-    JSON.stringify({ ...good, state: "dancing" }),
     JSON.stringify({ ...good, latest: { ...good.latest, notesUrl: "https://evil.example/x" } }),
-    JSON.stringify({ ...good, last: { ...good.last, result: "<b>" } }),
     JSON.stringify({ ...good, schedule: { ...good.schedule, start: "25:00" } }),
   ]) {
     expect(parseUpdateStatus(bad)).toBeNull();
@@ -163,4 +161,30 @@ test("only one Update now request can wait at a time", () => {
   expect(writeUpdateRequest("v1.4.3")).toBe(true);
   expect(writeUpdateRequest("v1.4.3")).toBe(false);
   expect(readdirSync(join(dir, "requests"))).toEqual(["update"]);
+});
+
+test("values a newer update script might write don't hide the status", () => {
+  const good = JSON.parse(SCRIPT_OUTPUT);
+  const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
+  const status = parseUpdateStatus(
+    JSON.stringify({
+      ...good,
+      checkedAt: null,
+      state: "<b>",
+      step: "verifying",
+      schedule: { ...good.schedule, timeZone: "Etc/Some Zone", reason: "on_a_boat" },
+      last: { ...good.last, result: "<b>" },
+      scheduleRequest: { id, result: "applied" },
+      later: true,
+    }),
+  );
+  expect(status).toMatchObject({
+    checkedAt: null,
+    state: "updating",
+    step: null,
+    schedule: { timeZone: "Etc/Some Zone", reason: "unknown" },
+    last: { result: "unknown" },
+    scheduleRequest: { id, result: "applied" },
+  });
+  expect(parseUpdateStatus(SCRIPT_OUTPUT)?.scheduleRequest).toBeNull();
 });

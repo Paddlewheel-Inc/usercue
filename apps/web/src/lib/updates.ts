@@ -50,11 +50,15 @@ export function resultText(last: UpdateLast): string {
       return `${to} was restored from a backup on ${when}.`;
     case "interrupted":
       return `The update to ${to} was interrupted, so nothing changed.`;
+    case "unknown":
+      return `The last update on ${when} ended in a way this page doesn't recognise. Details are in logs/update.log in the UserCue folder on the server.`;
   }
 }
 
-export function unsupportedText(reason: UpdateUnsupportedReason): string {
+export function unsupportedText(reason: UpdateUnsupportedReason | "unknown"): string {
   switch (reason) {
+    case "unknown":
+      return "This server can't update itself from here.";
     case "no_systemd":
       return "This server doesn't use systemd, so updates can't be scheduled.";
     case "not_a_release":

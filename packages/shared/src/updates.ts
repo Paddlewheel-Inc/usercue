@@ -48,7 +48,7 @@ export interface UpdateSchedule {
   end: string;
   timeZone: string;
   supported: boolean;
-  reason: UpdateUnsupportedReason | null;
+  reason: UpdateUnsupportedReason | "unknown" | null;
 }
 
 export interface UpdateScheduleRequest {
@@ -59,7 +59,7 @@ export interface UpdateScheduleRequest {
 export interface UpdateLast {
   from: string | null;
   to: string | null;
-  result: UpdateResult;
+  result: UpdateResult | "unknown";
   at: string;
   reason: string | null;
 }

@@ -36,15 +36,18 @@ const StatusSchema = v.object({
   running: v.nullable(stableVersion),
   latest: release,
   nextMajor: release,
-  state: v.picklist(UPDATE_STATES),
-  step: v.nullable(v.picklist(UPDATE_STEPS)),
+  state: v.fallback(v.picklist(UPDATE_STATES), "updating"),
+  step: v.fallback(v.nullable(v.picklist(UPDATE_STEPS)), null),
   schedule: v.object({
     enabled: v.boolean(),
     start: v.pipe(v.string(), v.regex(UPDATE_TIME)),
     end: v.pipe(v.string(), v.regex(UPDATE_TIME)),
-    timeZone: v.pipe(v.string(), v.regex(UPDATE_TIME_ZONE)),
+    timeZone: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
     supported: v.boolean(),
-    reason: v.nullable(v.picklist(UPDATE_UNSUPPORTED_REASONS)),
+    reason: v.fallback(
+      v.nullable(v.picklist([...UPDATE_UNSUPPORTED_REASONS, "unknown"])),
+      "unknown",
+    ),
   }),
   scheduleRequest: v.optional(
     v.fallback(
@@ -62,7 +65,7 @@ const StatusSchema = v.object({
     v.object({
       from: v.nullable(stableVersion),
       to: v.nullable(stableVersion),
-      result: v.picklist(UPDATE_RESULTS),
+      result: v.fallback(v.picklist([...UPDATE_RESULTS, "unknown"]), "unknown"),
       at: timestamp,
       reason: v.nullable(v.pipe(v.string(), v.regex(/^[a-z_]+$/))),
     }),

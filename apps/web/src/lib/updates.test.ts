@@ -249,6 +249,13 @@ describe("progressSteps", () => {
   });
 });
 
+test("a result or reason this page doesn't know still gets a sentence", () => {
+  expect(resultText(last({ result: "unknown" }))).toBe(
+    "The last update on 9 December 2026 ended in a way this page doesn't recognise. Details are in logs/update.log in the UserCue folder on the server.",
+  );
+  expect(unsupportedText("unknown")).toBe("This server can't update itself from here.");
+});
+
 describe("scheduleSaveState", () => {
   const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
 
