@@ -447,3 +447,158 @@ test("run moves a latest install to a release", () => {
   expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v1.4.3`);
   expect(backupNames(dir)[0]).toMatch(/^\d{8}T\d{6}Z-unknown$/);
 });
+
+test("an update request runs the update when it names the newest version", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v1.4.3\n");
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual([]);
+  expect(readStatus(dir).last).toMatchObject({ result: "ok", to: "v1.4.3" });
+});
+
+test("an update request for any other version is dropped", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v1.4.9\n");
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(calls()).not.toContain("pull");
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual([]);
+});
+
+test("a schedule request updates .env and the timer, including windows over midnight", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["units"], {}, dir);
+  writeRequest(dir, "schedule", "enabled=true\nstart=23:00\nend=01:00\ntimezone=Europe/London\n");
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_AUTO_UPDATES")).toBe("on");
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("23:00-01:00");
+  expect(readSetting(dir, "USERCUE_UPDATE_TIMEZONE")).toBe("Europe/London");
+  const timer = readFileSync(join(systemdDir, "usercue-update.timer"), "utf8");
+  expect(timer).toContain("OnCalendar=*-*-* 23:00:00 Europe/London");
+  expect(timer).toContain("RandomizedDelaySec=7200");
+  expect(calls()).toContain("systemd-analyze calendar *-*-* 23:00:00 Europe/London");
+  expect(calls()).toContain("systemctl enable --now usercue-update.timer");
+  expect(readStatus(dir).schedule).toMatchObject({
+    enabled: true,
+    start: "23:00",
+    end: "01:00",
+    timeZone: "Europe/London",
+  });
+});
+
+test("a schedule request the system calendar rejects changes nothing", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "schedule", "enabled=true\nstart=04:00\nend=05:00\ntimezone=UTC\n");
+  runScript(["requests"], { STUB_CALENDAR_FAIL: "1" }, dir);
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
+  expect(readSetting(dir, "USERCUE_AUTO_UPDATES")).toBe("off");
+});
+
+test("hostile request files are deleted without being followed or used", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  const requests = join(dir, "control", "requests");
+  const pwned = join(root, "pwned");
+  symlinkSync("/etc/hostname", join(requests, "schedule"));
+  writeFileSync(join(requests, "update"), `version=$(touch ${pwned})\n`);
+  writeFileSync(join(requests, "other"), "x");
+  mkdirSync(join(requests, "folder"));
+  runScript(["requests"], {}, dir);
+  expect(readdirSync(requests)).toEqual([]);
+  expect(existsSync(pwned)).toBe(false);
+  expect(existsSync("/etc/hostname")).toBe(true);
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
+  for (const body of [
+    "enabled=true\nstart=02:00\nend=03:00\ntimezone=../../etc/passwd\n",
+    "enabled=true\nstart=02:00\nend=03:00\ntimezone=Mars/Base\n",
+    "enabled=true\nstart=02:00\nend=02:00\ntimezone=UTC\n",
+    "enabled=true\nstart=02:00\nend=15:00\ntimezone=UTC\n",
+    "enabled=yes\nstart=02:00\nend=03:00\ntimezone=UTC\n",
+    "enabled=true\nstart=2:00\nend=03:00\ntimezone=UTC\n",
+    "enabled=true\nstart=02:00\nend=03:00\ntimezone=UTC\nextra=1\n",
+    `enabled=true\nstart=04:00\nend=05:00\ntimezone=UTC\n${"x".repeat(2000)}\n`,
+  ]) {
+    writeRequest(dir, "schedule", body);
+    runScript(["requests"], {}, dir);
+    expect(readdirSync(requests)).toEqual([]);
+    expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
+    expect(readSetting(dir, "USERCUE_UPDATE_TIMEZONE")).toBe("UTC");
+    expect(readSetting(dir, "USERCUE_AUTO_UPDATES")).toBe("off");
+  }
+});
+
+test("requests leave the app's half-written files alone", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, ".abc.tmp", "enabled=true\n");
+  runScript(["requests"], {}, dir);
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual([".abc.tmp"]);
+});
+
+test("units writes the compose file for the control folder and lists it in COMPOSE_FILE", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  const compose = readFileSync(join(dir, "docker-compose.updates.yml"), "utf8");
+  expect(compose).toContain("./control/status:/control/status:ro");
+  expect(compose).toContain("./control/requests:/control/requests");
+  expect(compose).toContain("USERCUE_CONTROL_DIR: /control");
+  expect(readSetting(dir, "COMPOSE_FILE")).toBe("docker-compose.yml:docker-compose.updates.yml");
+  expect(readFileSync(join(systemdDir, "usercue-update-request.path"), "utf8")).toContain(
+    `PathExistsGlob=${dir}/control/requests/[a-z]*`,
+  );
+  expect(readFileSync(join(systemdDir, "usercue-update.service"), "utf8")).toContain(
+    `ExecStart=${script.replace(/^.*\/scripts\//, `${dir}/scripts/`)} run --scheduled`,
+  );
+  expect(readFileSync(join(systemdDir, "usercue-update-check.timer"), "utf8")).toContain(
+    "RandomizedDelaySec=6h",
+  );
+  expect(calls()).toContain("systemctl daemon-reload");
+  expect(calls()).toContain(
+    "systemctl enable --now usercue-update-check.timer usercue-update-request.path",
+  );
+  expect(calls()).toContain("systemctl disable --now usercue-update.timer");
+  expect(readStatus(dir).running).toBe("v1.4.2");
+});
+
+test("units keeps the HTTPS override in COMPOSE_FILE", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeFileSync(join(dir, "docker-compose.override.yml"), "services: {}\n");
+  runScript(["units"], {}, dir);
+  expect(readSetting(dir, "COMPOSE_FILE")).toBe(
+    "docker-compose.yml:docker-compose.override.yml:docker-compose.updates.yml",
+  );
+});
+
+test("units does nothing on a server without systemd", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  const result = runScript(["units"], { USERCUE_SYSTEMD_RUNTIME: join(root, "missing") }, dir);
+  expect(result.code).toBe(6);
+  expect(calls()).not.toContain("systemctl");
+  expect(existsSync(join(dir, "docker-compose.updates.yml"))).toBe(false);
+});
+
+test("units refuses an install folder systemd can't name safely", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  const odd = join(root, "odd folder");
+  Bun.spawnSync(["mv", dir, odd]);
+  expect(runScript(["units"], {}, odd).code).toBe(65);
+  expect(calls()).not.toContain("systemctl");
+});
+
+test("a successful update refreshes installed units from the new release", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["units"], {}, dir);
+  writeFileSync(callLog, "");
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  expect(calls()).toMatch(/up -d --pull never[\s\S]*systemctl daemon-reload/);
+});
