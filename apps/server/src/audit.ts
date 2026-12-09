@@ -47,11 +47,18 @@ const listEntries = db.query<AuditRow>(
 const pruneEntries = db.query("DELETE FROM audit_log WHERE created_at < ?");
 
 export async function recordAudit(c: Context<AppEnv>, action: string, summary: string) {
-  const user = c.get("user");
+  await recordAuditAs(c.get("user"), action, summary);
+}
+
+export async function recordAuditAs(
+  actor: { id: number; name: string } | null | undefined,
+  action: string,
+  summary: string,
+) {
   try {
     await insertEntry.run(
-      user?.id ?? null,
-      user?.name ?? "System",
+      actor?.id ?? null,
+      actor?.name ?? "System",
       action,
       summary.slice(0, SUMMARY_LIMIT),
     );

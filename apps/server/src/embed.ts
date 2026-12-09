@@ -5,10 +5,12 @@ export const EMBED_SCRIPT = `(function () {
   var data = script.dataset;
   var KINDS = ["feedback", "roadmap", "changelog"];
   var frames = [];
+  var ssoToken = /^[A-Za-z0-9_.-]{1,4096}$/.test(data.ssoToken || "") ? data.ssoToken : "";
 
   function frameUrl(kind, board) {
     var url = origin + "/embed/" + kind;
-    return board ? url + "?board=" + encodeURIComponent(board) : url;
+    if (board) url += "?board=" + encodeURIComponent(board);
+    return url + "#sso=" + ssoToken;
   }
 
   function createFrame(kind, board) {

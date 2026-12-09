@@ -10,7 +10,13 @@ import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
 import { errorPages } from "../errorPages";
 import { unreadMessages } from "../messages";
-import { type AppEnv, rateLimit, requireUser, toPublicUser } from "../middleware";
+import {
+  type AppEnv,
+  embedSessionToken,
+  rateLimit,
+  requireUser,
+  toPublicUser,
+} from "../middleware";
 import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onboarding";
 import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
@@ -276,6 +282,8 @@ export const auth = new Hono<AppEnv>()
   .post("/logout", async (c) => {
     const sid = getCookie(c, "sid");
     if (sid) await deleteSession.run(sessionKey(sid));
+    const embedded = embedSessionToken(c);
+    if (embedded) await deleteSession.run(sessionKey(embedded));
     deleteCookie(c, "sid", { path: "/" });
     return c.json({ ok: true });
   })

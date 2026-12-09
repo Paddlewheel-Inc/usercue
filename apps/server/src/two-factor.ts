@@ -176,6 +176,7 @@ export async function beginSignIn(
   c: Context<AppEnv>,
   userId: number,
   expectedHash?: string,
+  source: "" | "app" = "",
 ): Promise<"session" | "challenge" | "blocked"> {
   if (await hasTwoFactor(userId)) {
     const token = randomToken();
@@ -189,7 +190,7 @@ export async function beginSignIn(
     setCookieSafe(c, "tfa", token, CHALLENGE_TTL);
     return "challenge";
   }
-  return (await startSession(c, userId, expectedHash)) ? "session" : "blocked";
+  return (await startSession(c, userId, expectedHash, source)) ? "session" : "blocked";
 }
 
 export async function finishChallenge(

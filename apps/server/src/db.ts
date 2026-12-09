@@ -1349,6 +1349,22 @@ const MIGRATE = `
     created_at  BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT),
     edited_at   BIGINT
   );
+
+  ALTER TABLE sessions ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
+  CREATE TABLE IF NOT EXISTS app_sign_in (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled       INTEGER NOT NULL DEFAULT 0,
+    trust_emails  INTEGER NOT NULL DEFAULT 0,
+    secret_cipher TEXT NOT NULL DEFAULT '',
+    secret_hash   TEXT NOT NULL DEFAULT '',
+    updated_at    BIGINT
+  );
+  INSERT INTO app_sign_in (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+  CREATE TABLE IF NOT EXISTS app_sign_in_tokens (
+    jti_hash   TEXT PRIMARY KEY,
+    expires_at BIGINT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS app_sign_in_tokens_expiry ON app_sign_in_tokens(expires_at);
 `;
 
 function ident(name: string): string {

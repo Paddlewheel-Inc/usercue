@@ -3,7 +3,9 @@ import { AUTH_PROVIDER_META, AUTH_PROVIDERS } from "@usercue/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
+import { APP_PROVIDER } from "../appLink";
 import { needsOwnerApproval } from "../approvals";
+import { recordAudit } from "../audit";
 import { CaptchaError, enforceCaptcha } from "../captcha";
 import { db } from "../db";
 import { syncDiscordMember } from "../discordRoles";
@@ -242,14 +244,20 @@ export const oauth = new Hono<AppEnv>()
     return c.json({
       accounts: rows.map((row) => ({
         id: row.provider,
-        label: isProvider(row.provider) ? AUTH_PROVIDER_META[row.provider].label : row.provider,
+        label: isProvider(row.provider)
+          ? AUTH_PROVIDER_META[row.provider].label
+          : row.provider === APP_PROVIDER
+            ? "Your app"
+            : row.provider,
       })),
     });
   })
 
   .delete("/links/:provider", requireUser, async (c) => {
     const provider = c.req.param("provider");
-    if (!isProvider(provider)) return c.json({ error: "Unknown provider" }, 400);
+    if (!isProvider(provider) && provider !== APP_PROVIDER) {
+      return c.json({ error: "Unknown provider" }, 400);
+    }
     const user = c.get("user")!;
     const linked = await listLinks.all(user.id);
     const owns = linked.some((row) => row.provider === provider);
@@ -264,6 +272,9 @@ export const oauth = new Hono<AppEnv>()
       );
     }
     await deleteLink.run(user.id, provider);
+    if (provider === APP_PROVIDER) {
+      await recordAudit(c, "user.app_unlinked", `${user.name} removed the app sign-in link`);
+    }
     return c.json({ ok: true });
   })
 

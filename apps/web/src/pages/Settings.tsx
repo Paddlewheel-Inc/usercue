@@ -89,6 +89,7 @@ import { useApprovalCount, useResetLink } from "../lib/securityQueries";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
+import { AppSignInSettings } from "./settings/AppSignInSettings";
 import { AuditSettings } from "./settings/AuditSettings";
 import { AutoReplySettings } from "./settings/AutoReplySettings";
 import { BackupSettings } from "./settings/BackupSettings";
@@ -1392,6 +1393,7 @@ function AuthSettings() {
       {!isLoading && !providers?.length && (
         <p className="text-muted">No authentication providers are available.</p>
       )}
+      <AppSignInSettings />
     </div>
   );
 }

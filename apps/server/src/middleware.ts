@@ -89,11 +89,12 @@ interface SessionRow {
   role_icon: string | null;
   totp_enabled?: number;
   require_two_factor?: number;
+  source?: string;
 }
 
-const findSession = db.query<SessionRow, [string, number]>(
+const sessionSql = (where: string) =>
   `SELECT u.id, u.email, u.name, u.avatar_url, u.role_id, u.suspended,
-          u.email_updates, u.email_digest, u.totp_enabled,
+          u.email_updates, u.email_digest, u.totp_enabled, s.source,
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
           r.name AS role_name, r.icon_url AS role_icon,
@@ -101,8 +102,20 @@ const findSession = db.query<SessionRow, [string, number]>(
    FROM sessions s
    JOIN users u ON u.id = s.user_id
    LEFT JOIN roles r ON r.id = u.role_id
-   WHERE s.id = ? AND s.expires_at > ?`,
+   WHERE s.id = ? AND s.expires_at > ? ${where}`;
+
+const findSession = db.query<SessionRow, [string, number]>(sessionSql("AND s.source <> 'embed'"));
+const findEmbedSession = db.query<SessionRow, [string, number]>(
+  sessionSql("AND s.source = 'embed'"),
 );
+
+export const EMBED_SESSION_HEADER = "x-embed-session";
+const EMBED_SESSION_TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
+
+export function embedSessionToken(c: Context): string | null {
+  const value = c.req.header(EMBED_SESSION_HEADER);
+  return value && EMBED_SESSION_TOKEN.test(value) ? value : null;
+}
 
 const findIdentity = db.query<VisitorIdentity, [string]>(
   "SELECT name, provider FROM identities WHERE visitor_id = ?",
@@ -178,6 +191,9 @@ function toSessionUser(row: SessionRow): SessionUser {
 
 function toBrowserUser(row: SessionRow): SessionUser {
   const user = toSessionUser(row);
+  if (row.source && user.permissions.length > 0) {
+    return { ...user, permissions: [], staff: false };
+  }
   if (row.require_two_factor !== 1 || !user.staff || !user.hasPassword || user.twoFactor) {
     return user;
   }
@@ -197,10 +213,14 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   }
   c.set("visitorId", visitorId);
 
+  const now = Math.floor(Date.now() / 1000);
+  const embedded = embedSessionToken(c);
   const sid = getCookie(c, "sid");
-  const row = sid
-    ? await findSession.get(sessionKey(sid), Math.floor(Date.now() / 1000))
-    : undefined;
+  const row = embedded
+    ? await findEmbedSession.get(sessionKey(embedded), now)
+    : sid
+      ? await findSession.get(sessionKey(sid), now)
+      : undefined;
   const user = row ? toBrowserUser(row) : null;
   c.set("user", user);
   c.set("apiKeyId", null);

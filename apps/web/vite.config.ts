@@ -57,6 +57,7 @@ export default defineConfig(({ mode }) => {
             /^\/uploads\//,
             /^\/embed\//,
             /^\/post\/\d+\.json(?:\?|$)/,
+            /^\/sso(?:\/link)?\/?(?:\?|$)/,
           ],
         },
         devOptions: {
@@ -79,6 +80,7 @@ export default defineConfig(({ mode }) => {
         "/api": { ...proxy, ws: true },
         "/uploads": proxy,
         "^/post/\\d+\\.json(?:\\?|$)": proxy,
+        "^/sso(?:/link)?/?(?:\\?|$)": proxy,
       },
     },
     build: {

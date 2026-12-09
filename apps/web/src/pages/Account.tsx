@@ -281,6 +281,8 @@ function ConnectedAccounts() {
         <h2 className="text-[13px] font-medium">Connected accounts</h2>
         <p className="mt-1 text-[12px] text-muted">
           Link a sign-in method and you can use it to get into this same account.
+          {linked.has("app") &&
+            " Your app is linked, so signing in there also signs you in here. Remove it to stop that."}
         </p>
       </div>
       {rows.map((provider) => {

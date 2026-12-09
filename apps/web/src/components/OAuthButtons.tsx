@@ -2,12 +2,13 @@ import type { AuthProviderId } from "@usercue/shared";
 import { useState } from "react";
 import { useAuthMethods } from "../lib/queries";
 import { Captcha, useCaptcha } from "./Captcha";
-import { Discord, GitHub, Google } from "./icons";
+import { Discord, GitHub, Google, Plug } from "./icons";
 
 const ICONS = {
   github: GitHub,
   discord: Discord,
   google: Google,
+  app: Plug,
 } as const;
 
 const MARKS: Partial<Record<AuthProviderId, string>> = {

@@ -5,6 +5,7 @@ import { EMBED_SCRIPT } from "./embed";
 import { announceChanges } from "./live";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
+import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
 import { auth } from "./routes/auth";
 import { autoReplies } from "./routes/autoReplies";
 import { backup } from "./routes/backup";
@@ -76,6 +77,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", posts)
   .route("/tags", tags)
   .route("/settings", health)
+  .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings", settings)
   .route("/integrations", integrations)
   .route("/changelog", changelog)
@@ -97,6 +99,7 @@ const api = new Hono<AppEnv>()
   .route("/auth", oauth)
   .route("/auth", password)
   .route("/auth", twoFactor)
+  .route("/auth", appAuth)
   .route("/captcha", captcha)
   .route("/workflow", workflow)
   .route("/boards", boards)
@@ -130,6 +133,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
   .route("/settings", health)
+  .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings", settings)
   .route("/security", security)
   .route("/tags", tags)
@@ -166,6 +170,7 @@ export const app = new Hono()
   .use("/api/*", sameOriginWrites)
   .route("/api", versionRoutes)
   .route("/api", api)
+  .route("/sso", ssoPages)
   .route("/uploads", uploadedFiles)
   .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
