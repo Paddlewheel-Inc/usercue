@@ -18,6 +18,8 @@ const ALLOWED = new Set([
   "li",
   "h2",
   "h3",
+  "code",
+  "pre",
   "small",
   "blockquote",
 ]);

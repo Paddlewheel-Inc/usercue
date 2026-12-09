@@ -59,6 +59,62 @@ test("links with & in the query are escaped once", () => {
   );
 });
 
+describe("code markdown", () => {
+  test("backticks make inline code and keep its contents as typed", () => {
+    expect(markdownToHtml("Run `**bun** test` now")).toBe("Run <code>**bun** test</code> now");
+  });
+
+  test("fences make a code block that keeps lines and escapes markup", () => {
+    const html = markdownToHtml(
+      "Before\n```ts\nconst a = 1 < 2;\n\n- not a list\n```\nAfter",
+      options,
+    );
+    expect(html).toBe(
+      "<div>Before</div><pre>const a = 1 &lt; 2;\n\n- not a list</pre><div>After</div>",
+    );
+  });
+
+  test("an unclosed fence runs to the end and an empty one is dropped", () => {
+    expect(markdownToHtml("```\nline one\nline two")).toBe("<pre>line one\nline two</pre>");
+    expect(markdownToHtml("```\n```\nText")).toBe("<div>Text</div>");
+  });
+});
+
+describe("nested inline markdown", () => {
+  const link = (href: string, label: string) =>
+    `<a href="${href}" target="_blank" rel="nofollow noopener noreferrer">${label}</a>`;
+
+  test("formatting keeps the code and links inside it", () => {
+    expect(markdownToHtml("**Run `bun test`**")).toBe("<b>Run <code>bun test</code></b>");
+    expect(markdownToHtml("**[docs](https://x.com)**")).toBe(
+      `<b>${link("https://x.com/", "docs")}</b>`,
+    );
+    expect(markdownToHtml("*see [the `bun` docs](https://x.com)*")).toBe(
+      `<i>see ${link("https://x.com/", "the <code>bun</code> docs")}</i>`,
+    );
+  });
+
+  test("code in a link label stays code", () => {
+    expect(markdownToHtml("[`code`](https://x.com)")).toBe(
+      link("https://x.com/", "<code>code</code>"),
+    );
+  });
+
+  test("code never ends up inside an attribute", () => {
+    expect(markdownToHtml("![a `b` c](https://x.com/a.png)")).toBe(
+      '<img src="https://x.com/a.png" alt="a b c">',
+    );
+    expect(markdownToHtml("[x](https://a.com/`y`)")).toBe("[x](https://a.com/<code>y</code>)");
+    expect(markdownToHtml("![a](https://x.com/`b`.png)")).toBe(
+      "![a](https://x.com/<code>b</code>.png)",
+    );
+  });
+
+  test("private-use placeholder characters people type are dropped", () => {
+    expect(markdownToHtml("`\uE0000\uE001` and \uE0000\uE001")).toBe("<code>0</code> and 0");
+  });
+});
+
 describe("subtext markdown", () => {
   test("-# makes a line of subtext that keeps inline formatting", () => {
     expect(

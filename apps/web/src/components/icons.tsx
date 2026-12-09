@@ -272,6 +272,17 @@ export const QuoteIcon = (p: P) => (
     <path d="M3 3.5v9M6 5h7M6 8h7M6 11h4.5" />
   </Icon>
 );
+export const CodeIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />
+  </Icon>
+);
+export const CodeBlock = (p: P) => (
+  <Icon {...p}>
+    <rect x="2" y="2.75" width="12" height="10.5" rx="2" />
+    <path d="M6.5 6.25 4.75 8 6.5 9.75M9.5 6.25 11.25 8 9.5 9.75" />
+  </Icon>
+);
 export const LinkIcon = (p: P) => (
   <Icon {...p}>
     <path d="M6.5 9.5 5 11a2.2 2.2 0 0 1-3-3l2-2a2.2 2.2 0 0 1 3 0" />

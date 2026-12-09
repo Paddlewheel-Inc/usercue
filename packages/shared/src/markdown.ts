@@ -9,7 +9,11 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const HELD = /\uE000(\d+)\uE001/g;
+const HELD_MARK = /[\uE000\uE001]/;
+
 function linkHref(value: string) {
+  if (HELD_MARK.test(value)) return null;
   if (isPostHref(value)) return value;
   if (/^(?:https?:\/\/|mailto:)\S+$/i.test(value)) return value;
   if (/^[\w-]+(?:\.[\w-]+)+(?:[/?#]\S*)?$/.test(value)) return `https://${value}`;
@@ -17,6 +21,7 @@ function linkHref(value: string) {
 }
 
 function imageSrc(value: string) {
+  if (HELD_MARK.test(value)) return null;
   return /^(?:https?:\/\/\S+|\/(?:api\/)?uploads\/[\w.-]+)$/i.test(value) ? value : null;
 }
 
@@ -30,6 +35,7 @@ export interface InlineRule {
 }
 
 export const INLINE_RULES: InlineRule[] = [
+  { source: wrapped("`", "`"), render: (m) => `<code>${m[1]}</code>` },
   {
     source: String.raw`!\[([^\]]*)\]\(([^)\s]+)\)`,
     render: (m) => {
@@ -61,6 +67,7 @@ export const MARKDOWN_HINT = new RegExp(
   [
     String.raw`^\s*(?:[-*+]|\d+[.)])\s`,
     String.raw`^#{1,3}\s`,
+    "^\\s*```",
     String.raw`^-#\s`,
     String.raw`^>\s`,
     ...INLINE_RULES.map((rule) => rule.source),
@@ -70,7 +77,7 @@ export const MARKDOWN_HINT = new RegExp(
 
 export function inlineMarkdown(text: string): string {
   const held: string[] = [];
-  let out = escapeHtml(text);
+  let out = escapeHtml(text.replace(/[\uE000\uE001]/g, ""));
   for (const rule of PASTED) {
     out = out.replace(rule.pattern, (...args) => {
       const html = rule.render(args.slice(0, -2) as RegExpMatchArray);
@@ -79,7 +86,18 @@ export function inlineMarkdown(text: string): string {
       return `\uE000${held.length - 1}\uE001`;
     });
   }
-  return out.replace(/\uE000(\d+)\uE001/g, (_, i) => held[Number(i)] ?? "");
+  return restoreHeld(out, held);
+}
+
+// A fragment can only refer to fragments held before it, so this always ends.
+// Inside a tag, such as an image's alt text, a fragment becomes plain text.
+function restoreHeld(html: string, held: string[]): string {
+  const fragment = (index: string) => restoreHeld(held[Number(index)] ?? "", held);
+  return html
+    .replace(/<[^>]*>/g, (tag) =>
+      tag.replace(HELD, (_, index: string) => fragment(index).replace(/<[^>]*>/g, "")),
+    )
+    .replace(HELD, (_, index: string) => fragment(index));
 }
 
 export interface MarkdownOptions {
@@ -91,11 +109,16 @@ const LIST_ITEM = /^\s*(?:([-*+])|\d+[.)])\s+(.*)$/;
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const SECTION_HEADING = /^(#{1,3})\s+([A-Za-z]+):?\s*$/;
 const SECTION_TAG = /^\[([A-Za-z]+)\]\s*(.*)$/;
+const FENCE = /^\s*```/;
 const SUBTEXT = /^-#\s+(.*)$/;
 const QUOTE = /^>(?:\s+(.*))?$/;
 
 function sectionHtml(label: ChangelogSection, text: string) {
   return `<div>${changelogSectionChip(label)} ${inlineMarkdown(text)}</div>`;
+}
+
+function codeBlock(lines: string[]) {
+  return lines.some((line) => line.trim()) ? `<pre>${escapeHtml(lines.join("\n"))}</pre>` : "";
 }
 
 export function markdownToHtml(text: string, options: MarkdownOptions = {}): string {
@@ -105,6 +128,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   let list: "ul" | "ol" | null = null;
   let section: ChangelogSection | null = null;
   let afterSection = false;
+  let code: string[] | null = null;
   let quote: string[] | null = null;
 
   const closeList = () => {
@@ -117,6 +141,15 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
   };
 
   for (const line of lines) {
+    if (code) {
+      if (line.trim() === "```") {
+        out.push(codeBlock(code));
+        code = null;
+      } else {
+        code.push(line);
+      }
+      continue;
+    }
     const quoted = QUOTE.exec(line);
     if (quoted) {
       closeList();
@@ -126,6 +159,12 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       continue;
     }
     closeQuote();
+    if (FENCE.test(line)) {
+      closeList();
+      code = [];
+      afterSection = false;
+      continue;
+    }
     if (afterSection && !line.trim()) continue;
     afterSection = false;
     const named = sections ? SECTION_HEADING.exec(line) : null;
@@ -192,6 +231,7 @@ export function markdownToHtml(text: string, options: MarkdownOptions = {}): str
       afterSection = sections;
     }
   }
+  if (code) out.push(codeBlock(code));
   closeQuote();
   closeList();
   return sanitizeHtml(out.join(""));
