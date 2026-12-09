@@ -44,3 +44,7 @@ test("an extra filter that matches nothing offers to clear the filters", () => {
   expect(html).toContain("No matches");
   expect(html).toContain("Clear filters");
 });
+
+test("the search box has a name for screen readers", () => {
+  expect(render("", {})).toContain('aria-label="Search posts"');
+});

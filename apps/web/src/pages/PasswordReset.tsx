@@ -82,6 +82,7 @@ export function ForgotPasswordPage() {
             className="input h-9"
             type="email"
             placeholder="Email address"
+            aria-label="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
@@ -149,6 +150,7 @@ export function ResetPasswordPage() {
               className="input h-9"
               type="password"
               placeholder="New password (min. 8 characters)"
+              aria-label="New password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
@@ -159,6 +161,7 @@ export function ResetPasswordPage() {
               className="input h-9"
               type="password"
               placeholder="Repeat the new password"
+              aria-label="Repeat the new password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               autoComplete="new-password"

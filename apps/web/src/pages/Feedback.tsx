@@ -177,6 +177,7 @@ export function Feedback() {
             <input
               className="input pl-9"
               placeholder="Search"
+              aria-label="Search posts"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

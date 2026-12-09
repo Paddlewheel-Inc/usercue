@@ -57,10 +57,17 @@ export function JoinPage() {
 
         {data && (
           <>
-            <input className="input h-9" type="email" value={data.email} readOnly />
+            <input
+              className="input h-9"
+              type="email"
+              aria-label="Email address"
+              value={data.email}
+              readOnly
+            />
             <input
               className="input h-9"
               placeholder="Name"
+              aria-label="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
@@ -70,6 +77,7 @@ export function JoinPage() {
               className="input h-9"
               type="password"
               placeholder="Password (min. 8 characters)"
+              aria-label="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
