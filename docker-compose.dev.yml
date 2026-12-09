@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     restart: unless-stopped
-    command: bun run dev
+    command: sh -c "bun install --frozen-lockfile && bun run dev"
     ports:
       - "3000:3000"
       - "5173:5173"

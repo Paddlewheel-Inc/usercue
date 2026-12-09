@@ -4,7 +4,7 @@ COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
 COPY packages/shared/package.json packages/shared/
-RUN bun install
+RUN bun install --frozen-lockfile
 COPY . .
 EXPOSE 3000 5173
 CMD ["bun", "run", "dev"]
