@@ -30,6 +30,7 @@ import {
   Copy,
   Flag,
   Gear,
+  Heart,
   History,
   IdCard,
   ImageIcon,
@@ -100,6 +101,7 @@ import { CustomCssSettings } from "./settings/CustomCssSettings";
 import { DangerSettings } from "./settings/DangerSettings";
 import { ErrorPageSettings } from "./settings/ErrorPageSettings";
 import { GeneralSettings } from "./settings/GeneralSettings";
+import { HealthSettings } from "./settings/HealthSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
@@ -245,6 +247,7 @@ const TABS = [
     icon: Layers,
     group: "data",
   },
+  { id: "health", href: "/admin/settings/health", label: "Health", icon: Heart, group: "data" },
   {
     id: "danger",
     href: "/admin/settings/danger",
@@ -289,6 +292,7 @@ export function Settings() {
         "workflow",
         "notifications",
         "integrations",
+        "health",
         "audit",
         "backups",
         "auth",
@@ -418,6 +422,8 @@ export function Settings() {
               <StaffSettings />
             ) : tab === "security" ? (
               <SecuritySettings />
+            ) : tab === "health" ? (
+              <HealthSettings />
             ) : tab === "audit" ? (
               <AuditSettings />
             ) : tab === "backups" ? (

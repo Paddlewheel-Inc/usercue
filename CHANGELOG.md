@@ -36,6 +36,7 @@
 - When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
 - At startup, the server log warns when saved settings can't be read with the current SECRET_KEY or DATA_DIR/.secret, and names them, for example Google sign-in secret, SMTP password, or Two-factor for 3 accounts.
 - Self-hosters can change the encryption key with `bun run rotate-key`. Set NEW_SECRET_KEY to the new key and run it with the current key in place. It re-encrypts every saved secret in one go, and changes nothing if any of them can't be read. Afterwards, set SECRET_KEY to the new key and restart. Unsubscribe links in emails already sent stop working.
+- Settings, Health lists each connection (encryption key, outgoing email, email in, sign-in providers, GitHub, webhooks, Slack, Discord, Teams, AI assist, and captcha) as OK, Not set up, or Problem, with a short reason and a link to the page that fixes it. Email, IMAP, and webhooks have a Test button. It needs Manage settings, and the API has it at `GET /api/v1/settings/health`.
 
 ## [1.4.0]
 

@@ -21,6 +21,7 @@ import { emailPolicy } from "./routes/emailPolicy";
 import { emailTemplates } from "./routes/emailTemplates";
 import { follows } from "./routes/follows";
 import { github, githubPosts, githubWebhook } from "./routes/github";
+import { health } from "./routes/health";
 import { icons } from "./routes/icons";
 import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
@@ -74,6 +75,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", postVisibility)
   .route("/posts", posts)
   .route("/tags", tags)
+  .route("/settings", health)
   .route("/settings", settings)
   .route("/integrations", integrations)
   .route("/changelog", changelog)
@@ -127,6 +129,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", emailTemplates)
   .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
+  .route("/settings", health)
   .route("/settings", settings)
   .route("/security", security)
   .route("/tags", tags)
