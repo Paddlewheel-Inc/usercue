@@ -45,7 +45,7 @@ export function PostRow({ post, href, active = false, compact = false, index = 0
             <RoleStack roles={post.authorRoles} size="xs" />
             <span className="text-faint">·</span>
             <span className="shrink-0">{shortDate(post.createdAt)}</span>
-            {post.status !== "open" && <StatusIcon status={post.status} size={12} />}
+            {post.status !== "open" && <StatusIcon status={post.status} size={12} labelled />}
             {post.commentCount > 0 && (
               <span className="inline-flex items-center gap-0.5 text-faint">
                 <Comment width={11} height={11} />
@@ -90,7 +90,7 @@ export function PostRow({ post, href, active = false, compact = false, index = 0
           {post.status !== "open" && (
             <>
               <span className="text-faint">·</span>
-              <StatusIcon status={post.status} size={12} />
+              <StatusIcon status={post.status} size={12} labelled />
             </>
           )}
         </div>

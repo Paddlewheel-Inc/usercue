@@ -182,7 +182,7 @@ function SuggestionPreview({
           <div className="flex items-start gap-2">
             <p className="min-w-0 flex-1 text-[13px] leading-5 font-medium">{post.title}</p>
             <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-muted tabular-nums">
-              <StatusIcon status={post.status} size={12} />
+              <StatusIcon status={post.status} size={12} labelled />
               {post.voteCount}
             </span>
           </div>

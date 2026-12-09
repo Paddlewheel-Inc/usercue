@@ -21,7 +21,7 @@ export function SimilarPosts({ text }: { text: string }) {
           href={`/post/${post.id}`}
           className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors hover:bg-hover"
         >
-          <StatusIcon status={post.status} />
+          <StatusIcon status={post.status} labelled />
           <span className="min-w-0 flex-1 truncate">{post.title}</span>
           <span className="text-[12px] text-faint tabular-nums">{post.voteCount}</span>
         </Link>

@@ -92,7 +92,7 @@ export function Profile() {
               href={`/post/${post.id}`}
               className="flex items-center gap-3 rounded-2xl px-3.5 py-3 transition-colors hover:bg-hover/80"
             >
-              <StatusIcon status={post.status} />
+              <StatusIcon status={post.status} labelled />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium">{post.title}</span>
                 <span className="mt-0.5 block text-xs text-muted">

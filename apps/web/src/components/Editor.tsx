@@ -1612,7 +1612,7 @@ export function SuggestionPicker({
               onClick={() => onPick(post.id, post.title)}
             >
               <span className="mt-1">
-                <StatusIcon status={post.status} size={12} />
+                <StatusIcon status={post.status} size={12} labelled />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{post.title}</span>
