@@ -26,6 +26,7 @@
 - Sign in from your app: people already signed in to your own product can vote and comment without making a separate account. Turn it on in Settings, Authentication, make a signing secret, and have your server sign a short token (an HS256 JWT that lasts up to 10 minutes and works once). Send people to `/sso?token=...&next=/page`, add `data-sso-token` to the embed script, or post the token to `/api/auth/sso`. The widget signs in even when the browser blocks third-party cookies. New people get a member account. Someone whose email already has an account is asked to sign in to it once to link it, unless you turn on Trust email addresses from your app. Team accounts, owners, and suspended accounts are never signed in this way, and links, new accounts, and settings changes are in the audit log. People can see and remove the link on their account page.
 - The embed script now loads on other sites. It was sent with a header that told browsers to block it anywhere but this site.
 - In Settings, Roles, Add icon now opens a picker with your icon library, Upload image, and Remove icon, as it does for links. Upload image adds a PNG, JPEG, or GIF to the icon library and uses it for the role. Before, Add icon opened the file browser straight away, and the uploaded image was then refused, because role icons must come from the icon library.
+- Opening the dashboard, settings, tasks, reports, or changelog for the first time no longer turns the screen blank while the page loads.
 
 ## [1.4.2]
 
