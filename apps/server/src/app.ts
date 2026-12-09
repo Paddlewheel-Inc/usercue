@@ -155,7 +155,10 @@ const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\
 
 export const app = new Hono()
   .use((c, next) =>
-    secureHeaders({ xFrameOptions: isEmbedPath(c.req.path) ? false : "SAMEORIGIN" })(c, next),
+    secureHeaders({
+      xFrameOptions: isEmbedPath(c.req.path) ? false : "SAMEORIGIN",
+      crossOriginResourcePolicy: c.req.path === "/api/embed.js" ? "cross-origin" : "same-origin",
+    })(c, next),
   )
   .get("/api/embed.js", (c) =>
     c.body(EMBED_SCRIPT, 200, {

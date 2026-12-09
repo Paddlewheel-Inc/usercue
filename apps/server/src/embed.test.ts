@@ -13,3 +13,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("only the embed pages can be framed"
     assert.equal(await frameHeader("/admin"), "SAMEORIGIN");
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("other sites can load the embed script", () =>
+  withDatabase(`
+    import { app } from "./apps/server/src/app";
+    const policy = async (path) =>
+      (await app.request(path)).headers.get("cross-origin-resource-policy");
+    assert.equal(await policy("/api/embed.js"), "cross-origin");
+    assert.equal(await policy("/api/auth/me"), "same-origin");
+    assert.equal(await policy("/embed/feedback"), "same-origin");
+  `),
+);
