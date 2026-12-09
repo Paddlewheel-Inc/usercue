@@ -172,7 +172,7 @@ function VotingSettings() {
 
   useEffect(() => {
     if (data) setLimit(String(data.voteLimit));
-  }, [data]);
+  }, [data?.voteLimit]);
 
   if (!data) return null;
   const parsed = Number(limit);
@@ -220,7 +220,7 @@ function UploadSettings() {
     if (!data) return;
     setImage(String(data.uploadLimitImageMb));
     setVideo(String(data.uploadLimitVideoMb));
-  }, [data]);
+  }, [data?.uploadLimitImageMb, data?.uploadLimitVideoMb]);
 
   if (!data) return null;
   const valid = [image, video].every(

@@ -65,7 +65,7 @@ function DigestSettings() {
     setEnabled(data.digest.enabled);
     setDay(String(data.digest.day));
     setHour(String(data.digest.hour));
-  }, [data]);
+  }, [data?.digest]);
 
   if (!data) return null;
 
