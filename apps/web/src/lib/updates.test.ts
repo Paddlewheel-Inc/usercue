@@ -103,7 +103,7 @@ test("unsupportedText explains why automatic updates are off", () => {
 
 describe("progressPhase", () => {
   const startedAt = Date.parse("2026-12-09T12:00:00Z");
-  const base = { target: "v1.4.3", startedAt, now: startedAt + 1000 };
+  const base = { target: "v1.4.3", startedAt, now: startedAt + 1000, before: null };
 
   test("waits until the server picks the request up", () => {
     expect(progressPhase({ ...base, reachable: true, running: "v1.4.2", status: status({}) })).toBe(
@@ -153,17 +153,31 @@ describe("progressPhase", () => {
     ).toBe("failed");
   });
 
-  test("ignores an older result for the same version", () => {
+  test("ignores the result that was there before the request", () => {
+    const earlier = last({ result: "image_unavailable", at: "2026-12-09T11:00:00Z" });
     expect(
       progressPhase({
         ...base,
+        before: earlier,
+        reachable: true,
+        running: "v1.4.2",
+        status: status({ last: earlier }),
+      }),
+    ).toBe("waiting");
+  });
+
+  test("notices a failure even when the server's clock is behind the browser's", () => {
+    expect(
+      progressPhase({
+        ...base,
+        before: last({ result: "ok", from: "v1.4.1", to: "v1.4.2", at: "2026-12-01T02:10:00Z" }),
         reachable: true,
         running: "v1.4.2",
         status: status({
-          last: last({ result: "image_unavailable", at: "2026-12-09T11:00:00Z" }),
+          last: last({ result: "image_unavailable", at: "2026-12-09T11:59:50Z" }),
         }),
       }),
-    ).toBe("waiting");
+    ).toBe("failed");
   });
 
   test("is slow after 15 minutes without an answer", () => {

@@ -68,6 +68,7 @@ export function progressPhase(input: {
   target: string;
   startedAt: number;
   now: number;
+  before: UpdateStatus["last"];
 }): ProgressPhase {
   if (input.reachable && input.running === input.target) return "done";
   const last = input.status?.last;
@@ -76,7 +77,7 @@ export function progressPhase(input: {
     last &&
     last.to === input.target &&
     last.result !== "ok" &&
-    Date.parse(last.at) >= input.startedAt - 1000
+    last.at !== input.before?.at
   ) {
     return "failed";
   }

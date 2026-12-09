@@ -40,7 +40,11 @@ function Notice({ children }: { children: ReactNode }) {
 }
 
 export function UpdateSettings() {
-  const [tracking, setTracking] = useState<{ target: string; startedAt: number } | null>(null);
+  const [tracking, setTracking] = useState<{
+    target: string;
+    startedAt: number;
+    before: UpdateStatus["last"];
+  } | null>(null);
   const query = useUpdateStatus({ polling: tracking !== null });
   const { data, isLoading, error } = query;
 
@@ -50,6 +54,7 @@ export function UpdateSettings() {
       <UpdateProgress
         target={tracking.target}
         startedAt={tracking.startedAt}
+        before={tracking.before}
         reachable={!query.isError}
         data={data ?? null}
         onClose={() => setTracking(null)}
@@ -74,7 +79,9 @@ export function UpdateSettings() {
       <VersionSection
         data={data}
         status={data.status}
-        onStarted={(target) => setTracking({ target, startedAt: Date.now() })}
+        onStarted={(target) =>
+          setTracking({ target, startedAt: Date.now(), before: data.status?.last ?? null })
+        }
       />
       <ScheduleSection data={data} status={data.status} />
     </div>
@@ -294,12 +301,14 @@ const PHASE_TEXT: Record<Exclude<ProgressPhase, "failed">, (target: string) => s
 function UpdateProgress({
   target,
   startedAt,
+  before,
   reachable,
   data,
   onClose,
 }: {
   target: string;
   startedAt: number;
+  before: UpdateStatus["last"];
   reachable: boolean;
   data: UpdatesResponse | null;
   onClose: () => void;
@@ -316,6 +325,7 @@ function UpdateProgress({
     target,
     startedAt,
     now,
+    before,
   });
   const [since, setSince] = useState({ phase, at: startedAt });
   useEffect(() => {
