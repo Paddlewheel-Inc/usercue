@@ -3,7 +3,9 @@ import type { UpdateLast, UpdateSchedule, UpdateStatus } from "@usercue/shared";
 import {
   formatWindow,
   hourOptions,
+  progressPercent,
   progressPhase,
+  progressSteps,
   resultText,
   timeZoneOptions,
   unsupportedText,
@@ -126,6 +128,17 @@ describe("progressPhase", () => {
     ).toBe("updating");
   });
 
+  test("is downloading while the server pulls the new version", () => {
+    expect(
+      progressPhase({
+        ...base,
+        reachable: true,
+        running: "v1.4.2",
+        status: status({ state: "updating", step: "downloading" }),
+      }),
+    ).toBe("downloading");
+  });
+
   test("is done once the new version answers", () => {
     expect(progressPhase({ ...base, reachable: true, running: "v1.4.3", status: null })).toBe(
       "done",
@@ -166,5 +179,58 @@ describe("progressPhase", () => {
         status: null,
       }),
     ).toBe("slow");
+  });
+});
+
+describe("progressPercent", () => {
+  test("waiting, slow and done have fixed values, and a failure has no bar", () => {
+    expect(progressPercent("waiting", 5000)).toBe(5);
+    expect(progressPercent("slow", 0)).toBe(90);
+    expect(progressPercent("done", 0)).toBe(100);
+    expect(progressPercent("failed", 0)).toBeNull();
+  });
+
+  test("the download moves from 10 towards 30 and stops there", () => {
+    expect(progressPercent("downloading", 0)).toBe(10);
+    const half = progressPercent("downloading", 30_000) ?? 0;
+    expect(half).toBeGreaterThan(20);
+    expect(half).toBeLessThan(30);
+    expect(progressPercent("downloading", 10 * 60_000) ?? 31).toBeLessThanOrEqual(30);
+  });
+
+  test("the offline stretch moves from 30 towards 90 and stops there", () => {
+    expect(progressPercent("updating", 0)).toBe(30);
+    const twoMinutes = progressPercent("updating", 120_000) ?? 0;
+    expect(twoMinutes).toBeGreaterThan(78);
+    expect(twoMinutes).toBeLessThan(86);
+    const hour = progressPercent("updating", 60 * 60_000) ?? 90;
+    expect(hour).toBeGreaterThan(89);
+    expect(hour).toBeLessThanOrEqual(90);
+  });
+
+  test("time before the phase started counts as its start", () => {
+    expect(progressPercent("downloading", -5000)).toBe(10);
+    expect(progressPercent("updating", -5000)).toBe(30);
+  });
+});
+
+describe("progressSteps", () => {
+  const states = (phase: Parameters<typeof progressSteps>[0]) =>
+    progressSteps(phase).map((step) => step.state);
+
+  test("names the three steps", () => {
+    expect(progressSteps("waiting").map((step) => step.label)).toEqual([
+      "Download",
+      "Back up and install",
+      "Start",
+    ]);
+  });
+
+  test("marks the steps the page can see", () => {
+    expect(states("waiting")).toEqual(["upcoming", "upcoming", "upcoming"]);
+    expect(states("downloading")).toEqual(["current", "upcoming", "upcoming"]);
+    expect(states("updating")).toEqual(["done", "current", "upcoming"]);
+    expect(states("slow")).toEqual(["done", "current", "upcoming"]);
+    expect(states("done")).toEqual(["done", "done", "done"]);
   });
 });

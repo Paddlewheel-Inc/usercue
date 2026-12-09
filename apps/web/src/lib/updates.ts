@@ -5,7 +5,9 @@ import type {
   UpdateUnsupportedReason,
 } from "@usercue/shared";
 
-export type ProgressPhase = "waiting" | "updating" | "done" | "failed" | "slow";
+export type ProgressPhase = "waiting" | "downloading" | "updating" | "done" | "failed" | "slow";
+
+export type ProgressStep = { label: string; state: "done" | "current" | "upcoming" };
 
 const SLOW_AFTER_MS = 15 * 60_000;
 
@@ -82,6 +84,53 @@ export function progressPhase(input: {
     return "failed";
   }
   if (input.now - input.startedAt > SLOW_AFTER_MS) return "slow";
+  if (
+    input.reachable &&
+    input.status?.state === "updating" &&
+    input.status.step === "downloading"
+  ) {
+    return "downloading";
+  }
   if (!input.reachable || (input.status && input.status.state !== "idle")) return "updating";
   return "waiting";
+}
+
+function eased(start: number, span: number, tau: number, elapsed: number): number {
+  return start + span * (1 - Math.exp(-Math.max(0, elapsed) / tau));
+}
+
+export function progressPercent(phase: ProgressPhase, sincePhase: number): number | null {
+  switch (phase) {
+    case "waiting":
+      return 5;
+    case "downloading":
+      return eased(10, 20, 30_000, sincePhase);
+    case "updating":
+      return eased(30, 60, 60_000, sincePhase);
+    case "slow":
+      return 90;
+    case "done":
+      return 100;
+    case "failed":
+      return null;
+  }
+}
+
+const STEP_LABELS = ["Download", "Back up and install", "Start"];
+
+const REACHED: Record<ProgressPhase, number> = {
+  waiting: -1,
+  downloading: 0,
+  updating: 1,
+  slow: 1,
+  done: 3,
+  failed: -1,
+};
+
+export function progressSteps(phase: ProgressPhase): ProgressStep[] {
+  const current = REACHED[phase];
+  return STEP_LABELS.map((label, index) => ({
+    label,
+    state: index < current ? "done" : index === current ? "current" : "upcoming",
+  }));
 }

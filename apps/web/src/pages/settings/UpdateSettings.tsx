@@ -1,5 +1,6 @@
 import type { UpdateRelease, UpdateStatus, UpdatesResponse } from "@usercue/shared";
 import { type ReactNode, useEffect, useState } from "react";
+import { Check } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
@@ -10,7 +11,10 @@ import {
   formatWindow,
   hourOptions,
   type ProgressPhase,
+  type ProgressStep,
+  progressPercent,
   progressPhase,
+  progressSteps,
   resultText,
   timeZoneOptions,
   unsupportedText,
@@ -278,9 +282,10 @@ function ScheduleSection({ data, status }: { data: UpdatesResponse; status: Upda
 
 const PHASE_TEXT: Record<Exclude<ProgressPhase, "failed">, (target: string) => string> = {
   waiting: () => "Waiting for the server to start the update…",
-  updating: (target) =>
-    `Updating to ${target}. UserCue will be unavailable for a couple of minutes.`,
-  done: (target) => `Updated to ${target}. Reloading…`,
+  downloading: (target) =>
+    `Downloading ${target}. UserCue keeps running until the download finishes.`,
+  updating: () => "Backing up and installing. UserCue is offline for a couple of minutes.",
+  done: () => "Reloading the page…",
   slow: () =>
     "This is taking longer than expected. The server keeps a log in logs/update.log in the UserCue folder.",
 };
@@ -300,7 +305,7 @@ function UpdateProgress({
 }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 3000);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   const phase = progressPhase({
@@ -311,26 +316,92 @@ function UpdateProgress({
     startedAt,
     now,
   });
+  const [since, setSince] = useState({ phase, at: startedAt });
   useEffect(() => {
-    if (phase === "done") window.location.reload();
+    if (phase !== since.phase) setSince({ phase, at: Date.now() });
+  }, [phase, since.phase]);
+  useEffect(() => {
+    if (phase !== "done") return;
+    const timer = setTimeout(() => window.location.reload(), 1200);
+    return () => clearTimeout(timer);
   }, [phase]);
+  const percent = progressPercent(phase, phase === since.phase ? now - since.at : 0);
   const last = data?.status?.last;
 
+  if (phase === "failed" || percent === null) {
+    return (
+      <section className="flex flex-col gap-3">
+        <SectionHead title="The update didn't finish">
+          {last ? resultText(last) : PHASE_TEXT.slow(target)}
+        </SectionHead>
+        <button type="button" className="btn-primary h-8 self-start px-3" onClick={onClose}>
+          Back to updates
+        </button>
+      </section>
+    );
+  }
+
   return (
-    <section className="flex flex-col gap-3" aria-live="polite">
-      <SectionHead title="Updating UserCue">Please keep this page open.</SectionHead>
-      <p className="text-[13px]">
-        {phase !== "failed"
-          ? PHASE_TEXT[phase](target)
-          : last
-            ? resultText(last)
-            : PHASE_TEXT.slow(target)}
-      </p>
-      {(phase === "failed" || phase === "slow") && (
+    <section className="flex flex-col gap-4">
+      <SectionHead title={phase === "done" ? `Updated to ${target}` : `Updating to ${target}`}>
+        Please keep this page open.
+      </SectionHead>
+      <div className="flex max-w-xl flex-col gap-2.5">
+        <div
+          role="progressbar"
+          aria-label="Update progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(percent)}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-hover"
+        >
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-linear"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <p className="text-[13px]" aria-live="polite">
+          {PHASE_TEXT[phase](target)}
+        </p>
+      </div>
+      <ol className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Update steps">
+        {progressSteps(phase).map((step) => (
+          <StepItem key={step.label} step={step} />
+        ))}
+      </ol>
+      {phase === "slow" && (
         <button type="button" className="btn-primary h-8 self-start px-3" onClick={onClose}>
           Back to updates
         </button>
       )}
     </section>
+  );
+}
+
+function StepItem({ step }: { step: ProgressStep }) {
+  return (
+    <li
+      aria-current={step.state === "current" ? "step" : undefined}
+      className="flex items-center gap-1.5 text-[12px]"
+    >
+      <span className="flex size-3 items-center justify-center">
+        {step.state === "done" ? (
+          <Check width={12} height={12} className="text-accent-text" />
+        ) : (
+          <span
+            className={`size-1.5 rounded-full ${
+              step.state === "current" ? "bg-accent motion-safe:animate-pulse" : "bg-line"
+            }`}
+          />
+        )}
+      </span>
+      <span
+        className={
+          step.state === "upcoming" ? "text-faint" : step.state === "done" ? "text-muted" : ""
+        }
+      >
+        {step.label}
+      </span>
+    </li>
   );
 }
