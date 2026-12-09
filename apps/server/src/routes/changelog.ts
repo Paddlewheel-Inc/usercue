@@ -193,6 +193,10 @@ const PUBLIC_ENTRY =
 const listEntries = db.query<EntryRow>(
   `${ENTRY_SELECT} WHERE ${PUBLIC_ENTRY} ORDER BY e.published_at DESC, e.id DESC`,
 );
+const FEED_SIZE = 50;
+const listFeedEntries = db.query<EntryRow>(
+  `${ENTRY_SELECT} WHERE ${PUBLIC_ENTRY} ORDER BY e.published_at DESC, e.id DESC LIMIT ${FEED_SIZE}`,
+);
 const listStaffEntries = db.query<EntryRow>(
   `${ENTRY_SELECT} ORDER BY COALESCE(e.published_at, e.created_at) DESC, e.id DESC`,
 );
@@ -261,6 +265,11 @@ const addReaction = db.query(
 
 const listAllSections = db.query<SectionRow>(
   "SELECT id, entry_id, label, body, position FROM changelog_sections ORDER BY entry_id, position, id",
+);
+const sectionsForEntries = db.query<SectionRow>(
+  `SELECT id, entry_id, label, body, position FROM changelog_sections
+   WHERE entry_id = ANY (SELECT value::int FROM jsonb_array_elements_text($ids::text::jsonb))
+   ORDER BY entry_id, position, id`,
 );
 const sectionsFor = db.query<SectionRow>(
   "SELECT id, entry_id, label, body, position FROM changelog_sections WHERE entry_id = ? ORDER BY position, id",
@@ -504,7 +513,6 @@ function cdata(value: string) {
 
 function feedXml(origin: string, entries: EntryRow[], sections: Map<number, SectionRow[]>) {
   const items = entries
-    .slice(0, 50)
     .map((entry) => {
       const link = `${origin}/changelog/${entry.id}`;
       const when = new Date((entry.published_at ?? entry.created_at) * 1000).toUTCString();
@@ -563,7 +571,11 @@ export const changelog = new Hono<AppEnv>()
     const flags = await changelogFlags();
     if (!flags.enabled) return c.text("Not found", 404);
     const origin = publicOrigin(c);
-    const xml = feedXml(origin, await listEntries.all(), groupByEntry(await listAllSections.all()));
+    const entries = await listFeedEntries.all();
+    const sections = await sectionsForEntries.all({
+      ids: JSON.stringify(entries.map((entry) => entry.id)),
+    });
+    const xml = feedXml(origin, entries, groupByEntry(sections));
     return c.body(xml, 200, {
       "Content-Type": "application/rss+xml; charset=utf-8",
       "Cache-Control": "no-cache",
