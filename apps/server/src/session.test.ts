@@ -23,3 +23,18 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("pruning deletes only expired sessions", () =>
+  withDatabase(`
+    const { pruneSessions } = await import("./apps/server/src/session");
+    const user = await db.query("INSERT INTO users (name, email) VALUES ('Person', 'person@example.test') RETURNING id").get();
+    const now = Math.floor(Date.now() / 1000);
+    const add = db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)");
+    await add.run("sha256:expired", user.id, now - 60);
+    await add.run("sha256:ends-now", user.id, now);
+    await add.run("sha256:active", user.id, now + 3600);
+    await pruneSessions(now);
+    const left = await db.query("SELECT id FROM sessions ORDER BY id").all();
+    assert.deepEqual(left.map(row => row.id), ["sha256:active"]);
+  `),
+);
