@@ -32,7 +32,7 @@ import { PostRow } from "../components/PostRow";
 import { Logo } from "../components/PublicLayout";
 import { RequestFilters, RequestSort } from "../components/RequestFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Avatar, Empty, RoleStack } from "../components/ui";
+import { Avatar, Empty, RoleStack, useToast } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
 import { useReportCount } from "../lib/communityQueries";
@@ -306,6 +306,7 @@ function ViewsNav({
   activeId?: number;
 }) {
   const remove = useDeleteView();
+  const toast = useToast();
   if (views.length === 0) return null;
 
   return (
@@ -325,7 +326,10 @@ function ViewsNav({
             disabled={remove.isPending}
             className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-600 focus-visible:opacity-100"
             onClick={() => {
-              if (confirm(`Delete the ${view.name} view?`)) remove.mutate(view.id);
+              if (confirm(`Delete the ${view.name} view?`))
+                remove.mutate(view.id, {
+                  onError: (error) => toast({ message: error.message, tone: "error" }),
+                });
             }}
           >
             <Trash width={12} height={12} />
@@ -349,6 +353,7 @@ function BoardRow({
 }) {
   const rename = useRenameBoard();
   const remove = useDeleteBoard();
+  const toast = useToast();
   const [, navigate] = useLocation();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(board.name);
@@ -363,7 +368,15 @@ function BoardRow({
       setValue(board.name);
       return;
     }
-    rename.mutate({ slug: board.slug, name: next }, { onError: () => setValue(board.name) });
+    rename.mutate(
+      { slug: board.slug, name: next },
+      {
+        onError: (error) => {
+          setValue(board.name);
+          toast({ message: error.message, tone: "error" });
+        },
+      },
+    );
   }
 
   if (editing) {
@@ -441,7 +454,9 @@ function BoardRow({
             disabled={remove.isPending}
             onClick={() => {
               if (confirm(`Delete the ${board.name} board and all its requests?`))
-                remove.mutate(board.slug);
+                remove.mutate(board.slug, {
+                  onError: (error) => toast({ message: error.message, tone: "error" }),
+                });
             }}
           >
             <Trash width={12} height={12} />
@@ -463,6 +478,7 @@ function BoardsNav({
 }) {
   const { data: me } = useMe();
   const create = useCreateBoard();
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const allowCreate = can(me, "manage_boards");
@@ -474,6 +490,7 @@ function BoardsNav({
         setName("");
         setAdding(false);
       },
+      onError: (error) => toast({ message: error.message, tone: "error" }),
     });
   }
 
