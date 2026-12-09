@@ -22,6 +22,7 @@ import {
 } from "./og";
 import { loadSeenOrigin } from "./origin";
 import { initRoles } from "./roles";
+import { warnUnreadableSecrets } from "./savedSecrets";
 import { isPublicPost } from "./visibility";
 import { changelogFlags, workspaceAccent, workspaceBranding } from "./workspace";
 
@@ -29,6 +30,7 @@ await initDb();
 await initRoles();
 await loadSeenOrigin();
 startJobs();
+void warnUnreadableSecrets();
 
 if (env.production) {
   const root = relative(process.cwd(), `${import.meta.dir}/../../web/dist`);

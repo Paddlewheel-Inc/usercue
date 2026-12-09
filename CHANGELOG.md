@@ -33,6 +33,9 @@
 - Every post is also available as JSON by adding .json to its address, such as /post/12.json. It returns the same data as /api/posts/12 with the same visibility rules, so tools and AI agents can read a post without parsing the page. Post pages link to it in their HTML.
 - Pages now open with the workspace colour and branding, instead of showing the UserCue ones for a moment.
 - When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now says the sign-in method needs its client secret saved again. Before, it failed with "Could not complete sign-in". The server log now names the key as the cause instead of printing a crypto error.
+- When SECRET_KEY or DATA_DIR/.secret changes, signing in with a provider now explains that the sign-in method needs its client secret saved again, instead of failing with Could not complete sign-in. The server log names the key as the cause instead of printing a crypto error.
+- At startup, the server log warns when saved settings can't be read with the current SECRET_KEY or DATA_DIR/.secret, and names them, for example Google sign-in secret, SMTP password, or Two-factor for 3 accounts.
+- Self-hosters can change the encryption key with `bun run rotate-key`. Set NEW_SECRET_KEY to the new key and run it with the current key in place. It re-encrypts every saved secret in one go, and changes nothing if any of them can't be read. Afterwards, set SECRET_KEY to the new key and restart. Unsubscribe links in emails already sent stop working.
 
 ## [1.4.0]
 

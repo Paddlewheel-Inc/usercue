@@ -17,7 +17,7 @@ function readKey(file: string): Buffer {
 
 function loadKey(): Buffer {
   if (env.secretKey) {
-    return createHash("sha256").update(env.secretKey).digest();
+    return keyFromText(env.secretKey);
   }
   const file = join(env.dataDir, ".secret");
   try {
@@ -43,6 +43,15 @@ function loadKey(): Buffer {
 
 const key = loadKey();
 
+export const keySource = (): "SECRET_KEY" | "DATA_DIR/.secret" =>
+  env.secretKey ? "SECRET_KEY" : "DATA_DIR/.secret";
+
+export const currentKey = () => key;
+
+export function keyFromText(text: string): Buffer {
+  return createHash("sha256").update(text).digest();
+}
+
 export function hashSecret(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
@@ -50,6 +59,10 @@ export function hashSecret(value: string): string {
 export const sessionKey = (token: string) => `sha256:${hashSecret(token)}`;
 
 export function encryptSecret(value: string): string {
+  return encryptWith(key, value);
+}
+
+export function encryptWith(key: Buffer, value: string): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
   const enc = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
@@ -67,6 +80,10 @@ export class SecretKeyError extends Error {
 }
 
 export function decryptSecret(payload: string): string {
+  return decryptWith(key, payload);
+}
+
+export function decryptWith(key: Buffer, payload: string): string {
   const buf = Buffer.from(payload, "base64url");
   const header = IV_BYTES + TAG_BYTES;
   if (buf.length < header) throw new Error("Incomplete encrypted secret");
