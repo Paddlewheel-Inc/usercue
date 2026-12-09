@@ -107,7 +107,8 @@ export function App() {
   useEffect(() => {
     if (me?.siteName && me.faviconUrl) applySite(me.siteName, me.faviconUrl);
   }, [me?.siteName, me?.faviconUrl]);
-  usePreloadPages(Boolean(me?.user?.staff), Boolean(me?.changelogEnabled));
+  const staff = Boolean(me?.user?.staff);
+  usePreloadPages(staff, Boolean(me?.changelogEnabled) || staff);
   if (isLoading) {
     return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   }
