@@ -32,3 +32,9 @@ test("trims the search before matching", () => {
 test("returns nobody when nothing matches", () => {
   expect(filterUsers(users, "zelda")).toEqual([]);
 });
+
+test("people without an email are matched by name and skipped by other searches", () => {
+  const withMissing = [...users, { id: 4, name: "Dana Reyes", email: null }];
+  expect(ids(filterUsers(withMissing, "dana"))).toEqual([4]);
+  expect(ids(filterUsers(withMissing, "@example"))).toEqual([1, 3]);
+});

@@ -196,7 +196,7 @@ interface InviteRow {
 
 export interface UserListRow {
   id: number;
-  email: string;
+  email: string | null;
   name: string;
   avatar_url: string | null;
   created_at: number;
