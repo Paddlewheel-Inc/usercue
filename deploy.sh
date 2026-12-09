@@ -388,12 +388,12 @@ run_step() {
   local doing="$1" done_label="$2" status=0 frame=0 pid
   shift 2
   if [ "$TUI" -ne 1 ]; then
-    "$@" || return
+    "$@" < /dev/null || return
     ok "$done_label"
     return 0
   fi
   printf '\033[?25l'
-  "$@" >> "$INSTALL_LOG" 2>&1 &
+  "$@" < /dev/null >> "$INSTALL_LOG" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     printf '\r  %s%s%s %s\033[K' "$C" "${SPINNER[frame % ${#SPINNER[@]}]}" "$N" "$doing"
@@ -881,7 +881,7 @@ save_updates() {
   set_setting USERCUE_AUTO_UPDATES "$AUTO_UPDATES"
   set_setting USERCUE_UPDATE_WINDOW "$UPDATE_WINDOW"
   set_setting USERCUE_UPDATE_TIMEZONE "$UPDATE_ZONE"
-  if env USERCUE_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/usercue-update.sh" units >> "$INSTALL_LOG" 2>&1; then
+  if env USERCUE_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/usercue-update.sh" units < /dev/null >> "$INSTALL_LOG" 2>&1; then
     ok "Automatic updates: $(describe_updates)"
   else
     warn "Saved, but the update timer couldn't be changed. Details are in $INSTALL_DIR/logs/update.log."
@@ -1184,7 +1184,7 @@ setup_updates() {
     info "$UPDATES_NOTE"
     return 0
   fi
-  env USERCUE_DIR="$INSTALL_DIR" bash scripts/usercue-update.sh units >> "$INSTALL_LOG" 2>&1 || status=$?
+  env USERCUE_DIR="$INSTALL_DIR" bash scripts/usercue-update.sh units < /dev/null >> "$INSTALL_LOG" 2>&1 || status=$?
   case "$status" in
     0) ok "Update service ready: automatic updates $(describe_updates | tr '[:upper:]' '[:lower:]')" ;;
     6)
@@ -1293,21 +1293,25 @@ EOF
 }
 
 # ---------- main ----------
-tui_start
-if [ "$TUI" -eq 1 ]; then printf '\n  %sUserCue installer%s\n' "$B" "$N"; fi
-preflight
-choose_target
-if [ "$TUI" -eq 1 ]; then
-  if [ "$EXISTING" -eq 1 ]; then existing_menu; else fresh_questions; fi
-fi
-resolve_address
-plan_update
-fetch_code
-configure_env
-if [ "$UPDATE_VIA_SCRIPT" -eq 1 ]; then update_with_script; else configure_image; fi
-configure_https
-open_firewall
-setup_updates
-start_app
-wait_for_app
-finish
+main() {
+  tui_start
+  if [ "$TUI" -eq 1 ]; then printf '\n  %sUserCue installer%s\n' "$B" "$N"; fi
+  preflight
+  choose_target
+  if [ "$TUI" -eq 1 ]; then
+    if [ "$EXISTING" -eq 1 ]; then existing_menu; else fresh_questions; fi
+  fi
+  resolve_address
+  plan_update
+  fetch_code
+  configure_env
+  if [ "$UPDATE_VIA_SCRIPT" -eq 1 ]; then update_with_script; else configure_image; fi
+  configure_https
+  open_firewall
+  setup_updates
+  start_app
+  wait_for_app
+  finish
+}
+
+main "$@"

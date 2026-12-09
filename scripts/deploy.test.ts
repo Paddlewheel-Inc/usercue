@@ -104,6 +104,7 @@ const updateScript = `#!/bin/sh
 echo "usercue-update.sh $*" >> "$COMMAND_LOG"
 case "$1" in
   run)
+    [ -n "$STUB_READ_STDIN" ] && cat > /dev/null
     git -C "$USERCUE_DIR" fetch -q --depth 1 origin "refs/tags/$3:refs/tags/$3" &&
       git -C "$USERCUE_DIR" checkout -q --detach --force "$3" || exit 3
     sed -i -e "s|^USERCUE_IMAGE=.*|USERCUE_IMAGE=${registry}:$3|" \\
@@ -437,6 +438,22 @@ test("re-running an install from the previous installer moves it to the newest r
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("off");
   expect(result.setting("SECRET_KEY")).toBe("old-secret");
   expect(readFileSync(join(dir, ".env"), "utf8")).toContain("POSTGRES_PASSWORD=old-password");
+});
+
+test("a piped re-run finishes every step when the update reads from stdin", () => {
+  const dir = legacyInstall("legacy-piped");
+  const log = join(root, "legacy-piped.log");
+  writeFileSync(log, "");
+  const result = Bun.spawnSync(
+    ["bash", "-c", 'cat "$0" | bash -s -- --dir "$1" --yes', installer, dir],
+    { env: { ...env, COMMAND_LOG: log, STUB_READ_STDIN: "1" } },
+  );
+  const commands = readFileSync(log, "utf8");
+  expect(result.exitCode).toBe(0);
+  expect(commands).toContain("usercue-update.sh run --to v1.4.2 --allow-major");
+  expect(commands).toContain("usercue-update.sh units");
+  expect(commands).toContain("docker compose up");
+  expect(result.stdout.toString()).toContain("UserCue is running.");
 });
 
 test("a failed update stops the installer and says the backup was restored", () => {
