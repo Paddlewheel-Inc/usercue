@@ -270,6 +270,7 @@ export function Welcome() {
                 <button
                   type="button"
                   className="btn-quiet"
+                  disabled={branding.isPending}
                   onClick={() => {
                     resetAccent();
                     next();
@@ -363,7 +364,7 @@ export function Welcome() {
               </div>
               <ErrorText error={save.error ?? saveBoard.error ?? saveCommunity.error} />
               <div className="flex justify-end gap-2">
-                <button type="button" className="btn-quiet" onClick={next}>
+                <button type="button" className="btn-quiet" disabled={accessPending} onClick={next}>
                   Skip
                 </button>
                 <button type="submit" className="btn-primary" disabled={accessPending}>
@@ -632,7 +633,7 @@ function TeamStep({
       )}
       <div className="flex justify-end gap-2">
         {sent.length === 0 && (
-          <button type="button" className="btn-quiet" onClick={onNext}>
+          <button type="button" className="btn-quiet" disabled={invite.isPending} onClick={onNext}>
             Skip
           </button>
         )}
