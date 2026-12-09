@@ -20,6 +20,7 @@ import { Link, Redirect, useParams } from "wouter";
 import { CustomIconChoices } from "../components/CustomIcons";
 import {
   Alert,
+  ArrowUp,
   ArrowUpRight,
   Bell,
   Chart,
@@ -114,6 +115,7 @@ import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
 import { StaffPageSettings } from "./settings/StaffPageSettings";
 import { StaffSettings } from "./settings/StaffSettings";
+import { UpdateSettings } from "./settings/UpdateSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
 
 const TABS = [
@@ -250,6 +252,13 @@ const TABS = [
     icon: Layers,
     group: "data",
   },
+  {
+    id: "updates",
+    href: "/admin/settings/updates",
+    label: "Updates",
+    icon: ArrowUp,
+    group: "data",
+  },
   { id: "health", href: "/admin/settings/health", label: "Health", icon: Heart, group: "data" },
   {
     id: "danger",
@@ -298,6 +307,7 @@ export function Settings() {
         "health",
         "audit",
         "backups",
+        "updates",
         "auth",
         "captchas",
         "rules",
@@ -431,6 +441,8 @@ export function Settings() {
               <AuditSettings />
             ) : tab === "backups" ? (
               <BackupSettings />
+            ) : tab === "updates" ? (
+              <UpdateSettings />
             ) : tab === "danger" ? (
               <DangerSettings />
             ) : (

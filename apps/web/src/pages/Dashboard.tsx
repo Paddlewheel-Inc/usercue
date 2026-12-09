@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { ArrowUp, Comment, Heart } from "../components/icons";
 import { ReportsNotice } from "../components/ReportsNotice";
 import { TeamBoard } from "../components/TeamBoard";
+import { UpdateNotice } from "../components/UpdateNotice";
 import { Avatar, TagChip } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import { TaskRow } from "../components/work";
@@ -83,6 +84,7 @@ function DashboardHome() {
         </header>
 
         <ReportsNotice />
+        <UpdateNotice />
 
         <Pipeline counts={tally} total={total} />
 

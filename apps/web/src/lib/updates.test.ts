@@ -1,0 +1,170 @@
+import { describe, expect, test } from "bun:test";
+import type { UpdateLast, UpdateSchedule, UpdateStatus } from "@usercue/shared";
+import {
+  formatWindow,
+  hourOptions,
+  progressPhase,
+  resultText,
+  timeZoneOptions,
+  unsupportedText,
+} from "./updates";
+
+const schedule: UpdateSchedule = {
+  enabled: true,
+  start: "23:00",
+  end: "01:00",
+  timeZone: "Europe/London",
+  supported: true,
+  reason: null,
+};
+
+const last = (overrides: Partial<UpdateLast>): UpdateLast => ({
+  from: "v1.4.2",
+  to: "v1.4.3",
+  result: "ok",
+  at: "2026-12-09T12:41:00Z",
+  reason: null,
+  ...overrides,
+});
+
+const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
+  schema: 1,
+  checkedAt: "2026-12-09T12:00:00Z",
+  running: "v1.4.2",
+  latest: null,
+  nextMajor: null,
+  state: "idle",
+  step: null,
+  schedule,
+  last: null,
+  ...overrides,
+});
+
+test("formatWindow shows the window with an en dash and the zone", () => {
+  expect(formatWindow(schedule)).toBe("23:00–01:00 Europe/London");
+});
+
+test("hourOptions lists 24 whole hours", () => {
+  expect(hourOptions()).toHaveLength(24);
+  expect(hourOptions()[0]).toBe("00:00");
+  expect(hourOptions()[2]).toBe("02:00");
+  expect(hourOptions()[23]).toBe("23:00");
+});
+
+test("timeZoneOptions includes UTC and the saved zone once each", () => {
+  const zones = timeZoneOptions("Europe/London");
+  expect(zones.filter((zone) => zone === "UTC")).toHaveLength(1);
+  expect(zones.filter((zone) => zone === "Europe/London")).toHaveLength(1);
+  expect(timeZoneOptions("Etc/Unknown")).toContain("Etc/Unknown");
+});
+
+describe("resultText", () => {
+  test("explains each result in words", () => {
+    expect(resultText(last({ result: "ok", from: "v1.4.1", to: "v1.4.2" }))).toBe(
+      "Updated to v1.4.2 on 9 December 2026.",
+    );
+    expect(resultText(last({ result: "rolled_back" }))).toBe(
+      "The update to v1.4.3 didn't start, so v1.4.2 was restored from the backup taken before it.",
+    );
+    expect(resultText(last({ result: "restore_failed" }))).toBe(
+      "The update to v1.4.3 didn't start, and the backup didn't start either. Check logs/update.log in the UserCue folder on the server.",
+    );
+    expect(resultText(last({ result: "image_unavailable" }))).toBe(
+      "v1.4.3 couldn't be downloaded, so nothing changed. The server tries again next time.",
+    );
+    expect(resultText(last({ result: "no_space" }))).toBe(
+      "There wasn't enough disk space for a backup, so v1.4.3 wasn't installed.",
+    );
+    expect(resultText(last({ result: "backup_failed" }))).toBe(
+      "The backup before updating to v1.4.3 failed, so nothing changed.",
+    );
+    expect(resultText(last({ result: "restored", from: "v1.4.3", to: "v1.4.2" }))).toBe(
+      "v1.4.2 was restored from a backup on 9 December 2026.",
+    );
+  });
+
+  test("names the previous version generically when it isn't known", () => {
+    expect(resultText(last({ result: "rolled_back", from: null }))).toBe(
+      "The update to v1.4.3 didn't start, so the previous version was restored from the backup taken before it.",
+    );
+  });
+});
+
+test("unsupportedText explains why automatic updates are off", () => {
+  expect(unsupportedText("no_systemd")).toBe(
+    "This server doesn't use systemd, so updates can't be scheduled.",
+  );
+  expect(unsupportedText("not_a_release")).toBe(
+    "This server runs a branch or a custom image, so it isn't updated automatically.",
+  );
+  expect(unsupportedText("not_official")).toBe(
+    "This server installs UserCue from a fork or a mirror, so it isn't updated automatically.",
+  );
+});
+
+describe("progressPhase", () => {
+  const startedAt = Date.parse("2026-12-09T12:00:00Z");
+  const base = { target: "v1.4.3", startedAt, now: startedAt + 1000 };
+
+  test("waits until the server picks the request up", () => {
+    expect(progressPhase({ ...base, reachable: true, running: "v1.4.2", status: status({}) })).toBe(
+      "waiting",
+    );
+  });
+
+  test("is updating while the server is unreachable or busy", () => {
+    expect(progressPhase({ ...base, reachable: false, running: null, status: null })).toBe(
+      "updating",
+    );
+    expect(
+      progressPhase({
+        ...base,
+        reachable: true,
+        running: "v1.4.2",
+        status: status({ state: "updating", step: "backing_up" }),
+      }),
+    ).toBe("updating");
+  });
+
+  test("is done once the new version answers", () => {
+    expect(progressPhase({ ...base, reachable: true, running: "v1.4.3", status: null })).toBe(
+      "done",
+    );
+  });
+
+  test("fails when a result for this version arrives after the request", () => {
+    expect(
+      progressPhase({
+        ...base,
+        reachable: true,
+        running: "v1.4.2",
+        status: status({ last: last({ result: "rolled_back", at: "2026-12-09T12:03:00Z" }) }),
+      }),
+    ).toBe("failed");
+  });
+
+  test("ignores an older result for the same version", () => {
+    expect(
+      progressPhase({
+        ...base,
+        reachable: true,
+        running: "v1.4.2",
+        status: status({
+          last: last({ result: "image_unavailable", at: "2026-12-09T11:00:00Z" }),
+        }),
+      }),
+    ).toBe("waiting");
+  });
+
+  test("is slow after 15 minutes without an answer", () => {
+    expect(
+      progressPhase({
+        ...base,
+        now: startedAt + 15 * 60_000 + 1,
+        reachable: false,
+        running: null,
+        status: null,
+      }),
+    ).toBe("slow");
+  });
+});
