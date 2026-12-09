@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { windowMinutes } from "@usercue/shared";
 import { env } from "./env";
 import {
+  isTimeZone,
   parseUpdateStatus,
   pendingRequests,
   readUpdateStatus,
@@ -126,4 +127,19 @@ test("requests are written whole, in the script's format, and show as pending", 
 test("the running version comes from the package", async () => {
   const { version } = await import("../../../package.json");
   expect(runningVersion()).toBe(`v${version}`);
+});
+
+test("isTimeZone accepts every zone name a server can report, and nothing else", () => {
+  for (const zone of [
+    "UTC",
+    "Etc/UTC",
+    "Europe/London",
+    "Asia/Calcutta",
+    "America/Argentina/Buenos_Aires",
+  ]) {
+    expect(isTimeZone(zone)).toBe(true);
+  }
+  for (const zone of ["Mars/Base", "../../etc/passwd", "Europe/London\nenabled=true", ""]) {
+    expect(isTimeZone(zone)).toBe(false);
+  }
 });

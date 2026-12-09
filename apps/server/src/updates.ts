@@ -117,8 +117,11 @@ export function writeScheduleRequest(schedule: ScheduleChange) {
 }
 
 export function isTimeZone(zone: string): boolean {
-  return (
-    UPDATE_TIME_ZONE.test(zone) &&
-    (zone === "UTC" || Intl.supportedValuesOf("timeZone").includes(zone))
-  );
+  if (!UPDATE_TIME_ZONE.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
 }
