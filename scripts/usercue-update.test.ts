@@ -182,6 +182,7 @@ case "$*" in
   *"--entrypoint tar app -C /data -cf -"*) echo TAR ;;
   *"pg_restore"*|*"--entrypoint sh app"*) cat > /dev/null ;;
   "compose ps -q app") echo cid123 ;;
+  "image ls "*) printf '%s\\n' \${STUB_IMAGES:-} ;;
   "inspect --format {{.Image}} cid123") echo sha256:abc123 ;;
 esac
 exit 0`,
@@ -696,4 +697,21 @@ test("if the running image can't be kept for a rollback, nothing is changed", ()
   expect(readStatus(dir).last).toMatchObject({ result: "backup_failed", to: "v1.4.3" });
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(calls()).not.toContain("--remove-orphans");
+});
+
+test("a successful update removes release images that no backup needs", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const old = join(dir, "backups", "20261201T020000Z-v1.4.1");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "meta"), `version=v1.4.1\nimage=${registry}:v1.4.1\n`);
+  const images = ["v1.3.9", "v1.4.0", "v1.4.1", "v1.4.2", "v1.4.3", "v1.5.0-rc.1"]
+    .map((tag) => `${registry}:${tag}`)
+    .join(" ");
+  expect(runScript(["run"], { STUB_IMAGES: images }, dir).code).toBe(0);
+  const removed = calls()
+    .split("\n")
+    .filter((line) => line.startsWith(`docker image rm ${registry}:`))
+    .map((line) => line.slice(`docker image rm ${registry}:`.length));
+  expect(removed.sort()).toEqual(["v1.3.9", "v1.4.0"]);
 });

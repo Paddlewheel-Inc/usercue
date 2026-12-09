@@ -380,9 +380,24 @@ prune_backups() {
     done
 }
 
+prune_images() {
+  local current needed meta tag
+  current="$(read_setting USERCUE_IMAGE)"
+  needed="$current"
+  for meta in "$DIR"/backups/*/meta; do
+    [ -f "$meta" ] && needed="$needed"$'\n'"$(read_kv "$meta" image)"
+  done
+  docker image ls --format '{{.Repository}}:{{.Tag}}' "$REGISTRY" 2>/dev/null |
+    grep -E ":v[0-9]+\.[0-9]+\.[0-9]+$" |
+    while read -r tag; do
+      printf '%s\n' "$needed" | grep -qxF "$tag" || docker image rm "$tag" >/dev/null 2>&1 || true
+    done
+}
+
 after_change() {
   refresh_releases
   set_state idle
+  prune_images || true
   refresh_units
 }
 
