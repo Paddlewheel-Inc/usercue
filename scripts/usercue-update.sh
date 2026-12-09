@@ -697,10 +697,12 @@ take_request() {
   [ -e "$path" ] || [ -L "$path" ] || return 1
   rm -rf "$held"
   mv -f "$path" "$held"
-  if [ -f "$held" ] && [ ! -L "$held" ] && [ "$(stat -c %s "$held")" -le 1024 ]; then
-    REQUEST="$(cat "$held")"
+  if [ -f "$held" ] && [ ! -L "$held" ]; then
+    REQUEST="$(head -c 1025 "$held"; printf x)"
+    REQUEST="${REQUEST%x}"
     rm -f "$held"
-    return 0
+    if [ "$(printf '%s' "$REQUEST" | wc -c)" -le 1024 ]; then return 0; fi
+    REQUEST=""
   fi
   rm -rf "$held"
   log "Ignored an unreadable $1 request."

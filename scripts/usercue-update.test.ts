@@ -755,3 +755,20 @@ test("a restore downloads the backup's release image if it was removed", () => {
   expect(calls()).toContain(`docker pull -q ${registry}:v1.4.2`);
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
 });
+
+test("a request's size is measured by what is read, not by an earlier look at the file", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  stub("stat", 'case "$*" in *%s*) echo 10 ;; *) exec /usr/bin/stat "$@" ;; esac');
+  try {
+    writeRequest(
+      dir,
+      "schedule",
+      `enabled=true\nstart=04:00\nend=05:00\ntimezone=UTC\n${"\n".repeat(2000)}`,
+    );
+    runScript(["requests"], {}, dir);
+    expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:00-03:00");
+  } finally {
+    rmSync(join(bin, "stat"));
+  }
+});
