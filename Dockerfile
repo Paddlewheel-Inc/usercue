@@ -1,4 +1,7 @@
-FROM oven/bun:1 AS deps
+# Keep in step with bun-version in .github/workflows.
+ARG BUN_VERSION=1.4.5
+
+FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
@@ -10,7 +13,7 @@ FROM deps AS build
 COPY . .
 RUN bun run build
 
-FROM oven/bun:1 AS runner
+FROM oven/bun:${BUN_VERSION} AS runner
 WORKDIR /app
 ARG APP_VERSION=development
 ARG SOURCE_REVISION=unknown
