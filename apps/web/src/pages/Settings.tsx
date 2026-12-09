@@ -44,6 +44,7 @@ import {
   Palette,
   Plug,
   Plus,
+  Search,
   Shield,
   Tag,
   Trash,
@@ -86,6 +87,7 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
+import { filterUsers } from "../lib/userSearch";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
 import { AppIconSettings } from "./settings/AppIconSettings";
@@ -1528,9 +1530,12 @@ function UsersSettings() {
   const resetLink = useResetLink();
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
+  const [search, setSearch] = useState("");
 
   if (isLoading) return null;
   if (error || !data) return <ErrorText error={error} />;
+
+  const shown = filterUsers(data.users, search);
 
   return (
     <div className="flex flex-col gap-5">
@@ -1568,8 +1573,27 @@ function UsersSettings() {
       )}
 
       {data.users.length > 0 && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <input
+            className="input pl-8"
+            type="search"
+            aria-label="Search users"
+            placeholder="Search by name or email…"
+            value={search}
+            maxLength={200}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+
+      {data.users.length > 0 && shown.length === 0 && (
+        <p className="text-[13px] text-muted">No users match “{search.trim()}”.</p>
+      )}
+
+      {shown.length > 0 && (
         <ul className="card">
-          {data.users.map((person) => {
+          {shown.map((person) => {
             const self = person.id === me?.user?.id;
             const primary = person.id === data.primaryOwnerId;
             const locked = self || primary;
