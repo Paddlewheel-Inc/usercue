@@ -57,7 +57,7 @@ export function AnalyticsSettings() {
   const save = useSaveSettings();
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
   const { enabled, id } = data.analytics;
 
   return (

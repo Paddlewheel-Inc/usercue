@@ -187,7 +187,7 @@ export function CaptchaSettings() {
   const save = useSaveSettings();
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
   const captcha = data.captcha;
 
   return (

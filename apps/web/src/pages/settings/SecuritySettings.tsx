@@ -12,7 +12,7 @@ import {
 export function SecuritySettings() {
   const { data, isLoading, error } = useSecurity();
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-10">

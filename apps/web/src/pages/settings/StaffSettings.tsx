@@ -21,7 +21,7 @@ export function StaffSettings() {
   const [queued, setQueued] = useState<string>();
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   const seats = data.plan.limits.find((limit) => limit.key === "staffSeats");
   const seatsFull = Boolean(seats?.reached);

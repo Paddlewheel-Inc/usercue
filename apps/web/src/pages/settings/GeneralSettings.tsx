@@ -16,7 +16,7 @@ export function GeneralSettings() {
   const save = useSaveSettings();
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   return (
     <div className="flex flex-col gap-10">

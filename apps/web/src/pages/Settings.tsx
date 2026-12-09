@@ -1243,7 +1243,7 @@ function BrandingSettings() {
   const save = useSaveBranding();
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   const siteName = data.siteName || SITE_DEFAULTS.name;
 
@@ -1533,7 +1533,7 @@ function UsersSettings() {
   const [search, setSearch] = useState("");
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   const shown = filterUsers(data.users, search);
 
@@ -1936,7 +1936,7 @@ function RolesSettings() {
   const [draft, setDraft] = useState("");
 
   if (isLoading) return null;
-  if (error || !data) return <ErrorText error={error} />;
+  if (!data) return <ErrorText error={error} />;
 
   function submitCreate(e: FormEvent) {
     e.preventDefault();
