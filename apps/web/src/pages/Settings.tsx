@@ -1351,6 +1351,7 @@ function BrandingSettings() {
           disabled={save.isPending}
           onSelect={(accent) => save.mutate({ accent })}
         />
+        <ErrorText error={save.error} />
       </section>
 
       <SeasonalThemeSettings />
