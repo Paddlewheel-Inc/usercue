@@ -10,7 +10,7 @@ The installer sets up Docker, generates your secrets, and can put automatic HTTP
 curl -fsSL https://usercue.app/install.sh | sudo bash
 ```
 
-Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j and k) to choose, Enter to confirm, Esc to go back, and q to quit. Nothing is written until you choose Install.
+Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j and k) to choose, Enter to confirm, and q to quit. In a menu opened from another one, such as Advanced, Esc goes back. Nothing is written until you choose Install.
 
 1. It checks the server and offers to install Docker if it's missing.
 2. It asks how people will reach UserCue: at a domain with HTTPS, or at the server's address and a port. If the domain doesn't point at the server yet, you can check again, continue anyway, or change the domain.
