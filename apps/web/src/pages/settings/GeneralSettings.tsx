@@ -89,6 +89,7 @@ export function GeneralSettings() {
             <button
               key={mode}
               type="button"
+              aria-pressed={data.assignmentMode === mode}
               disabled={save.isPending}
               onClick={() => save.mutate({ assignmentMode: mode })}
               className={`flex flex-col items-start gap-0.5 rounded-2xl px-3.5 py-3 text-left transition-colors ${

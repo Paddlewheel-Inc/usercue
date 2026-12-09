@@ -1694,8 +1694,20 @@ function Menu({
     function onPointer(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      // Send focus back to the trigger, the first button, if it was inside the menu.
+      if (ref.current?.contains(document.activeElement)) {
+        ref.current.querySelector<HTMLElement>("button")?.focus();
+      }
+    }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
@@ -2071,6 +2083,7 @@ function RolesSettings() {
         </div>
         <input
           className="input"
+          aria-label="New role name"
           placeholder="Role name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -2323,6 +2336,7 @@ function TagsSettings() {
         <form onSubmit={submit} className="flex flex-col gap-3">
           <input
             className="input"
+            aria-label="New tag name"
             placeholder="Tag name"
             value={name}
             maxLength={24}

@@ -110,6 +110,7 @@ export function StaffSettings() {
         <input
           className="input"
           type="email"
+          aria-label="Email address to invite"
           placeholder="staff@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

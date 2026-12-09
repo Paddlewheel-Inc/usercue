@@ -509,6 +509,7 @@ function BoardsNav({
         <form onSubmit={submit} className="px-1 pt-1">
           <input
             className="input h-8"
+            aria-label="New board name"
             placeholder="Board name"
             value={name}
             onChange={(e) => setName(e.target.value)}
