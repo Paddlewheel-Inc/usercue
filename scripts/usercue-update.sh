@@ -165,9 +165,21 @@ release_json() {
   fi
 }
 
+update_window() {
+  local window
+  window="$(read_setting USERCUE_UPDATE_WINDOW)"
+  echo "${window:-02:00-03:00}"
+}
+
+update_zone() {
+  local zone
+  zone="$(read_setting USERCUE_UPDATE_TIMEZONE)"
+  echo "${zone:-UTC}"
+}
+
 schedule_json() {
   local window start end enabled=false reason supported=true
-  window="$(read_setting USERCUE_UPDATE_WINDOW)"
+  window="$(update_window)"
   start="${window%%-*}"
   end="${window#*-}"
   if [ "$(read_setting USERCUE_AUTO_UPDATES)" = on ]; then enabled=true; fi
@@ -175,7 +187,7 @@ schedule_json() {
   if [ -n "$reason" ]; then supported=false; fi
   printf '{"enabled": %s, "start": %s, "end": %s, "timeZone": %s, "supported": %s, "reason": %s}' \
     "$enabled" "$(json_str "$start")" "$(json_str "$end")" \
-    "$(json_str "$(read_setting USERCUE_UPDATE_TIMEZONE)")" "$supported" "$(json_str "$reason")"
+    "$(json_str "$(update_zone)")" "$supported" "$(json_str "$reason")"
 }
 
 last_json() {
@@ -478,10 +490,10 @@ write_unit() {
 
 write_units() {
   local window start end zone exec="$DIR/scripts/usercue-update.sh"
-  window="$(read_setting USERCUE_UPDATE_WINDOW)"
+  window="$(update_window)"
   start="${window%%-*}"
   end="${window#*-}"
-  zone="$(read_setting USERCUE_UPDATE_TIMEZONE)"
+  zone="$(update_zone)"
   mkdir -p "$SYSTEMD_DIR"
   write_unit usercue-update.service <<EOF
 [Unit]

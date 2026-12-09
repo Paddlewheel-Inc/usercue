@@ -602,3 +602,19 @@ test("a successful update refreshes installed units from the new release", () =>
   expect(runScript(["run"], {}, dir).code).toBe(0);
   expect(calls()).toMatch(/up -d --pull never[\s\S]*systemctl daemon-reload/);
 });
+
+test("check fills in the default window for installs that never chose one", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2", {
+    USERCUE_AUTO_UPDATES: "",
+    USERCUE_UPDATE_WINDOW: "",
+    USERCUE_UPDATE_TIMEZONE: "",
+  });
+  runScript(["check"], {}, dir);
+  expect(readStatus(dir).schedule).toMatchObject({
+    enabled: false,
+    start: "02:00",
+    end: "03:00",
+    timeZone: "UTC",
+  });
+});
