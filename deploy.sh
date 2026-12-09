@@ -166,7 +166,7 @@ check_window() {
 }
 
 check_zone() {
-  if [[ "$1" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] && { [ "$1" = UTC ] || [ -f "$ZONEINFO/$1" ]; }; then
+  if [[ "$1" =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ ]] && { [ "$1" = UTC ] || [ -f "$ZONEINFO/$1" ]; }; then
     return 0
   fi
   echo "Use a time zone name, like Europe/London."

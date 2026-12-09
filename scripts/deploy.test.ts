@@ -423,6 +423,21 @@ test("update options are checked before anything is written, then saved", () => 
   expect(install("window").setting("USERCUE_UPDATE_WINDOW")).toBe("23:00-01:00");
 });
 
+test("a time zone the server wouldn't accept is refused even when the file exists", () => {
+  const zones = join(root, "zones");
+  mkdirSync(join(zones, "Europe"), { recursive: true });
+  writeFileSync(join(zones, "Europe", "London"), "");
+  writeFileSync(join(zones, "_Base"), "");
+  const refused = install("odd-zone", ["--update-timezone", "_Base"], { USERCUE_ZONEINFO: zones });
+  expect(refused.code).not.toBe(0);
+  expect(existsSync(join(root, "odd-zone"))).toBe(false);
+  const saved = install("london-zone", ["--update-timezone", "Europe/London"], {
+    USERCUE_ZONEINFO: zones,
+  });
+  expect(saved.code).toBe(0);
+  expect(saved.setting("USERCUE_UPDATE_TIMEZONE")).toBe("Europe/London");
+});
+
 test("an install folder with a space is refused before anything is written", () => {
   const spaced = join(root, "with space");
   const result = install("spaced", ["--dir", spaced]);
