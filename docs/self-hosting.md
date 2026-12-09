@@ -93,7 +93,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `USERCUE_IMAGE` | published image | The image the production stack runs |
 | `POSTBOUND_API_KEY`, `POSTBOUND_FROM` | empty | Email for staff invites, used when settings have no key |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | empty | SMTP fallback when Postbound is not configured. A message the server has not accepted within 60 seconds is cancelled |
-| `USERCUE_PLAN_FILE` | empty | Path to a JSON plan file that limits staff seats |
+| `USERCUE_PLAN_FILE` | empty | Path to a JSON plan file that limits staff seats. Only read when you run the server directly. Docker Compose does not pass it to the app |
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | empty | Public and server-side reCAPTCHA v2 keys. Both are needed before captchas can be turned on. Keys saved in Settings → Captchas take priority |
 | `HCAPTCHA_SITE_KEY`, `HCAPTCHA_SECRET_KEY` | empty | Public and server-side hCaptcha keys. Both are needed before captchas can be turned on. Keys saved in Settings → Captchas take priority |
 | `CAPTCHA_PROVIDER` | empty | `recaptcha`, `hcaptcha`, or `altcha`. Pins the provider and overrides the choice made in Settings; when empty, the provider chosen in Settings is used, otherwise reCAPTCHA is used if its keys are set, then hCaptcha, then ALTCHA |
