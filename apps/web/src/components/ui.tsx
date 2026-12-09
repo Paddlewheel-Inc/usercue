@@ -513,10 +513,12 @@ export function ShareButton({ url, label = "Share" }: { url: string; label?: str
   async function share() {
     try {
       await navigator.clipboard.writeText(url);
-    } finally {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt("Copy this link", url);
+      return;
     }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
   }
 
   return (
