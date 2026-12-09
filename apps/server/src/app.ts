@@ -156,6 +156,10 @@ const api = new Hono<AppEnv>()
   .route("/trackers", trackers)
   .route("/backup", backup);
 
+// Postgres refuses NUL characters in text (22021), and in JSON text (22P05).
+const NUL_ERRORS = new Set(["22021", "22P05"]);
+const isNulError = (err: Error) => NUL_ERRORS.has(String((err as { errno?: unknown }).errno));
+
 const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
 
 export const app = new Hono()
@@ -185,6 +189,15 @@ export const app = new Hono()
   .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
+    if (isNulError(err)) {
+      return c.json(
+        {
+          error:
+            "The request contains a NUL character, which can't be saved. Remove it and try again.",
+        },
+        400,
+      );
+    }
     if (err instanceof SecretKeyError) {
       console.error(err.message);
       return c.json(
