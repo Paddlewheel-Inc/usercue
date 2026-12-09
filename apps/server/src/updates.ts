@@ -31,7 +31,7 @@ const release = v.nullable(
 
 const StatusSchema = v.object({
   schema: v.literal(1),
-  checkedAt: timestamp,
+  checkedAt: v.nullable(timestamp),
   running: v.nullable(stableVersion),
   latest: release,
   nextMajor: release,

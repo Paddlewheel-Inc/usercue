@@ -33,8 +33,16 @@ configure() {
   STATE_FILE="$DIR/.update-state"
   SKIP_FILE="$DIR/.update-skip"
   LOG_FILE="$DIR/logs/update.log"
+  TAGS_FILE="$DIR/.update-tags"
   STATE=idle
   STEP=""
+  TAGS=""
+  CHECKED_AT="$(read_kv "$STATE_FILE" CHECKED_AT)"
+  RUNNING=""
+  LATEST=""
+  LATEST_DATE=""
+  NEXT=""
+  NEXT_DATE=""
   SIGNALLED=0
   RECOVERED=0
   cd "$DIR"
@@ -109,8 +117,19 @@ major_of() {
 }
 
 load_tags() {
-  TAGS="$(git -C "$DIR" ls-remote --tags --refs origin 2>/dev/null |
-    awk '{sub("refs/tags/", "", $2); print $2}' | grep -E "$STABLE_TAG" | sort -V || true)"
+  local listed
+  if listed="$(git -C "$DIR" ls-remote --tags --refs origin 2>/dev/null)"; then
+    TAGS="$(printf '%s\n' "$listed" | awk '{sub("refs/tags/", "", $2); print $2}' | grep -E "$STABLE_TAG" | sort -V || true)"
+    printf '%s\n' "$TAGS" > "$TAGS_FILE"
+    chmod 600 "$TAGS_FILE"
+    CHECKED_AT="$(date -u +%FT%TZ)"
+    write_kv "$STATE_FILE" CHECKED_AT "$CHECKED_AT"
+    chmod 600 "$STATE_FILE"
+  else
+    log "Couldn't reach the UserCue repository to check for releases."
+    TAGS="$(grep -E "$STABLE_TAG" "$TAGS_FILE" 2>/dev/null || true)"
+    CHECKED_AT="$(read_kv "$STATE_FILE" CHECKED_AT)"
+  fi
 }
 
 skip_file() {
@@ -141,7 +160,6 @@ release_date() {
 
 refresh_releases() {
   load_tags
-  CHECKED_AT="$(date -u +%FT%TZ)"
   RUNNING="$(read_setting USERCUE_VERSION)"
   [[ "$RUNNING" =~ $STABLE_TAG ]] || RUNNING=""
   LATEST="$(newest_in_major "$RUNNING")"

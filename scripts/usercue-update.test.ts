@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -771,4 +772,34 @@ test("a request's size is measured by what is read, not by an earlier look at th
   } finally {
     rmSync(join(bin, "stat"));
   }
+});
+
+test("when GitHub can't be reached, the status keeps the last successful check", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["check"], {}, dir);
+  const first = readStatus(dir);
+  expect(first.latest?.version).toBe("v1.4.3");
+  Bun.sleepSync(1100);
+  renameSync(upstream, `${upstream}.away`);
+  try {
+    runScript(["check"], {}, dir);
+  } finally {
+    renameSync(`${upstream}.away`, upstream);
+  }
+  const second = readStatus(dir);
+  expect(second.checkedAt).toBe(first.checkedAt);
+  expect(second.latest?.version).toBe("v1.4.3");
+});
+
+test("an install that has never reached GitHub says so", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  renameSync(upstream, `${upstream}.away`);
+  try {
+    runScript(["check"], {}, dir);
+  } finally {
+    renameSync(`${upstream}.away`, upstream);
+  }
+  expect(readStatus(dir)).toMatchObject({ checkedAt: null, running: "v1.4.2", latest: null });
 });

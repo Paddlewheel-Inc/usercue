@@ -9,6 +9,7 @@ import { timeZoneOptions } from "../../lib/timeZones";
 import { useRequestUpdate, useSaveSchedule, useUpdateStatus } from "../../lib/updateQueries";
 import {
   browserTimeZone,
+  checkNotice,
   formatWindow,
   hourOptions,
   type ProgressPhase,
@@ -120,6 +121,7 @@ function VersionSection({
   const request = useRequestUpdate();
   const latest = status.latest;
   const busy = status.state !== "idle" || data.pending.update !== null;
+  const staleCheck = checkNotice(status.checkedAt, Date.now());
 
   return (
     <section className="flex flex-col gap-3">
@@ -147,16 +149,19 @@ function VersionSection({
                 What's new
               </a>
             </>
-          ) : (
+          ) : status.checkedAt ? (
             <span>
               You're on the newest release.{" "}
               <span className="text-muted">
                 Checked {timeAgo(Math.floor(Date.parse(status.checkedAt) / 1000))}.
               </span>
             </span>
+          ) : (
+            <span className="text-muted">Not checked yet.</span>
           )}
         </dd>
       </dl>
+      {staleCheck && <Notice>{staleCheck}</Notice>}
       {latest && data.canManage && (
         <div className="flex flex-col gap-1.5">
           <button

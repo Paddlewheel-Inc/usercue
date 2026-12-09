@@ -58,7 +58,7 @@ export interface UpdateLast {
 
 export interface UpdateStatus {
   schema: 1;
-  checkedAt: string;
+  checkedAt: string | null;
   running: string | null;
   latest: UpdateRelease | null;
   nextMajor: UpdateRelease | null;

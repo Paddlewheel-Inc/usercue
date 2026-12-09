@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { UpdateLast, UpdateSchedule, UpdateStatus } from "@usercue/shared";
 import {
+  checkNotice,
   formatWindow,
   hourOptions,
   progressPercent,
@@ -243,5 +244,22 @@ describe("progressSteps", () => {
     expect(states("updating")).toEqual(["done", "current", "upcoming"]);
     expect(states("slow")).toEqual(["done", "current", "upcoming"]);
     expect(states("done")).toEqual(["done", "done", "done"]);
+  });
+});
+
+describe("checkNotice", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+
+  test("says nothing while checks are recent", () => {
+    expect(checkNotice("2026-12-08T03:00:00Z", now)).toBeNull();
+  });
+
+  test("says when the server last reached GitHub, or that it never has", () => {
+    expect(checkNotice("2026-12-06T03:00:00Z", now)).toBe(
+      "The server hasn't been able to check for new releases since 6 December 2026. Check that it can reach github.com.",
+    );
+    expect(checkNotice(null, now)).toBe(
+      "The server hasn't been able to check for new releases yet. Check that it can reach github.com.",
+    );
   });
 });

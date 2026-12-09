@@ -12,6 +12,8 @@ export type ProgressStep = { label: string; state: "done" | "current" | "upcomin
 
 const SLOW_AFTER_MS = 15 * 60_000;
 
+const STALE_CHECK_MS = 48 * 3_600_000;
+
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function formatWindow(schedule: Pick<UpdateSchedule, "start" | "end" | "timeZone">): string {
@@ -59,6 +61,15 @@ export function unsupportedText(reason: UpdateUnsupportedReason): string {
     case "not_official":
       return "This server installs UserCue from a fork or a mirror, so it isn't updated automatically.";
   }
+}
+
+export function checkNotice(checkedAt: string | null, now: number): string | null {
+  if (checkedAt === null) {
+    return "The server hasn't been able to check for new releases yet. Check that it can reach github.com.";
+  }
+  const at = Date.parse(checkedAt);
+  if (now - at <= STALE_CHECK_MS) return null;
+  return `The server hasn't been able to check for new releases since ${day.format(new Date(at))}. Check that it can reach github.com.`;
 }
 
 export function progressPhase(input: {
