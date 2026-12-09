@@ -4,6 +4,7 @@ import {
   checkNotice,
   formatWindow,
   hourOptions,
+  progressNote,
   progressPercent,
   progressPhase,
   progressSteps,
@@ -294,4 +295,11 @@ describe("checkNotice", () => {
       "The server hasn't been able to check for new releases yet. Check that it can reach github.com.",
     );
   });
+});
+
+test("progressNote asks to keep the page open only while the update runs", () => {
+  expect(progressNote("waiting")).toBe("Please keep this page open.");
+  expect(progressNote("updating")).toBe("Please keep this page open.");
+  expect(progressNote("done")).toBeNull();
+  expect(progressNote("failed")).toBeNull();
 });

@@ -89,6 +89,10 @@ export function scheduleSaveState(input: {
   return "none";
 }
 
+export function progressNote(phase: ProgressPhase): string | null {
+  return phase === "done" || phase === "failed" ? null : "Please keep this page open.";
+}
+
 export function progressPhase(input: {
   reachable: boolean;
   running: string | null;

@@ -14,6 +14,7 @@ import {
   hourOptions,
   type ProgressPhase,
   type ProgressStep,
+  progressNote,
   progressPercent,
   progressPhase,
   progressSteps,
@@ -404,7 +405,7 @@ function UpdateProgress({
   return (
     <section className="flex flex-col gap-4">
       <SectionHead title={phase === "done" ? `Updated to ${target}` : `Updating to ${target}`}>
-        Please keep this page open.
+        {progressNote(phase)}
       </SectionHead>
       <div className="flex max-w-xl flex-col gap-2.5">
         <div
