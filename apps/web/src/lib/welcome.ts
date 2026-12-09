@@ -105,3 +105,7 @@ export function inviteOutcome(email: string, response: InviteResponse): InviteOu
   if ("promoted" in response) return { email, kind: "promoted", name: response.name || email };
   return { email, kind: "link", url: response.url, emailing: Boolean(response.emailing) };
 }
+
+export function inviteNeedsReading(outcome: InviteOutcome): boolean {
+  return outcome.kind === "pending" || (outcome.kind === "link" && !outcome.emailing);
+}

@@ -4,6 +4,7 @@ import {
   boardAudience,
   boardsToChange,
   brandingPatch,
+  inviteNeedsReading,
   inviteOutcome,
   spamProtected,
 } from "./welcome";
@@ -139,5 +140,20 @@ describe("invite outcome", () => {
       email: "sam@example.com",
       kind: "pending",
     });
+  });
+});
+
+describe("an invite that needs reading before moving on", () => {
+  const link = (emailing: boolean) =>
+    inviteOutcome("sam@example.com", { url: "https://x/join/abc", emailing });
+
+  test("is a link nobody is emailing, or one waiting for an owner", () => {
+    expect(inviteNeedsReading(link(false))).toBe(true);
+    expect(inviteNeedsReading(inviteOutcome("sam@example.com", { pending: true }))).toBe(true);
+  });
+
+  test("is not an emailed link or an account that was promoted", () => {
+    expect(inviteNeedsReading(link(true))).toBe(false);
+    expect(inviteNeedsReading(inviteOutcome("sam@example.com", { promoted: true }))).toBe(false);
   });
 });

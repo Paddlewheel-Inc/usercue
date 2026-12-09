@@ -29,6 +29,7 @@ import {
   boardsToChange,
   brandingPatch,
   type InviteOutcome,
+  inviteNeedsReading,
   inviteOutcome,
   spamProtected,
 } from "../lib/welcome";
@@ -556,9 +557,10 @@ function TeamStep({
     const address = email.trim();
     invite.mutate(address, {
       onSuccess: (row) => {
+        const outcome = inviteOutcome(address, row);
         setEmail("");
-        setSent((list) => [...list, inviteOutcome(address, row)]);
-        then?.();
+        setSent((list) => [...list, outcome]);
+        if (!inviteNeedsReading(outcome)) then?.();
       },
     });
   }
