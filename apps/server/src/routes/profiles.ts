@@ -1,9 +1,9 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
 import { onlineAmong, onlineIndicatorsEnabled, setShowsOnline, showsOnline } from "../presence";
 import { loadProfile, profileVisible, setProfileVisible } from "../profiles";
+import { vValidator } from "../validator";
 import { viewerOf } from "../visibility";
 
 const idParam = v.object({

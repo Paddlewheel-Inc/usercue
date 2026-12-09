@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { isEmptyHtml, LIMITS, STAFF_PAGE_LIMITS, sanitizeHtml } from "@usercue/shared";
 import { type Context, Hono } from "hono";
 import * as v from "valibot";
@@ -7,6 +6,7 @@ import { db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
 import { hasPermission, userPermissionsSql } from "../roles";
 import { publicName } from "../text";
+import { vValidator } from "../validator";
 import { setStaffPageEnabled, staffPageEnabled } from "../workspace";
 
 const id = v.pipe(v.number(), v.integer(), v.minValue(1));

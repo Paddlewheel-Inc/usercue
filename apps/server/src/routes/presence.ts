@@ -1,8 +1,8 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit } from "../middleware";
 import { onlineAmong } from "../presence";
+import { vValidator } from "../validator";
 
 const MAX_IDS = 100;
 

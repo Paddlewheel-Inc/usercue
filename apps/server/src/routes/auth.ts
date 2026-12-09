@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
@@ -26,6 +25,7 @@ import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
 import { beginSignIn } from "../two-factor";
+import { vValidator } from "../validator";
 import {
   analyticsMeasurementId,
   assignmentMode,

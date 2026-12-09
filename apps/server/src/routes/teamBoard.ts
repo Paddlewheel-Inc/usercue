@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { TEAM_BOARD_LIMITS } from "@usercue/shared";
 import { type Context, Hono } from "hono";
 import * as v from "valibot";
@@ -6,6 +5,7 @@ import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 
 interface NoteRow {
   id: number;

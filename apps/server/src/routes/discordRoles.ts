@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -16,6 +15,7 @@ import {
 import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { parsePermissions } from "../roles";
 import { decryptSecret, encryptSecret, hashSecret } from "../secret";
+import { vValidator } from "../validator";
 
 const readConfig = db.query<{
   discord_bot_cipher: string;

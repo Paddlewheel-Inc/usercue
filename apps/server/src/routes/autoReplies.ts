@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { isEmptyHtml, LIMITS, sanitizeHtml } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -6,6 +5,7 @@ import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
 import { hasPermission, parsePermissions, userPermissionsSql } from "../roles";
+import { vValidator } from "../validator";
 
 interface ReplyRow {
   id: number;

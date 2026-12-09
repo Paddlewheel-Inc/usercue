@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { priorityScore } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -10,6 +9,7 @@ import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middl
 import { publicOrigin } from "../oauth";
 import { hasPermission } from "../roles";
 import { similarPosts } from "../similar";
+import { vValidator } from "../validator";
 import { mergeKeepsPrivacy, viewerOf } from "../visibility";
 import { voteBudget } from "../voting";
 import { emitWebhook } from "../webhooks";

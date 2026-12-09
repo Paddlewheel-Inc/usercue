@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { PM_CREATE_MODES, PM_PROVIDER_LABELS, PM_PROVIDERS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -8,6 +7,7 @@ import { type AppEnv, rateLimit, requirePermission } from "../middleware";
 import { publicOrigin } from "../oauth";
 import { cardFor, createCard, PmError, pmConnection, pmOptions, unlinkCard } from "../pm";
 import { encryptSecret, hashSecret } from "../secret";
+import { vValidator } from "../validator";
 
 const short = (max: number) => v.optional(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 const configSchema = v.object({

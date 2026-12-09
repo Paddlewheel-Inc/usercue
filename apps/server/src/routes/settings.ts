@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   ACCENT_IDS,
   API_KEY_EXPIRIES,
@@ -76,6 +75,7 @@ import {
 import { hashSecret } from "../secret";
 import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { stepUpError } from "../two-factor";
+import { vValidator } from "../validator";
 import { parseWebhookUrl } from "../webhooks";
 import {
   getWorkspace,

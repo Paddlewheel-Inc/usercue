@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   FIELD_LIMITS,
   isDateOnly,
@@ -59,6 +58,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { queueShipped } from "../shipping";
+import { vValidator } from "../validator";
 import {
   canViewBoard,
   GUEST,

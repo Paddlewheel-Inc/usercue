@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { type Context, Hono } from "hono";
 import * as v from "valibot";
 import { appSignInSettings, holdPendingLink, linkSignedInAccount, readTicket } from "../appLink";
@@ -15,6 +14,7 @@ import { recordAudit } from "../audit";
 import { type AppEnv, identify, rateLimit, requirePermission } from "../middleware";
 import { publicOrigin } from "../oauth";
 import { stepUpError } from "../two-factor";
+import { vValidator } from "../validator";
 
 async function settingsPayload(c: Context<AppEnv>) {
   const settings = await appSignInSettings();

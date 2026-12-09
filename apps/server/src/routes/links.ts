@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { LINK_LIMITS, LINK_PLACEMENTS, linkUrlError } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -15,6 +14,7 @@ import {
 } from "../links";
 import { type AppEnv, requirePermission } from "../middleware";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LINK_LIMITS.label));
 const url = v.pipe(

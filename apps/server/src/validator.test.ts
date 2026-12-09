@@ -1,0 +1,40 @@
+import { test } from "bun:test";
+import { withDatabase } from "../test/database";
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "validation failures return one plain error and never echo the input",
+  () =>
+    withDatabase(`
+    import { app } from "./apps/server/src/app";
+    const setup = body => app.request("/api/auth/setup", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const expectError = async (response, message) => {
+      assert.equal(response.status, 400);
+      const body = await response.json();
+      assert.deepEqual(body, { error: message });
+    };
+    const valid = { name: "Owner", email: "owner@example.test", password: "a-secret-password" };
+
+    await expectError(
+      await setup({ ...valid, name: "n".repeat(61) }),
+      "Name is too long. Use at most 60 characters.",
+    );
+    await expectError(
+      await setup({ ...valid, password: "short" }),
+      "Password is too short. Use at least 8 characters.",
+    );
+    await expectError(await setup({ ...valid, email: "not-an-email" }), "Enter a valid email address.");
+    await expectError(await setup({ email: valid.email, password: valid.password }), "Name is missing or not valid.");
+    await expectError(await setup({ ...valid, name: 42 }), "Name is missing or not valid.");
+
+    const leaked = await setup({ ...valid, email: "nope", password: "hunter2-secret-value" });
+    assert.equal(leaked.status, 400);
+    assert.doesNotMatch(await leaked.text(), /hunter2-secret-value/);
+
+    await expectError(await app.request("/api/posts?createdAfter=yesterday"), "Use a valid date");
+    await expectError(await app.request("/api/posts?q=" + "q".repeat(101)), "Search is too long. Use at most 100 characters.");
+    await expectError(await app.request("/api/posts?sort=sideways"), "Sort is missing or not valid.");
+    await expectError(await app.request("/api/posts?limit=500"), "Limit is too high. Use at most 100.");
+  `),
+);

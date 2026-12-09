@@ -1,10 +1,10 @@
-import { vValidator } from "@hono/valibot-validator";
 import { RULE_LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 import { boardVisibleSql, viewerOf, viewerParams } from "../visibility";
 
 const title = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(RULE_LIMITS.title));

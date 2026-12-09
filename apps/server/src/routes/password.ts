@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { checkCaptcha } from "../captcha";
@@ -11,6 +10,7 @@ import { completeReset, createResetToken, lookupReset, resetUrl } from "../passw
 import { fixedWindow } from "../request-limit";
 import { parsePermissions } from "../roles";
 import { securitySettings } from "../security-settings";
+import { vValidator } from "../validator";
 import { oauthOnly } from "../workspace";
 
 const perAddress = fixedWindow(3, 60 * 60);

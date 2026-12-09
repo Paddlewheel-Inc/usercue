@@ -1,8 +1,8 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
 import { buildRecap, recapEnabled, recapYears } from "../recap";
+import { vValidator } from "../validator";
 
 export const recap = new Hono<AppEnv>()
   .use(requireUser)

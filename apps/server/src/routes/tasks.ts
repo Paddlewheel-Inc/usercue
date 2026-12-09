@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   HEALTH_VALUES,
   isOpenTask,
@@ -20,6 +19,7 @@ import {
   type SessionUser,
 } from "../middleware";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 import type { LinkedPostRow } from "../work";
 import {
   dateValue,

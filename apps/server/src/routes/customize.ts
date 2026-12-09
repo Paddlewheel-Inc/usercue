@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   CUSTOM_CSS_LIMIT,
   ERROR_PAGE_LIMITS,
@@ -30,6 +29,7 @@ import {
 import { currentPlan } from "../entitlements";
 import { errorPages, saveErrorPages } from "../errorPages";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 import { workspaceBranding } from "../workspace";
 
 const title = v.pipe(v.string(), v.trim(), v.maxLength(ERROR_PAGE_LIMITS.title));

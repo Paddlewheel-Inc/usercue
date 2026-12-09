@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { FIELD_KINDS, FIELD_LIMITS, LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -6,6 +5,7 @@ import { recordAudit } from "../audit";
 import { loadBoardForm } from "../boardForm";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
+import { vValidator } from "../validator";
 import { canViewBoard, viewerOf } from "../visibility";
 
 const limit = (max: number) => v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(max));

@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import * as v from "valibot";
@@ -24,6 +23,7 @@ import { type AppEnv, clientIp, randomToken, rateLimit, requirePermission } from
 import { fixedWindow } from "../request-limit";
 import { hasPermission } from "../roles";
 import { connectedTrackers, DONE_STATE, refreshStaleIssues, serializeIssueLink } from "../trackers";
+import { vValidator } from "../validator";
 import { hasVoted } from "../voting";
 import { listIssueLinks } from "./issues";
 

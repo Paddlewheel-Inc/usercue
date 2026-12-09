@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   FIELD_LIMITS,
   IMPORT_LIMITS,
@@ -13,6 +12,7 @@ import { db } from "../db";
 import { importPosts } from "../importer";
 import { type AppEnv, requirePermission } from "../middleware";
 import { publicOrigin } from "../oauth";
+import { vValidator } from "../validator";
 import {
   countWebhooks,
   createWebhook,

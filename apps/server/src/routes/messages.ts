@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { MESSAGE_LIMITS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
@@ -13,6 +12,7 @@ import {
   userMessages,
 } from "../messages";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
+import { vValidator } from "../validator";
 import { canViewPost, userCanViewPost, viewerOf } from "../visibility";
 
 const recipient = db.query<{ id: number; name: string }>("SELECT id, name FROM users WHERE id = ?");

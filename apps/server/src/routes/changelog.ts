@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import {
   CHANGELOG_LIMITS,
   CHANGELOG_PUBLICATION_STATUSES,
@@ -28,6 +27,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "../roles";
+import { vValidator } from "../validator";
 import { postVisibleSql, type Viewer, viewerOf, viewerParams } from "../visibility";
 import { changelogFlags } from "../workspace";
 

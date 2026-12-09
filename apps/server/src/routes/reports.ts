@@ -1,4 +1,3 @@
-import { vValidator } from "@hono/valibot-validator";
 import { LIMITS, REPORT_LIMITS, REPORT_REASONS } from "@usercue/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -15,6 +14,7 @@ import {
   resolveReports,
 } from "../reports";
 import { hasPermission } from "../roles";
+import { vValidator } from "../validator";
 import { canViewPost, viewerOf } from "../visibility";
 import { guestsAllowed } from "../workspace";
 import { findPerson, manageAccounts, protectOwner } from "./settings";
