@@ -156,9 +156,11 @@ const api = new Hono<AppEnv>()
   .route("/trackers", trackers)
   .route("/backup", backup);
 
-// Postgres refuses NUL characters in text (22021), and in JSON text (22P05).
-const NUL_ERRORS = new Set(["22021", "22P05"]);
-const isNulError = (err: Error) => NUL_ERRORS.has(String((err as { errno?: unknown }).errno));
+// Postgres refuses text it can't store: bytes that aren't valid in its encoding, NUL included
+// (22021), and characters it can't convert, such as \u0000 in JSON (22P05).
+const UNSTORABLE_TEXT_ERRORS = new Set(["22021", "22P05"]);
+const isUnstorableText = (err: Error) =>
+  UNSTORABLE_TEXT_ERRORS.has(String((err as { errno?: unknown }).errno));
 
 const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
 
@@ -189,16 +191,17 @@ export const app = new Hono()
   .all("/uploads/*", (c) => c.notFound())
   .onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
-    if (isNulError(err)) {
+    const request = `${c.req.method} ${c.req.path}`;
+    if (isUnstorableText(err)) {
+      console.warn(`${request} refused text the database can't store: ${err.message}`);
       return c.json(
         {
           error:
-            "The request contains a NUL character, which can't be saved. Remove it and try again.",
+            "The request contains a character that can't be saved, such as a NUL character. Remove it and try again.",
         },
         400,
       );
     }
-    const request = `${c.req.method} ${c.req.path}`;
     if (err instanceof SecretKeyError) {
       console.error(`${request} failed: ${err.message}`);
       return c.json(
