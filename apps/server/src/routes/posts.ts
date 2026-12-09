@@ -363,13 +363,20 @@ const postExists = db.query<{ id: number }>("SELECT id FROM posts WHERE id = ?")
 const insertPost = db.query<{ id: number }>(
   "INSERT INTO posts (board_id, title, body, author_name, author_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
 );
-const listVoters = db.query<{ name: string | null; avatar_url: string | null }>(
-  `SELECT COALESCE(u.name, i.name) AS name, u.avatar_url
-   FROM votes v
+const VOTERS_SHOWN = 12;
+const voterNames = `FROM votes v
    LEFT JOIN users u ON u.id = v.user_id
    LEFT JOIN identities i ON i.visitor_id = v.voter_id
-   WHERE v.post_id = ?
-   ORDER BY v.created_at DESC, v.voter_id`,
+   WHERE v.post_id = ?`;
+const countVoters = db.query<{ total: number; named: number }>(
+  `SELECT COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE COALESCE(u.name, i.name) <> ''))::int AS named
+   ${voterNames}`,
+);
+const listVoters = db.query<{ name: string; avatar_url: string | null }>(
+  `SELECT COALESCE(u.name, i.name) AS name, u.avatar_url
+   ${voterNames} AND COALESCE(u.name, i.name) <> ''
+   ORDER BY v.created_at DESC, v.voter_id
+   LIMIT ${VOTERS_SHOWN}`,
 );
 const insertComment = db.query<CommentListRow>(
   `INSERT INTO comments (post_id, parent_id, author_name, body, is_team, author_id)
@@ -867,13 +874,13 @@ export const posts = new Hono<AppEnv>()
   .get("/:id/voters", rateLimit(120, 60), vValidator("param", idParam), async (c) => {
     const { id } = c.req.valid("param");
     if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
-    const rows = await listVoters.all(id);
-    const named = rows.filter((row) => row.name);
+    const [counts, named] = await Promise.all([countVoters.get(id), listVoters.all(id)]);
+    const total = counts?.total ?? 0;
     return c.json({
-      total: rows.length,
-      anonymous: rows.length - named.length,
-      people: named.slice(0, 12).map((row) => ({
-        name: row.name ?? "",
+      total,
+      anonymous: total - (counts?.named ?? 0),
+      people: named.map((row) => ({
+        name: row.name,
         avatarUrl: row.avatar_url || null,
       })),
     });
