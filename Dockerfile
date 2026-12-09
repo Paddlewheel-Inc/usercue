@@ -1,4 +1,4 @@
-# Keep in step with bun-version in .github/workflows.
+# Keep in step with bun-version in .github/workflows and Dockerfile.dev.
 ARG BUN_VERSION=1.4.5
 
 FROM oven/bun:${BUN_VERSION} AS deps
