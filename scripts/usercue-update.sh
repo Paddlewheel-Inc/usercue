@@ -270,6 +270,8 @@ set_state() {
 
 compose() { docker compose "$@"; }
 
+compose_run() { USERCUE_PULL_POLICY=never docker compose run --rm --no-deps -T "$@"; }
+
 health_wait() {
   local expected="${1#v}" attempts port body
   attempts=$(( (HEALTH_TIMEOUT + 1) / 2 ))
@@ -288,7 +290,7 @@ health_wait() {
 enough_space() {
   local db uploads need free
   db="$(compose exec -T postgres psql -U usercue -d usercue -tAc "select pg_database_size('usercue')" | tr -dc 0-9 || true)"
-  uploads="$(compose run --rm --no-deps -T --entrypoint du app -sk /data | awk 'NR==1 {print $1}' | tr -dc 0-9 || true)"
+  uploads="$(compose_run --entrypoint du app -sk /data | awk 'NR==1 {print $1}' | tr -dc 0-9 || true)"
   need=$(( ( ${db:-0} / 1024 + ${uploads:-0} ) * 12 / 10 + 512000 ))
   free="$(df -Pk "$DIR/backups" | awk 'NR==2 {print $4}' | tr -dc 0-9 || true)"
   (( ${free:-0} >= need ))
@@ -303,7 +305,7 @@ take_backup() {
   mkdir -p "$backup"
   chmod 700 "$DIR/backups" "$backup"
   compose exec -T postgres pg_dump -U usercue -Fc usercue > "$backup/db.dump" &&
-    compose run --rm --no-deps -T --entrypoint tar app -C /data -cf - . > "$backup/uploads.tar" &&
+    compose_run --entrypoint tar app -C /data -cf - . > "$backup/uploads.tar" &&
     cp "$DIR/.env" "$backup/env" &&
     printf 'version=%s\nimage=%s\nimage_id=%s\nrevision=%s\ncreated=%s\n' \
       "$version" "$image" "$image_id" "$revision" "$(date -u +%FT%TZ)" > "$backup/meta"
@@ -319,18 +321,21 @@ return_to() {
   revision="$(read_kv "$backup/meta" revision)"
   set_state restoring restoring
   compose stop app || true
-  compose exec -T postgres dropdb -U usercue --if-exists usercue &&
-    compose exec -T postgres createdb -U usercue usercue &&
-    compose exec -T postgres pg_restore -U usercue -d usercue < "$backup/db.dump" &&
-    compose run --rm --no-deps -T --entrypoint sh app -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$backup/uploads.tar" &&
-    git -C "$DIR" checkout -q --detach --force "$revision" &&
+  git -C "$DIR" checkout -q --detach --force "$revision" &&
     cp "$backup/env" "$DIR/.env" || return 1
   chmod 600 "$DIR/.env"
   if ! pinned_image "$image" && [ -n "$image_id" ]; then
     set_setting USERCUE_IMAGE "usercue-rollback:$stamp"
     set_setting USERCUE_MANAGED_IMAGE "usercue-rollback:$stamp"
     set_setting USERCUE_PULL_POLICY never
+  elif pinned_image "$image" && ! docker image inspect "$image" > /dev/null 2>&1; then
+    docker pull -q "$image" > /dev/null || return 1
   fi
+  compose exec -T postgres dropdb -U usercue --if-exists --force usercue &&
+    compose exec -T postgres createdb -U usercue usercue &&
+    compose exec -T postgres pg_restore -U usercue -d usercue < "$backup/db.dump" &&
+    compose_run --entrypoint sh app -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$backup/uploads.tar" ||
+    return 1
   compose up -d --pull never --remove-orphans && health_wait "$version"
 }
 

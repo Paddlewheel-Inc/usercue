@@ -169,7 +169,10 @@ echo "/dev/fixture 100000000 1 \${STUB_FREE_KB:-100000000} 1% /"`,
 );
 stub(
   "docker",
-  `echo "docker $*" >> "$COMMAND_LOG"
+  `case "$*" in
+  "compose run "*) echo "docker $* [pull=\${USERCUE_PULL_POLICY:-}]" >> "$COMMAND_LOG" ;;
+  *) echo "docker $*" >> "$COMMAND_LOG" ;;
+esac
 if [ -n "\${STUB_FAIL_ON:-}" ]; then case "$*" in *"$STUB_FAIL_ON"*) exit 1 ;; esac; fi
 if [ -n "\${STUB_KILL_ON:-}" ]; then case "$*" in *"$STUB_KILL_ON"*) kill -9 "$PPID"; exit 1 ;; esac; fi
 case "$*" in
@@ -180,7 +183,10 @@ case "$*" in
   *"--entrypoint du app"*) printf '%s\\t/data\\n' "\${STUB_UPLOADS_KB:-100}" ;;
   *"pg_dump"*) echo DUMP ;;
   *"--entrypoint tar app -C /data -cf -"*) echo TAR ;;
-  *"pg_restore"*|*"--entrypoint sh app"*) cat > /dev/null ;;
+  *"pg_restore"*) cat > /dev/null ;;
+  *"--entrypoint sh app"*)
+    cp "$STUB_DIR/.env" "$STUB_DIR/env-during-uploads"
+    cat > /dev/null ;;
   "compose ps -q app") echo cid123 ;;
   "image ls "*) printf '%s\\n' \${STUB_IMAGES:-} ;;
   "inspect --format {{.Image}} cid123") echo sha256:abc123 ;;
@@ -714,4 +720,38 @@ test("a successful update removes release images that no backup needs", () => {
     .filter((line) => line.startsWith(`docker image rm ${registry}:`))
     .map((line) => line.slice(`docker image rm ${registry}:`.length));
   expect(removed.sort()).toEqual(["v1.3.9", "v1.4.0"]);
+});
+
+test("a rollback puts the old settings back before its uploads, and backups never download", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const result = runScript(
+    ["run", "--to", "v1.4.3"],
+    { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
+    dir,
+  );
+  expect(result.code).toBe(1);
+  expect(readFileSync(join(dir, "env-during-uploads"), "utf8")).toContain("USERCUE_VERSION=v1.4.2");
+  const runs = calls()
+    .split("\n")
+    .filter((line) => line.startsWith("docker compose run "));
+  expect(runs.length).toBeGreaterThanOrEqual(3);
+  for (const line of runs) expect(line).toEndWith("[pull=never]");
+});
+
+test("a restore drops the database even if something is still connected", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["run", "--to", "v1.4.3"], { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" }, dir);
+  expect(calls()).toContain("dropdb -U usercue --if-exists --force usercue");
+});
+
+test("a restore downloads the backup's release image if it was removed", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run", "--to", "v1.4.3"], {}, dir).code).toBe(0);
+  expect(calls()).not.toContain(`pull -q ${registry}:v1.4.2`);
+  expect(runScript(["restore"], { STUB_FAIL_ON: "image inspect" }, dir).code).toBe(0);
+  expect(calls()).toContain(`docker pull -q ${registry}:v1.4.2`);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
 });
