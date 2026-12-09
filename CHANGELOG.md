@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.3]
+
 - Upgrading: the first start after this update builds new database indexes on votes, comments, and sessions. On a large database this can take a while, and the app isn't reachable until it finishes. If the installer stops waiting first, run it again. No new environment variables are needed.
 - The API now answers a request it can't accept with `{ "error": "..." }` and a readable message, such as "Search is too long. Use at most 100 characters.", instead of the web app showing "Something went wrong". Before, the 400 response held the validator's `issues` and echoed the input back, so scripts that read `issues` should read `error` instead. Text the database can't store, such as a NUL character, is refused with a clear message and a warning in the log instead of a server error.
 - The embed script now loads on other sites. It was sent with a header that told browsers to block it anywhere but this site.
