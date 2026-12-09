@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -487,6 +488,36 @@ test("an install from the previous installer still moves to the newest release",
   expect(existsSync(dir)).toBe(true);
 });
 
+test("an existing install in a folder with a space still runs, without automatic updates", () => {
+  expect(install("space-existing").code).toBe(0);
+  renameSync(join(root, "space-existing"), join(root, "space existing"));
+  const result = install("space existing", [], { STUB_UNITS_EXIT: "65" });
+  expect(result.code).toBe(0);
+  expect(result.output).toContain(
+    "Automatic updates need an install folder whose path has only letters, numbers, dots, dashes, underscores and slashes, so they aren't set up for this one.",
+  );
+  expect(result.log).toContain("docker compose up");
+});
+
+test("an existing install still opens when GitHub can't be reached", async () => {
+  expect(install("offline").code).toBe(0);
+  renameSync(upstream, upstream + "-away");
+  try {
+    const menu = await drive("offline", ["q"]);
+    expect(menu.text).toContain("Couldn't reach GitHub to check for new releases.");
+    expect(menu.text).toContain("Automatic updates");
+    const rerun = install("offline");
+    expect(rerun.code).toBe(0);
+    expect(rerun.output + rerun.error).toContain(
+      "Couldn't reach GitHub to check for new releases.",
+    );
+    expect(rerun.log).not.toContain("usercue-update.sh run");
+    expect(install("offline-fresh").code).not.toBe(0);
+  } finally {
+    renameSync(upstream + "-away", upstream);
+  }
+}, 20_000);
+
 test("an install folder with a space is refused before anything is written", () => {
   const spaced = join(root, "with space");
   const result = install("spaced", ["--dir", spaced]);
@@ -604,12 +635,14 @@ test("the window picker changes hours with the arrow keys and refuses an empty w
     "\x1b[C",
     "\x1b[C",
     "\r",
+    "America/New_York\r",
     "\r",
   ]);
   expect(result.text).toContain("Choose a window of 1 to 12 hours.");
   expect(result.code).toBe(0);
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("USERCUE_UPDATE_WINDOW")).toBe("03:00-05:00");
+  expect(result.setting("USERCUE_UPDATE_TIMEZONE")).toBe("America/New_York");
 }, 20_000);
 
 test("re-running on an existing install opens a menu with updates, backups and the last update", async () => {

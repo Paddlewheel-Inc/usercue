@@ -718,7 +718,7 @@ cmd_units() {
     exit 6
   fi
   if ! [[ "$DIR" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
-    log "Automatic updates need an install folder whose path uses only letters, numbers, dots, dashes and slashes."
+    log "Automatic updates need an install folder whose path has only letters, numbers, dots, dashes, underscores and slashes."
     exit 65
   fi
   mkdir -p "$STATUS_DIR" "$REQUESTS_DIR"

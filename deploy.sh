@@ -187,7 +187,12 @@ server_zone() {
 
 DOMAIN="$(clean_domain "$DOMAIN")"
 reason=""
-reason="$(check_dir "$INSTALL_DIR")" || die "--dir: $reason"
+if ! reason="$(check_dir "$INSTALL_DIR")"; then
+  if ! [ -d "$INSTALL_DIR/.git" ] || ! [ -f "$INSTALL_DIR/.env" ] || [[ "$INSTALL_DIR" != /* ]] ||
+     [[ "$INSTALL_DIR" == *[[:cntrl:]]* ]]; then
+    die "--dir: $reason"
+  fi
+fi
 case "$AUTO_UPDATES_FLAG" in ""|on|off) ;; *) die "--auto-updates must be on or off" ;; esac
 if [ -n "$WINDOW_FLAG" ]; then reason="$(check_window "$WINDOW_FLAG")" || die "--update-window: $reason"; fi
 if [ -n "$ZONE_FLAG" ]; then reason="$(check_zone "$ZONE_FLAG")" || die "--update-timezone: $reason"; fi
@@ -558,9 +563,9 @@ preflight() {
 load_releases() {
   local output
   if [ -d "$INSTALL_DIR/.git" ]; then
-    output="$(git -C "$INSTALL_DIR" ls-remote --tags --refs origin)" || return 1
+    output="$(git -C "$INSTALL_DIR" ls-remote --tags --refs origin 2>>"$INSTALL_LOG")" || return 1
   else
-    output="$(git ls-remote --tags --refs "$REPO_URL")" || return 1
+    output="$(git ls-remote --tags --refs "$REPO_URL" 2>>"$INSTALL_LOG")" || return 1
   fi
   RELEASES="$(printf '%s\n' "$output" | awk '{ sub("^refs/tags/", "", $2); print $2 }' | grep -E "$stable_tag" | sort -V || true)"
 }
@@ -573,7 +578,14 @@ choose_target() {
     DEPLOY_REF="$saved_ref"
   fi
   if [ -z "$DEPLOY_REF" ]; then
-    load_releases || die "Couldn't list UserCue releases. Check that this server can reach GitHub, then run the installer again."
+    if ! load_releases; then
+      if [ "$EXISTING" -ne 1 ] || [ -z "$saved_version" ] || [ -n "$TARGET_RELEASE" ]; then
+        die "Couldn't list UserCue releases. Check that this server can reach GitHub, then run the installer again."
+      fi
+      warn "Couldn't reach GitHub to check for new releases."
+      TARGET_RELEASE="$saved_version"
+      SKIP_FETCH=1
+    fi
     if [ -z "$TARGET_RELEASE" ]; then default_release; fi
   fi
   BRANCH="${TARGET_RELEASE:-${DEPLOY_REF:-main}}"
@@ -768,7 +780,9 @@ ask_updates() {
     1)
       AUTO_UPDATES=on
       tui_window "${UPDATE_WINDOW%%-*}" "${UPDATE_WINDOW#*-}"
-      UPDATE_WINDOW="$REPLY" ;;
+      UPDATE_WINDOW="$REPLY"
+      tui_prompt "Time zone for automatic updates" "$UPDATE_ZONE" check_zone
+      UPDATE_ZONE="$REPLY" ;;
     *) AUTO_UPDATES=off ;;
   esac
 }
@@ -942,7 +956,9 @@ existing_menu() {
     if [ -n "$NEXT_MAJOR" ]; then
       options+=("Update to $NEXT_MAJOR|a new major version: read what's changed first")
     fi
-    if [ -f "$script" ]; then options+=("Automatic updates|$(describe_updates)"); fi
+    if [ -f "$script" ] && check_dir "$INSTALL_DIR" > /dev/null; then
+      options+=("Automatic updates|$(describe_updates)")
+    fi
     options+=("Change address or port|${saved_url:-not set}")
     if [ -n "$backup" ] && [ -f "$script" ]; then
       options+=("Restore the backup from $(backup_date "$backup") (${backup#*-})")
@@ -1214,6 +1230,9 @@ setup_updates() {
       ok "Update service ready: automatic updates ${summary,}" ;;
     6)
       UPDATES_NOTE="Automatic updates need systemd, which this server doesn't use."
+      info "$UPDATES_NOTE" ;;
+    65)
+      UPDATES_NOTE="Automatic updates need an install folder whose path has only letters, numbers, dots, dashes, underscores and slashes, so they aren't set up for this one."
       info "$UPDATES_NOTE" ;;
     *)
       UPDATES_NOTE="Automatic updates couldn't be set up. Details are in $INSTALL_DIR/logs/update.log."

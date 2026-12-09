@@ -14,7 +14,7 @@ Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j a
 
 1. It checks the server and offers to install Docker if it's missing.
 2. It asks how people will reach UserCue: at a domain with HTTPS, or at the server's address and a port. If the domain doesn't point at the server yet, you can check again, continue anyway, or change the domain.
-3. It asks about automatic updates. They're on by default, between 02:00 and 03:00 in the server's time zone. Use ← and → to change the hours and Tab to switch between the start and the end.
+3. It asks about automatic updates. They're on by default, between 02:00 and 03:00 in the server's time zone. To pick another time, use ← and → to change the hours and Tab to switch between the start and the end. The time zone is asked next.
 4. It shows a summary. Choose Install, change an answer, or open Advanced to pick the install folder, the stricter HTTPS mode, or an older release.
 
 Each step then shows a spinner and a tick. Docker's output goes to `install.log` in the install folder, and a step that fails shows its last 20 lines.
@@ -101,12 +101,12 @@ The web app never controls Docker. It leaves a small request in the install fold
 Run the install command again on a server that already has UserCue to open its menu:
 
 - Update to v1.4.3, when a newer release of the running major version is out. When a new major version is out, it's offered as well and marked so you can read what's changed first.
-- Automatic updates, to turn them on or off and change the window.
+- Automatic updates, to turn them on or off and change the window and time zone.
 - Change address or port.
 - Restore the backup from 1 December 2026 (v1.4.1). This puts back the database, uploads, and version from the newest backup, and anything that changed since is lost. Automatic updates then skip the version you left until a newer one comes out.
 - Show recent logs, from the update log and the app.
 
-The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release of the running major version, with a backup first. To move to a new major version without the menu, pass `--branch` with its tag, such as `--branch v2.0.0`.
+The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release of the running major version, with a backup first. To move to a new major version without the menu, pass `--branch` with its tag, such as `--branch v2.0.0`. If the server can't reach GitHub, the menu still opens, without the update.
 
 ## Upgrade an existing workspace
 
