@@ -37,6 +37,7 @@ const EXTRA_KEYS = [
   "createdBefore",
   "minVotes",
 ] as const;
+const NO_EXTRAS = Object.fromEntries(EXTRA_KEYS.map((key) => [key, undefined]));
 
 function readExtras(params: URLSearchParams): ExtraFilters {
   const read = (key: string) => params.get(key)?.trim() || undefined;
@@ -101,7 +102,12 @@ export function Feedback() {
   const setStatus = (value: string | undefined) => update({ status: value });
   const setSort = (value: Sort) => update({ sort: value });
   const setExtras = (patch: Partial<ExtraFilters>) => update(patch);
-  const clearExtras = () => update(Object.fromEntries(EXTRA_KEYS.map((key) => [key, undefined])));
+  const clearExtras = () => update(NO_EXTRAS);
+  const filtered = Boolean(q || status || extraCount);
+  const clearFilters = () => {
+    setSearch("");
+    update({ ...NO_EXTRAS, status: undefined });
+  };
   const { data: counts } = useCounts(board);
   const page = usePostPages({
     board,
@@ -223,11 +229,22 @@ export function Feedback() {
           <PostRow key={post.id} post={post} href={`/post/${post.id}`} index={i} />
         ))}
         <LoadMore page={page} />
-        {!isLoading && posts?.length === 0 && (
-          <Empty title={q ? "No matches" : "Nothing here yet"}>
-            {q ? "Try a different search." : "Be the first to share an idea."}
-          </Empty>
-        )}
+        {!isLoading &&
+          posts?.length === 0 &&
+          (filtered ? (
+            <Empty title="No matches">
+              Try a different search or filter.{" "}
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-medium text-fg underline-offset-2 hover:underline"
+              >
+                Clear filters
+              </button>
+            </Empty>
+          ) : (
+            <Empty title="Nothing here yet">Be the first to share an idea.</Empty>
+          ))}
       </div>
     </div>
   );
