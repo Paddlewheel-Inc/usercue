@@ -5,7 +5,14 @@ import { currentKey, decryptWith, encryptWith, keySource } from "./secret";
 export type SettingsPage = "notifications" | "integrations" | "auth" | "captchas" | "security";
 
 export interface CipherColumn {
-  table: "workspace" | "inbound_settings" | "oauth_providers" | "webhooks" | "users";
+  table:
+    | "workspace"
+    | "inbound_settings"
+    | "oauth_providers"
+    | "webhooks"
+    | "users"
+    | "pm_connection"
+    | "app_sign_in";
   key: "id" | "provider";
   column: string;
   name: string;
@@ -36,6 +43,25 @@ export const CIPHER_COLUMNS: readonly CipherColumn[] = [
   workspace("github_webhook_secret_cipher", "GitHub webhook secret", "integrations"),
   workspace("recaptcha_secret_cipher", "reCAPTCHA secret key", "captchas"),
   workspace("hcaptcha_secret_cipher", "hCaptcha secret key", "captchas"),
+  workspace("discord_bot_cipher", "Discord bot token", "integrations"),
+  workspace("linear_api_key_cipher", "Linear API key", "integrations"),
+  workspace("linear_webhook_secret_cipher", "Linear webhook signing secret", "integrations"),
+  workspace("jira_api_token_cipher", "Jira API token", "integrations"),
+  workspace("jira_webhook_secret_cipher", "Jira webhook secret", "integrations"),
+  {
+    table: "pm_connection",
+    key: "id",
+    column: "secret_cipher",
+    name: "Project management key",
+    page: "integrations",
+  },
+  {
+    table: "app_sign_in",
+    key: "id",
+    column: "secret_cipher",
+    name: "Sign in from your app secret",
+    page: "auth",
+  },
   {
     table: "inbound_settings",
     key: "id",
