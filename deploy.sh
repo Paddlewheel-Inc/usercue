@@ -273,8 +273,6 @@ read_key() {
   esac
 }
 
-# tui_menu "title" "label|detail"... ; sets REPLY to the chosen index, returns 2 on Esc when MENU_BACK=1.
-# MENU_NOTE adds a dimmed explanation under the title, MENU_BODY adds rows, MENU_DEFAULT picks the start.
 tui_menu() {
   local title="$1" selected="${MENU_DEFAULT:-0}" i label detail line
   shift
@@ -321,7 +319,6 @@ tui_menu() {
   REPLY="$selected"
 }
 
-# tui_prompt "question" "default" validator ; the validator prints a reason and fails for a bad answer
 tui_prompt() {
   local question="$1" default="${2:-}" validator="${3:-}" answer="" error=""
   while true; do
@@ -342,7 +339,6 @@ tui_prompt() {
   REPLY="$answer"
 }
 
-# tui_window "HH:MM" "HH:MM" ; sets REPLY to HH:00-HH:00, whole hours, 1 to 12 hours long
 tui_window() {
   local start=$(( 10#${1%%:*} )) end=$(( 10#${2%%:*} )) focus=0 error="" hours from until
   printf '\033[?25l'
@@ -383,7 +379,6 @@ tui_window() {
   REPLY="$(printf '%02d:00-%02d:00' "$start" "$end")"
 }
 
-# run_step "Doing" "Done" command... ; spinner in the terminal interface, plain output otherwise
 run_step() {
   local doing="$1" done_label="$2" status=0 frame=0 pid
   shift 2
