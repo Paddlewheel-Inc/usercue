@@ -76,6 +76,7 @@ import { hashSecret } from "../secret";
 import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
+import { userStaffSql } from "../visibility";
 import { parseWebhookUrl } from "../webhooks";
 import {
   getWorkspace,
@@ -180,7 +181,6 @@ interface StaffRow {
   created_at: number;
   role_id: number | null;
   role_name: string | null;
-  permissions: string | null;
   roles: unknown;
 }
 
@@ -215,11 +215,12 @@ export interface RoleRow {
   icon_url: string;
 }
 
-const listPeople = db.query<StaffRow>(
+const listStaff = db.query<StaffRow>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.role_id, r.name AS role_name,
-          ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
+          ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
+   WHERE ${userStaffSql("u.id")}
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
@@ -433,7 +434,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
     customerTags: workspace.customer_tags === 1,
     customerTagsRequired: workspace.customer_tags === 1 && workspace.customer_tags_required === 1,
     staff: includeStaff
-      ? (await listPeople.all()).filter(isStaffRow).map((row) => ({
+      ? (await listStaff.all()).map((row) => ({
           id: row.id,
           email: row.email,
           name: row.name,
