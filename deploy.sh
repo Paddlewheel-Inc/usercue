@@ -8,8 +8,8 @@
 # In a terminal it asks a few questions with arrow-key menus. With --yes, or
 # without a terminal, it uses the options below and sensible defaults.
 # Re-running on an existing install opens a menu to update, change settings or
-# restore a backup; with --yes it updates to the newest stable release, taking a
-# backup first. Your .env and data are kept.
+# restore a backup; with --yes it updates to the newest stable release of the
+# same major version, taking a backup first. Your .env and data are kept.
 #
 # Options (flag / env var):
 #   --domain  / USERCUE_DOMAIN   Public domain (enables HTTPS via Caddy)
@@ -504,6 +504,7 @@ UPDATES_NOTE=""
 SERVER_IP=""
 RELEASES=""
 TARGET_RELEASE=""
+NEXT_MAJOR=""
 DEPLOY_REF=""
 resolved=""
 DNS_MESSAGE=""
@@ -573,9 +574,24 @@ choose_target() {
   fi
   if [ -z "$DEPLOY_REF" ]; then
     load_releases || die "Couldn't list UserCue releases. Check that this server can reach GitHub, then run the installer again."
-    if [ -z "$TARGET_RELEASE" ]; then TARGET_RELEASE="$(printf '%s\n' "$RELEASES" | tail -n 1)"; fi
+    if [ -z "$TARGET_RELEASE" ]; then default_release; fi
   fi
   BRANCH="${TARGET_RELEASE:-${DEPLOY_REF:-main}}"
+}
+
+default_release() {
+  local newest major
+  newest="$(printf '%s\n' "$RELEASES" | tail -n 1)"
+  TARGET_RELEASE="$newest"
+  if [ "$EXISTING" -ne 1 ] || [ -z "$saved_version" ] || ! follows_releases; then return 0; fi
+  major="${saved_version%%.*}"
+  if [ -n "$newest" ] && [ "${newest%%.*}" != "$major" ] && version_newer "$newest" "$saved_version"; then
+    NEXT_MAJOR="$newest"
+    TARGET_RELEASE="$(printf '%s\n' "$RELEASES" | grep "^$major\." | tail -n 1 || true)"
+    if [ -z "$TARGET_RELEASE" ] || ! version_newer "$TARGET_RELEASE" "$saved_version"; then
+      TARGET_RELEASE="$saved_version"
+    fi
+  fi
 }
 
 follows_releases() {
@@ -914,18 +930,17 @@ show_logs() {
 }
 
 existing_menu() {
-  local options backup title script="$INSTALL_DIR/scripts/usercue-update.sh"
+  local options backup title choice script="$INSTALL_DIR/scripts/usercue-update.sh"
   while true; do
     options=()
     backup="$(newest_backup || true)"
     if update_available; then
-      if [ -n "$saved_version" ] && [ "${TARGET_RELEASE%%.*}" != "${saved_version%%.*}" ]; then
-        options+=("Update to $TARGET_RELEASE|a new major version: read what's changed first")
-      else
-        options+=("Update to $TARGET_RELEASE|a backup is taken first")
-      fi
+      options+=("Update to $TARGET_RELEASE|a backup is taken first")
     elif [ -n "$DEPLOY_REF" ]; then
       options+=("Update from $DEPLOY_REF|fetches and builds the newest code")
+    fi
+    if [ -n "$NEXT_MAJOR" ]; then
+      options+=("Update to $NEXT_MAJOR|a new major version: read what's changed first")
     fi
     if [ -f "$script" ]; then options+=("Automatic updates|$(describe_updates)"); fi
     options+=("Change address or port|${saved_url:-not set}")
@@ -935,8 +950,14 @@ existing_menu() {
     options+=("Show recent logs" "Quit")
     title="UserCue${saved_version:+ $saved_version} is installed in $INSTALL_DIR"
     MENU_NOTE="$(last_update_line)" tui_menu "$title" "${options[@]}"
-    case "${options[$REPLY]%%|*}" in
-      "Update to "*|"Update from "*) ACTION=update; return 0 ;;
+    choice="${options[$REPLY]%%|*}"
+    case "$choice" in
+      "Update to "*)
+        TARGET_RELEASE="${choice#Update to }"
+        BRANCH="$TARGET_RELEASE"
+        ACTION=update
+        return 0 ;;
+      "Update from "*) ACTION=update; return 0 ;;
       "Automatic updates") ask_updates; save_updates ;;
       "Change address or port") find_server_ip; ask_address; ACTION=reconfigure; return 0 ;;
       "Restore the backup from "*) restore_backup "$backup" ;;
@@ -1289,6 +1310,9 @@ Useful commands (run from $INSTALL_DIR):
 To update, change settings or restore a backup, run the install command again. Your .env and data are kept.
 EOF
 
+  if [ -n "$NEXT_MAJOR" ] && [ "$TARGET_RELEASE" != "$NEXT_MAJOR" ]; then
+    info "UserCue $NEXT_MAJOR is a new major version, which can need changes on the server. Read its release notes, then run the installer again with --branch $NEXT_MAJOR to move to it."
+  fi
   if [ -n "$DOMAIN" ]; then
     info "Caddy answered the HTTPS check for $DOMAIN."
   elif [ -z "$PUBLIC_URL" ]; then

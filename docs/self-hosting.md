@@ -100,13 +100,13 @@ The web app never controls Docker. It leaves a small request in the install fold
 
 Run the install command again on a server that already has UserCue to open its menu:
 
-- Update to v1.4.3, when a newer release is out. A new major version is marked so you can read what's changed first.
+- Update to v1.4.3, when a newer release of the running major version is out. When a new major version is out, it's offered as well and marked so you can read what's changed first.
 - Automatic updates, to turn them on or off and change the window.
 - Change address or port.
 - Restore the backup from 1 December 2026 (v1.4.1). This puts back the database, uploads, and version from the newest backup, and anything that changed since is lost. Automatic updates then skip the version you left until a newer one comes out.
 - Show recent logs, from the update log and the app.
 
-The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release, with a backup first.
+The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release of the running major version, with a backup first. To move to a new major version without the menu, pass `--branch` with its tag, such as `--branch v2.0.0`.
 
 ## Upgrade an existing workspace
 

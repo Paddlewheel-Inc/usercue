@@ -453,6 +453,40 @@ test("the summary shows the time zone the update timer ended up using", () => {
   expect(result.output).not.toContain("America/New_York");
 });
 
+test("--yes stays on the running major version and says how to move to the next", () => {
+  expect(install("major-yes", ["--branch", "v1.3.7"]).code).toBe(0);
+  git("tag", "v2.0.0");
+  try {
+    const result = install("major-yes");
+    expect(result.code).toBe(0);
+    expect(result.log).toContain("usercue-update.sh run --to v1.4.2");
+    expect(result.log).not.toContain("--to v2.0.0");
+    expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
+    expect(result.output).toContain(
+      "UserCue v2.0.0 is a new major version, which can need changes on the server. Read its release notes, then run the installer again with --branch v2.0.0 to move to it.",
+    );
+    const again = install("major-yes");
+    expect(again.code).toBe(0);
+    expect(again.log).not.toContain("usercue-update.sh run");
+    expect(again.output).toContain("UserCue v2.0.0 is a new major version");
+  } finally {
+    git("tag", "-d", "v2.0.0");
+  }
+});
+
+test("an install from the previous installer still moves to the newest release", () => {
+  const dir = legacyInstall("legacy-major");
+  git("tag", "v2.0.0");
+  try {
+    const result = install("legacy-major");
+    expect(result.code).toBe(0);
+    expect(result.log).toContain("usercue-update.sh run --to v2.0.0");
+  } finally {
+    git("tag", "-d", "v2.0.0");
+  }
+  expect(existsSync(dir)).toBe(true);
+});
+
 test("an install folder with a space is refused before anything is written", () => {
   const spaced = join(root, "with space");
   const result = install("spaced", ["--dir", spaced]);
@@ -605,5 +639,21 @@ test("re-running on an existing install opens a menu with updates, backups and t
     expect(restore.code).toBe(0);
   } finally {
     git("tag", "-d", "v1.4.3");
+  }
+}, 30_000);
+
+test("the menu offers the newest release of this major version and the next major version", async () => {
+  expect(install("major-menu", ["--branch", "v1.3.7"]).code).toBe(0);
+  git("tag", "v2.0.0");
+  try {
+    const menu = await drive("major-menu", ["q"]);
+    expect(menu.text).toContain("Update to v1.4.2");
+    expect(menu.text).toContain("Update to v2.0.0");
+    expect(menu.text).toContain("a new major version: read what's changed first");
+    const major = await drive("major-menu", ["\x1b[B", "\r"]);
+    expect(major.log).toContain("usercue-update.sh run --to v2.0.0");
+    expect(major.setting("USERCUE_VERSION")).toBe("v2.0.0");
+  } finally {
+    git("tag", "-d", "v2.0.0");
   }
 }, 30_000);
