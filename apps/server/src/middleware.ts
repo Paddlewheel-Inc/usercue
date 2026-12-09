@@ -127,6 +127,7 @@ interface ApiKeySessionRow extends SessionRow {
   api_key_permissions: string;
   api_key_expires_at: number | null;
   api_key_allowed_ips: string;
+  api_key_last_used_at: number | null;
 }
 
 const findApiKeySession = db.query<ApiKeySessionRow>(
@@ -136,14 +137,17 @@ const findApiKeySession = db.query<ApiKeySessionRow>(
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
           r.name AS role_name, r.icon_url AS role_icon,
           k.permissions AS api_key_permissions, k.expires_at AS api_key_expires_at,
-          k.allowed_ips AS api_key_allowed_ips
+          k.allowed_ips AS api_key_allowed_ips, k.last_used_at AS api_key_last_used_at
    FROM api_keys k
    JOIN users u ON u.id = k.user_id
    LEFT JOIN roles r ON r.id = u.role_id
    WHERE k.key_hash = ?`,
 );
+// Recording last use to the minute is enough, and spares a busy key a write on every request.
+const API_KEY_USE_INTERVAL = 60;
 const markApiKeyUsed = db.query(
-  "UPDATE api_keys SET last_used_at = EXTRACT(EPOCH FROM NOW())::BIGINT WHERE id = ?",
+  `UPDATE api_keys SET last_used_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE id = ? AND (last_used_at IS NULL OR last_used_at < EXTRACT(EPOCH FROM NOW())::BIGINT - ?)`,
 );
 
 export function toPublicUser(user: SessionUser) {
@@ -281,7 +285,10 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
         readIpRules(row.api_key_allowed_ips).length > 0 ||
         owner.permissions.some((p) => !permissions.includes(p)),
     );
-    await markApiKeyUsed.run(row.api_key_id);
+    const lastUsed = row.api_key_last_used_at;
+    if (lastUsed === null || Date.now() / 1000 - lastUsed > API_KEY_USE_INTERVAL) {
+      await markApiKeyUsed.run(row.api_key_id, API_KEY_USE_INTERVAL);
+    }
     await next();
   });
 }
