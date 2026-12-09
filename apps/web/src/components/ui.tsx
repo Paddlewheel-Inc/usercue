@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { copyOrPrompt } from "../lib/clipboard";
 import { useVoters } from "../lib/queries";
 import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
@@ -511,12 +512,7 @@ export function ShareButton({ url, label = "Share" }: { url: string; label?: str
   const [copied, setCopied] = useState(false);
 
   async function share() {
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt("Copy this link", url);
-      return;
-    }
+    if (!(await copyOrPrompt(url, "Copy this link"))) return;
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   }
@@ -546,14 +542,10 @@ export function CopyField({ label, value }: { label: string; value: string }) {
           type="button"
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-fg"
           aria-label="Copy"
-          onClick={() => {
-            navigator.clipboard.writeText(value).then(
-              () => {
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
-              },
-              () => window.prompt(label, value),
-            );
+          onClick={async () => {
+            if (!(await copyOrPrompt(value, label))) return;
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
           }}
         >
           {copied ? <Check /> : <Copy />}
