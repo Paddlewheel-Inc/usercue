@@ -109,7 +109,7 @@ describe("verifyCaptcha", () => {
   });
 });
 
-async function solvedPayload() {
+async function solve() {
   const challenge = await createAltchaChallenge();
   const solution = await solveChallenge({ challenge, deriveKey });
   expect(solution).not.toBeNull();
@@ -118,6 +118,15 @@ async function solvedPayload() {
     solution,
     token: Buffer.from(JSON.stringify({ challenge, solution })).toString("base64"),
   };
+}
+
+// Solving a real PBKDF2 challenge takes seconds, so the tests share one solution.
+// Each test passes its own map of used challenges and copies anything it changes.
+let solved: ReturnType<typeof solve> | undefined;
+
+function solvedPayload() {
+  solved ??= solve();
+  return solved;
 }
 
 describe("verifyAltcha", () => {
