@@ -216,6 +216,240 @@ cmd_check() {
   write_status
 }
 
+record_result() {
+  write_kv "$STATE_FILE" LAST_RESULT "$1"
+  write_kv "$STATE_FILE" LAST_FROM "$2"
+  write_kv "$STATE_FILE" LAST_TO "$3"
+  write_kv "$STATE_FILE" LAST_AT "$(date -u +%FT%TZ)"
+  write_kv "$STATE_FILE" LAST_REASON "${4:-}"
+  chmod 600 "$STATE_FILE"
+}
+
+skip_version() {
+  touch "$SKIP_FILE"
+  chmod 600 "$SKIP_FILE"
+  grep -qxF "$1" "$SKIP_FILE" || printf '%s\n' "$1" >> "$SKIP_FILE"
+}
+
+set_state() {
+  STATE="$1"
+  STEP="${2:-}"
+  write_status
+}
+
+compose() { docker compose "$@"; }
+
+health_wait() {
+  local expected="${1#v}" attempts port body
+  attempts=$(( (HEALTH_TIMEOUT + 1) / 2 ))
+  port="$(read_setting PORT)"
+  for _ in $(seq 1 "$attempts"); do
+    if body="$(curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:${port:-3000}/api/version" 2>/dev/null)"; then
+      body="${body//[[:space:]]/}"
+      if [ -z "$expected" ] && [[ "$body" == *'"version":"'?* ]]; then return 0; fi
+      if [ -n "$expected" ] && [[ "$body" == *"\"version\":\"$expected\""* ]]; then return 0; fi
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+enough_space() {
+  local db uploads need free
+  db="$(compose exec -T postgres psql -U usercue -d usercue -tAc "select pg_database_size('usercue')" | tr -dc 0-9 || true)"
+  uploads="$(compose run --rm --no-deps -T --entrypoint du app -sk /data | awk 'NR==1 {print $1}' | tr -dc 0-9 || true)"
+  need=$(( ( ${db:-0} / 1024 + ${uploads:-0} ) * 12 / 10 + 512000 ))
+  free="$(df -Pk "$DIR/backups" | awk 'NR==2 {print $4}' | tr -dc 0-9 || true)"
+  (( ${free:-0} >= need ))
+}
+
+pinned_image() {
+  [[ "$1" =~ :v[0-9]+\.[0-9]+\.[0-9]+$ || "$1" == *@sha256:* ]]
+}
+
+take_backup() {
+  local backup="$1" image="$2" image_id="$3" revision="$4" version="$5"
+  mkdir -p "$backup"
+  chmod 700 "$DIR/backups" "$backup"
+  compose exec -T postgres pg_dump -U usercue -Fc usercue > "$backup/db.dump" &&
+    compose run --rm --no-deps -T --entrypoint tar app -C /data -cf - . > "$backup/uploads.tar" &&
+    cp "$DIR/.env" "$backup/env" &&
+    printf 'version=%s\nimage=%s\nimage_id=%s\nrevision=%s\ncreated=%s\n' \
+      "$version" "$image" "$image_id" "$revision" "$(date -u +%FT%TZ)" > "$backup/meta"
+}
+
+return_to() {
+  local backup="$1" stamp version image image_id revision
+  stamp="$(basename "$backup")"
+  stamp="${stamp%%-*}"
+  version="$(read_kv "$backup/meta" version)"
+  image="$(read_kv "$backup/meta" image)"
+  image_id="$(read_kv "$backup/meta" image_id)"
+  revision="$(read_kv "$backup/meta" revision)"
+  set_state restoring restoring
+  compose stop app || true
+  compose exec -T postgres dropdb -U usercue --if-exists usercue &&
+    compose exec -T postgres createdb -U usercue usercue &&
+    compose exec -T postgres pg_restore -U usercue -d usercue < "$backup/db.dump" &&
+    compose run --rm --no-deps -T --entrypoint sh app -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$backup/uploads.tar" &&
+    git -C "$DIR" checkout -q --detach --force "$revision" &&
+    cp "$backup/env" "$DIR/.env" || return 1
+  chmod 600 "$DIR/.env"
+  if ! pinned_image "$image" && [ -n "$image_id" ]; then
+    set_setting USERCUE_IMAGE "usercue-rollback:$stamp"
+    set_setting USERCUE_PULL_POLICY never
+  fi
+  compose up -d --pull never --remove-orphans && health_wait "$version"
+}
+
+prune_backups() {
+  local old
+  find "$DIR/backups" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
+    grep -E '^[0-9]{8}T[0-9]{6}Z-' | sort | head -n -3 |
+    while read -r old; do
+      rm -rf "${DIR:?}/backups/$old"
+      docker image rm "usercue-rollback:${old%%-*}" >/dev/null 2>&1 || true
+    done
+}
+
+after_change() {
+  refresh_releases
+  set_state idle
+}
+
+valid_target() {
+  local previous="$1" target="$2"
+  [[ "$target" =~ $STABLE_TAG ]] && printf '%s\n' "$TAGS" | grep -qxF "$target" || return 1
+  [ -z "$previous" ] && return 0
+  [ "$(major_of "$target")" = "$(major_of "$previous")" ] && [ "$target" != "$previous" ] &&
+    [ "$(printf '%s\n%s\n' "$previous" "$target" | sort -V | tail -n 1)" = "$target" ]
+}
+
+cmd_run() {
+  local target="" previous image image_id container revision stamp backup reason
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --scheduled|--requested) shift ;;
+      --to) target="${2:-}"; shift 2 || { usage >&2; exit 64; } ;;
+      *) usage >&2; exit 64 ;;
+    esac
+  done
+  refresh_releases
+  previous="$RUNNING"
+  if [ -n "$target" ]; then
+    if ! valid_target "$previous" "$target"; then
+      log "Can't update to $target from ${previous:-this install}."
+      exit 64
+    fi
+  else
+    reason="$(support_reason)"
+    if [ "$reason" = not_a_release ] || [ "$reason" = not_official ]; then
+      log "This install doesn't follow UserCue releases, so it isn't updated here."
+      write_status
+      return 0
+    fi
+    target="$LATEST"
+  fi
+  if [ -z "$target" ]; then
+    log "UserCue ${previous:-} is the newest release."
+    write_status
+    return 0
+  fi
+
+  log "Updating UserCue from ${previous:-the current version} to $target."
+  if ! docker pull -q "$REGISTRY:$target" > /dev/null; then
+    log "Couldn't download $REGISTRY:$target. Nothing was changed."
+    record_result image_unavailable "$previous" "$target"
+    write_status
+    return 3
+  fi
+  mkdir -p "$DIR/backups"
+  if ! enough_space; then
+    log "Not enough free disk space for a backup. Nothing was changed."
+    record_result no_space "$previous" "$target"
+    write_status
+    return 3
+  fi
+
+  image="$(read_setting USERCUE_IMAGE)"
+  container="$(compose ps -q app || true)"
+  image_id=""
+  if [ -n "$container" ]; then image_id="$(docker inspect --format '{{.Image}}' "$container" || true)"; fi
+  revision="$(git -C "$DIR" rev-parse HEAD)"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  backup="$DIR/backups/$stamp-${previous:-unknown}"
+
+  set_state updating backing_up
+  compose stop app
+  if ! take_backup "$backup" "$image" "$image_id" "$revision" "$previous"; then
+    log "The backup failed, so UserCue wasn't updated."
+    rm -rf "$backup"
+    compose up -d --pull never app || true
+    record_result backup_failed "$previous" "$target"
+    after_change
+    return 3
+  fi
+  if [ -n "$image_id" ]; then docker tag "$image_id" "usercue-rollback:$stamp"; fi
+
+  set_state updating switching
+  if git -C "$DIR" fetch -q --depth 1 origin "refs/tags/$target:refs/tags/$target" &&
+     git -C "$DIR" checkout -q --detach --force "$target"; then
+    set_setting USERCUE_IMAGE "$REGISTRY:$target"
+    set_setting USERCUE_MANAGED_IMAGE "$REGISTRY:$target"
+    set_setting USERCUE_VERSION "$target"
+    set_setting USERCUE_PULL_POLICY always
+    set_state updating starting
+    if compose up -d --pull never --remove-orphans && health_wait "$target"; then
+      log "UserCue $target is running."
+      record_result ok "$previous" "$target"
+      prune_backups
+      after_change
+      return 0
+    fi
+  fi
+
+  log "UserCue $target didn't start. Restoring the backup of ${previous:-the previous version}."
+  skip_version "$target"
+  if return_to "$backup"; then
+    log "UserCue ${previous:-} is running again."
+    record_result rolled_back "$previous" "$target"
+    after_change
+    return 1
+  fi
+  log "The previous version didn't start either. The backup is in $backup."
+  record_result restore_failed "$previous" "$target"
+  after_change
+  return 2
+}
+
+cmd_restore() {
+  local name="${1:-}" backup previous version
+  if [ -z "$name" ]; then
+    name="$(find "$DIR/backups" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null |
+      grep -E '^[0-9]{8}T[0-9]{6}Z-' | sort | tail -n 1 || true)"
+  fi
+  if ! [[ "$name" =~ ^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9.]+$ ]] || [ ! -f "$DIR/backups/$name/meta" ]; then
+    log "There's no backup called ${name:-that}."
+    exit 5
+  fi
+  backup="$DIR/backups/$name"
+  refresh_releases
+  previous="$RUNNING"
+  version="$(read_kv "$backup/meta" version)"
+  log "Restoring the backup $name."
+  if return_to "$backup"; then
+    if [ -n "$previous" ] && [ "$previous" != "$version" ]; then skip_version "$previous"; fi
+    log "UserCue ${version:-} is running from the backup."
+    record_result restored "$previous" "$version"
+    after_change
+    return 0
+  fi
+  log "UserCue didn't start from the backup."
+  record_result restore_failed "$previous" "$version"
+  after_change
+  return 2
+}
+
 main() {
   configure
   local command="${1:-}"
@@ -223,6 +457,8 @@ main() {
   trim_log
   case "$command" in
     check) locked cmd_check ;;
+    run) locked cmd_run "$@" ;;
+    restore) locked cmd_restore "$@" ;;
     status) cat "$STATUS_DIR/status.json" ;;
     *) usage >&2; exit 64 ;;
   esac

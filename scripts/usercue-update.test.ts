@@ -102,6 +102,7 @@ function runScript(args: string[], stubEnv: Record<string, string> = {}, dir = "
       PATH: `${bin}:${process.env.PATH}`,
       USERCUE_DIR: dir,
       USERCUE_LOCK: lock,
+      USERCUE_LOCK_WAIT: "10",
       USERCUE_SYSTEMD_DIR: systemdDir,
       USERCUE_SYSTEMD_RUNTIME: systemdRuntime,
       USERCUE_ZONEINFO: zoneinfo,
@@ -140,7 +141,7 @@ function calls() {
 }
 
 function holdLock() {
-  const holder = Bun.spawn(["flock", lock, "sleep", "30"]);
+  const holder = Bun.spawn(["flock", "-o", lock, "sleep", "30"]);
   for (let i = 0; i < 100; i++) {
     if (Bun.spawnSync(["flock", "-n", lock, "true"]).exitCode !== 0) break;
     Bun.sleepSync(20);
@@ -170,7 +171,7 @@ stub(
   "docker",
   `echo "docker $*" >> "$COMMAND_LOG"
 case "$*" in
-  "pull "*) [ -z "\${STUB_PULL_FAIL:-}" ] ;;
+  "pull "*) [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
   *"psql"*) echo "\${STUB_DB_BYTES:-1000000}" ;;
   *"--entrypoint du app"*) printf '%s\\t/data\\n' "\${STUB_UPLOADS_KB:-100}" ;;
   *"pg_dump"*) echo DUMP ;;
@@ -281,4 +282,168 @@ test("an unknown command fails with usage", () => {
   const result = runScript(["dance"], {}, makeInstall(""));
   expect(result.code).toBe(64);
   expect(result.stderr).toContain("Usage");
+});
+
+function backupNames(dir: string) {
+  return readdirSync(join(dir, "backups")).sort();
+}
+
+test("run updates to the newest release, keeps a backup and prunes to three", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  for (const stamp of ["20261201T020000Z", "20261202T020000Z", "20261203T020000Z"]) {
+    mkdirSync(join(dir, "backups", `${stamp}-v1.4.1`), { recursive: true });
+  }
+  expect(runScript(["run", "--scheduled"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v1.4.3`);
+  expect(git(dir, "describe", "--tags", "--exact-match")).toBe("v1.4.3");
+  const backups = backupNames(dir);
+  expect(backups).toHaveLength(3);
+  expect(backups[0]).toBe("20261202T020000Z-v1.4.1");
+  const newest = backups.at(-1) ?? "";
+  expect(newest).toMatch(/^\d{8}T\d{6}Z-v1\.4\.2$/);
+  const meta = readFileSync(join(dir, "backups", newest, "meta"), "utf8");
+  expect(meta).toContain("version=v1.4.2");
+  expect(meta).toContain(`image=${registry}:v1.4.2`);
+  expect(meta).toContain("image_id=sha256:abc123");
+  expect(readFileSync(join(dir, "backups", newest, "db.dump"), "utf8")).toBe("DUMP\n");
+  expect(readFileSync(join(dir, "backups", newest, "uploads.tar"), "utf8")).toBe("TAR\n");
+  expect(readFileSync(join(dir, "backups", newest, "env"), "utf8")).toContain(
+    "USERCUE_VERSION=v1.4.2",
+  );
+  const status = readStatus(dir);
+  expect(status.running).toBe("v1.4.3");
+  expect(status.latest).toBeNull();
+  expect(status.state).toBe("idle");
+  expect(status.last).toMatchObject({ from: "v1.4.2", to: "v1.4.3", result: "ok", reason: null });
+  expect(calls()).toMatch(
+    /pull .*:v1\.4\.3[\s\S]*compose stop app[\s\S]*pg_dump[\s\S]*tag sha256:abc123 usercue-rollback:\d{8}T\d{6}Z[\s\S]*up -d --pull never/,
+  );
+  expect(calls()).toContain("image rm usercue-rollback:20261201T020000Z");
+});
+
+test("run does nothing on the newest release", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  expect(calls()).not.toContain("compose stop app");
+  expect(readStatus(dir).last).toBeNull();
+});
+
+test("run rolls back to the backup when the new version never answers", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const result = runScript(
+    ["run", "--scheduled"],
+    { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
+    dir,
+  );
+  expect(result.code).toBe(1);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
+  expect(git(dir, "describe", "--tags", "--exact-match")).toBe("v1.4.2");
+  expect(calls()).toMatch(/dropdb[\s\S]*createdb[\s\S]*pg_restore[\s\S]*tar -C \/data -xf -/);
+  expect(readFileSync(join(dir, ".update-skip"), "utf8")).toContain("v1.4.3");
+  const status = readStatus(dir);
+  expect(status.last).toMatchObject({ from: "v1.4.2", to: "v1.4.3", result: "rolled_back" });
+  expect(status.latest).toBeNull();
+  expect(status.state).toBe("idle");
+});
+
+test("run reports restore_failed and keeps the backup when the old version fails too", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const result = runScript(
+    ["run"],
+    { STUB_ROLLBACK_BROKEN: "1", USERCUE_HEALTH_TIMEOUT: "2" },
+    dir,
+  );
+  expect(result.code).toBe(2);
+  expect(readStatus(dir).last.result).toBe("restore_failed");
+  expect(backupNames(dir)).toHaveLength(1);
+});
+
+test("run changes nothing when the image can't be pulled or space is short", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run"], { STUB_PULL_FAIL: "1" }, dir).code).toBe(3);
+  expect(readStatus(dir).last).toMatchObject({ result: "image_unavailable", to: "v1.4.3" });
+  expect(runScript(["run"], { STUB_FREE_KB: "1000", STUB_DB_BYTES: "1000000000" }, dir).code).toBe(
+    3,
+  );
+  expect(readStatus(dir).last).toMatchObject({ result: "no_space", to: "v1.4.3" });
+  expect(calls()).not.toContain("compose stop app");
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(existsSync(join(dir, ".update-skip"))).toBe(false);
+});
+
+test("a second run waits for the lock instead of running alongside", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const held = holdLock();
+  try {
+    expect(runScript(["run"], { USERCUE_LOCK_WAIT: "1" }, dir).code).toBe(4);
+    expect(calls()).not.toContain("pull");
+  } finally {
+    held.release();
+  }
+});
+
+test("restore returns to the newest backup and skips the version it left", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  writeFileSync(callLog, "");
+  expect(runScript(["restore"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
+  expect(git(dir, "describe", "--tags", "--exact-match")).toBe("v1.4.2");
+  expect(calls()).toMatch(/compose stop app[\s\S]*pg_restore[\s\S]*tar -C \/data -xf -/);
+  expect(readFileSync(join(dir, ".update-skip"), "utf8")).toContain("v1.4.3");
+  expect(readStatus(dir).last).toMatchObject({ from: "v1.4.3", to: "v1.4.2", result: "restored" });
+});
+
+test("restore refuses a backup name that isn't one", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["restore", "../../etc"], {}, dir).code).toBe(5);
+  expect(calls()).not.toContain("compose stop app");
+});
+
+test("run --to accepts only a newer stable release in the same major", () => {
+  makeUpstream(["v1.4.2", "v1.4.3", "v2.0.0"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["run", "--to", "v2.0.0"], {}, dir).code).toBe(64);
+  expect(runScript(["run", "--to", "v1.4.1"], {}, dir).code).toBe(64);
+  expect(runScript(["run", "--to", "main"], {}, dir).code).toBe(64);
+  expect(calls()).not.toContain("pull");
+});
+
+test("rollback from a latest install pins the image that was running", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("", {
+    USERCUE_IMAGE: `${registry}:latest`,
+    USERCUE_MANAGED_IMAGE: `${registry}:latest`,
+  });
+  const result = runScript(
+    ["run", "--to", "v1.4.3"],
+    { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
+    dir,
+  );
+  expect(result.code).toBe(1);
+  expect(readSetting(dir, "USERCUE_IMAGE")).toMatch(/^usercue-rollback:\d{8}T\d{6}Z$/);
+  expect(readSetting(dir, "USERCUE_PULL_POLICY")).toBe("never");
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("");
+});
+
+test("run moves a latest install to a release", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("", {
+    USERCUE_IMAGE: `${registry}:latest`,
+    USERCUE_MANAGED_IMAGE: `${registry}:latest`,
+  });
+  expect(runScript(["run", "--to", "v1.4.3"], {}, dir).code).toBe(0);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v1.4.3`);
+  expect(backupNames(dir)[0]).toMatch(/^\d{8}T\d{6}Z-unknown$/);
 });
