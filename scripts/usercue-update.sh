@@ -309,6 +309,7 @@ return_to() {
   chmod 600 "$DIR/.env"
   if ! pinned_image "$image" && [ -n "$image_id" ]; then
     set_setting USERCUE_IMAGE "usercue-rollback:$stamp"
+    set_setting USERCUE_MANAGED_IMAGE "usercue-rollback:$stamp"
     set_setting USERCUE_PULL_POLICY never
   fi
   compose up -d --pull never --remove-orphans && health_wait "$version"

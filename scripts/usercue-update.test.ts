@@ -456,6 +456,7 @@ test("rollback from a latest install pins the image that was running", () => {
   );
   expect(result.code).toBe(1);
   expect(readSetting(dir, "USERCUE_IMAGE")).toMatch(/^usercue-rollback:\d{8}T\d{6}Z$/);
+  expect(readSetting(dir, "USERCUE_MANAGED_IMAGE")).toBe(readSetting(dir, "USERCUE_IMAGE"));
   expect(readSetting(dir, "USERCUE_PULL_POLICY")).toBe("never");
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("");
 });

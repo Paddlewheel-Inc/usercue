@@ -109,6 +109,7 @@ case "$1" in
       git -C "$USERCUE_DIR" checkout -q --detach --force "$3" || exit 3
     sed -i -e "s|^USERCUE_IMAGE=.*|USERCUE_IMAGE=${registry}:$3|" \\
       -e "s|^USERCUE_MANAGED_IMAGE=.*|USERCUE_MANAGED_IMAGE=${registry}:$3|" \\
+      -e "s|^USERCUE_PULL_POLICY=.*|USERCUE_PULL_POLICY=always|" \\
       -e "/^USERCUE_VERSION=/d" "$USERCUE_DIR/.env"
     echo "USERCUE_VERSION=$3" >> "$USERCUE_DIR/.env"
     exit "\${STUB_RUN_EXIT:-0}" ;;
@@ -455,6 +456,37 @@ test("a piped re-run finishes every step when the update reads from stdin", () =
   expect(commands).toContain("docker compose up");
   expect(result.stdout.toString()).toContain("UserCue is running.");
 });
+
+function rolledBack(name: string) {
+  const dir = legacyInstall(name);
+  const rollback = "usercue-rollback:20261209T020000Z";
+  const env = readFileSync(join(dir, ".env"), "utf8")
+    .replace(/^USERCUE_IMAGE=.*$/m, `USERCUE_IMAGE=${rollback}`)
+    .replace(/^USERCUE_MANAGED_IMAGE=.*$/m, `USERCUE_MANAGED_IMAGE=${rollback}`)
+    .replace(/^USERCUE_PULL_POLICY=.*$/m, "USERCUE_PULL_POLICY=never");
+  writeFileSync(join(dir, ".env"), env);
+  return rollback;
+}
+
+test("after a failed move to releases is rolled back, a re-run tries the update again", () => {
+  rolledBack("legacy-rolled-back");
+  const result = install("legacy-rolled-back");
+  expect(result.code).toBe(0);
+  expect(result.log).toContain("usercue-update.sh run --to v1.4.2 --allow-major");
+  expect(result.log).not.toContain("docker build");
+  expect(result.setting("USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
+});
+
+test("changing the port after a rollback keeps the restored image without pulling or building it", async () => {
+  const rollback = rolledBack("legacy-rolled-back-port");
+  const result = await drive("legacy-rolled-back-port", ["\x1b[B", "\x1b[B", "\r", "\r", "\r"]);
+  expect(result.code).toBe(0);
+  expect(result.setting("USERCUE_IMAGE")).toBe(rollback);
+  expect(result.setting("USERCUE_PULL_POLICY")).toBe("never");
+  expect(result.log).not.toContain("docker build");
+  expect(result.log).not.toMatch(/docker compose pull .*app/);
+  expect(result.log).toContain("docker compose up");
+}, 20_000);
 
 test("a failed update stops the installer and says the backup was restored", () => {
   legacyInstall("legacy-failed");

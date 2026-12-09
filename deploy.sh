@@ -1047,7 +1047,10 @@ configure_image() {
   managed_image=""
   if [ -z "$image" ]; then
     image="$registry:latest"
-    if [ -n "$ref" ]; then
+    if [ -z "$ref" ] && [[ "$previous_image" == usercue-rollback:* ]]; then
+      image="$previous_image"
+      pull_policy=never
+    elif [ -n "$ref" ]; then
       expected_revision="$revision"
       tag_commit="$(git rev-parse --verify --quiet "refs/tags/$ref^{commit}" || true)"
       if [[ "$ref" =~ $release_tag ]] &&
@@ -1202,8 +1205,10 @@ start_app() {
   step "Starting UserCue with $image"
   if [ -n "$DOMAIN" ]; then services+=(caddy); fi
   if [ "$pull_policy" = never ]; then
-    run_step "Building UserCue" "Built UserCue" \
-      docker build --build-arg "SOURCE_REVISION=$revision" --tag "$image" . || die "The build failed. The log is in $INSTALL_LOG."
+    if [[ "$image" != usercue-rollback:* ]]; then
+      run_step "Building UserCue" "Built UserCue" \
+        docker build --build-arg "SOURCE_REVISION=$revision" --tag "$image" . || die "The build failed. The log is in $INSTALL_LOG."
+    fi
   else
     services+=(app)
   fi
