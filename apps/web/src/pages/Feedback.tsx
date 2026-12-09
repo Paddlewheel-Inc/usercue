@@ -187,6 +187,7 @@ export function Feedback() {
               <button
                 key={o.value}
                 type="button"
+                aria-pressed={sort === o.value}
                 onClick={() => setSort(o.value)}
                 className={`h-8 rounded-full px-3.5 text-[13px] transition-colors ${
                   sort === o.value ? "bg-surface text-fg" : "text-muted hover:text-fg"
@@ -265,6 +266,7 @@ function Filter({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] transition-colors ${
         active ? "bg-accent text-white" : "text-muted hover:bg-hover hover:text-fg"

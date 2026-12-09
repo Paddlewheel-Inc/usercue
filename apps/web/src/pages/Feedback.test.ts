@@ -48,3 +48,10 @@ test("an extra filter that matches nothing offers to clear the filters", () => {
 test("the search box has a name for screen readers", () => {
   expect(render("", {})).toContain('aria-label="Search posts"');
 });
+
+test("the chosen status and sort are marked as pressed", () => {
+  const html = render("status=planned", { status: "planned" });
+  expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>All<\/button>/);
+  expect(html).toMatch(/<button type="button" aria-pressed="true"[^>]*>Top<\/button>/);
+  expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>New<\/button>/);
+});
