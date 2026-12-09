@@ -547,9 +547,13 @@ export function CopyField({ label, value }: { label: string; value: string }) {
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-fg"
           aria-label="Copy"
           onClick={() => {
-            void navigator.clipboard.writeText(value);
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1500);
+            navigator.clipboard.writeText(value).then(
+              () => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1500);
+              },
+              () => window.prompt(label, value),
+            );
           }}
         >
           {copied ? <Check /> : <Copy />}
