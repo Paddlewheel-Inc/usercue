@@ -106,22 +106,91 @@ export const EMBED_SCRIPT = `(function () {
       .catch(function () {});
   }
 
-  var loaded = false;
+  var views = updates ? ["changelog"] : ["feedback"];
+  if (updates && data.feedback === "on") views.push("feedback");
+
+  var content = document.createElement("div");
+  content.style.cssText = "display:flex;flex-direction:column;height:100%";
+  var tabs = document.createElement("div");
+  var body = document.createElement("div");
+  body.style.cssText = "flex:1;min-height:0";
+  if (views.length > 1) {
+    tabs.style.cssText = "display:flex;gap:4px;padding:8px;border-bottom:1px solid #e4e4e7";
+    content.appendChild(tabs);
+  }
+  content.appendChild(body);
+  panel.appendChild(content);
+
+  var pages = {};
+  function show(kind) {
+    if (!pages[kind]) {
+      pages[kind] = createFrame(kind, kind === "feedback" ? data.board || "" : "");
+      body.appendChild(pages[kind]);
+    }
+    views.forEach(function (view, index) {
+      if (pages[view]) pages[view].style.display = view === kind ? "block" : "none";
+      var tab = tabs.children[index];
+      if (!tab) return;
+      tab.setAttribute("aria-pressed", String(view === kind));
+      tab.style.background = view === kind ? accent : "transparent";
+      tab.style.color = view === kind ? "#fff" : "#52525b";
+    });
+  }
+
+  if (views.length > 1) {
+    views.forEach(function (view) {
+      var tab = document.createElement("button");
+      tab.type = "button";
+      tab.textContent = view === "changelog" ? "What's new" : "Feedback";
+      tab.style.cssText =
+        "flex:1;border:0;border-radius:999px;padding:8px;cursor:pointer;" +
+        "font:600 13px/1 ui-sans-serif,system-ui,sans-serif";
+      tab.addEventListener("click", function () {
+        show(view);
+      });
+      tabs.appendChild(tab);
+    });
+  }
+
+  var shown = false;
+  var motion = null;
+  var closed = { opacity: 0, transform: "translateY(16px) scale(.94)" };
+  var opened = { opacity: 1, transform: "none" };
+  panel.style.transformOrigin = "bottom " + side;
+
+  function animate(open) {
+    if (motion) motion.cancel();
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still || !panel.animate) {
+      panel.hidden = !open;
+      return;
+    }
+    panel.hidden = false;
+    motion = panel.animate(open ? [closed, opened] : [opened, closed], {
+      duration: open ? 220 : 140,
+      easing: "cubic-bezier(.2,.8,.2,1)",
+    });
+    if (!open) {
+      motion.onfinish = function () {
+        panel.hidden = true;
+      };
+    }
+  }
+
   function toggle(open) {
-    panel.hidden = !open;
+    if (open === shown) return;
+    shown = open;
+    animate(open);
     if (open && badge) {
       badge.hidden = true;
       button.removeAttribute("aria-label");
       try { localStorage.setItem(seenKey, String(Math.floor(Date.now() / 1000))); } catch (error) {}
     }
-    if (open && !loaded) {
-      loaded = true;
-      panel.appendChild(createFrame(updates ? "changelog" : "feedback", updates ? "" : data.board || ""));
-    }
+    if (open && !body.firstChild) show(views[0]);
   }
 
   button.addEventListener("click", function () {
-    toggle(panel.hidden);
+    toggle(!shown);
   });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") toggle(false);

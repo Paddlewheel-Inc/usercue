@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Changelog: readers can get new updates by email without voting. The form shows on the changelog page when email is set up, and each address confirms before it gets anything.
-- Embeds: a "What's new" bell for your own site shows how many updates a visitor hasn't read. Copy the snippet from Settings, next to the other embeds.
+- Embeds: a "What's new" bell for your own site shows how many updates a visitor hasn't read. In Settings, under Embed, choose whether the widget button shows feedback, the changelog or both, then copy the snippet. The widget panels now slide open.
 - Posts: Progress now sits above the other sections and starts collapsed, showing only the latest step. Open it to see the full history.
 - Visitor guide: each step on the board's guide card now has a short video of it below the text. Click a video to watch it larger.
 - Installer: run from a terminal, the installer now asks its questions with arrow-key menus: the address (a domain with HTTPS, or the server's address and port, with a live DNS check), automatic updates and their window, and a summary to install, change an answer, or open Advanced (install folder, stricter HTTPS, an older release). Each step shows a spinner and a tick, Docker's output goes to `install.log`, and a failed step shows its last lines. Scripted installs with `--yes` work as before, with new `--auto-updates`, `--update-window`, and `--update-timezone` options. New install folders with spaces or other special characters are refused before anything is written. An existing install in such a folder still runs and updates, without automatic updates.
