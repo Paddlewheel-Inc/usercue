@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import { usePostProgress } from "../lib/previewQueries";
 import { SectionTitle } from "./work";
@@ -19,14 +20,23 @@ const DOT: Record<Item["kind"], string> = {
 
 export function PostProgress({ postId }: { postId: number }) {
   const { data } = usePostProgress(postId);
+  const [open, setOpen] = useState(false);
   const items = data?.items ?? [];
   if (items.length < 2) return null;
+  const shown = open ? items : items.slice(-1);
   return (
     <section className="flex flex-col gap-3" aria-label="Progress">
-      <SectionTitle title="Progress" />
+      <SectionTitle
+        title="Progress"
+        count={items.length}
+        open={open}
+        onToggle={() => setOpen(!open)}
+      />
       <ol className="relative flex flex-col gap-3 pl-5">
-        <span aria-hidden className="absolute top-1.5 bottom-1.5 left-[5px] w-px bg-line" />
-        {items.map((item) => (
+        {open && (
+          <span aria-hidden className="absolute top-1.5 bottom-1.5 left-[5px] w-px bg-line" />
+        )}
+        {shown.map((item) => (
           <li key={item.id} className="relative flex min-w-0 flex-col">
             <span
               aria-hidden

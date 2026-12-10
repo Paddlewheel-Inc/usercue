@@ -1,10 +1,67 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { dismissGuide, guideDismissed } from "../lib/onboarding";
 import { useMe } from "../lib/queries";
 import { ArrowUp, Bell, Close, Plus } from "./icons";
 
-function Step({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+interface Clip {
+  src: string;
+  title: string;
+}
+
+const reducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+function ClipDialog({ clip, onClose }: { clip: Clip; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={clip.title}
+      className="card m-auto w-[min(60rem,calc(100%-1.5rem))] animate-rise p-2 backdrop:bg-black/70"
+      onClose={onClose}
+      onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
+    >
+      <video
+        src={clip.src}
+        className="block w-full rounded-xl"
+        controls
+        autoPlay={!reducedMotion()}
+        loop
+        muted
+        playsInline
+      />
+      <div className="flex justify-end pt-2">
+        <button
+          type="button"
+          className="btn-quiet h-7 px-3 text-[12px]"
+          onClick={() => dialog.current?.close()}
+        >
+          Close
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function Step({
+  icon,
+  title,
+  clip,
+  onWatch,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  clip: string;
+  onWatch: (clip: Clip) => void;
+  children: ReactNode;
+}) {
   return (
     <li className="flex gap-3">
       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-text">
@@ -13,6 +70,22 @@ function Step({ icon, title, children }: { icon: ReactNode; title: string; child
       <span className="min-w-0">
         <span className="block text-[13px] font-medium">{title}</span>
         <span className="mt-0.5 block text-[12px] leading-5 text-muted">{children}</span>
+        <button
+          type="button"
+          aria-label={`Enlarge the video: ${title}`}
+          className="lift mt-2 block w-full cursor-zoom-in overflow-hidden rounded-xl"
+          onClick={() => onWatch({ src: clip, title })}
+        >
+          <video
+            src={clip}
+            className="block aspect-[1574/1080] w-full"
+            autoPlay={!reducedMotion()}
+            loop
+            muted
+            playsInline
+            preload="metadata"
+          />
+        </button>
       </span>
     </li>
   );
@@ -21,6 +94,7 @@ function Step({ icon, title, children }: { icon: ReactNode; title: string; child
 export function VisitorGuide() {
   const { data: me } = useMe();
   const [hidden, setHidden] = useState(guideDismissed);
+  const [watching, setWatching] = useState<Clip | null>(null);
   if (!me?.visitorGuide || me.user?.staff || hidden) return null;
 
   function close() {
@@ -50,14 +124,29 @@ export function VisitorGuide() {
         </p>
       </div>
       <ol className="grid gap-4 sm:grid-cols-3">
-        <Step icon={<Plus width={14} height={14} />} title="Share an idea">
+        <Step
+          icon={<Plus width={14} height={14} />}
+          title="Share an idea"
+          clip="/guide/post.mp4"
+          onWatch={setWatching}
+        >
           Write a new post below. Similar ideas show up while you type, so you can vote on one
           instead.
         </Step>
-        <Step icon={<ArrowUp width={14} height={14} />} title="Vote">
+        <Step
+          icon={<ArrowUp width={14} height={14} />}
+          title="Vote"
+          clip="/guide/vote.mp4"
+          onWatch={setWatching}
+        >
           Vote for the suggestions you want. Those with the most votes are listed first.
         </Step>
-        <Step icon={<Bell width={14} height={14} />} title="Follow along">
+        <Step
+          icon={<Bell width={14} height={14} />}
+          title="Follow along"
+          clip="/guide/follow.mp4"
+          onWatch={setWatching}
+        >
           Follow a suggestion to hear when its status changes.
           {me.changelogEnabled && (
             <>
@@ -76,6 +165,7 @@ export function VisitorGuide() {
           Got it
         </button>
       </div>
+      {watching && <ClipDialog clip={watching} onClose={() => setWatching(null)} />}
     </section>
   );
 }
