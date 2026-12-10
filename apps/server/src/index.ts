@@ -3,6 +3,7 @@ import { MAX_REQUEST_BYTES } from "@usercue/shared";
 import type { Context } from "hono";
 import { serveStatic } from "hono/bun";
 import { app } from "./app";
+import { cacheHashedAssets } from "./assetCache";
 import { limitBodies } from "./bodyLimit";
 import { initDb } from "./db";
 import { env } from "./env";
@@ -78,7 +79,7 @@ if (env.production) {
     });
   }
 
-  app.use("*", serveStatic({ root, precompressed: true }));
+  app.use("*", serveStatic({ root, precompressed: true, onFound: cacheHashedAssets }));
   app.get("*", page);
 }
 
