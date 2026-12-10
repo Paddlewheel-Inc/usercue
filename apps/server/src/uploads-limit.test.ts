@@ -1,10 +1,13 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 
-const workspace = await import("./workspace");
+const workspace = { ...(await import("./workspace")) };
 mock.module("./workspace", () => ({
   ...workspace,
   uploadLimits: async () => ({ imageBytes: 1_500_000, videoBytes: 32_000_000 }),
 }));
+afterAll(() => {
+  mock.module("./workspace", () => workspace);
+});
 const { uploads } = await import("./routes/uploads");
 
 test("refuses an upload larger than the limits before reading it", async () => {
