@@ -30,6 +30,7 @@ import { EditedLabel } from "./EditHistory";
 import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
 import { Archive, Check, Flag, More, Pencil, Pin, Plus, Trash } from "./icons";
+import { LinkPreviewDialog } from "./LinkPreviewDialog";
 import { MergePanel } from "./MergeDialog";
 import { DeletePostDialog, MessageDialog } from "./MessageDialog";
 import { OAuthButtons } from "./OAuthButtons";
@@ -64,6 +65,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [messaging, setMessaging] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -134,6 +136,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                       onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
                       onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
                       onMerge={canEdit ? () => setMerging(true) : undefined}
+                      onPreview={canEdit ? () => setPreviewing(true) : undefined}
                       onMessage={canMessage && messageable ? () => setMessaging(true) : undefined}
                       onDelete={canDelete ? () => setDeleting(true) : undefined}
                     />
@@ -216,6 +219,9 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
             <PostValidation postId={post.id} />
             {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
+            {previewing && (
+              <LinkPreviewDialog postId={post.id} onClose={() => setPreviewing(false)} />
+            )}
             {messaging && post.authorId != null && (
               <MessageDialog
                 userId={post.authorId}
@@ -562,6 +568,7 @@ function PostMenu({
   onPin,
   onArchive,
   onMerge,
+  onPreview,
   onMessage,
   onDelete,
 }: {
@@ -570,6 +577,7 @@ function PostMenu({
   onPin?: () => void;
   onArchive?: () => void;
   onMerge?: () => void;
+  onPreview?: () => void;
   onMessage?: () => void;
   onDelete?: () => void;
 }) {
@@ -625,6 +633,19 @@ function PostMenu({
             >
               <Archive width={14} height={14} />
               {archived ? "Unarchive" : "Archive"}
+            </button>
+          )}
+          {onPreview && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                onPreview();
+              }}
+            >
+              Link preview…
             </button>
           )}
           {onMerge && (

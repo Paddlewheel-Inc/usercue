@@ -37,6 +37,8 @@ import { onboarding } from "./routes/onboarding";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
+import { postCard } from "./routes/postCard";
+import { postLinkPreview } from "./routes/postLinkPreview";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { postVisibility } from "./routes/postVisibility";
@@ -113,6 +115,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", githubPosts)
   .route("/posts", issuePosts)
   .route("/posts", previews)
+  .route("/posts", postLinkPreview)
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)
@@ -137,6 +140,7 @@ const api = new Hono<AppEnv>()
   .route("/og", og)
   .route("/settings", emailPolicy)
   .route("/settings", emailTemplates)
+  .route("/settings", postCard)
   .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
   .route("/settings", health)

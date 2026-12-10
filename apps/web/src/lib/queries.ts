@@ -1236,6 +1236,38 @@ export const useSubscription = (token: string) =>
     retry: false,
   });
 
+export const usePostCard = () =>
+  useQuery({
+    queryKey: ["post-card"],
+    queryFn: () => unwrap(api.settings["post-card"].$get()),
+  });
+
+export function useSavePostCard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (svg: string | null): Promise<{ custom: boolean }> =>
+      svg === null
+        ? unwrap(api.settings["post-card"].$delete())
+        : unwrap(api.settings["post-card"].$put({ json: { svg } })),
+    onSuccess: (data) => qc.setQueryData(["post-card"], data),
+  });
+}
+
+export const useLinkPreview = (id: number) =>
+  useQuery({
+    queryKey: ["link-preview", id],
+    queryFn: () => unwrap(api.posts[":id"]["link-preview"].$get({ param: { id: String(id) } })),
+  });
+
+export function useSaveLinkPreview(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: { title: string; image: string }) =>
+      unwrap(api.posts[":id"]["link-preview"].$put({ param: { id: String(id) }, json })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["link-preview", id] }),
+  });
+}
+
 export const useLeaveSubscription = (token: string) =>
   useMutation({
     mutationFn: () =>

@@ -61,6 +61,7 @@ export const BACKUP_TABLES = [
   "post_previews",
   "post_test_invites",
   "email_templates",
+  "post_card_template",
   "discord_embeds",
   "messages",
   "team_board",

@@ -54,6 +54,7 @@ import {
   Workflow,
 } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
+import { PostCardTemplate } from "../components/PostCardTemplate";
 import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
@@ -1323,6 +1324,7 @@ function BrandingSettings() {
             </span>
           )}
         />
+        <PostCardTemplate />
       </section>
 
       <section className="flex flex-col gap-3">
