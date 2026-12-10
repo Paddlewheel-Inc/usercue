@@ -344,6 +344,10 @@ function EmbedSettings() {
         value={`<script src="${origin}/api/embed.js"${boardAttr} defer></script>`}
       />
       <CopyField
+        label="What's new bell"
+        value={`<script src="${origin}/api/embed.js" data-widget="changelog" defer></script>`}
+      />
+      <CopyField
         label="Inline board"
         value={`<div data-usercue-embed="feedback"${boardAttr}></div>`}
       />

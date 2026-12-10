@@ -27,3 +27,23 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("subscribers confirm, get queued and
     assert.equal((await post("/" + token + "/confirm")).status, 404);
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("the widget feed follows the changelog setting", () =>
+  withDatabase(`
+    import { app } from "./apps/server/src/app";
+    import { db } from "./apps/server/src/db";
+    const feed = async () => {
+      const response = await app.request("/api/embed/updates");
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      return (await response.json()).published;
+    };
+    await feed();
+    await db.query(
+      "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100), ('Later', 'A', 99999999999)",
+    ).run();
+    await db.query("UPDATE workspace SET changelog_enabled = 0").run();
+    assert.deepEqual(await feed(), []);
+    await db.query("UPDATE workspace SET changelog_enabled = 1").run();
+    assert.deepEqual((await feed()).map(Number), [100]);
+  `),
+);

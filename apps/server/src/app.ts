@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { EMBED_SCRIPT } from "./embed";
+import { EMBED_SCRIPT, publishedUpdates } from "./embed";
 import { announceChanges } from "./live";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
@@ -177,6 +177,12 @@ export const app = new Hono()
     c.body(EMBED_SCRIPT, 200, {
       "Content-Type": "text/javascript; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
+      "Access-Control-Allow-Origin": "*",
+    }),
+  )
+  .get("/api/embed/updates", async (c) =>
+    c.json({ published: await publishedUpdates() }, 200, {
+      "Cache-Control": "public, max-age=300",
       "Access-Control-Allow-Origin": "*",
     }),
   )
