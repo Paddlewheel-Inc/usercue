@@ -120,6 +120,8 @@ curl -fsSL https://usercue.app/install.sh | sudo bash -s -- --domain feedback.ex
 
 The installer sets up Docker, generates your secrets, and puts automatic HTTPS in front with Caddy. Open your domain and create the owner account. That's it.
 
+Run without flags, it asks how people reach UserCue and when to update. By default, new stable releases install overnight. Each update takes a backup first and goes back to it if the new version doesn't start. Owners can also update from Settings › Updates, and running the install command again lets you update, change the schedule, or restore a backup.
+
 > [!IMPORTANT]
 > The installer writes a `.env` containing your `SECRET_KEY`. Back it up. It encrypts the secrets UserCue stores, such as sign-in provider secrets, two-factor keys, email passwords, and webhook URLs, and without it they can't be read.
 
@@ -146,7 +148,7 @@ UserCue listens on port `3000`. Before exposing it to the internet, set these in
 
 </details>
 
-Installer flags, upgrades, and every environment variable are in the [self-hosting guide](docs/self-hosting.md).
+Installer flags (including `--auto-updates`, `--update-window`, and `--update-timezone`), updates, and every environment variable are in the [self-hosting guide](docs/self-hosting.md).
 
 <br />
 

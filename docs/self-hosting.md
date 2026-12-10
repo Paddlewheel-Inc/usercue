@@ -10,13 +10,27 @@ The installer sets up Docker, generates your secrets, and can put automatic HTTP
 curl -fsSL https://usercue.app/install.sh | sudo bash
 ```
 
+Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j and k) to choose, Enter to confirm, and q to quit. In a menu opened from another one, such as Advanced, Esc goes back. Nothing is written until you choose Install.
+
+1. It checks the server and offers to install Docker if it's missing.
+2. It asks how people will reach UserCue: at a domain with HTTPS, or at the server's address and a port. If the domain doesn't point at the server yet, you can check again, continue anyway, or change the domain.
+3. It asks about automatic updates. They're on by default, between 02:00 and 03:00 in the server's time zone. To pick another time, use ← and → to change the hours and Tab to switch between the start and the end. The time zone is asked next.
+4. It shows a summary. Choose Install, change an answer, or open Advanced to pick the install folder, the stricter HTTPS mode, or an older release.
+
+Each step then shows a spinner and a tick. Docker's output goes to `install.log` in the install folder, and a step that fails shows its last 20 lines.
+
+With `--yes`, or without a terminal (for example in a provisioning script), nothing is asked and the flags below are used.
+
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `--domain` | none | Public domain. Turns on HTTPS |
 | `--tls-key-exchange` | `auto` | Pass `hybrid-only` to require TLS 1.3 and X25519MLKEM768 on the HTTPS domain |
 | `--port` | `3000` | Port for plain HTTP mode |
-| `--dir` | `/opt/usercue` | Install directory |
-| `--branch` | `main` | Git branch or tag to deploy |
+| `--dir` | `/opt/usercue` | Install directory. Letters, numbers, `.`, `_`, `-` and `/` only |
+| `--branch` | newest stable release | Release tag or branch to deploy |
+| `--auto-updates` | `on` for new installs | `on` or `off`. Installs from an older installer keep updates off until you turn them on |
+| `--update-window` | `02:00-03:00` | When automatic updates may run, from 1 to 12 whole hours. The window can cross midnight |
+| `--update-timezone` | the server's | Time zone of the window, such as `Europe/London` |
 | `--yes` | off | Never prompt |
 | `--force` | off | Continue even if the domain does not point at this server yet |
 
@@ -26,7 +40,7 @@ This setting covers the connection to Caddy. A CDN or another proxy that termina
 
 The bundled PostgreSQL service and the Caddy-to-app hop use the private Docker network. To require hybrid TLS for a remote database, set `DATABASE_TLS_KEY_EXCHANGE=hybrid-only` and use its certificate hostname in the connection string. For a private CA, make its PEM file available to the app and set `NODE_EXTRA_CA_CERTS` to that path. Stored integration secrets use AES-256-GCM with a fresh nonce per write. Ordinary feedback, uploads, and database backups need storage-level encryption if you want those encrypted at rest.
 
-A fresh install uses the published `latest` image. Pass `--branch v1.3.7` to install that release image, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref.
+A fresh install uses the newest stable release, such as `v1.4.2`, and its published image. Pass `--branch v1.3.7` to install an older release, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A release install is never moved back to an older release. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref. Installs that follow a branch or a custom image aren't updated automatically.
 
 > [!IMPORTANT]
 > The installer writes a `.env` with a generated `SECRET_KEY`. Back that file up. The key encrypts the secrets UserCue saves in your database, such as sign-in provider secrets, two-factor keys, email passwords, and webhook URLs. If you lose it, those values can no longer be read.
@@ -57,9 +71,50 @@ The app listens on port `3000`. The first visit asks you to create the owner acc
 > [!NOTE]
 > Setting `COOKIE_SECURE=true` on a site served over plain HTTP stops sign in from working, because browsers will not send Secure cookies over HTTP.
 
+## Updates
+
+Installs made with the installer follow stable releases, such as `v1.4.3`. Updates never install release candidates. Every update follows the same steps:
+
+1. The new image is downloaded while the current version keeps running. If the download fails, nothing changes.
+2. UserCue checks there is room for a backup: the database and uploads, plus a fifth, plus 500 MB. If there isn't, nothing changes.
+3. UserCue stops for a couple of minutes while the database, uploads, `.env`, and the running image are backed up.
+4. The new version starts. If it hasn't answered within 3 minutes, the backup is restored, the previous version starts again, and that release is skipped until a newer one comes out.
+
+If the server restarts in the middle of an update, the update service finishes the job once Docker is running again: it starts UserCue as it was, or restores the backup if the new version had already been switched in.
+
+The newest 3 backups are kept in `backups` in the install folder, readable only by root. The update log is `logs/update.log`.
+
+### Automatic updates
+
+When automatic updates are on, the server updates at a random moment inside the window, for example between 02:00 and 03:00. It checks for new releases once a day, so Settings shows when one is available even with automatic updates off. Updates stay within the running major version. When a new major version comes out, Settings › Updates links to its release notes, and you move to it by running the installer again.
+
+Automatic updates need systemd. On servers without it, update from the installer.
+
+### Update from the web
+
+Owners can update from Settings › Updates. It shows the running version, the newest stable release with a What's new link, and Update now. After pressing Update now, keep the page open. A progress bar follows the download, the backup and install, and the restart, and the page reloads once the new version answers. UserCue is offline while it backs up and installs, so that part of the bar is an estimate. If the update was rolled back, the page says so. It also says so if the server turns the request down, for example because another owner has already installed that release. Owners can also turn automatic updates on or off and choose the window and time zone there. The server applies the change within a minute.
+
+Members who can manage settings but aren't owners see the status but can't change it. Owners also see a notice on the dashboard when an update is available, or when the last one didn't finish.
+
+The web app never controls Docker. It leaves a small request in the install folder, and the server's update service carries it out.
+
+### From the installer
+
+Run the install command again on a server that already has UserCue to open its menu:
+
+- Update to v1.4.3, when a newer release of the running major version is out. When a new major version is out, it's offered as well and marked so you can read what's changed first.
+- Automatic updates, to turn them on or off and change the window and time zone.
+- Change address or port.
+- Restore the backup from 1 December 2026 (v1.4.1). This puts back the database, uploads, and version from the newest backup, and anything that changed since is lost. Automatic updates then skip the version you left until a newer one comes out.
+- Show recent logs, from the update log and the app.
+
+The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release of the running major version, with a backup first. To move to a new major version without the menu, pass `--branch` with its tag, such as `--branch v2.0.0`. If the server can't reach GitHub, the menu still opens, without the update.
+
 ## Upgrade an existing workspace
 
 **VPS installer.** Rerun the install command from the original installation, including `--dir` if you chose a custom directory. The installer reuses your saved address. If an older `.env` has no `PUBLIC_URL`, the installer can recover it from the single hostname in its generated Caddyfile. Keep the existing `.env` and data volumes. They hold your database credentials, uploads, and encryption key.
+
+An install made by an older installer, which followed `main` and the `latest` image, moves to the newest stable release the first time you rerun it, with a backup first. If that release doesn't start, the backup is restored and the installer stops. Automatic updates stay off until you turn them on in the installer or in Settings › Updates.
 
 **Manually managed Docker Compose.** If your workspace uses OAuth-only sign-in, check its public address before you restart it. An existing `PUBLIC_URL` or `USERCUE_DOMAIN` covers this. If you manage your own proxy and neither value is set, add `PUBLIC_URL=https://feedback.example.com` to the app environment once, using your actual address. For a local-only Compose install, use `http://localhost:3000` or the port you publish.
 

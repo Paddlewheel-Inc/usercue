@@ -55,6 +55,7 @@ import { teamBoard } from "./routes/teamBoard";
 import { triage } from "./routes/triage";
 import { twoFactor } from "./routes/twoFactor";
 import { unsubscribe } from "./routes/unsubscribe";
+import { updates } from "./routes/updates";
 import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
 import { workflow } from "./routes/workflow";
@@ -154,7 +155,8 @@ const api = new Hono<AppEnv>()
   .route("/links", links)
   .route("/github", github)
   .route("/trackers", trackers)
-  .route("/backup", backup);
+  .route("/backup", backup)
+  .route("/updates", updates);
 
 const UNSTORABLE_TEXT_ERRORS = new Set(["22021", "22P05"]);
 const isUnstorableText = (err: Error) =>
