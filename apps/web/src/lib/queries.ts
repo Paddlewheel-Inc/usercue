@@ -1204,6 +1204,32 @@ export const useInvite = (token: string | undefined) =>
     retry: false,
   });
 
+export const useSubscribeChangelog = () =>
+  useMutation({
+    mutationFn: (email: string) => unwrap(api["changelog-subscribers"].$post({ json: { email } })),
+  });
+
+export const useSubscription = (token: string) =>
+  useQuery({
+    queryKey: ["subscription", token],
+    queryFn: () => unwrap(api["changelog-subscribers"][":token"].$get({ param: { token } })),
+    retry: false,
+  });
+
+export function useUpdateSubscription(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: "confirm" | "unsubscribe") => {
+      const route = api["changelog-subscribers"][":token"];
+      if (action === "confirm") await unwrap(route.confirm.$post({ param: { token } }));
+      else await unwrap(route.unsubscribe.$post({ param: { token } }));
+    },
+    onSuccess: (_, action) => {
+      if (action === "confirm") qc.setQueryData(["subscription", token], { confirmed: true });
+    },
+  });
+}
+
 export const useUnsubscribe = (token: string) =>
   useQuery({
     queryKey: ["unsubscribe", token],

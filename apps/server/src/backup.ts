@@ -45,6 +45,7 @@ export const BACKUP_TABLES = [
   "changelog_posts",
   "changelog_comments",
   "changelog_reactions",
+  "changelog_subscribers",
   "tasks",
   "task_posts",
   "task_blockers",

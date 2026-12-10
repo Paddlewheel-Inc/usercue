@@ -13,6 +13,7 @@ import { boardForms } from "./routes/boardForms";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
+import { changelogSubscribers } from "./routes/changelogSubscribers";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { discordEmbeds } from "./routes/discordEmbeds";
@@ -128,6 +129,7 @@ const api = new Hono<AppEnv>()
   .route("/discord-roles", discordRoles)
   .route("/project-management", projectManagement)
   .route("/unsubscribe", unsubscribe)
+  .route("/changelog-subscribers", changelogSubscribers)
   .route("/people", people)
   .route("/profiles", profiles)
   .route("/reports", reports)

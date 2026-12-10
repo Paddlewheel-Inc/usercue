@@ -114,7 +114,7 @@ function overLimit(row: PolicyRow, used: { hour: number; day: number }) {
   );
 }
 
-function reserveSlot(): Promise<number | null> {
+export function reserveSlot(): Promise<number | null> {
   return db.transaction(async () => {
     await lockQuota.get();
     const row = await policyRow();
@@ -125,6 +125,8 @@ function reserveSlot(): Promise<number | null> {
     return (await insertSend.get())?.id ?? null;
   });
 }
+
+export const releaseSlot = (slot: number) => deleteSend.run(slot);
 
 export async function noteEmailSent() {
   await insertSend.get();

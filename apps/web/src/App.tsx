@@ -24,6 +24,7 @@ import { Profile } from "./pages/Profile";
 import { Recap } from "./pages/Recap";
 import { Roadmap } from "./pages/Roadmap";
 import { Staff } from "./pages/Staff";
+import { SubscriptionPage } from "./pages/Subscription";
 import { UnsubscribePage } from "./pages/Unsubscribe";
 import { Welcome } from "./pages/Welcome";
 
@@ -164,6 +165,9 @@ export function App() {
         >
           <Switch>
             <Route path="/embed/:kind">{(params) => <Embed kind={params.kind} />}</Route>
+            <Route path="/subscription/:token">
+              <SubscriptionPage />
+            </Route>
             <Route path="/unsubscribe/:token">
               <UnsubscribePage />
             </Route>
