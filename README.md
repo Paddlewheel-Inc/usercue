@@ -101,6 +101,70 @@ The [full feature list](docs/features.md) has the details.
 
 <br />
 
+## See it in action
+
+<table>
+<tr>
+<td width="40%" valign="middle">
+
+### Post a suggestion
+
+Open the board, give the idea a title and add detail if you like. Similar posts show up while typing, so votes are not split.
+
+</td>
+<td width="60%" valign="middle">
+<img src="docs/media/post.gif" alt="Post a suggestion" width="100%" />
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="60%" valign="middle">
+<img src="docs/media/vote.gif" alt="Vote on ideas" width="100%" />
+</td>
+<td width="40%" valign="middle">
+
+### Vote on ideas
+
+One click backs a suggestion. The count tells the team what people want most.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="40%" valign="middle">
+
+### Join the discussion
+
+Open a suggestion to add context, ask questions and reply to others.
+
+</td>
+<td width="60%" valign="middle">
+<img src="docs/media/comment.gif" alt="Join the discussion" width="100%" />
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="60%" valign="middle">
+<img src="docs/media/status.gif" alt="Move it along" width="100%" />
+</td>
+<td width="40%" valign="middle">
+
+### Move it along
+
+Staff change the status as the work moves, and the roadmap follows.
+
+</td>
+</tr>
+</table>
+
+<br />
+
 ## Pick your setup
 
 | | **Hosted** | **Self-hosted** |
