@@ -13,6 +13,9 @@ FROM deps AS build
 COPY . .
 RUN bun run build
 
+FROM build AS app
+RUN rm -rf node_modules && bun install --frozen-lockfile --production --filter @usercue/server
+
 FROM oven/bun:${BUN_VERSION} AS runner
 WORKDIR /app
 ARG APP_VERSION=development
@@ -25,7 +28,7 @@ ENV USERCUE_REVISION=$SOURCE_REVISION
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV DATA_DIR=/data
-COPY --from=build /app .
+COPY --from=app /app .
 RUN if [ "$APP_VERSION" != development ]; then bun -e 'if (require("./package.json").version !== process.argv[1]) process.exit(1)' "$APP_VERSION"; fi
 RUN mkdir -p /data
 EXPOSE 3000
