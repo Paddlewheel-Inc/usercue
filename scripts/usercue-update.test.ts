@@ -176,6 +176,7 @@ stub(
 esac
 if [ -n "\${STUB_FAIL_ON:-}" ]; then case "$*" in *"$STUB_FAIL_ON"*) exit 1 ;; esac; fi
 if [ -n "\${STUB_KILL_ON:-}" ]; then case "$*" in *"$STUB_KILL_ON"*) kill -9 "$PPID"; exit 1 ;; esac; fi
+if [ -n "\${STUB_SIGNAL_ON:-}" ]; then case "$*" in *"$STUB_SIGNAL_ON"*) kill "-$STUB_SIGNAL" "$PPID" ;; esac; fi
 case "$*" in
   "pull "*)
     cp "$STUB_DIR/control/status/status.json" "$STUB_DIR/status-during-pull.json" 2>/dev/null
@@ -871,6 +872,39 @@ test("after a restart in the middle of an update, recover starts UserCue again",
   expect(readFileSync(join(dir, "control", "status", "status.json"), "utf8")).toBe(before);
   expect(readStatus(dir).running).toBe("v1.4.2");
   expect(calls()).not.toContain("docker");
+});
+
+test("a run hung up or interrupted during the backup starts UserCue again itself", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  for (const signal of ["HUP", "INT"]) {
+    const dir = makeInstall("v1.4.2");
+    writeFileSync(callLog, "");
+    const result = runScript(
+      ["run"],
+      { STUB_SIGNAL_ON: "compose stop app", STUB_SIGNAL: signal },
+      dir,
+    );
+    expect(result.code).toBe(12);
+    expect(readStatus(dir)).toMatchObject({
+      state: "idle",
+      last: { result: "interrupted", to: "v1.4.3" },
+    });
+    expect(calls()).toMatch(/compose stop app[\s\S]*compose up -d --pull never app/);
+  }
+});
+
+test("a run stopped with TERM leaves recovery to the next task", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const result = runScript(
+    ["run"],
+    { STUB_SIGNAL_ON: "compose stop app", STUB_SIGNAL: "TERM" },
+    dir,
+  );
+  expect(result.code).toBe(143);
+  expect(readStatus(dir)).toMatchObject({ state: "updating", step: "backing_up" });
+  expect(runScript(["recover"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({ state: "idle", last: { result: "interrupted" } });
 });
 
 test("a rollback waits for the database to accept connections first", () => {

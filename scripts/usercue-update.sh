@@ -97,7 +97,9 @@ locked() {
     log "Another update task is still running."
     exit 4
   fi
-  trap 'SIGNALLED=1; exit 143' TERM INT HUP
+  trap 'SIGNALLED=1; exit 143' TERM
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
   trap finish_task EXIT
   recover_interrupted
   "$@"
