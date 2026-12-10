@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { EMBED_SCRIPT } from "./embed";
+import { EMBED_SCRIPT, publishedUpdates } from "./embed";
 import { announceChanges } from "./live";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
@@ -13,6 +13,7 @@ import { boardForms } from "./routes/boardForms";
 import { boards } from "./routes/boards";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
+import { changelogSubscribers } from "./routes/changelogSubscribers";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { discordEmbeds } from "./routes/discordEmbeds";
@@ -36,6 +37,8 @@ import { onboarding } from "./routes/onboarding";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
+import { postCard } from "./routes/postCard";
+import { postLinkPreview } from "./routes/postLinkPreview";
 import { postPins } from "./routes/postPins";
 import { posts } from "./routes/posts";
 import { postVisibility } from "./routes/postVisibility";
@@ -112,6 +115,7 @@ const api = new Hono<AppEnv>()
   .route("/posts", githubPosts)
   .route("/posts", issuePosts)
   .route("/posts", previews)
+  .route("/posts", postLinkPreview)
   .route("/posts", postPins)
   .route("/posts", postArchive)
   .route("/posts", follows)
@@ -128,6 +132,7 @@ const api = new Hono<AppEnv>()
   .route("/discord-roles", discordRoles)
   .route("/project-management", projectManagement)
   .route("/unsubscribe", unsubscribe)
+  .route("/changelog-subscribers", changelogSubscribers)
   .route("/people", people)
   .route("/profiles", profiles)
   .route("/reports", reports)
@@ -135,6 +140,7 @@ const api = new Hono<AppEnv>()
   .route("/og", og)
   .route("/settings", emailPolicy)
   .route("/settings", emailTemplates)
+  .route("/settings", postCard)
   .route("/settings", discordEmbeds)
   .route("/settings", emailIn)
   .route("/settings", health)
@@ -175,6 +181,12 @@ export const app = new Hono()
     c.body(EMBED_SCRIPT, 200, {
       "Content-Type": "text/javascript; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
+      "Access-Control-Allow-Origin": "*",
+    }),
+  )
+  .get("/api/embed/updates", async (c) =>
+    c.json({ published: await publishedUpdates() }, 200, {
+      "Cache-Control": "public, max-age=300",
       "Access-Control-Allow-Origin": "*",
     }),
   )

@@ -20,6 +20,10 @@ Open-source feedback boards, a public roadmap, and a changelog that talks back t
 <br />
 <br />
 
+<a href="https://youtu.be/dQw4w9WgXcQ"><img src="https://img.shields.io/badge/watch_the_teaser-FF2B87?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the teaser on YouTube" /></a>
+
+<br />
+
 <img src="https://cdn.paddlewheel.org/brand/usercue/demo.png" alt="The UserCue workspace" width="100%" />
 
 </div>
@@ -94,6 +98,70 @@ UserCue is built by [Paddlewheel](https://paddlewheel.org). Run it on our server
 The [full feature list](docs/features.md) has the details.
 
 </details>
+
+<br />
+
+## See it in action
+
+<table>
+<tr>
+<td width="40%" valign="middle">
+
+### Post a suggestion
+
+Open the board, give the idea a title and add detail if you like. Similar posts show up while typing, so votes are not split.
+
+</td>
+<td width="60%" valign="middle">
+<img src="docs/media/post.gif" alt="Post a suggestion" width="100%" />
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="60%" valign="middle">
+<img src="docs/media/vote.gif" alt="Vote on ideas" width="100%" />
+</td>
+<td width="40%" valign="middle">
+
+### Vote on ideas
+
+One click backs a suggestion. The count tells the team what people want most.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="40%" valign="middle">
+
+### Join the discussion
+
+Open a suggestion to add context, ask questions and reply to others.
+
+</td>
+<td width="60%" valign="middle">
+<img src="docs/media/comment.gif" alt="Join the discussion" width="100%" />
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="60%" valign="middle">
+<img src="docs/media/status.gif" alt="Move it along" width="100%" />
+</td>
+<td width="40%" valign="middle">
+
+### Move it along
+
+Staff change the status as the work moves, and the roadmap follows.
+
+</td>
+</tr>
+</table>
 
 <br />
 

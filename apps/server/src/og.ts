@@ -1,7 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { ACCENTS, isHexColor, type Status, stripHtml } from "@usercue/shared";
 import satori from "satori";
 import { db } from "./db";
+import { fillPostCard, type PostCardValues, plainDescription, postCardTemplate } from "./postCard";
 import { publicPostSql } from "./visibility";
 import type { Branding } from "./workspace";
 
@@ -50,6 +52,8 @@ export interface OgPost {
   author_name: string;
   board_name: string;
   created_at: number;
+  og_title: string;
+  og_image: string;
 }
 
 export interface OgEntry {
@@ -63,6 +67,7 @@ export interface OgEntry {
 
 export const ogPost = db.query<OgPost>(
   `SELECT p.id, p.title, p.body, p.status, p.author_name, b.name AS board_name, p.created_at,
+          p.og_title, p.og_image,
           COALESCE((SELECT name FROM workflow_statuses WHERE id = p.status), p.status) AS status_name
    FROM posts p JOIN boards b ON b.id = p.board_id WHERE p.id = ? AND ${publicPostSql("p", "b")}`,
 );
@@ -136,10 +141,10 @@ export function postMeta(origin: string, post: OgPost, branding: Branding): Meta
     site: branding.name,
     type: "article",
     favicon: branding.faviconUrl,
-    title: `${post.title} · ${branding.name}`,
+    title: `${post.og_title || post.title} · ${branding.name}`,
     description: excerpt(post.body, `${post.status_name} · ${post.board_name}`),
     url: `${origin}/post/${post.id}`,
-    image: `${origin}/api/og/post/${post.id}.png`,
+    image: post.og_image ? `${origin}${post.og_image}` : `${origin}/api/og/post/${post.id}.png`,
     publishedTime: post.created_at,
     alternateJson: `${origin}/post/${post.id}.json`,
   };
@@ -291,6 +296,18 @@ function hash(value: string): string {
   return ((h >>> 0) + value.length).toString(36);
 }
 
+export async function renderTemplateCard(svg: string, values: PostCardValues) {
+  const filled = await fillPostCard(svg, values, await loadFonts());
+  const fonts = ["Geist-Regular", "Geist-SemiBold"].map((name) =>
+    fileURLToPath(new URL(`../assets/${name}.ttf`, import.meta.url)),
+  );
+  const png = new Resvg(filled, {
+    fitTo: { mode: "width", value: 1200 },
+    font: { fontFiles: fonts, loadSystemFonts: false, defaultFontFamily: "Geist" },
+  });
+  return new Uint8Array(png.render().asPng());
+}
+
 const cache = new Map<string, Uint8Array>();
 
 function cached(key: string, make: () => Promise<Uint8Array>): Promise<Uint8Array> {
@@ -306,8 +323,8 @@ function cached(key: string, make: () => Promise<Uint8Array>): Promise<Uint8Arra
   });
 }
 
-export function renderPostCard(post: OgPost, accent: string, site: string): Promise<Uint8Array> {
-  const key = `post:${post.id}:${post.status}:${post.title.length}:${hash(post.body)}:${accent}:${hash(site)}`;
+function renderDefaultCard(post: OgPost, accent: string, site: string): Promise<Uint8Array> {
+  const key = `post:${post.id}:${post.status}:${hash(post.og_title || post.title)}:${hash(post.body)}:${accent}:${hash(site)}`;
   return cached(key, () =>
     rasterize(
       card({
@@ -315,12 +332,34 @@ export function renderPostCard(post: OgPost, accent: string, site: string): Prom
         accent,
         chip: post.status_name,
         meta: post.board_name,
-        title: post.title,
+        title: post.og_title || post.title,
         body: excerpt(post.body, ""),
         author: `by ${post.author_name}`,
       }),
     ),
   );
+}
+
+export async function renderPostCard(
+  post: OgPost,
+  accent: string,
+  site: string,
+): Promise<Uint8Array> {
+  const template = await postCardTemplate();
+  if (!template) return renderDefaultCard(post, accent, site);
+  const values = {
+    title: post.og_title || post.title,
+    description: plainDescription(post.body),
+    status: post.status_name,
+    board: post.board_name,
+    author: post.author_name,
+    site,
+  };
+  const key = `template:${hash(template)}:${hash(JSON.stringify(values))}`;
+  return cached(key, () => renderTemplateCard(template, values)).catch((error) => {
+    console.error("Post card template failed:", error);
+    return renderDefaultCard(post, accent, site);
+  });
 }
 
 export function renderEntryCard(entry: OgEntry, accent: string, site: string): Promise<Uint8Array> {

@@ -115,10 +115,10 @@ async function saveIdentity(
 
 function fail(
   c: Parameters<typeof setCookieSafe>[0],
-  next: "admin" | "board" | "link",
+  next: "admin" | "board" | "link" | "changelog",
   message: string,
 ) {
-  const dest = next === "admin" ? "/login" : next === "link" ? "/account" : "/";
+  const dest = { admin: "/login", link: "/account", changelog: "/changelog", board: "/" }[next];
   return c.redirect(`${dest}?error=${encodeURIComponent(message)}`);
 }
 
@@ -286,7 +286,10 @@ export const oauth = new Hono<AppEnv>()
       return c.json({ error: "This sign-in method is not enabled" }, 404);
 
     const requested = c.req.query("next");
-    const next = requested === "admin" ? "admin" : requested === "link" ? "link" : "board";
+    const next =
+      requested === "admin" || requested === "link" || requested === "changelog"
+        ? requested
+        : "board";
     const user = c.get("user");
     if (next === "link") {
       if (!user) {
@@ -354,7 +357,7 @@ export const oauth = new Hono<AppEnv>()
     const packed = getCookie(c, "oauth");
     deleteCookie(c, "oauth", { path: "/" });
     const raw = packed ? verifyPayload(packed) : null;
-    let next: "admin" | "board" | "link" = "board";
+    let next: "admin" | "board" | "link" | "changelog" = "board";
     const origin = emailOrigin(publicOrigin(c));
     if (!origin)
       return fail(
@@ -368,13 +371,13 @@ export const oauth = new Hono<AppEnv>()
       try {
         const parsed = JSON.parse(raw) as {
           n: string;
-          next: "admin" | "board" | "link";
+          next: "admin" | "board" | "link" | "changelog";
           p: string;
           o: string;
           v?: string;
           u?: number;
         };
-        next = parsed.next === "link" ? "link" : parsed.next === "admin" ? "admin" : "board";
+        next = parsed.next;
         verifier = parsed.v;
         linkUserId = parsed.u;
         if (parsed.o !== origin || parsed.p !== provider || parsed.n !== c.req.query("state")) {
@@ -467,6 +470,7 @@ export const oauth = new Hono<AppEnv>()
         profile.name,
         profile.email,
       );
+      if (next === "changelog") return c.redirect("/changelog?subscribe=1");
       return c.redirect(next === "admin" ? "/admin" : "/");
     } catch (e) {
       if (e instanceof SecretKeyError) {

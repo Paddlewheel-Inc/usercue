@@ -1,6 +1,8 @@
 import { stripHtml } from "@usercue/shared";
+import { queueChangelogEmails } from "./changelogSubscribers";
 import { db } from "./db";
 import { notifyChangelog, refreshChangelogMessage } from "./notify";
+import { emailOrigin } from "./origin";
 import { queueShipped } from "./shipping";
 import { queueChangelogWebhook } from "./webhooks";
 import { changelogFlags } from "./workspace";
@@ -55,6 +57,7 @@ export async function announceChangelog(origin = "") {
           publishedAt: entry.published_at,
           url: origin ? `${origin}/changelog/${id}` : null,
         });
+        await queueChangelogEmails(id, emailOrigin(origin) ?? "");
         for (const postId of [...postIds].sort((a, b) => a - b)) await queueShipped(postId, origin);
       });
       if (claimed) await notifyChangelog(origin, claimed);

@@ -1,6 +1,7 @@
 import { announceChangelog } from "./announce";
 import { runAutoArchive } from "./archive";
 import { pruneAudit } from "./audit";
+import { deliverChangelogEmails } from "./changelogSubscribers";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
 import { syncAllDiscordMembers } from "./discordRoles";
@@ -32,6 +33,7 @@ async function tick() {
     await attempt("Changelog announcements", () => announceChangelog(jobOrigin()));
     await Promise.all([
       attempt("Announcement deliveries", deliverAnnouncements),
+      attempt("Changelog emails", deliverChangelogEmails),
       attempt("Weekly digest", () => runDigest()),
       attempt("Held email summaries", flushHeldEmails),
       attempt("IMAP email in", () => runImapPoll()),

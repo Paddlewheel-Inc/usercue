@@ -14,6 +14,7 @@ import { ChevronLeft, Close, Comment, Hash, Pencil, Plus, Trash } from "../compo
 import { OAuthButtons } from "../components/OAuthButtons";
 import { PostLink, RichText } from "../components/RichText";
 import { Select } from "../components/Select";
+import { SubscribeForm } from "../components/SubscribeForm";
 import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
 import { type ChangelogComment, type ChangelogEntry, uploadImage } from "../lib/api";
@@ -75,6 +76,7 @@ function ChangelogList() {
             </button>
           )}
         </div>
+        {data?.subscriptions && <SubscribeForm />}
         {hidden && (
           <p className="rounded-2xl bg-hover/70 px-4 py-3 text-[13px] leading-5 text-muted">
             These updates are visible to staff.

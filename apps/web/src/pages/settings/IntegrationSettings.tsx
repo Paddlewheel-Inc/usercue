@@ -325,8 +325,14 @@ function WebhookRow({ hook }: { hook: Webhook }) {
 function EmbedSettings() {
   const { data: boards = [] } = useBoards();
   const [board, setBoard] = useState("");
+  const [shows, setShows] = useState("feedback");
   const origin = window.location.origin;
   const boardAttr = board ? ` data-board="${board}"` : "";
+  const widgetAttrs = {
+    feedback: boardAttr,
+    changelog: ' data-widget="changelog"',
+    both: ` data-widget="changelog" data-feedback="on"${boardAttr}`,
+  }[shows];
   const options = [
     { value: "", label: "First board" },
     ...boards.map((item) => ({ value: item.slug, label: item.name })),
@@ -335,13 +341,23 @@ function EmbedSettings() {
   return (
     <section className="flex flex-col gap-3">
       <SectionHead title="Embed">
-        Put feedback on your own site. The widget adds a floating button that opens your board.
-        Inline embeds place the board, roadmap, or changelog right on the page.
+        Put feedback and your changelog on your own site. The widget adds a floating button that
+        opens them. Inline embeds place the board, roadmap, or changelog right on the page.
       </SectionHead>
+      <Select
+        label="Widget button shows"
+        value={shows}
+        options={[
+          { value: "feedback", label: "Feedback" },
+          { value: "changelog", label: "Changelog" },
+          { value: "both", label: "Feedback and changelog" },
+        ]}
+        onChange={setShows}
+      />
       <Select label="Board" value={board} options={options} onChange={setBoard} />
       <CopyField
-        label="Feedback widget"
-        value={`<script src="${origin}/api/embed.js"${boardAttr} defer></script>`}
+        label="Widget"
+        value={`<script src="${origin}/api/embed.js"${widgetAttrs} defer></script>`}
       />
       <CopyField
         label="Inline board"
