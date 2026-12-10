@@ -115,7 +115,7 @@ On the hosted plans, your first instance is free. Once it reaches 5 users, new i
 Point a domain at your server, open ports 80 and 443, then run:
 
 ```sh
-curl -fsSL https://usercue.app/install.sh | sudo bash -s -- --domain feedback.example.com
+sudo bash -c "$(curl -fsSL https://usercue.app/install.sh)" _ --domain feedback.example.com
 ```
 
 The installer sets up Docker, generates your secrets, and puts automatic HTTPS in front with Caddy. Open your domain and create the owner account. That's it.

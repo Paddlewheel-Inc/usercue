@@ -2,8 +2,8 @@
 #
 # UserCue VPS installer
 #
-#   curl -fsSL https://raw.githubusercontent.com/Paddlewheel-Inc/usercue/main/deploy.sh | sudo bash
-#   curl -fsSL .../install.sh | sudo bash -s -- --domain feedback.example.com
+#   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Paddlewheel-Inc/usercue/main/deploy.sh)"
+#   sudo bash -c "$(curl -fsSL .../install.sh)" _ --domain feedback.example.com
 #
 # In a terminal it asks a few questions with arrow-key menus. With --yes, or
 # without a terminal, it uses the options below and sensible defaults.
@@ -524,7 +524,7 @@ pkg_install() {
 install_docker() { curl -fsSL https://get.docker.com | sh; }
 
 preflight() {
-  [ "$(id -u)" -eq 0 ] || die "Run as root, e.g.:  curl -fsSL <url> | sudo bash"
+  [ "$(id -u)" -eq 0 ] || die "Run as root, e.g.:  sudo bash -c \"\$(curl -fsSL <url>)\""
   [ "$(uname -s)" = "Linux" ] || die "This installer only supports Linux."
   case "$(uname -m)" in x86_64|aarch64|arm64) ;; *) warn "Untested CPU architecture: $(uname -m)" ;; esac
   check_port "$PORT" >/dev/null || die "--port must be between 1 and 65535"
