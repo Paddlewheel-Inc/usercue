@@ -1,3 +1,4 @@
+import type { ChangelogSection } from "@usercue/shared";
 import { db } from "./db";
 import { emailEnabled, emailPage, escapeHtml, plainSubject, sendEmail } from "./mail";
 import { releaseSlot, reserveSlot } from "./mailpolicy";
@@ -5,8 +6,6 @@ import { signPayload, verifyPayload } from "./secret";
 import { changelogFlags, workspaceBranding } from "./workspace";
 
 const PREFIX = "changelog-sub";
-const RESEND_SECONDS = 3600;
-const UNCONFIRMED_SECONDS = 7 * 24 * 3600;
 export const MAX_ATTEMPTS = 5;
 
 export const subscriberToken = (id: number) => signPayload(`${PREFIX}:${id}`);
@@ -18,30 +17,28 @@ export function parseSubscriberToken(token: string): number | null {
 }
 
 const now = "EXTRACT(EPOCH FROM NOW())::bigint";
-const claimRequest = db.query<{ id: number }>(
-  `INSERT INTO changelog_subscribers (email, requested_at) VALUES ($email, ${now})
-   ON CONFLICT (email) DO UPDATE SET requested_at = EXCLUDED.requested_at
-   WHERE changelog_subscribers.confirmed_at IS NULL
-     AND changelog_subscribers.requested_at <= EXCLUDED.requested_at - $wait::int
-   RETURNING id`,
+const upsert = db.query(
+  `INSERT INTO changelog_subscribers (email, requested_at, confirmed_at, kinds)
+   VALUES ($email, ${now}, ${now}, $kinds)
+   ON CONFLICT (email) DO UPDATE SET kinds = EXCLUDED.kinds, confirmed_at = EXCLUDED.confirmed_at`,
 );
-const releaseRequest = db.query("UPDATE changelog_subscribers SET requested_at = 0 WHERE id = ?");
-const findSubscriber = db.query<{ email: string; confirmed_at: number | null }>(
-  "SELECT email, confirmed_at FROM changelog_subscribers WHERE id = ?",
+const findByEmail = db.query<{ kinds: string }>(
+  "SELECT kinds FROM changelog_subscribers WHERE email = ? AND confirmed_at IS NOT NULL",
 );
-const confirmRow = db.query(
-  `UPDATE changelog_subscribers SET confirmed_at = COALESCE(confirmed_at, ${now}) WHERE id = ?`,
+const deleteByEmail = db.query("DELETE FROM changelog_subscribers WHERE email = ?");
+const findSubscriber = db.query<{ email: string }>(
+  "SELECT email FROM changelog_subscribers WHERE id = ?",
 );
 const deleteRow = db.query("DELETE FROM changelog_subscribers WHERE id = ?");
-const pruneUnconfirmed = db.query(
-  `DELETE FROM changelog_subscribers WHERE confirmed_at IS NULL AND requested_at < ${now} - ?::int`,
-);
 
-export const readSubscription = async (id: number) => {
-  const row = await findSubscriber.get(id);
-  return row ? { confirmed: row.confirmed_at !== null } : null;
+export const hasSubscription = async (id: number) => Boolean(await findSubscriber.get(id));
+export const subscriptionKinds = async (email: string) => {
+  const row = await findByEmail.get(email.toLowerCase());
+  return row ? row.kinds.split(",").filter(Boolean) : null;
 };
-export const confirmSubscription = (id: number) => confirmRow.run(id);
+export const subscribe = (email: string, kinds: ChangelogSection[]) =>
+  upsert.run({ email: email.toLowerCase(), kinds: kinds.join(",") });
+export const unsubscribeEmail = (email: string) => deleteByEmail.run(email.toLowerCase());
 export const removeSubscription = (id: number) => deleteRow.run(id);
 
 function send(to: string, id: number, origin: string, message: Message) {
@@ -73,30 +70,13 @@ interface Message {
   url?: string;
 }
 
-export async function requestSubscription(email: string, origin: string): Promise<boolean> {
-  const row = await claimRequest.get({ email, wait: RESEND_SECONDS });
-  if (!row) return true;
-  const site = plainSubject((await workspaceBranding()).name) || "UserCue";
-  const slot = await reserveSlot();
-  const result =
-    slot === null
-      ? { sent: false }
-      : await send(email, row.id, origin, {
-          subject: `Confirm your subscription to ${site}`,
-          heading: "Confirm your subscription",
-          intro: `Confirm that you want an email when ${site} publishes an update. If you didn't ask for this, ignore it.`,
-          button: "Confirm subscription",
-          footer: "Cancel this request",
-        });
-  if (result.sent) return true;
-  if (slot !== null) await releaseSlot(slot);
-  await releaseRequest.run(row.id);
-  return false;
-}
-
 const queue = db.query(
   `INSERT INTO changelog_deliveries (subscriber_id, entry_id, origin)
-   SELECT id, $entry::int, $origin FROM changelog_subscribers WHERE confirmed_at IS NOT NULL
+   SELECT id, $entry::int, $origin FROM changelog_subscribers s WHERE confirmed_at IS NOT NULL
+     AND (kinds = ''
+       OR NOT EXISTS (SELECT 1 FROM changelog_sections WHERE entry_id = $entry::int)
+       OR EXISTS (SELECT 1 FROM changelog_sections
+         WHERE entry_id = $entry::int AND label = ANY(string_to_array(s.kinds, ','))))
    ON CONFLICT DO NOTHING`,
 );
 
@@ -130,7 +110,6 @@ const findEntry = db.query<{ title: string }>(
 );
 
 export async function deliverChangelogEmails() {
-  await pruneUnconfirmed.run(UNCONFIRMED_SECONDS);
   for (let i = 0; i < 50; i++) {
     const job = await claim.get();
     if (!job) return;

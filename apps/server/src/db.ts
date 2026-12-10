@@ -1279,6 +1279,7 @@ const MIGRATE = `
     requested_at BIGINT NOT NULL,
     confirmed_at BIGINT
   );
+  ALTER TABLE changelog_subscribers ADD COLUMN IF NOT EXISTS kinds TEXT NOT NULL DEFAULT '';
   CREATE TABLE IF NOT EXISTS changelog_deliveries (
     subscriber_id INTEGER NOT NULL REFERENCES changelog_subscribers(id) ON DELETE CASCADE,
     entry_id      INTEGER NOT NULL REFERENCES changelog_entries(id) ON DELETE CASCADE,

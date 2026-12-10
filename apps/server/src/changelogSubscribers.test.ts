@@ -1,30 +1,45 @@
 import { test } from "bun:test";
-import { withDatabase } from "../test/database";
+import { staffSession, withDatabase } from "../test/database";
 
-test.skipIf(!process.env.TEST_DATABASE_URL)("subscribers confirm, get queued and leave", () =>
-  withDatabase(`
-    import { app } from "./apps/server/src/app";
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "signed-in people pick types, get queued and leave",
+  () =>
+    withDatabase(`
+    ${staffSession}
     import { db } from "./apps/server/src/db";
-    import { subscriberToken } from "./apps/server/src/changelogSubscribers";
+    import { queueChangelogEmails, subscriberToken } from "./apps/server/src/changelogSubscribers";
 
-    const post = (path, body) => app.request("/api/changelog-subscribers" + path, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
+    const send = (path, body, head = headers) => app.request("/api/changelog-subscribers" + path, {
+      method: "POST", headers: head, body: body ? JSON.stringify(body) : undefined,
     });
-    assert.equal((await post("", { email: "reader@example.test" })).status, 400);
-    assert.equal((await post("", { email: "nope" })).status, 400);
+    const guest = { "Content-Type": "application/json" };
+    assert.equal((await send("/me", { kinds: ["New"] }, guest)).status, 401);
+    await db.query(
+      "UPDATE workspace SET smtp_host = '127.0.0.1', smtp_from = 'a@example.test', smtp_enabled = 1, changelog_enabled = 1",
+    ).run();
+    assert.equal((await send("/me", { kinds: [] })).status, 400);
+    assert.equal((await send("/me", { kinds: ["Fixed"] })).status, 200);
+    const read = async () => (await app.request("/api/changelog-subscribers/me", { headers })).json();
+    assert.deepEqual((await read()).kinds, ["Fixed"]);
 
-    const { id } = await db.query(
-      "INSERT INTO changelog_subscribers (email, requested_at) VALUES ('reader@example.test', 0) RETURNING id",
-    ).get();
+    const entry = async (label) => {
+      const { id } = await db.query(
+        "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100) RETURNING id",
+      ).get();
+      await db.query("INSERT INTO changelog_sections (entry_id, label) VALUES (?, ?)").run(id, label);
+      await queueChangelogEmails(id, "https://example.test");
+      return id;
+    };
+    await entry("New");
+    const wanted = await entry("Fixed");
+    const queued = await db.query("SELECT entry_id FROM changelog_deliveries").all();
+    assert.deepEqual(queued.map((row) => row.entry_id), [wanted]);
+
+    const { id } = await db.query("SELECT id FROM changelog_subscribers").get();
     const token = subscriberToken(id);
-    const read = async () => (await app.request("/api/changelog-subscribers/" + token)).json();
-    assert.equal((await read()).confirmed, false);
-    assert.equal((await post("/" + token + "x/confirm")).status, 404);
-    assert.equal((await post("/" + token + "/confirm")).status, 200);
-    assert.equal((await read()).confirmed, true);
-    assert.equal((await post("/" + token + "/unsubscribe")).status, 200);
-    assert.equal((await post("/" + token + "/confirm")).status, 404);
+    assert.equal((await send("/" + token + "x/unsubscribe", null, guest)).status, 404);
+    assert.equal((await send("/" + token + "/unsubscribe", null, guest)).status, 200);
+    assert.equal((await read()).kinds, null);
   `),
 );
 

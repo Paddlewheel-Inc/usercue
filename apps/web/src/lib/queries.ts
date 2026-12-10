@@ -13,6 +13,7 @@ import type {
   CaptchaProvider,
   ChangelogPublicationStatus,
   ChangelogReaction,
+  ChangelogSection,
   Permission,
   PostVisibility,
   PriorityLevel,
@@ -1204,10 +1205,29 @@ export const useInvite = (token: string | undefined) =>
     retry: false,
   });
 
-export const useSubscribeChangelog = () =>
-  useMutation({
-    mutationFn: (email: string) => unwrap(api["changelog-subscribers"].$post({ json: { email } })),
+export const useMySubscription = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["subscription", "me"],
+    enabled,
+    queryFn: () => unwrap(api["changelog-subscribers"].me.$get()),
   });
+
+export function useSubscribeChangelog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (kinds: ChangelogSection[]) =>
+      unwrap(api["changelog-subscribers"].me.$post({ json: { kinds } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["subscription", "me"] }),
+  });
+}
+
+export function useUnsubscribeChangelog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api["changelog-subscribers"].me.unsubscribe.$post()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["subscription", "me"] }),
+  });
+}
 
 export const useSubscription = (token: string) =>
   useQuery({
@@ -1216,19 +1236,11 @@ export const useSubscription = (token: string) =>
     retry: false,
   });
 
-export function useUpdateSubscription(token: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (action: "confirm" | "unsubscribe") => {
-      const route = api["changelog-subscribers"][":token"];
-      if (action === "confirm") await unwrap(route.confirm.$post({ param: { token } }));
-      else await unwrap(route.unsubscribe.$post({ param: { token } }));
-    },
-    onSuccess: (_, action) => {
-      if (action === "confirm") qc.setQueryData(["subscription", token], { confirmed: true });
-    },
+export const useLeaveSubscription = (token: string) =>
+  useMutation({
+    mutationFn: () =>
+      unwrap(api["changelog-subscribers"][":token"].unsubscribe.$post({ param: { token } })),
   });
-}
 
 export const useUnsubscribe = (token: string) =>
   useQuery({

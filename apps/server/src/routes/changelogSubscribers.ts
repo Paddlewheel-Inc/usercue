@@ -1,65 +1,62 @@
+import { CHANGELOG_SECTIONS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import {
-  confirmSubscription,
+  hasSubscription,
   parseSubscriberToken,
-  readSubscription,
   removeSubscription,
-  requestSubscription,
+  subscribe,
+  subscriptionKinds,
+  unsubscribeEmail,
 } from "../changelogSubscribers";
 import { emailEnabled } from "../mail";
 import { type AppEnv, rateLimit } from "../middleware";
-import { publicOrigin } from "../oauth";
-import { emailOrigin } from "../origin";
 import { vValidator } from "../validator";
 import { changelogFlags } from "../workspace";
 
-const subscription = v.object({
-  email: v.pipe(
-    v.string(),
-    v.trim(),
-    v.toLowerCase(),
-    v.maxLength(254),
-    v.email("Enter a valid email address."),
-  ),
+const choice = v.object({
+  kinds: v.pipe(v.array(v.picklist(CHANGELOG_SECTIONS)), v.minLength(1, "Pick at least one type.")),
 });
 
+const SIGN_IN = "Sign in to get updates by email.";
 const INVALID = "This subscription link is no longer valid. Subscribe again from the changelog.";
 
-async function subscriberId(token: string) {
-  const id = parseSubscriberToken(token);
-  return id !== null && (await readSubscription(id)) ? id : null;
-}
-
 export const changelogSubscribers = new Hono<AppEnv>()
-  .post("/", rateLimit(5, 3600), vValidator("json", subscription), async (c) => {
-    const origin = emailOrigin(publicOrigin(c));
-    if (!(await changelogFlags()).enabled || !(await emailEnabled()) || !origin) {
+  .get("/me", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: SIGN_IN }, 401);
+    const kinds = user.email ? await subscriptionKinds(user.email) : null;
+    return c.json({ email: user.email || null, kinds });
+  })
+
+  .post("/me", rateLimit(20, 60), vValidator("json", choice), async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: SIGN_IN }, 401);
+    if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+    if (!(await changelogFlags()).enabled || !(await emailEnabled())) {
       return c.json({ error: "Email subscriptions aren't available here." }, 400);
     }
-    if (!(await requestSubscription(c.req.valid("json").email, origin))) {
-      return c.json({ error: "We couldn't send the email. Try again later." }, 502);
-    }
+    if (!user.email) return c.json({ error: "Your account has no email address." }, 400);
+    await subscribe(user.email, c.req.valid("json").kinds);
+    return c.json({ ok: true });
+  })
+
+  .post("/me/unsubscribe", rateLimit(20, 60), async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: SIGN_IN }, 401);
+    if (user.email) await unsubscribeEmail(user.email);
     return c.json({ ok: true });
   })
 
   .get("/:token", rateLimit(30, 60), async (c) => {
     const id = parseSubscriberToken(c.req.param("token"));
-    const current = id === null ? null : await readSubscription(id);
-    if (!current) return c.json({ error: INVALID }, 404);
-    return c.json(current);
-  })
-
-  .post("/:token/confirm", rateLimit(30, 60), async (c) => {
-    const id = await subscriberId(c.req.param("token"));
-    if (id === null) return c.json({ error: INVALID }, 404);
-    await confirmSubscription(id);
-    return c.json({ confirmed: true });
+    if (id === null || !(await hasSubscription(id))) return c.json({ error: INVALID }, 404);
+    return c.json({ ok: true });
   })
 
   .post("/:token/unsubscribe", rateLimit(30, 60), async (c) => {
-    const id = await subscriberId(c.req.param("token"));
-    if (id === null) return c.json({ error: INVALID }, 404);
+    const id = parseSubscriberToken(c.req.param("token"));
+    if (id === null || !(await hasSubscription(id))) return c.json({ error: INVALID }, 404);
     await removeSubscription(id);
     return c.json({ ok: true });
   });
