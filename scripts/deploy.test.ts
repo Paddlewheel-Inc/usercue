@@ -570,6 +570,27 @@ test("an existing install still opens when GitHub can't be reached", async () =>
   }
 }, 20_000);
 
+test("an install from the previous installer still opens when GitHub can't be reached", async () => {
+  legacyInstall("legacy-offline");
+  renameSync(upstream, upstream + "-away");
+  try {
+    const menu = await drive("legacy-offline", ["q"]);
+    expect(menu.text).toContain("Couldn't reach GitHub to check for new releases.");
+    expect(menu.text).toContain("Automatic updates");
+    expect(menu.text).not.toContain("Update to");
+    const rerun = install("legacy-offline");
+    expect(rerun.code).toBe(0);
+    expect(rerun.log).not.toContain("usercue-update.sh run");
+    expect(rerun.setting("USERCUE_IMAGE")).toBe(`${registry}:latest`);
+    expect(rerun.setting("USERCUE_PULL_POLICY")).toBe("never");
+    expect(rerun.log).not.toMatch(/docker compose pull .*app/);
+    expect(rerun.setting("USERCUE_DEPLOY_REF")).toBe("");
+    expect(rerun.setting("USERCUE_VERSION") ?? "").toBe("");
+  } finally {
+    renameSync(upstream + "-away", upstream);
+  }
+}, 20_000);
+
 test("an install folder with a space is refused before anything is written", () => {
   const spaced = join(root, "with space");
   const result = install("spaced", ["--dir", spaced]);

@@ -505,6 +505,7 @@ saved_domain="$(installed_domain)"
 ACTION=install
 if [ "$EXISTING" -eq 1 ]; then ACTION=update; fi
 SKIP_FETCH=0
+KEEP_IMAGE=0
 DNS_CHECKED=0
 DROP_HTTPS=0
 UPDATE_VIA_SCRIPT=0
@@ -582,14 +583,16 @@ choose_target() {
   fi
   if [ -z "$DEPLOY_REF" ]; then
     if ! load_releases; then
-      if [ "$EXISTING" -ne 1 ] || [ -z "$saved_version" ] || [ -n "$TARGET_RELEASE" ]; then
+      if [ "$EXISTING" -ne 1 ] || [ -n "$TARGET_RELEASE" ]; then
         die "Couldn't list UserCue releases. Check that this server can reach GitHub, then run the installer again."
       fi
       warn "Couldn't reach GitHub to check for new releases."
       TARGET_RELEASE="$saved_version"
       SKIP_FETCH=1
+      if [ -z "$saved_version" ]; then KEEP_IMAGE=1; fi
+    elif [ -z "$TARGET_RELEASE" ]; then
+      default_release
     fi
-    if [ -z "$TARGET_RELEASE" ]; then default_release; fi
   fi
   BRANCH="${TARGET_RELEASE:-${DEPLOY_REF:-main}}"
 }
@@ -1105,7 +1108,8 @@ configure_image() {
   managed_image=""
   if [ -z "$image" ]; then
     image="$registry:latest"
-    if [ -z "$ref" ] && [[ "$previous_image" == usercue-rollback:* ]]; then
+    if [ -z "$ref" ] && [ -n "$previous_image" ] &&
+       { [ "$KEEP_IMAGE" -eq 1 ] || [[ "$previous_image" == usercue-rollback:* ]]; }; then
       image="$previous_image"
       pull_policy=never
     elif [ -n "$ref" ]; then
