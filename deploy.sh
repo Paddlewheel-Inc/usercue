@@ -108,7 +108,7 @@ while [ $# -gt 0 ]; do
 done
 
 # ---------- checks ----------
-registry="${USERCUE_REGISTRY:-ghcr.io/paddlewheel-inc/usercue}"
+default_registry=ghcr.io/paddlewheel-inc/usercue
 official_repo=https://github.com/Paddlewheel-Inc/usercue.git
 stable_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 release_tag='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
@@ -449,6 +449,9 @@ EXISTING=0
 if [ -d "$INSTALL_DIR/.git" ] && [ -f "$INSTALL_DIR/.env" ]; then EXISTING=1; fi
 saved_ref="$(read_setting USERCUE_DEPLOY_REF)"
 saved_version="$(read_setting USERCUE_VERSION)"
+registry="${USERCUE_REGISTRY:-$(read_setting USERCUE_REGISTRY)}"
+registry="${registry:-$default_registry}"
+[[ "$registry" =~ ^[a-z0-9][a-z0-9._/:-]*$ ]] || die "USERCUE_REGISTRY must be an image name, like $default_registry."
 requested_port="$PORT"
 saved_port="$(read_setting PORT)"
 PORT="${PORT:-$saved_port}"
@@ -1067,6 +1070,7 @@ EOF
     ok "Wrote .env with freshly generated secrets"
   fi
   set_setting USERCUE_DEPLOY_REF "$DEPLOY_REF"
+  if [ "$registry" = "$default_registry" ]; then set_setting USERCUE_REGISTRY ""; else set_setting USERCUE_REGISTRY "$registry"; fi
   set_setting USERCUE_TLS_KEY_EXCHANGE "$TLS_KEY_EXCHANGE"
   set_setting USERCUE_AUTO_UPDATES "$AUTO_UPDATES"
   set_setting USERCUE_UPDATE_WINDOW "$UPDATE_WINDOW"

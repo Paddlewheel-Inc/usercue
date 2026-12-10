@@ -400,6 +400,12 @@ test("another registry can stand in for the published one, as in the update scri
   expect(result.code).toBe(0);
   expect(result.setting("USERCUE_IMAGE")).toBe("localhost:5000/usercue:v1.4.2");
   expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
+  expect(result.setting("USERCUE_REGISTRY")).toBe("localhost:5000/usercue");
+  const rerun = install("other-registry");
+  expect(rerun.code).toBe(0);
+  expect(rerun.setting("USERCUE_REGISTRY")).toBe("localhost:5000/usercue");
+  expect(rerun.setting("USERCUE_IMAGE")).toBe("localhost:5000/usercue:v1.4.2");
+  expect(install("published-registry").setting("USERCUE_REGISTRY")).toBe("");
 });
 
 test("a re-run keeps a person's own Compose override file in COMPOSE_FILE", () => {

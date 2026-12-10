@@ -276,6 +276,24 @@ test("check ignores a release date that isn't a plain timestamp", () => {
   expect(readStatus(dir).latest.publishedAt).toBeNull();
 });
 
+test("a registry saved in .env is used when systemd runs the script without it", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const other = "localhost:5000/usercue";
+  const dir = makeInstall("v1.4.2", {
+    USERCUE_REGISTRY: other,
+    USERCUE_IMAGE: `${other}:v1.4.2`,
+    USERCUE_MANAGED_IMAGE: `${other}:v1.4.2`,
+  });
+  expect(runScript(["check"], {}, dir).code).toBe(0);
+  expect(readStatus(dir).schedule).toMatchObject({ supported: true, reason: null });
+  expect(runScript(["run"], {}, dir).code).toBe(0);
+  expect(calls()).toContain(`docker pull -q ${other}:v1.4.3`);
+  expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${other}:v1.4.3`);
+  const odd = makeInstall("v1.4.2", { USERCUE_REGISTRY: "bad registry;" });
+  expect(runScript(["check"], {}, odd).code).toBe(0);
+  expect(readStatus(odd).schedule).toMatchObject({ supported: true, reason: null });
+});
+
 test("check marks branch installs as unsupported", () => {
   makeUpstream(["v1.4.2"]);
   const dir = makeInstall("v1.4.2", { USERCUE_DEPLOY_REF: "main", USERCUE_VERSION: "" });

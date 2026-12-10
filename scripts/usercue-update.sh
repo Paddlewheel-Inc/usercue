@@ -20,7 +20,8 @@ configure() {
   local here
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   DIR="${USERCUE_DIR:-$here}"
-  REGISTRY="${USERCUE_REGISTRY:-ghcr.io/paddlewheel-inc/usercue}"
+  REGISTRY="${USERCUE_REGISTRY:-$(read_setting USERCUE_REGISTRY)}"
+  [[ "$REGISTRY" =~ ^[a-z0-9][a-z0-9._/:-]*$ ]] || REGISTRY=ghcr.io/paddlewheel-inc/usercue
   LOCK="${USERCUE_LOCK:-/run/lock/usercue-update.lock}"
   LOCK_WAIT="${USERCUE_LOCK_WAIT:-1800}"
   SYSTEMD_DIR="${USERCUE_SYSTEMD_DIR:-/etc/systemd/system}"
