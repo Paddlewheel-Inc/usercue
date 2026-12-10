@@ -919,14 +919,25 @@ save_updates() {
 }
 
 restore_backup() {
-  local name="$1" when
+  local name="$1" when status=0 before
   when="$(backup_date "$name")"
   MENU_NOTE="UserCue stops for a few minutes while ${name#*-} is restored. Anything that changed after $when is lost." \
     tui_menu "Restore the backup from $when?" "Restore it" "Back"
   if [ "$REPLY" -ne 0 ]; then return 0; fi
+  before="$(state_value LAST_AT)"
   run_step "Restoring the backup" "Restored the backup" \
-    env USERCUE_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/usercue-update.sh" restore "$name" ||
-    die "UserCue didn't start from the backup. Details are in $INSTALL_DIR/logs/update.log."
+    env USERCUE_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/usercue-update.sh" restore "$name" || status=$?
+  case "$status" in
+    0) ;;
+    4) die "Another update task is running. Try again in a few minutes." ;;
+    11) die "UserCue didn't start from the backup. Details are in $INSTALL_DIR/logs/update.log." ;;
+    *)
+      if [ "$(state_value LAST_RESULT)" = restored ] && [ "$(state_value LAST_AT)" != "$before" ]; then
+        warn "The backup was restored, but the restore stopped with an error afterwards. Details are in $INSTALL_DIR/logs/update.log."
+      else
+        die "The restore stopped with an error. Details are in $INSTALL_DIR/logs/update.log."
+      fi ;;
+  esac
   printf '\n  %s%s%s UserCue %s is running from the backup.%s\n\n' "$G" "$B" "$SYM_OK" "${name#*-}" "$N"
   exit 0
 }
@@ -1121,9 +1132,9 @@ update_with_script() {
   rm -f "$script"
   case "$status" in
     0) ;;
-    1) die "UserCue $TARGET_RELEASE didn't start, so $from was restored from the backup. Details are in $INSTALL_DIR/logs/update.log." ;;
-    2) die "UserCue $TARGET_RELEASE didn't start, and the backup didn't start either. The backup is in $INSTALL_DIR/backups; details are in $INSTALL_DIR/logs/update.log." ;;
-    3)
+    10) die "UserCue $TARGET_RELEASE didn't start, so $from was restored from the backup. Details are in $INSTALL_DIR/logs/update.log." ;;
+    11) die "UserCue $TARGET_RELEASE didn't start, and the backup didn't start either. The backup is in $INSTALL_DIR/backups; details are in $INSTALL_DIR/logs/update.log." ;;
+    12)
       result="$(state_value LAST_RESULT)"
       case "$result" in
         image_unavailable) die "UserCue $TARGET_RELEASE couldn't be downloaded, so nothing was changed. Try again later." ;;
@@ -1132,7 +1143,13 @@ update_with_script() {
         *) die "The backup failed, so nothing was changed. Details are in $INSTALL_DIR/logs/update.log." ;;
       esac ;;
     4) die "Another update is running. Try again in a few minutes." ;;
-    *) die "The update stopped before changing anything. Details are in $INSTALL_DIR/logs/update.log." ;;
+    64) die "The update stopped before changing anything. Details are in $INSTALL_DIR/logs/update.log." ;;
+    *)
+      if [ "$(read_setting USERCUE_VERSION)" = "$TARGET_RELEASE" ] && [ "$(state_value LAST_RESULT)" = ok ]; then
+        warn "UserCue $TARGET_RELEASE is running, but the update stopped with an error afterwards. Details are in $INSTALL_DIR/logs/update.log."
+      else
+        die "The update stopped with an error. Details are in $INSTALL_DIR/logs/update.log."
+      fi ;;
   esac
   revision="$(git rev-parse HEAD)"
   expected_revision="$revision"

@@ -157,7 +157,7 @@ mkdirSync(join(zoneinfo, "Europe"), { recursive: true });
 writeFileSync(join(zoneinfo, "UTC"), "");
 writeFileSync(join(zoneinfo, "Europe", "London"), "");
 stub("sleep", "exit 0");
-stub("systemctl", 'echo "systemctl $*" >> "$COMMAND_LOG"');
+stub("systemctl", 'echo "systemctl $*" >> "$COMMAND_LOG"; [ "$*" != "${STUB_SYSTEMCTL_FAIL:-}" ]');
 stub(
   "systemd-analyze",
   'echo "systemd-analyze $*" >> "$COMMAND_LOG"; [ -z "${STUB_CALENDAR_FAIL:-}" ] && { [ -z "${STUB_ZONES_FAIL:-}" ] || [ "${*##* }" = UTC ]; }',
@@ -407,6 +407,17 @@ test("a release whose script predates this leaves the timers to the running scri
   expect(existsSync(join(systemdDir, "usercue-update.timer"))).toBe(true);
 });
 
+test("an error after a good switch isn't reported as a rollback", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["units"], {}, dir);
+  const result = runScript(["run"], { STUB_SYSTEMCTL_FAIL: "daemon-reload" }, dir);
+  expect(result.code).not.toBe(0);
+  expect([10, 11, 12]).not.toContain(result.code);
+  expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.3");
+  expect(readStatus(dir).last).toMatchObject({ result: "ok", to: "v1.4.3" });
+});
+
 test("run does nothing on the newest release", () => {
   makeUpstream(["v1.4.2"]);
   const dir = makeInstall("v1.4.2");
@@ -423,7 +434,7 @@ test("run rolls back to the backup when the new version never answers", () => {
     { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
     dir,
   );
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(10);
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(readSetting(dir, "USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
   expect(git(dir, "describe", "--tags", "--exact-match")).toBe("v1.4.2");
@@ -443,7 +454,7 @@ test("run reports restore_failed and keeps the backup when the old version fails
     { STUB_ROLLBACK_BROKEN: "1", USERCUE_HEALTH_TIMEOUT: "2" },
     dir,
   );
-  expect(result.code).toBe(2);
+  expect(result.code).toBe(11);
   expect(readStatus(dir).last.result).toBe("restore_failed");
   expect(backupNames(dir)).toHaveLength(1);
 });
@@ -460,11 +471,11 @@ test("run reports the download before anything stops", () => {
 test("run changes nothing when the image can't be pulled or space is short", () => {
   makeUpstream(["v1.4.2", "v1.4.3"]);
   const dir = makeInstall("v1.4.2");
-  expect(runScript(["run"], { STUB_PULL_FAIL: "1" }, dir).code).toBe(3);
+  expect(runScript(["run"], { STUB_PULL_FAIL: "1" }, dir).code).toBe(12);
   expect(readStatus(dir).last).toMatchObject({ result: "image_unavailable", to: "v1.4.3" });
   expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
   expect(runScript(["run"], { STUB_FREE_KB: "1000", STUB_DB_BYTES: "1000000000" }, dir).code).toBe(
-    3,
+    12,
   );
   expect(readStatus(dir).last).toMatchObject({ result: "no_space", to: "v1.4.3" });
   expect(readStatus(dir)).toMatchObject({ state: "idle", step: null });
@@ -536,7 +547,7 @@ test("rollback from a latest install pins the image that was running", () => {
     { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
     dir,
   );
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(10);
   expect(readSetting(dir, "USERCUE_IMAGE")).toMatch(/^usercue-rollback:\d{8}T\d{6}Z$/);
   expect(readSetting(dir, "USERCUE_MANAGED_IMAGE")).toBe(readSetting(dir, "USERCUE_IMAGE"));
   expect(readSetting(dir, "USERCUE_PULL_POLICY")).toBe("never");
@@ -788,7 +799,7 @@ test("check fills in the default window for installs that never chose one", () =
 test("an update stopped by an error after UserCue was stopped starts it again", () => {
   makeUpstream(["v1.4.2", "v1.4.3"]);
   const dir = makeInstall("v1.4.2");
-  expect(runScript(["run"], { STUB_FAIL_ON: "compose stop app" }, dir).code).toBe(3);
+  expect(runScript(["run"], { STUB_FAIL_ON: "compose stop app" }, dir).code).toBe(12);
   expect(readStatus(dir)).toMatchObject({
     state: "idle",
     step: null,
@@ -880,7 +891,7 @@ test("units sets up recovery at boot without starting it now", () => {
 test("if the running image can't be kept for a rollback, nothing is changed", () => {
   makeUpstream(["v1.4.2", "v1.4.3"]);
   const dir = makeInstall("v1.4.2");
-  expect(runScript(["run"], { STUB_FAIL_ON: "tag sha256:abc123" }, dir).code).toBe(3);
+  expect(runScript(["run"], { STUB_FAIL_ON: "tag sha256:abc123" }, dir).code).toBe(12);
   expect(readStatus(dir).last).toMatchObject({ result: "backup_failed", to: "v1.4.3" });
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(calls()).not.toContain("--remove-orphans");
@@ -911,7 +922,7 @@ test("a rollback puts the old settings back before its uploads, and backups neve
     { STUB_BROKEN: "v1.4.3", USERCUE_HEALTH_TIMEOUT: "2" },
     dir,
   );
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(10);
   expect(readFileSync(join(dir, "env-during-uploads"), "utf8")).toContain("USERCUE_VERSION=v1.4.2");
   const runs = calls()
     .split("\n")

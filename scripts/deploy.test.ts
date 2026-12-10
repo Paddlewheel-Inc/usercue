@@ -113,7 +113,13 @@ case "$1" in
       -e "s|^USERCUE_PULL_POLICY=.*|USERCUE_PULL_POLICY=always|" \\
       -e "/^USERCUE_VERSION=/d" "$USERCUE_DIR/.env"
     echo "USERCUE_VERSION=$3" >> "$USERCUE_DIR/.env"
+    [ -z "\${STUB_LAST_RESULT:-}" ] ||
+      printf 'LAST_RESULT=%s\nLAST_AT=%s\n' "$STUB_LAST_RESULT" "$(date +%s%N)" >> "$USERCUE_DIR/.update-state"
     exit "\${STUB_RUN_EXIT:-0}" ;;
+  restore)
+    [ -z "\${STUB_LAST_RESULT:-}" ] ||
+      printf 'LAST_RESULT=%s\nLAST_AT=%s\n' "$STUB_LAST_RESULT" "$(date +%s%N)" >> "$USERCUE_DIR/.update-state"
+    exit "\${STUB_RESTORE_EXIT:-0}" ;;
   units)
     if [ -n "\${STUB_UNITS_ZONE:-}" ]; then
       sed -i "s|^USERCUE_UPDATE_TIMEZONE=.*|USERCUE_UPDATE_TIMEZONE=$STUB_UNITS_ZONE|" "$USERCUE_DIR/.env"
@@ -611,9 +617,29 @@ test("changing the port after a rollback keeps the restored image without pullin
 
 test("a failed update stops the installer and says the backup was restored", () => {
   legacyInstall("legacy-failed");
-  const result = install("legacy-failed", [], { STUB_RUN_EXIT: "1" });
+  const result = install("legacy-failed", [], { STUB_RUN_EXIT: "10" });
   expect(result.code).not.toBe(0);
   expect(result.error).toContain("was restored from the backup");
+  expect(result.log).not.toContain("docker compose up");
+});
+
+test("an error from the update script after the update worked doesn't say it was rolled back", () => {
+  legacyInstall("legacy-late-error");
+  const result = install("legacy-late-error", [], { STUB_RUN_EXIT: "1", STUB_LAST_RESULT: "ok" });
+  expect(result.code).toBe(0);
+  expect(result.output + result.error).toContain(
+    "UserCue v1.4.2 is running, but the update stopped with an error afterwards.",
+  );
+  expect(result.error).not.toContain("restored from the backup");
+  expect(result.log).toContain("docker compose up");
+});
+
+test("an unexpected error from the update script says where to look, not that it rolled back", () => {
+  legacyInstall("legacy-odd-error");
+  const result = install("legacy-odd-error", [], { STUB_RUN_EXIT: "1" });
+  expect(result.code).not.toBe(0);
+  expect(result.error).toContain("The update stopped with an error.");
+  expect(result.error).not.toContain("restored from the backup");
   expect(result.log).not.toContain("docker compose up");
 });
 
@@ -692,10 +718,37 @@ test("re-running on an existing install opens a menu with updates, backups and t
     const restore = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"]);
     expect(restore.log).toContain(`usercue-update.sh restore ${backup}`);
     expect(restore.code).toBe(0);
+
+    const late = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"], [], {
+      STUB_RESTORE_EXIT: "1",
+      STUB_LAST_RESULT: "restored",
+    });
+    expect(late.code).toBe(0);
+    expect(late.text).toContain("The backup was restored, but the restore stopped with an error");
+    expect(late.text).not.toContain("didn't start from the backup");
+
+    const failed = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"], [], {
+      STUB_RESTORE_EXIT: "11",
+    });
+    expect(failed.code).not.toBe(0);
+    expect(failed.text).toContain("UserCue didn't start from the backup.");
+
+    const busy = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"], [], {
+      STUB_RESTORE_EXIT: "4",
+    });
+    expect(busy.code).not.toBe(0);
+    expect(busy.text).toContain("Another update task is running.");
+
+    const stale = await drive("menu", ["\x1b[B", "\x1b[B", "\x1b[B", "\r", "\r"], [], {
+      STUB_RESTORE_EXIT: "1",
+    });
+    expect(stale.code).not.toBe(0);
+    expect(stale.text).toContain("The restore stopped with an error.");
+    expect(stale.text).not.toContain("The backup was restored");
   } finally {
     git("tag", "-d", "v1.4.3");
   }
-}, 30_000);
+}, 60_000);
 
 test("the menu offers the newest release of this major version and the next major version", async () => {
   expect(install("major-menu", ["--branch", "v1.3.7"]).code).toBe(0);

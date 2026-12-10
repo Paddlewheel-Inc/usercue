@@ -15,6 +15,9 @@ STABLE_TAG='^v[0-9]+\.[0-9]+\.[0-9]+$'
 ZONE_NAME='^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'
 OFFICIAL_REPO=https://github.com/Paddlewheel-Inc/usercue.git
 NOTES_URL=https://github.com/Paddlewheel-Inc/usercue/releases/tag
+ROLLED_BACK=10
+RESTORE_FAILED=11
+UNCHANGED=12
 
 configure() {
   local here
@@ -421,19 +424,19 @@ recover_interrupted() {
           RECOVERED=0
         else
           record_result rolled_back "$from" "$to"
-          RECOVERED=1
+          RECOVERED="$ROLLED_BACK"
         fi
       else
         log "UserCue didn't start from the backup."
         record_result restore_failed "$from" "$to"
-        RECOVERED=2
+        RECOVERED="$RESTORE_FAILED"
       fi ;;
     *)
       if [ "$step" = backing_up ] && [ -n "$backup" ]; then rm -rf "$backup"; fi
       compose up -d --pull never app || true
       log "Nothing was changed, and UserCue was started again."
       record_result interrupted "$from" "$to"
-      RECOVERED=3 ;;
+      RECOVERED="$UNCHANGED" ;;
   esac
   after_change
 }
@@ -519,14 +522,14 @@ cmd_run() {
     log "Couldn't download $REGISTRY:$target. Nothing was changed."
     record_result image_unavailable "$previous" "$target"
     set_state idle
-    return 3
+    return "$UNCHANGED"
   fi
   mkdir -p "$DIR/backups"
   if ! enough_space; then
     log "Not enough free disk space for a backup. Nothing was changed."
     record_result no_space "$previous" "$target"
     set_state idle
-    return 3
+    return "$UNCHANGED"
   fi
 
   image="$(read_setting USERCUE_IMAGE)"
@@ -547,7 +550,7 @@ cmd_run() {
     compose up -d --pull never app || true
     record_result backup_failed "$previous" "$target"
     after_change
-    return 3
+    return "$UNCHANGED"
   fi
 
   set_state updating switching
@@ -573,12 +576,12 @@ cmd_run() {
     log "UserCue ${previous:-} is running again."
     record_result rolled_back "$previous" "$target"
     after_change
-    return 1
+    return "$ROLLED_BACK"
   fi
   log "The previous version didn't start either. The backup is in $backup."
   record_result restore_failed "$previous" "$target"
   after_change
-  return 2
+  return "$RESTORE_FAILED"
 }
 
 cmd_restore() {
@@ -610,7 +613,7 @@ cmd_restore() {
   log "UserCue didn't start from the backup."
   record_result restore_failed "$previous" "$version"
   after_change
-  return 2
+  return "$RESTORE_FAILED"
 }
 
 has_systemd() { [ -d "$SYSTEMD_RUNTIME" ]; }
