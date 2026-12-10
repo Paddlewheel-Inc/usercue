@@ -20,7 +20,7 @@ Open-source feedback boards, a public roadmap, and a changelog that talks back t
 <br />
 <br />
 
-<a href="docs/media/teaser.mp4"><img src="docs/media/teaser.jpg" alt="Watch the UserCue video" width="100%" /></a>
+<a href="https://youtu.be/nh4SDlEPZ0U"><img src="https://img.shields.io/badge/watch_the_teaser-FF2B87?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the teaser on YouTube" /></a>
 
 <br />
 
