@@ -39,7 +39,6 @@ ZONE_FLAG=""
 ASSUME_YES=0
 FORCE=0
 
-# ---------- output helpers ----------
 if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
   B=$'\033[1m'; R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; C=$'\033[36m'; D=$'\033[90m'; N=$'\033[0m'
 else
@@ -63,7 +62,6 @@ ok()   { printf '    %s%s%s %s\n' "$G" "$SYM_OK" "$N" "$*"; }
 warn() { printf '%s%s warn%s  %s\n' "$Y" "$SYM_WARN" "$N" "$*" >&2; }
 die()  { printf '%s%s error%s %s\n' "$R" "$SYM_ERR" "$N" "$*" >&2; exit 1; }
 
-# ---------- arguments ----------
 usage() {
   cat <<EOF
 ${B}UserCue Installer${N}
@@ -107,7 +105,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# ---------- checks ----------
 default_registry=ghcr.io/paddlewheel-inc/usercue
 official_repo=https://github.com/Paddlewheel-Inc/usercue.git
 stable_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
@@ -199,7 +196,6 @@ if [ -n "$ZONE_FLAG" ]; then reason="$(check_zone "$ZONE_FLAG")" || die "--updat
 
 have_tty() { { true </dev/tty; } 2>/dev/null; }
 
-# ---------- terminal interface ----------
 TUI=0
 LINES_DRAWN=0
 COLS=80
@@ -444,7 +440,6 @@ state_value() {
   fi
 }
 
-# ---------- saved settings ----------
 EXISTING=0
 if [ -d "$INSTALL_DIR/.git" ] && [ -f "$INSTALL_DIR/.env" ]; then EXISTING=1; fi
 saved_ref="$(read_setting USERCUE_DEPLOY_REF)"
@@ -518,7 +513,6 @@ DEPLOY_REF=""
 resolved=""
 DNS_MESSAGE=""
 
-# ---------- preflight ----------
 pkg_install() {
   if   command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"
   elif command -v dnf     >/dev/null; then dnf install -y -q "$@"
@@ -563,7 +557,6 @@ preflight() {
   ok "Docker is ready (compose $COMPOSE_VER)"
 }
 
-# ---------- what to install ----------
 load_releases() {
   local output
   if [ -d "$INSTALL_DIR/.git" ]; then
@@ -578,7 +571,6 @@ choose_target() {
   if [ -n "$BRANCH" ]; then
     if [[ "$BRANCH" =~ $stable_tag ]]; then TARGET_RELEASE="$BRANCH"; else DEPLOY_REF="$BRANCH"; fi
   elif [ -n "$saved_ref" ] && ! [[ "$saved_ref" =~ $stable_tag ]]; then
-    # A bare rerun keeps the branch chosen on the previous install.
     DEPLOY_REF="$saved_ref"
   fi
   if [ -z "$DEPLOY_REF" ]; then
@@ -650,7 +642,6 @@ plan_update() {
   fi
 }
 
-# ---------- address ----------
 find_server_ip() {
   if [ -z "$SERVER_IP" ]; then
     SERVER_IP="$(curl -4 -fsS --max-time 5 https://ifconfig.me 2>/dev/null || curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
@@ -720,7 +711,6 @@ resolve_address() {
   fi
 }
 
-# ---------- questions ----------
 describe_window() { printf '%s to %s' "${UPDATE_WINDOW%%-*}" "${UPDATE_WINDOW#*-}"; }
 
 describe_updates() {
@@ -885,7 +875,6 @@ fresh_questions() {
   summary
 }
 
-# ---------- existing install ----------
 newest_backup() {
   find "$INSTALL_DIR/backups" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null |
     grep -E '^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9.]+$' | sort | tail -n 1
@@ -1009,7 +998,6 @@ existing_menu() {
   done
 }
 
-# ---------- fetch code ----------
 fetch_code() {
   local refspec
   if [ "$UPDATE_VIA_SCRIPT" -eq 0 ] && [ "$SKIP_FETCH" -eq 0 ]; then
@@ -1041,7 +1029,6 @@ fetch_code() {
   revision="$(git rev-parse HEAD)"
 }
 
-# ---------- .env ----------
 rand() { if command -v openssl >/dev/null; then openssl rand -hex 32; else head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; fi; }
 
 configure_env() {
@@ -1172,7 +1159,6 @@ update_with_script() {
   export USERCUE_IMAGE="$image" USERCUE_PULL_POLICY="$pull_policy"
 }
 
-# ---------- HTTPS via Caddy ----------
 configure_https() {
   local files name
   CADDY_SUBNET="${USERCUE_EDGE_SUBNET:-172.31.240.0/28}"
@@ -1240,7 +1226,6 @@ EOF
   fi
 }
 
-# ---------- firewall (ufw, only if already active) ----------
 open_firewall() {
   if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
     step "Opening firewall ports (ufw)"
@@ -1249,7 +1234,6 @@ open_firewall() {
   fi
 }
 
-# ---------- automatic updates ----------
 setup_updates() {
   local status=0 summary
   if [ ! -f scripts/usercue-update.sh ]; then
@@ -1275,7 +1259,6 @@ setup_updates() {
   esac
 }
 
-# ---------- build & start ----------
 start_app() {
   local services=(postgres)
   step "Starting UserCue with $image"
@@ -1376,7 +1359,6 @@ EOF
   fi
 }
 
-# ---------- main ----------
 main() {
   tui_start
   if [ "$TUI" -eq 1 ]; then printf '\n  %sUserCue installer%s\n' "$B" "$N"; fi

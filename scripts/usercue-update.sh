@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-#
-# UserCue update service. Runs as root on the host, from the install folder.
-#
-#   usercue-update.sh check      Refresh control/status/status.json
-#   usercue-update.sh run        Update to the newest stable release, after a backup
-#   usercue-update.sh requests   Act on requests left by the app
-#   usercue-update.sh restore    Restore the newest backup, or the one named
-#   usercue-update.sh units      Install or refresh the systemd units
-#   usercue-update.sh status     Print the status file
 
 set -euo pipefail
 
