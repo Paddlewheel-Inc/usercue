@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Changelog: signed-in readers can get new updates by email without voting. "Get updates by email" shows on the changelog page when email is set up, and they pick which types of changes to receive.
+- Changelog: signed-in readers can get new updates by email without voting. "Get updates by email" shows on the changelog page when email is set up, and they pick which types of changes to receive. Staff can change the wording under Settings, in the email templates.
 - Embeds: a "What's new" bell for your own site shows how many updates a visitor hasn't read. In Settings, under Embed, choose whether the widget button shows feedback, the changelog or both, then copy the snippet. The widget panels now slide open.
 - Posts: Progress now sits above the other sections and starts collapsed, showing only the latest step. Open it to see the full history.
 - Visitor guide: each step on the board's guide card now has a short video of it below the text. Click a video to watch it larger.

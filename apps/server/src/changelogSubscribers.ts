@@ -1,5 +1,6 @@
 import type { ChangelogSection } from "@usercue/shared";
 import { db } from "./db";
+import { renderEmail, withWatermark } from "./emailTemplates";
 import { emailEnabled, emailPage, escapeHtml, plainSubject, sendEmail } from "./mail";
 import { releaseSlot, reserveSlot } from "./mailpolicy";
 import { signPayload, verifyPayload } from "./secret";
@@ -41,35 +42,6 @@ export const subscribe = (email: string, kinds: ChangelogSection[]) =>
 export const unsubscribeEmail = (email: string) => deleteByEmail.run(email.toLowerCase());
 export const removeSubscription = (id: number) => deleteRow.run(id);
 
-function send(to: string, id: number, origin: string, message: Message) {
-  const token = subscriberToken(id);
-  const pageUrl = `${origin}/subscription/${token}`;
-  return sendEmail({
-    to,
-    subject: message.subject,
-    html: emailPage({
-      heading: escapeHtml(message.heading),
-      intro: escapeHtml(message.intro),
-      action: { label: message.button, url: message.url ?? pageUrl },
-      footer: `<a href="${escapeHtml(pageUrl)}" style="color:#a1a1aa;text-decoration:underline">${message.footer}</a>`,
-    }),
-    unsubscribe: {
-      kind: "updates",
-      pageUrl,
-      apiUrl: `${origin}/api/changelog-subscribers/${token}/unsubscribe`,
-    },
-  });
-}
-
-interface Message {
-  subject: string;
-  heading: string;
-  intro: string;
-  button: string;
-  footer: string;
-  url?: string;
-}
-
 const queue = db.query(
   `INSERT INTO changelog_deliveries (subscriber_id, entry_id, origin)
    SELECT id, $entry::int, $origin FROM changelog_subscribers s WHERE confirmed_at IS NOT NULL
@@ -109,6 +81,34 @@ const findEntry = db.query<{ title: string }>(
   `SELECT title FROM changelog_entries WHERE id = ? AND published_at <= ${now}`,
 );
 
+async function sendUpdate(to: string, job: Delivery, title: string) {
+  const email = await renderEmail("changelog", {
+    site: (await workspaceBranding()).name,
+    title: plainSubject(title) || "New update",
+  });
+  const token = subscriberToken(job.subscriber_id);
+  const pageUrl = `${job.origin}/subscription/${token}`;
+  return sendEmail({
+    to,
+    subject: email.subject,
+    senderName: email.senderName,
+    html: emailPage({
+      heading: email.heading,
+      intro: email.message,
+      action: { label: email.button, url: `${job.origin}/changelog/${job.entry_id}` },
+      footer: withWatermark(
+        `<a href="${escapeHtml(pageUrl)}" style="color:#a1a1aa;text-decoration:underline">Unsubscribe from these emails</a>`,
+        email.watermark,
+      ),
+    }),
+    unsubscribe: {
+      kind: "updates",
+      pageUrl,
+      apiUrl: `${job.origin}/api/changelog-subscribers/${token}/unsubscribe`,
+    },
+  });
+}
+
 export async function deliverChangelogEmails() {
   for (let i = 0; i < 50; i++) {
     const job = await claim.get();
@@ -124,16 +124,9 @@ export async function deliverChangelogEmails() {
       await postpone.run(job.subscriber_id, job.entry_id);
       return;
     }
-    const site = plainSubject((await workspaceBranding()).name) || "UserCue";
-    const title = plainSubject(entry.title) || "New update";
-    const result = await send(subscriber.email, job.subscriber_id, job.origin, {
-      subject: `${site}: ${title}`,
-      heading: title,
-      intro: `${site} published a new update.`,
-      button: "Read the update",
-      footer: "Unsubscribe from these emails",
-      url: `${job.origin}/changelog/${job.entry_id}`,
-    }).catch(() => ({ sent: false }));
+    const result = await sendUpdate(subscriber.email, job, entry.title).catch(() => ({
+      sent: false,
+    }));
     if (!result.sent) await releaseSlot(slot);
     if (result.sent || job.attempts >= MAX_ATTEMPTS) {
       await finish.run(job.subscriber_id, job.entry_id);
