@@ -20,6 +20,10 @@ Open-source feedback boards, a public roadmap, and a changelog that talks back t
 <br />
 <br />
 
+<a href="docs/media/teaser.mp4"><img src="docs/media/teaser.jpg" alt="Watch the UserCue video" width="100%" /></a>
+
+<br />
+
 <img src="https://cdn.paddlewheel.org/brand/usercue/demo.png" alt="The UserCue workspace" width="100%" />
 
 </div>
