@@ -595,17 +595,26 @@ choose_target() {
 }
 
 default_release() {
-  local newest major
+  local newest major skipped=/dev/null
   newest="$(printf '%s\n' "$RELEASES" | tail -n 1)"
   TARGET_RELEASE="$newest"
-  if [ "$EXISTING" -ne 1 ] || [ -z "$saved_version" ] || ! follows_releases; then return 0; fi
+  if [ "$EXISTING" -ne 1 ] || ! follows_releases; then return 0; fi
+  if [ -f "$INSTALL_DIR/.update-skip" ]; then skipped="$INSTALL_DIR/.update-skip"; fi
+  if [ -z "$saved_version" ]; then
+    if [ -n "$newest" ] && grep -qxF "$newest" "$skipped"; then
+      warn "UserCue $newest was rolled back on this server, so it isn't installed again. To try it again, run the installer with --branch $newest."
+      TARGET_RELEASE=""
+      SKIP_FETCH=1
+    fi
+    return 0
+  fi
   major="${saved_version%%.*}"
   if [ -n "$newest" ] && [ "${newest%%.*}" != "$major" ] && version_newer "$newest" "$saved_version"; then
     NEXT_MAJOR="$newest"
-    TARGET_RELEASE="$(printf '%s\n' "$RELEASES" | grep "^$major\." | tail -n 1 || true)"
-    if [ -z "$TARGET_RELEASE" ] || ! version_newer "$TARGET_RELEASE" "$saved_version"; then
-      TARGET_RELEASE="$saved_version"
-    fi
+  fi
+  TARGET_RELEASE="$(printf '%s\n' "$RELEASES" | grep "^$major\." | grep -vxF -f "$skipped" | tail -n 1 || true)"
+  if [ -z "$TARGET_RELEASE" ] || ! version_newer "$TARGET_RELEASE" "$saved_version"; then
+    TARGET_RELEASE="$saved_version"
   fi
 }
 

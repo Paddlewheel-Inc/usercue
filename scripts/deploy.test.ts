@@ -503,6 +503,29 @@ test("--yes stays on the running major version and says how to move to the next"
   }
 });
 
+test("--yes leaves out a release that was rolled back, unless it's asked for by name", () => {
+  expect(install("skipped", ["--branch", "v1.3.7"]).code).toBe(0);
+  const dir = join(root, "skipped");
+  writeFileSync(join(dir, ".update-skip"), "v1.4.2\n");
+  const again = install("skipped");
+  expect(again.code).toBe(0);
+  expect(again.log).not.toContain("usercue-update.sh run");
+  expect(again.setting("USERCUE_VERSION")).toBe("v1.3.7");
+  git("tag", "v1.4.3");
+  try {
+    writeFileSync(join(dir, ".update-skip"), "v1.4.3\n");
+    const older = install("skipped");
+    expect(older.code).toBe(0);
+    expect(older.log).toContain("usercue-update.sh run --to v1.4.2");
+    expect(older.setting("USERCUE_VERSION")).toBe("v1.4.2");
+    const named = install("skipped", ["--branch", "v1.4.3"]);
+    expect(named.code).toBe(0);
+    expect(named.log).toContain("usercue-update.sh run --to v1.4.3");
+  } finally {
+    git("tag", "-d", "v1.4.3");
+  }
+});
+
 test("an install from the previous installer still moves to the newest release", () => {
   const dir = legacyInstall("legacy-major");
   git("tag", "v2.0.0");
@@ -602,6 +625,18 @@ test("after a failed move to releases is rolled back, a re-run tries the update 
   expect(result.log).toContain("usercue-update.sh run --to v1.4.2 --allow-major");
   expect(result.log).not.toContain("docker build");
   expect(result.setting("USERCUE_IMAGE")).toBe(`${registry}:v1.4.2`);
+});
+
+test("an install from the previous installer doesn't retry a release that was rolled back", () => {
+  const rollback = rolledBack("legacy-skipped");
+  writeFileSync(join(root, "legacy-skipped", ".update-skip"), "v1.4.2\n");
+  const result = install("legacy-skipped");
+  expect(result.code).toBe(0);
+  expect(result.log).not.toContain("usercue-update.sh run");
+  expect(result.setting("USERCUE_IMAGE")).toBe(rollback);
+  expect(result.output + result.error).toContain(
+    "UserCue v1.4.2 was rolled back on this server, so it isn't installed again. To try it again, run the installer with --branch v1.4.2.",
+  );
 });
 
 test("changing the port after a rollback keeps the restored image without pulling or building it", async () => {
