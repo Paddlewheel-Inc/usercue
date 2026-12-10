@@ -1,5 +1,5 @@
 import {
-  UPDATE_TIME,
+  UPDATE_HOUR,
   UPDATE_WINDOW_HOURS,
   type UpdatesResponse,
   windowMinutes,
@@ -76,8 +76,8 @@ export const updates = new Hono<AppEnv>()
       "json",
       v.object({
         enabled: v.boolean(),
-        start: v.pipe(v.string(), v.regex(UPDATE_TIME)),
-        end: v.pipe(v.string(), v.regex(UPDATE_TIME)),
+        start: v.pipe(v.string(), v.regex(UPDATE_HOUR)),
+        end: v.pipe(v.string(), v.regex(UPDATE_HOUR)),
         timeZone: v.pipe(v.string(), v.maxLength(64)),
       }),
     ),

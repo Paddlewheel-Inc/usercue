@@ -36,6 +36,7 @@ export type UpdateRequestResult = (typeof UPDATE_REQUEST_RESULTS)[number];
 
 export const STABLE_VERSION = /^v\d+\.\d+\.\d+$/;
 export const UPDATE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const UPDATE_HOUR = /^([01]\d|2[0-3]):00$/;
 export const UPDATE_TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/;
 export const UPDATE_WINDOW_HOURS = { min: 1, max: 12 } as const;
 

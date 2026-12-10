@@ -29,7 +29,7 @@ With `--yes`, or without a terminal (for example in a provisioning script), noth
 | `--dir` | `/opt/usercue` | Install directory. Letters, numbers, `.`, `_`, `-` and `/` only |
 | `--branch` | newest stable release | Release tag or branch to deploy |
 | `--auto-updates` | `on` for new installs | `on` or `off`. Installs from an older installer keep updates off until you turn them on |
-| `--update-window` | `02:00-03:00` | When automatic updates may run, from 1 to 12 hours. The window can cross midnight |
+| `--update-window` | `02:00-03:00` | When automatic updates may run, from 1 to 12 whole hours. The window can cross midnight |
 | `--update-timezone` | the server's | Time zone of the window, such as `Europe/London` |
 | `--yes` | off | Never prompt |
 | `--force` | off | Continue even if the domain does not point at this server yet |

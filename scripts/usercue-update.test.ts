@@ -636,6 +636,18 @@ test("a schedule request updates .env and the timer, including windows over midn
   });
 });
 
+test("windows are in whole hours, whether asked for or found in .env", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2", { USERCUE_UPDATE_WINDOW: "02:30-04:00" });
+  expect(runScript(["check"], {}, dir).code).toBe(0);
+  expect(readStatus(dir).schedule).toMatchObject({ start: "02:00", end: "03:00" });
+  const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
+  writeRequest(dir, "schedule", `id=${id}\nenabled=true\nstart=04:30\nend=06:00\ntimezone=UTC\n`);
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readStatus(dir).scheduleRequest).toEqual({ id, result: "refused" });
+  expect(readSetting(dir, "USERCUE_UPDATE_WINDOW")).toBe("02:30-04:00");
+});
+
 test("a schedule request the system calendar rejects changes nothing", () => {
   makeUpstream(["v1.4.2"]);
   const dir = makeInstall("v1.4.2");

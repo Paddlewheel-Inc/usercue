@@ -208,7 +208,7 @@ release_json() {
 update_window() {
   local window
   window="$(read_setting USERCUE_UPDATE_WINDOW)"
-  echo "${window:-02:00-03:00}"
+  if [[ "$window" =~ ^([01][0-9]|2[0-3]):00-([01][0-9]|2[0-3]):00$ ]]; then echo "$window"; else echo 02:00-03:00; fi
 }
 
 update_zone() {
@@ -864,7 +864,7 @@ schedule_outcome() {
 }
 
 handle_schedule_request() {
-  local time='^([01][0-9]|2[0-3]):[0-5][0-9]$' minutes zone=""
+  local time='^([01][0-9]|2[0-3]):00$' minutes zone=""
   if parse_request; then zone="$(current_zone "$R_timezone")"; fi
   if [ -z "$zone" ] || ! [[ "$R_enabled" =~ ^(true|false)$ && "$R_start" =~ $time && "$R_end" =~ $time ]]; then
     log "Ignored a schedule request that wasn't understood."

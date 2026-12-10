@@ -177,6 +177,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         assert.equal(zone.json.error, "Choose a time zone from the list.");
         assert.equal((await call("PUT", "/schedule", { ...window, timeZone: "../../etc/passwd" })).status, 400);
         assert.equal((await call("PUT", "/schedule", { ...window, start: "2:00" })).status, 400);
+        assert.equal(
+          (await call("PUT", "/schedule", { ...window, start: "02:30", end: "04:00" })).status,
+          400,
+        );
         assert.equal((await call("PUT", "/schedule", { ...window, enabled: "yes" })).status, 400);
         assert.equal(existsSync(dir + "/requests/schedule"), false);
 

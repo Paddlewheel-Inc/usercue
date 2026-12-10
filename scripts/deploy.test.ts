@@ -434,6 +434,7 @@ test("update options are checked before anything is written, then saved", () => 
   for (const [name, args] of [
     ["bad-window", ["--update-window", "02:00-02:00"]],
     ["long-window", ["--update-window", "01:00-14:00"]],
+    ["half-hour-window", ["--update-window", "02:30-04:00"]],
     ["bad-zone", ["--update-timezone", "Mars/Base"]],
     ["bad-switch", ["--auto-updates", "maybe"]],
   ] as const) {

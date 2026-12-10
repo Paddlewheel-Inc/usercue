@@ -18,7 +18,7 @@
 #   --dir     / USERCUE_DIR      Install directory (default /opt/usercue)
 #   --branch  / USERCUE_BRANCH   Release tag or branch (default: the newest stable release)
 #   --auto-updates on|off        Install new stable releases automatically (default on for new installs)
-#   --update-window HH:MM-HH:MM  When automatic updates may run (default 02:00-03:00)
+#   --update-window HH:00-HH:00  When automatic updates may run (default 02:00-03:00)
 #   --update-timezone <name>     Time zone of that window (default: the server's)
 #   --yes, -y                    Never prompt
 #   --force, -f                  Continue even if the domain doesn't point at this server
@@ -74,7 +74,7 @@ ${B}UserCue Installer${N}
   --dir <path>      Install directory (default /opt/usercue)
   --branch <name>   Release tag or branch (default: the newest stable release)
   --auto-updates on|off         Install new stable releases automatically
-  --update-window HH:MM-HH:MM   When automatic updates may run (default 02:00-03:00)
+  --update-window HH:00-HH:00   When automatic updates may run (default 02:00-03:00)
   --update-timezone <name>      Time zone of that window (default: the server's)
   --yes, -y         Don't prompt
   --force, -f       Continue even if the domain doesn't point at this server yet
@@ -157,11 +157,11 @@ window_minutes() {
 
 check_window() {
   local minutes
-  if [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+  if [[ "$1" =~ ^([01][0-9]|2[0-3]):00-([01][0-9]|2[0-3]):00$ ]]; then
     minutes="$(window_minutes "$1")"
     if [ "$minutes" -ge 60 ] && [ "$minutes" -le 720 ]; then return 0; fi
   fi
-  echo "Choose a window of 1 to 12 hours, like 02:00-03:00."
+  echo "Choose a window of 1 to 12 whole hours, like 02:00-03:00."
   return 1
 }
 
