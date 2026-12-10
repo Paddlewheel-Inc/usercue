@@ -1140,7 +1140,7 @@ update_with_script() {
 
 # ---------- HTTPS via Caddy ----------
 configure_https() {
-  local files
+  local files name
   CADDY_SUBNET="${USERCUE_EDGE_SUBNET:-172.31.240.0/28}"
   CADDY_IP="${USERCUE_CADDY_IP:-172.31.240.2}"
   APP_EDGE_IP="${USERCUE_APP_EDGE_IP:-172.31.240.3}"
@@ -1199,8 +1199,9 @@ EOF
   fi
   if grep -q '^COMPOSE_FILE=' .env; then
     files=docker-compose.yml
-    if [ -f docker-compose.override.yml ]; then files="$files:docker-compose.override.yml"; fi
-    if [ -f docker-compose.updates.yml ]; then files="$files:docker-compose.updates.yml"; fi
+    for name in docker-compose.override.yml compose.override.yml compose.override.yaml docker-compose.override.yaml docker-compose.updates.yml; do
+      if [ -f "$name" ]; then files="$files:$name"; fi
+    done
     set_setting COMPOSE_FILE "$files"
   fi
 }

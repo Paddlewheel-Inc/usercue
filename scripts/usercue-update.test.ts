@@ -674,6 +674,23 @@ test("units keeps the HTTPS override in COMPOSE_FILE", () => {
   );
 });
 
+test("units keeps a person's own Compose override files, after the installer's", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  for (const name of [
+    "docker-compose.override.yml",
+    "compose.override.yml",
+    "compose.override.yaml",
+    "docker-compose.override.yaml",
+  ]) {
+    writeFileSync(join(dir, name), "services: {}\n");
+  }
+  runScript(["units"], {}, dir);
+  expect(readSetting(dir, "COMPOSE_FILE")).toBe(
+    "docker-compose.yml:docker-compose.override.yml:compose.override.yml:compose.override.yaml:docker-compose.override.yaml:docker-compose.updates.yml",
+  );
+});
+
 test("units does nothing on a server without systemd", () => {
   makeUpstream(["v1.4.2"]);
   const dir = makeInstall("v1.4.2");

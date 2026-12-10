@@ -597,8 +597,10 @@ calendar() {
 }
 
 compose_files() {
-  local files=docker-compose.yml
-  if [ -f "$DIR/docker-compose.override.yml" ]; then files="$files:docker-compose.override.yml"; fi
+  local files=docker-compose.yml name
+  for name in docker-compose.override.yml compose.override.yml compose.override.yaml docker-compose.override.yaml; do
+    if [ -f "$DIR/$name" ]; then files="$files:$name"; fi
+  done
   echo "$files:docker-compose.updates.yml"
 }
 

@@ -402,6 +402,22 @@ test("another registry can stand in for the published one, as in the update scri
   expect(result.setting("USERCUE_VERSION")).toBe("v1.4.2");
 });
 
+test("a re-run keeps a person's own Compose override file in COMPOSE_FILE", () => {
+  expect(install("own-override").code).toBe(0);
+  const dir = join(root, "own-override");
+  writeFileSync(join(dir, "compose.override.yml"), "services: {}\n");
+  writeFileSync(join(dir, "docker-compose.updates.yml"), "services: {}\n");
+  writeFileSync(
+    join(dir, ".env"),
+    `${readFileSync(join(dir, ".env"), "utf8")}COMPOSE_FILE=docker-compose.yml:docker-compose.updates.yml\n`,
+  );
+  const result = install("own-override");
+  expect(result.code).toBe(0);
+  expect(result.setting("COMPOSE_FILE")).toBe(
+    "docker-compose.yml:compose.override.yml:docker-compose.updates.yml",
+  );
+});
+
 test("update options are checked before anything is written, then saved", () => {
   for (const [name, args] of [
     ["bad-window", ["--update-window", "02:00-02:00"]],
