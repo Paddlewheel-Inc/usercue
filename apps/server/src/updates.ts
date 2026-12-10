@@ -5,6 +5,7 @@ import {
   SCHEDULE_REQUEST_RESULTS,
   type ScheduleChange,
   STABLE_VERSION,
+  UPDATE_REQUEST_RESULTS,
   UPDATE_RESULTS,
   UPDATE_STATES,
   UPDATE_STEPS,
@@ -30,6 +31,8 @@ const release = v.nullable(
   v.object({ version: stableVersion, publishedAt: v.nullable(timestamp), notesUrl }),
 );
 
+const requestId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{8,64}$/));
+
 const StatusSchema = v.object({
   schema: v.literal(1),
   checkedAt: v.nullable(timestamp),
@@ -53,10 +56,17 @@ const StatusSchema = v.object({
     v.fallback(
       v.nullable(
         v.object({
-          id: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{8,64}$/)),
+          id: requestId,
           result: v.picklist(SCHEDULE_REQUEST_RESULTS),
         }),
       ),
+      null,
+    ),
+    null,
+  ),
+  updateRequest: v.optional(
+    v.fallback(
+      v.nullable(v.object({ id: requestId, result: v.picklist(UPDATE_REQUEST_RESULTS) })),
       null,
     ),
     null,
@@ -120,13 +130,14 @@ function temporaryRequest(content: string): string {
   return temporary;
 }
 
-export function writeUpdateRequest(target: string): boolean {
-  const temporary = temporaryRequest(`version=${target}\n`);
+export function writeUpdateRequest(target: string): string | null {
+  const id = randomUUID();
+  const temporary = temporaryRequest(`id=${id}\nversion=${target}\n`);
   try {
     linkSync(temporary, join(env.controlDir, "requests", "update"));
-    return true;
+    return id;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") return null;
     throw error;
   } finally {
     rmSync(temporary, { force: true });

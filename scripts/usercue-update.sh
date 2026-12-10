@@ -238,6 +238,17 @@ schedule_request_json() {
   fi
 }
 
+update_request_json() {
+  local id result
+  id="$(read_kv "$STATE_FILE" UPDATE_REQUEST_ID)"
+  result="$(read_kv "$STATE_FILE" UPDATE_REQUEST_RESULT)"
+  if [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ && "$result" = refused ]]; then
+    printf '{"id": "%s", "result": "%s"}' "$id" "$result"
+  else
+    printf null
+  fi
+}
+
 last_json() {
   local result
   result="$(read_kv "$STATE_FILE" LAST_RESULT)"
@@ -266,6 +277,7 @@ write_status() {
     printf '  "step": %s,\n' "$(json_str "$STEP")"
     printf '  "schedule": %s,\n' "$(schedule_json)"
     printf '  "scheduleRequest": %s,\n' "$(schedule_request_json)"
+    printf '  "updateRequest": %s,\n' "$(update_request_json)"
     printf '  "last": %s\n}\n' "$(last_json)"
   } > "$tmp"
   chmod 644 "$tmp"
@@ -803,10 +815,18 @@ parse_request() {
   done <<< "$REQUEST"
 }
 
+update_refused() {
+  [[ "$R_id" =~ ^[A-Za-z0-9-]{8,64}$ ]] || return 0
+  write_kv "$STATE_FILE" UPDATE_REQUEST_ID "$R_id"
+  write_kv "$STATE_FILE" UPDATE_REQUEST_RESULT refused
+  chmod 600 "$STATE_FILE"
+}
+
 handle_update_request() {
   local reason
   if ! parse_request || ! [[ "$R_version" =~ $STABLE_TAG ]]; then
     log "Ignored an update request that wasn't understood."
+    update_refused
     return 0
   fi
   mark_run RUN_KIND run
@@ -818,6 +838,7 @@ handle_update_request() {
   reason="$(support_reason)"
   if [ "$reason" = not_a_release ] || [ "$reason" = not_official ] || ! valid_target "$RUNNING" "$R_version"; then
     log "Ignored a request to update to $R_version, which can't be installed here."
+    update_refused
     set_state idle
     return 0
   fi

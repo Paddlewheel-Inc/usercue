@@ -7,7 +7,14 @@ import type {
 } from "@usercue/shared";
 import { timeZoneLabel } from "./timeZones";
 
-export type ProgressPhase = "waiting" | "downloading" | "updating" | "done" | "failed" | "slow";
+export type ProgressPhase =
+  | "waiting"
+  | "downloading"
+  | "updating"
+  | "done"
+  | "failed"
+  | "refused"
+  | "slow";
 
 export type ProgressStep = { label: string; state: "done" | "current" | "upcoming" };
 
@@ -90,7 +97,9 @@ export function scheduleSaveState(input: {
 }
 
 export function progressNote(phase: ProgressPhase): string | null {
-  return phase === "done" || phase === "failed" ? null : "Please keep this page open.";
+  return phase === "done" || phase === "failed" || phase === "refused"
+    ? null
+    : "Please keep this page open.";
 }
 
 export function progressPhase(input: {
@@ -101,8 +110,18 @@ export function progressPhase(input: {
   startedAt: number;
   now: number;
   before: UpdateStatus["last"];
+  requestId: string | null;
 }): ProgressPhase {
   if (input.reachable && input.running === input.target) return "done";
+  const report = input.status?.updateRequest;
+  if (
+    input.reachable &&
+    input.requestId &&
+    report?.id === input.requestId &&
+    report.result === "refused"
+  ) {
+    return "refused";
+  }
   const last = input.status?.last;
   if (
     input.reachable &&
@@ -142,6 +161,7 @@ export function progressPercent(phase: ProgressPhase, sincePhase: number): numbe
     case "done":
       return 100;
     case "failed":
+    case "refused":
       return null;
   }
 }
@@ -155,6 +175,7 @@ const REACHED: Record<ProgressPhase, number> = {
   slow: 1,
   done: 3,
   failed: -1,
+  refused: -1,
 };
 
 export function progressSteps(phase: ProgressPhase): ProgressStep[] {

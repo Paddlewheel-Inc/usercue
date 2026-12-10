@@ -60,11 +60,12 @@ export const updates = new Hono<AppEnv>()
       if (!status.latest || status.latest.version !== version) {
         return c.json({ error: "That version can't be installed from here." }, 400);
       }
-      if (!writeUpdateRequest(version)) {
+      const id = writeUpdateRequest(version);
+      if (!id) {
         return c.json({ error: "An update is already waiting or running." }, 409);
       }
       await recordAudit(c, "update.request", `Asked the server to update UserCue to ${version}`);
-      return c.json({ ok: true });
+      return c.json({ ok: true, id });
     },
   )
 

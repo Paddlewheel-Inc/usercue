@@ -250,6 +250,7 @@ test("check reports the newest stable release in the running major", () => {
     reason: null,
   });
   expect(status.last).toBeNull();
+  expect(status.updateRequest).toBeNull();
 });
 
 test("check leaves latest empty on the newest release and skips failed versions", () => {
@@ -572,6 +573,34 @@ test("an update request for any other version is dropped", () => {
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(calls()).not.toContain("pull");
   expect(readdirSync(join(dir, "control", "requests"))).toEqual([]);
+});
+
+test("a refused update request is reported against its id, without touching the last result", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
+  writeRequest(dir, "update", `id=${id}\nversion=v1.4.2\n`);
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({
+    state: "idle",
+    step: null,
+    last: null,
+    updateRequest: { id, result: "refused" },
+  });
+  expect(calls()).not.toContain("pull");
+  writeRequest(dir, "update", "id=not ok\nversion=v1.4.9\n");
+  runScript(["requests"], {}, dir);
+  expect(readStatus(dir).updateRequest).toEqual({ id, result: "refused" });
+  const newer = "5b2e8c1d-4a3f-4e6b-9c7d-1f2a3b4c5d6e";
+  writeRequest(dir, "update", `id=${newer}\nversion=v1.4.3\nnotes=yes\n`);
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readStatus(dir).updateRequest).toEqual({ id: newer, result: "refused" });
+  expect(calls()).not.toContain("pull");
+  const other = "9a8e2b7d-1d4a-4c55-3f1c-6c5e4f302b9e";
+  writeRequest(dir, "update", `id=${other}\nversion=v1.4.3\n`);
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readStatus(dir).last).toMatchObject({ result: "ok", to: "v1.4.3" });
+  expect(readStatus(dir).updateRequest).toEqual({ id: newer, result: "refused" });
 });
 
 test("a schedule request updates .env and the timer, including windows over midnight", () => {

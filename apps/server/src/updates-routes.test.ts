@@ -122,7 +122,11 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
         const first = await call("POST", "/update", { version: "v1.4.3" });
         assert.equal(first.status, 200, JSON.stringify(first.json));
-        assert.equal(readFileSync(dir + "/requests/update", "utf8"), "version=v1.4.3\\n");
+        assert.match(first.json.id, /^[0-9a-f-]{36}$/);
+        assert.equal(
+          readFileSync(dir + "/requests/update", "utf8"),
+          "id=" + first.json.id + "\\nversion=v1.4.3\\n",
+        );
         const audit = await db.query("SELECT action, summary FROM audit_log ORDER BY id DESC LIMIT 1").get();
         assert.equal(audit.action, "update.request");
         assert.match(audit.summary, /v1\\.4\\.3/);

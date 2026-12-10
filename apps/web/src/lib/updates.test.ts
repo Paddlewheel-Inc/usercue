@@ -41,6 +41,7 @@ const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
   step: null,
   schedule,
   scheduleRequest: null,
+  updateRequest: null,
   last: null,
   ...overrides,
 });
@@ -107,7 +108,13 @@ test("unsupportedText explains why automatic updates are off", () => {
 
 describe("progressPhase", () => {
   const startedAt = Date.parse("2026-12-09T12:00:00Z");
-  const base = { target: "v1.4.3", startedAt, now: startedAt + 1000, before: null };
+  const base = {
+    target: "v1.4.3",
+    startedAt,
+    now: startedAt + 1000,
+    before: null,
+    requestId: "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30",
+  };
 
   test("waits until the server picks the request up", () => {
     expect(progressPhase({ ...base, reachable: true, running: "v1.4.2", status: status({}) })).toBe(
@@ -184,6 +191,25 @@ describe("progressPhase", () => {
     ).toBe("failed");
   });
 
+  test("is refused when the server turns down this request", () => {
+    const refused = status({ updateRequest: { id: base.requestId, result: "refused" } });
+    expect(progressPhase({ ...base, reachable: true, running: "v1.4.2", status: refused })).toBe(
+      "refused",
+    );
+    expect(
+      progressPhase({
+        ...base,
+        requestId: "other",
+        reachable: true,
+        running: "v1.4.2",
+        status: refused,
+      }),
+    ).toBe("waiting");
+    expect(progressPhase({ ...base, reachable: true, running: "v1.4.3", status: refused })).toBe(
+      "done",
+    );
+  });
+
   test("is slow after 15 minutes without an answer", () => {
     expect(
       progressPhase({
@@ -203,6 +229,7 @@ describe("progressPercent", () => {
     expect(progressPercent("slow", 0)).toBe(90);
     expect(progressPercent("done", 0)).toBe(100);
     expect(progressPercent("failed", 0)).toBeNull();
+    expect(progressPercent("refused", 0)).toBeNull();
   });
 
   test("the download moves from 10 towards 30 and stops there", () => {
@@ -302,4 +329,5 @@ test("progressNote asks to keep the page open only while the update runs", () =>
   expect(progressNote("updating")).toBe("Please keep this page open.");
   expect(progressNote("done")).toBeNull();
   expect(progressNote("failed")).toBeNull();
+  expect(progressNote("refused")).toBeNull();
 });

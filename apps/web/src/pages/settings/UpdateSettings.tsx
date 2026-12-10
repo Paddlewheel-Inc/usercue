@@ -45,6 +45,7 @@ function Notice({ children }: { children: ReactNode }) {
 export function UpdateSettings() {
   const [tracking, setTracking] = useState<{
     target: string;
+    requestId: string;
     startedAt: number;
     before: UpdateStatus["last"];
   } | null>(null);
@@ -61,6 +62,7 @@ export function UpdateSettings() {
     return (
       <UpdateProgress
         target={tracking.target}
+        requestId={tracking.requestId}
         startedAt={tracking.startedAt}
         before={tracking.before}
         reachable={!query.isError}
@@ -87,8 +89,13 @@ export function UpdateSettings() {
       <VersionSection
         data={data}
         status={data.status}
-        onStarted={(target) =>
-          setTracking({ target, startedAt: Date.now(), before: data.status?.last ?? null })
+        onStarted={(target, requestId) =>
+          setTracking({
+            target,
+            requestId,
+            startedAt: Date.now(),
+            before: data.status?.last ?? null,
+          })
         }
       />
       <ScheduleSection
@@ -128,7 +135,7 @@ function VersionSection({
 }: {
   data: UpdatesResponse;
   status: UpdateStatus;
-  onStarted: (target: string) => void;
+  onStarted: (target: string, requestId: string) => void;
 }) {
   const request = useRequestUpdate();
   const latest = status.latest;
@@ -184,7 +191,9 @@ function VersionSection({
             className="btn-primary h-9 self-start px-4"
             disabled={busy || request.isPending}
             onClick={() =>
-              request.mutate(latest.version, { onSuccess: () => onStarted(latest.version) })
+              request.mutate(latest.version, {
+                onSuccess: (result) => onStarted(latest.version, result.id),
+              })
             }
           >
             Update now
@@ -338,7 +347,10 @@ function ScheduleSection({
   );
 }
 
-const PHASE_TEXT: Record<Exclude<ProgressPhase, "failed">, (target: string) => string> = {
+const PHASE_TEXT: Record<
+  Exclude<ProgressPhase, "failed" | "refused">,
+  (target: string) => string
+> = {
   waiting: () => "Waiting for the server to start the update…",
   downloading: (target) =>
     `Downloading ${target}. UserCue keeps running until the download finishes.`,
@@ -350,6 +362,7 @@ const PHASE_TEXT: Record<Exclude<ProgressPhase, "failed">, (target: string) => s
 
 function UpdateProgress({
   target,
+  requestId,
   startedAt,
   before,
   reachable,
@@ -357,6 +370,7 @@ function UpdateProgress({
   onClose,
 }: {
   target: string;
+  requestId: string;
   startedAt: number;
   before: UpdateStatus["last"];
   reachable: boolean;
@@ -376,6 +390,7 @@ function UpdateProgress({
     startedAt,
     now,
     before,
+    requestId,
   });
   const [since, setSince] = useState({ phase, at: startedAt });
   useEffect(() => {
@@ -388,6 +403,21 @@ function UpdateProgress({
   }, [phase]);
   const percent = progressPercent(phase, phase === since.phase ? now - since.at : 0);
   const last = data?.status?.last;
+
+  if (phase === "refused") {
+    return (
+      <section className="flex flex-col gap-3">
+        <SectionHead title="The update didn't start">
+          The server didn't install {target}. It may already have been installed by another request,
+          or it can't be installed here. Details are in logs/update.log in the UserCue folder on the
+          server.
+        </SectionHead>
+        <button type="button" className="btn-primary h-8 self-start px-3" onClick={onClose}>
+          Back to updates
+        </button>
+      </section>
+    );
+  }
 
   if (phase === "failed" || percent === null) {
     return (
