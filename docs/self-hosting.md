@@ -80,6 +80,8 @@ Installs made with the installer follow stable releases, such as `v1.4.3`. Updat
 3. UserCue stops for a couple of minutes while the database, uploads, `.env`, and the running image are backed up.
 4. The new version starts. If it hasn't answered within 3 minutes, the backup is restored, the previous version starts again, and that release is skipped until a newer one comes out.
 
+If the server restarts in the middle of an update, the update service finishes the job once Docker is running again: it starts UserCue as it was, or restores the backup if the new version had already been switched in.
+
 The newest 3 backups are kept in `backups` in the install folder, readable only by root. The update log is `logs/update.log`.
 
 ### Automatic updates

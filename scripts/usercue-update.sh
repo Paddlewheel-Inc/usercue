@@ -50,7 +50,7 @@ configure() {
 }
 
 usage() {
-  echo "Usage: usercue-update.sh check|run|requests|restore|units|status"
+  echo "Usage: usercue-update.sh check|run|requests|restore|recover|units|status"
 }
 
 log() {
@@ -276,6 +276,10 @@ cmd_check() {
   write_status
 }
 
+cmd_recover() {
+  :
+}
+
 record_result() {
   write_kv "$STATE_FILE" LAST_RESULT "$1"
   write_kv "$STATE_FILE" LAST_FROM "$2"
@@ -346,6 +350,16 @@ take_backup() {
       "$version" "$image" "$image_id" "$revision" "$(date -u +%FT%TZ)" > "$backup/meta"
 }
 
+wait_for_database() {
+  local attempts=60
+  compose up -d --pull never postgres > /dev/null 2>&1 || true
+  while (( attempts-- > 0 )); do
+    if compose exec -T postgres pg_isready -U usercue -d usercue > /dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
 return_to() {
   local backup="$1" stamp version image image_id revision
   stamp="$(basename "$backup")"
@@ -366,7 +380,8 @@ return_to() {
   elif pinned_image "$image" && ! docker image inspect "$image" > /dev/null 2>&1; then
     docker pull -q "$image" > /dev/null || return 1
   fi
-  compose exec -T postgres dropdb -U usercue --if-exists --force usercue &&
+  wait_for_database &&
+    compose exec -T postgres dropdb -U usercue --if-exists --force usercue &&
     compose exec -T postgres createdb -U usercue usercue &&
     compose exec -T postgres pg_restore -U usercue -d usercue < "$backup/db.dump" &&
     compose_run --entrypoint sh app -c 'find /data -mindepth 1 -delete && tar -C /data -xf -' < "$backup/uploads.tar" ||
@@ -680,6 +695,19 @@ After=docker.service
 Type=oneshot
 ExecStart=$exec requests
 EOF
+  write_unit usercue-update-recover.service <<EOF
+[Unit]
+Description=Finish an interrupted UserCue update after a restart
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$exec recover
+
+[Install]
+WantedBy=multi-user.target
+EOF
   write_unit usercue-update-request.path <<EOF
 [Unit]
 Description=Watch for update requests from UserCue
@@ -693,6 +721,7 @@ WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
   systemctl enable --now usercue-update-check.timer usercue-update-request.path
+  systemctl enable usercue-update-recover.service
   if [ "$(read_setting USERCUE_AUTO_UPDATES)" = on ] && [ -z "$(support_reason)" ]; then
     systemctl enable --now usercue-update.timer
   else
@@ -858,6 +887,7 @@ main() {
     run) locked cmd_run "$@" ;;
     restore) locked cmd_restore "$@" ;;
     requests) locked cmd_requests ;;
+    recover) locked cmd_recover ;;
     units) locked cmd_units ;;
     status) cat "$STATUS_DIR/status.json" ;;
     *) usage >&2; exit 64 ;;

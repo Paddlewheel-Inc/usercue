@@ -185,6 +185,10 @@ case "$*" in
     fi
     [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
   *"psql"*) echo "\${STUB_DB_BYTES:-1000000}" ;;
+  *"pg_isready"*)
+    tries=$(cat "$STUB_DIR/pg-tries" 2>/dev/null || echo 0)
+    echo $((tries + 1)) > "$STUB_DIR/pg-tries"
+    [ "$tries" -ge "\${STUB_PG_STARTING:-0}" ] || exit 2 ;;
   *"--entrypoint du app"*) printf '%s\\t/data\\n' "\${STUB_UPLOADS_KB:-100}" ;;
   *"pg_dump"*) echo DUMP ;;
   *"--entrypoint tar app -C /data -cf -"*) echo TAR ;;
@@ -775,6 +779,55 @@ test("a run killed after the switch is rolled back by the next task", () => {
   });
   expect(readSetting(dir, "USERCUE_VERSION")).toBe("v1.4.2");
   expect(calls()).toContain("pg_restore");
+});
+
+test("after a restart in the middle of an update, recover starts UserCue again", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["run"], { STUB_KILL_ON: "compose stop app" }, dir);
+  expect(readStatus(dir)).toMatchObject({ state: "updating", step: "backing_up" });
+  writeFileSync(callLog, "");
+  expect(runScript(["recover"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({
+    state: "idle",
+    step: null,
+    last: { result: "interrupted", from: "v1.4.2", to: "v1.4.3" },
+  });
+  expect(calls()).toContain("compose up -d --pull never app");
+  expect(backupNames(dir)).toHaveLength(0);
+  const before = readFileSync(join(dir, "control", "status", "status.json"), "utf8");
+  writeFileSync(callLog, "");
+  expect(runScript(["recover"], {}, dir).code).toBe(0);
+  expect(readFileSync(join(dir, "control", "status", "status.json"), "utf8")).toBe(before);
+  expect(readStatus(dir).running).toBe("v1.4.2");
+  expect(calls()).not.toContain("docker");
+});
+
+test("a rollback waits for the database to accept connections first", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["run"], { STUB_KILL_ON: "compose up -d --pull never --remove-orphans" }, dir);
+  writeFileSync(callLog, "");
+  expect(runScript(["recover"], { STUB_PG_STARTING: "3" }, dir).code).toBe(0);
+  expect(readStatus(dir).last).toMatchObject({ result: "rolled_back" });
+  const log = calls();
+  expect(log.match(/pg_isready/g)).toHaveLength(4);
+  expect(log.lastIndexOf("pg_isready")).toBeLessThan(log.indexOf("dropdb"));
+});
+
+test("units sets up recovery at boot without starting it now", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  const unit = readFileSync(join(systemdDir, "usercue-update-recover.service"), "utf8");
+  expect(unit).toContain("After=docker.service");
+  expect(unit).toContain("Requires=docker.service");
+  expect(unit).toContain(
+    `ExecStart=${script.replace(/^.*\/scripts\//, `${dir}/scripts/`)} recover`,
+  );
+  expect(unit).toContain("WantedBy=multi-user.target");
+  expect(calls()).toContain("systemctl enable usercue-update-recover.service");
+  expect(calls()).not.toContain("--now usercue-update-recover");
 });
 
 test("if the running image can't be kept for a rollback, nothing is changed", () => {
