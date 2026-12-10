@@ -7,7 +7,7 @@ Everything you need to run UserCue on your own server. For a quick start, see th
 The installer sets up Docker, generates your secrets, and can put automatic HTTPS in front of the app with Caddy. Point your domain at the server first. Allow inbound TCP on ports 80 and 443. UDP on port 443 enables HTTP/3. The installer checks the public hostname through Caddy before reporting success.
 
 ```sh
-curl -fsSL https://usercue.app/install.sh | sudo bash
+sudo bash -c "$(curl -fsSL https://usercue.app/install.sh)"
 ```
 
 Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j and k) to choose, Enter to confirm, and q to quit. In a menu opened from another one, such as Advanced, Esc goes back. Nothing is written until you choose Install.
