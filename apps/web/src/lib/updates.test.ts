@@ -9,6 +9,8 @@ import {
   progressPhase,
   progressSteps,
   resultText,
+  scheduleFormChanged,
+  scheduleFormStart,
   scheduleSaveState,
   unsupportedText,
 } from "./updates";
@@ -282,6 +284,31 @@ test("a result or reason this page doesn't know still gets a sentence", () => {
     "The last update on 9 December 2026 ended in a way this page doesn't recognise. Details are in logs/update.log in the UserCue folder on the server.",
   );
   expect(unsupportedText("unknown")).toBe("This server can't update itself from here.");
+});
+
+describe("schedule form", () => {
+  const off = { ...schedule, enabled: false, timeZone: "UTC" };
+
+  test("starts from the browser's zone only when updates are off and the zone was never chosen", () => {
+    expect(scheduleFormStart(off, "Europe/Paris")).toEqual({
+      enabled: false,
+      start: "23:00",
+      end: "01:00",
+      timeZone: "Europe/Paris",
+    });
+    expect(scheduleFormStart({ ...off, enabled: true }, "Europe/Paris").timeZone).toBe("UTC");
+    expect(scheduleFormStart({ ...off, timeZone: "Europe/London" }, "Europe/Paris").timeZone).toBe(
+      "Europe/London",
+    );
+  });
+
+  test("counts as changed only once something differs from where the form started", () => {
+    const start = scheduleFormStart(off, "Europe/Paris");
+    expect(scheduleFormChanged(start, { ...start })).toBe(false);
+    expect(scheduleFormChanged(start, { ...start, enabled: true })).toBe(true);
+    expect(scheduleFormChanged(start, { ...start, end: "02:00" })).toBe(true);
+    expect(scheduleFormChanged(start, { ...start, timeZone: "UTC" })).toBe(true);
+  });
 });
 
 describe("scheduleSaveState", () => {

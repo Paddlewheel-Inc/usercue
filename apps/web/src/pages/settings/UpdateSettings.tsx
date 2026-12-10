@@ -19,6 +19,8 @@ import {
   progressPhase,
   progressSteps,
   resultText,
+  scheduleFormChanged,
+  scheduleFormStart,
   scheduleSaveState,
   unsupportedText,
 } from "../../lib/updates";
@@ -243,8 +245,8 @@ function ScheduleSection({
 }) {
   const schedule = status.schedule;
   const save = useSaveSchedule();
-  const initialZone =
-    schedule.enabled || schedule.timeZone !== "UTC" ? schedule.timeZone : browserTimeZone();
+  const initial = scheduleFormStart(schedule, browserTimeZone());
+  const initialZone = initial.timeZone;
   const [enabled, setEnabled] = useState(schedule.enabled);
   const [start, setStart] = useState(schedule.start);
   const [end, setEnd] = useState(schedule.end);
@@ -261,11 +263,7 @@ function ScheduleSection({
     report: status.scheduleRequest,
   });
   const zones = timeZoneOptions(timeZone);
-  const changed =
-    enabled !== schedule.enabled ||
-    start !== schedule.start ||
-    end !== schedule.end ||
-    timeZone !== schedule.timeZone;
+  const changed = scheduleFormChanged(initial, { enabled, start, end, timeZone });
 
   if (!schedule.supported) {
     return (

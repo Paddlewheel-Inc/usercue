@@ -1,4 +1,5 @@
 import type {
+  ScheduleChange,
   UpdateLast,
   UpdateSchedule,
   UpdateScheduleRequest,
@@ -34,6 +35,24 @@ export function hourOptions(): string[] {
 
 export function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+export function scheduleFormStart(schedule: UpdateSchedule, browserZone: string): ScheduleChange {
+  return {
+    enabled: schedule.enabled,
+    start: schedule.start,
+    end: schedule.end,
+    timeZone: schedule.enabled || schedule.timeZone !== "UTC" ? schedule.timeZone : browserZone,
+  };
+}
+
+export function scheduleFormChanged(start: ScheduleChange, form: ScheduleChange): boolean {
+  return (
+    form.enabled !== start.enabled ||
+    form.start !== start.start ||
+    form.end !== start.end ||
+    form.timeZone !== start.timeZone
+  );
 }
 
 export function resultText(last: UpdateLast): string {
