@@ -1,0 +1,64 @@
+import { test } from "bun:test";
+import { staffSession, withDatabase } from "../test/database";
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "signed-in people pick types, get queued and leave",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { db } from "./apps/server/src/db";
+    import { queueChangelogEmails, subscriberToken } from "./apps/server/src/changelogSubscribers";
+
+    const send = (path, body, head = headers) => app.request("/api/changelog-subscribers" + path, {
+      method: "POST", headers: head, body: body ? JSON.stringify(body) : undefined,
+    });
+    const guest = { "Content-Type": "application/json" };
+    assert.equal((await send("/me", { kinds: ["New"] }, guest)).status, 401);
+    await db.query(
+      "UPDATE workspace SET smtp_host = '127.0.0.1', smtp_from = 'a@example.test', smtp_enabled = 1, changelog_enabled = 1",
+    ).run();
+    assert.equal((await send("/me", { kinds: [] })).status, 400);
+    assert.equal((await send("/me", { kinds: ["Fixed"] })).status, 200);
+    const read = async () => (await app.request("/api/changelog-subscribers/me", { headers })).json();
+    assert.deepEqual((await read()).kinds, ["Fixed"]);
+
+    const entry = async (label) => {
+      const { id } = await db.query(
+        "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100) RETURNING id",
+      ).get();
+      await db.query("INSERT INTO changelog_sections (entry_id, label) VALUES (?, ?)").run(id, label);
+      await queueChangelogEmails(id, "https://example.test");
+      return id;
+    };
+    await entry("New");
+    const wanted = await entry("Fixed");
+    const queued = await db.query("SELECT entry_id FROM changelog_deliveries").all();
+    assert.deepEqual(queued.map((row) => row.entry_id), [wanted]);
+
+    const { id } = await db.query("SELECT id FROM changelog_subscribers").get();
+    const token = subscriberToken(id);
+    assert.equal((await send("/" + token + "x/unsubscribe", null, guest)).status, 404);
+    assert.equal((await send("/" + token + "/unsubscribe", null, guest)).status, 200);
+    assert.equal((await read()).kinds, null);
+  `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("the widget feed follows the changelog setting", () =>
+  withDatabase(`
+    import { app } from "./apps/server/src/app";
+    import { db } from "./apps/server/src/db";
+    const feed = async () => {
+      const response = await app.request("/api/embed/updates");
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      return (await response.json()).published;
+    };
+    await feed();
+    await db.query(
+      "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100), ('Later', 'A', 99999999999)",
+    ).run();
+    await db.query("UPDATE workspace SET changelog_enabled = 0").run();
+    assert.deepEqual(await feed(), []);
+    await db.query("UPDATE workspace SET changelog_enabled = 1").run();
+    assert.deepEqual((await feed()).map(Number), [100]);
+  `),
+);

@@ -2,8 +2,15 @@
 
 ## [Unreleased]
 
+- Link previews: staff can give any post its own title and image for shared links. Open the post's menu and choose Link preview.
+- Link previews: design your own card for posts. In Settings, under Branding, download the SVG, edit it and upload it. Boxes named title, description, status, board, author or site are filled from each post.
+- Changelog: signed-in readers can get new updates by email without voting. "Get updates by email" shows on the changelog page when email is set up, and they pick which types of changes to receive. Staff can change the wording under Settings, in the email templates.
+- Embeds: a "What's new" bell for your own site shows how many updates a visitor hasn't read. In Settings, under Embed, choose whether the widget button shows feedback, the changelog or both, then copy the snippet. The widget panels now slide open.
+- Posts: Progress now sits above the other sections and starts collapsed, showing only the latest step. Open it to see the full history.
+- Visitor guide: each step on the board's guide card now has a short video of it below the text. Click a video to watch it larger.
 - Installer: run from a terminal, the installer now asks its questions with arrow-key menus: the address (a domain with HTTPS, or the server's address and port, with a live DNS check), automatic updates and their window, and a summary to install, change an answer, or open Advanced (install folder, stricter HTTPS, an older release). Each step shows a spinner and a tick, Docker's output goes to `install.log`, and a failed step shows its last lines. Scripted installs with `--yes` work as before, with new `--auto-updates`, `--update-window`, and `--update-timezone` options. New install folders with spaces or other special characters are refused before anything is written. An existing install in such a folder still runs and updates, without automatic updates.
 - Updates: installs made with the installer now follow stable releases, pinning the exact release image instead of `latest`. Every update downloads the new image first, takes a backup of the database, uploads, and settings, and restores it automatically if the new version doesn't start within 3 minutes. The newest 3 backups are kept. Automatic updates run at a random moment in a window you choose, 02:00 to 03:00 by default, and stay within the major version. They're on for new installs and off for existing ones until you turn them on. In Settings › Updates, owners can see the running and newest versions, press Update now and follow it on a progress bar, and change the schedule. They also see a dashboard notice when an update is available or didn't finish. Running the installer again on an existing server opens a menu to update, change automatic updates or the address, restore the newest backup, or read the recent logs. An install from the previous installer moves to the newest stable release, with a backup, the first time the installer runs again.
+- Online indicators: the green dot on a comment now sits on the corner of the profile picture instead of at the bottom of the comment.
 
 ## [1.4.3]
 

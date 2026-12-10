@@ -17,9 +17,11 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
 import { db } from "../db";
+import { emailEnabled } from "../mail";
 import { notifyMentions } from "../mentions";
 import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
 import { publicOrigin } from "../oauth";
+import { emailOrigin } from "../origin";
 import {
   hasPermission,
   parsePermissions,
@@ -592,6 +594,7 @@ export const changelog = new Hono<AppEnv>()
       commentsEnabled: flags.comments,
       reactionsEnabled: flags.reactions,
       rssUrl: staff && flags.enabled ? rssUrl(origin) : null,
+      subscriptions: flags.enabled && Boolean(emailOrigin(origin)) && (await emailEnabled()),
     };
     if (!flags.enabled && !staff) {
       return c.json({
@@ -599,6 +602,7 @@ export const changelog = new Hono<AppEnv>()
         commentsEnabled: false,
         reactionsEnabled: false,
         rssUrl: null,
+        subscriptions: false,
         entries: [],
       });
     }

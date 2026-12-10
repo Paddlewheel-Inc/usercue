@@ -1,6 +1,13 @@
 import { unsupportedPlaceholders } from "./template";
 
-export const EMAIL_TEMPLATE_KINDS = ["status", "comment", "shipped", "mention", "invite"] as const;
+export const EMAIL_TEMPLATE_KINDS = [
+  "status",
+  "comment",
+  "shipped",
+  "mention",
+  "changelog",
+  "invite",
+] as const;
 export type EmailTemplateKind = (typeof EMAIL_TEMPLATE_KINDS)[number];
 export const EMAIL_TEMPLATE_FIELDS = ["sender", "subject", "heading", "message", "button"] as const;
 export type EmailTemplateField = (typeof EMAIL_TEMPLATE_FIELDS)[number];
@@ -66,6 +73,18 @@ export const EMAIL_TEMPLATE_INFO: Record<
       button: "Open comment",
     },
   },
+  changelog: {
+    label: "Changelog updates",
+    when: "Sent to changelog subscribers when an update is published.",
+    placeholders: ["site", "title"],
+    defaults: {
+      sender: "",
+      subject: "{site}: {title}",
+      heading: "{title}",
+      message: "{site} published a new update.",
+      button: "Read the update",
+    },
+  },
   invite: {
     label: "Staff invites",
     when: "Sent when someone is invited to join the team.",
@@ -86,6 +105,7 @@ export const EMAIL_PLACEHOLDER_LABELS: Record<string, string> = {
   post: "Suggestion title",
   status: "New status",
   actor: "Person who acted",
+  title: "Update title",
 };
 
 export const EMAIL_SAMPLE_VALUES: Record<string, string> = {
@@ -93,6 +113,7 @@ export const EMAIL_SAMPLE_VALUES: Record<string, string> = {
   post: "Dark mode",
   status: "Planned",
   actor: "Sam",
+  title: "Dark mode is here",
 };
 
 export function isEmailTemplateKind(value: unknown): value is EmailTemplateKind {

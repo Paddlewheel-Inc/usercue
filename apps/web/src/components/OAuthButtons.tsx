@@ -42,7 +42,7 @@ export function OAuthButtons({
   className = "btn-ghost h-9 w-full",
   captchaToken,
 }: {
-  next: "admin" | "board";
+  next: "admin" | "board" | "changelog";
   className?: string;
   captchaToken?: string | null;
 }) {

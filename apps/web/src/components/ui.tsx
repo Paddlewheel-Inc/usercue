@@ -224,7 +224,7 @@ export function Avatar({
   if (!online) return <AvatarImage {...props} />;
   const dot = props.size === "lg" ? "size-3 ring-[2.5px]" : "size-2 ring-2";
   return (
-    <span className="relative inline-flex shrink-0">
+    <span className="relative inline-flex size-fit shrink-0">
       <AvatarImage {...props} />
       <span
         role="img"
