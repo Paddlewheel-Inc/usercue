@@ -1,5 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
+import followClip from "../assets/guide/follow.mp4";
+import postClip from "../assets/guide/post.mp4";
+import voteClip from "../assets/guide/vote.mp4";
 import { dismissGuide, guideDismissed } from "../lib/onboarding";
 import { useMe } from "../lib/queries";
 import { ArrowUp, Bell, Close, Plus } from "./icons";
@@ -10,7 +13,35 @@ interface Clip {
 }
 
 const reducedMotion = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+
+function Preview({ src }: { src: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const element = video.current;
+    if (!element || reducedMotion()) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) element.play().catch(() => undefined);
+      else element.pause();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <video
+      ref={video}
+      src={src}
+      className="block aspect-[1574/1080] w-full"
+      loop
+      muted
+      playsInline
+      preload={reducedMotion() ? "metadata" : "none"}
+    />
+  );
+}
 
 function ClipDialog({ clip, onClose }: { clip: Clip; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -76,15 +107,7 @@ function Step({
           className="lift mt-2 block w-full cursor-zoom-in overflow-hidden rounded-xl"
           onClick={() => onWatch({ src: clip, title })}
         >
-          <video
-            src={clip}
-            className="block aspect-[1574/1080] w-full"
-            autoPlay={!reducedMotion()}
-            loop
-            muted
-            playsInline
-            preload="metadata"
-          />
+          <Preview src={clip} />
         </button>
       </span>
     </li>
@@ -127,7 +150,7 @@ export function VisitorGuide() {
         <Step
           icon={<Plus width={14} height={14} />}
           title="Share an idea"
-          clip="/guide/post.mp4"
+          clip={postClip}
           onWatch={setWatching}
         >
           Write a new post below. Similar ideas show up while you type, so you can vote on one
@@ -136,7 +159,7 @@ export function VisitorGuide() {
         <Step
           icon={<ArrowUp width={14} height={14} />}
           title="Vote"
-          clip="/guide/vote.mp4"
+          clip={voteClip}
           onWatch={setWatching}
         >
           Vote for the suggestions you want. Those with the most votes are listed first.
@@ -144,7 +167,7 @@ export function VisitorGuide() {
         <Step
           icon={<Bell width={14} height={14} />}
           title="Follow along"
-          clip="/guide/follow.mp4"
+          clip={followClip}
           onWatch={setWatching}
         >
           Follow a suggestion to hear when its status changes.
