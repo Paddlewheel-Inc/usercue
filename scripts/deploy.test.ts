@@ -351,6 +351,21 @@ test("the interactive install asks for the address, port and updates, then shows
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");
   expect(result.text).toContain("✔ Started UserCue");
+  expect(result.text).toMatch(
+    /╭─+╮\s+│ +│\s+│ +UserCue is running\. +│\s+│ +http:\/\/192\.0\.2\.10:3000 +│\s+│ +│\s+╰─+╯/,
+  );
+});
+
+test("a terminal without UTF-8 draws the steps and the summary with plain characters", async () => {
+  const result = await drive("menu-ascii", ["\x1b[B", "\r", "\r", "\r", "\r"], [], {
+    LANG: "C",
+    LC_ALL: "C",
+  });
+  expect(result.code).toBe(0);
+  expect(result.text).toContain("* Checking Docker");
+  expect(result.text).toContain("| OK Started UserCue");
+  expect(result.text).toMatch(/\+-+\+\s+\| +\|\s+\| +UserCue is running\. +\|/);
+  expect(result.text).not.toMatch(/[^\x00-\x7f]/);
 });
 
 test("choosing a domain asks for it, rejects a bad one and sets up HTTPS", async () => {
