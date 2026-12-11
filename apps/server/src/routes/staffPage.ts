@@ -79,6 +79,7 @@ const deleteGroup = db.query("DELETE FROM staff_page_groups WHERE id = ?");
 
 const listEntries = db.query<EntryRow>(`${entrySelect} ORDER BY e.position, e.id`);
 const findEntry = db.query<EntryRow>(`${entrySelect} WHERE e.id = ?`);
+const findProfileEntry = db.query<EntryRow>(`${entrySelect} WHERE e.user_id = ?`);
 const findEntryByUser = db.query<{ id: number }>(
   "SELECT id FROM staff_page_entries WHERE user_id = ?",
 );
@@ -111,6 +112,12 @@ const cleanBio = (html: string) => {
 
 const hiddenReason = (row: EntryRow) =>
   row.suspended === 1 ? "Suspended" : row.team ? null : "No team access";
+
+export async function profileEntry(userId: number) {
+  const row = await findProfileEntry.get(userId);
+  if (!row || hiddenReason(row) || !(await staffPageEnabled())) return null;
+  return { title: row.title, bio: row.bio };
+}
 
 const serializeEntry = (row: EntryRow) => ({
   id: row.id,

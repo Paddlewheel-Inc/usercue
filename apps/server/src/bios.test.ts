@@ -133,3 +133,46 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("bios are kept in backups and restor
     assert.equal(restored.bio, "Line one\\nLine two");
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a profile shows the title and bio from the staff page for staff only",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    ${people}
+    import { setStaffPageEnabled } from "./apps/server/src/workspace";
+    const owner = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    await db.query("UPDATE users SET bio = 'Own bio' WHERE id = ?").run(owner.id);
+    assert.equal((await profile(owner.id)).title, "");
+    assert.equal((await profile(owner.id)).bio, "Own bio");
+
+    await db.query("INSERT INTO staff_page_entries (user_id, title, bio) VALUES (?, 'Founder', 'Staff page bio')").run(owner.id);
+    const draft = await profile(owner.id);
+    assert.equal(draft.title, "");
+    assert.equal(draft.staffBio, "");
+
+    await setStaffPageEnabled(true);
+    const shown = await profile(owner.id);
+    assert.equal(shown.title, "Founder");
+    assert.equal(shown.bio, "Own bio");
+    assert.equal(shown.staffBio, "Staff page bio");
+
+    await setStaffPageEnabled(false);
+    assert.equal((await profile(owner.id)).title, "");
+    assert.equal((await profile(owner.id)).staffBio, "");
+    await setStaffPageEnabled(true);
+
+    await db.query("UPDATE staff_page_entries SET bio = '' WHERE user_id = ?").run(owner.id);
+    const fallback = await profile(owner.id);
+    assert.equal(fallback.title, "Founder");
+    assert.equal(fallback.bio, "Own bio");
+    assert.equal(fallback.staffBio, "");
+
+    const robin = await person("Robin");
+    await db.query("INSERT INTO staff_page_entries (user_id, title, bio) VALUES (?, 'Not staff', 'Hidden')").run(robin.id);
+    const plain = await profile(robin.id);
+    assert.equal(plain.title, "");
+    assert.equal(plain.staffBio, "");
+  `),
+  30000,
+);
