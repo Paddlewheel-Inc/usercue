@@ -100,7 +100,9 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           chunkFileNames: (chunk) =>
-            ["Admin", "Dashboard", "Reports", "Settings", "Tasks", "updates"].includes(chunk.name)
+            ["Admin", "Dashboard", "Reports", "Settings", "Tasks", "Welcome", "updates"].includes(
+              chunk.name,
+            )
               ? "assets/staff-[name]-[hash].js"
               : "assets/[name]-[hash].js",
         },
