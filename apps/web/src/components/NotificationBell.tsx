@@ -5,7 +5,7 @@ import { ANCHOR_EVENT } from "../lib/anchor";
 import { timeAgo } from "../lib/format";
 import { useNotifications, useReadNotifications } from "../lib/queries";
 import { Bell, Check, Flag, Shield } from "./icons";
-import { Avatar } from "./ui";
+import { Avatar, useToast } from "./ui";
 
 interface Spot {
   left: number;
@@ -27,6 +27,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
   const [, navigate] = useLocation();
   const { data } = useNotifications(true);
   const read = useReadNotifications();
+  const toast = useToast();
   const unread = data?.unread ?? 0;
   const items = data?.items ?? [];
 
@@ -118,7 +119,11 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                   type="button"
                   disabled={read.isPending}
                   className="rounded-full px-2 py-0.5 text-[12px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
-                  onClick={() => read.mutate(undefined)}
+                  onClick={() =>
+                    read.mutate(undefined, {
+                      onError: (cause) => toast({ message: cause.message, tone: "error" }),
+                    })
+                  }
                 >
                   Mark all read
                 </button>

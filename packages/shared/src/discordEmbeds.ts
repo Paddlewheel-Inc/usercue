@@ -92,10 +92,6 @@ export const DISCORD_EMBED_INFO: Record<
   },
 };
 
-export function isDiscordEmbedKind(value: unknown): value is DiscordEmbedKind {
-  return typeof value === "string" && (DISCORD_EMBED_KINDS as readonly string[]).includes(value);
-}
-
 export function unknownEmbedPlaceholders(kind: DiscordEmbedKind, text: string): string[] {
   return unsupportedPlaceholders(DISCORD_EMBED_INFO[kind].placeholders, text);
 }

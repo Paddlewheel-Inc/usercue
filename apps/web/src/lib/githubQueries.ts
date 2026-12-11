@@ -58,14 +58,6 @@ export function useRemoveGithubLink(postId: number) {
   });
 }
 
-export function useRefreshGithubLinks(postId: number) {
-  const refresh = useRefresh(postId);
-  return useMutation({
-    mutationFn: () => unwrap(api.posts[":id"].github.refresh.$post({ param: param(postId) })),
-    onSuccess: refresh,
-  });
-}
-
 export function useAnswerValidation(postId: number) {
   const refresh = useRefresh(postId);
   return useMutation({

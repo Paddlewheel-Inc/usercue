@@ -60,7 +60,7 @@ export function TaskMembers({ task, staff }: { task: TaskDetail; staff: Person[]
                 aria-label={`Remove ${member.name}`}
                 title="Remove"
                 disabled={remove.isPending}
-                className="inline-flex size-6 items-center justify-center rounded-full text-faint opacity-0 transition hover:text-rose-600 focus-visible:opacity-100 group-hover:opacity-100"
+                className="inline-flex size-6 items-center justify-center rounded-full text-faint pointer-fine:opacity-0 transition hover:text-rose-600 focus-visible:opacity-100 group-hover:opacity-100"
                 onClick={() => remove.mutate({ id: task.id, userId: member.id }, { onError })}
               >
                 <Close width={12} height={12} />

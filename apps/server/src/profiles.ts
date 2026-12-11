@@ -7,6 +7,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "./roles";
+import { profileEntry } from "./routes/staffPage";
 import { clip, publicName } from "./text";
 import { postIdVisibleSql, postVisibleSql, type Viewer, viewerParams } from "./visibility";
 
@@ -96,6 +97,7 @@ export async function loadProfile(id: number, viewer: Viewer) {
     return { id: row.id, name, hidden: true as const };
   }
   const staff = hasPermission(parsePermissions(row.permissions), "dashboard");
+  const entry = await profileEntry(row.id);
   const [stats, posts, comments] = await Promise.all([
     profileStats.get({ id: row.id, ...viewerParams(viewer) }),
     profilePosts.all({ id: row.id, ...viewerParams(viewer) }),
@@ -107,6 +109,8 @@ export async function loadProfile(id: number, viewer: Viewer) {
     hidden: false as const,
     avatarUrl: row.avatar_url || null,
     bio: row.bio,
+    staffBio: entry?.bio ?? "",
+    title: entry?.title ?? "",
     roles: staff ? readRoles(row.roles) : [],
     joinedAt: Number(row.created_at),
     stats: {

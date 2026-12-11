@@ -173,7 +173,7 @@ export function TeamBoard() {
                   )}
                 </div>
                 {editing !== note.id && (
-                  <div className="flex shrink-0 items-start gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                  <div className="flex shrink-0 items-start gap-0.5 transition-opacity pointer-fine:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
                     <button
                       type="button"
                       aria-label={note.pinned ? "Unpin note" : "Pin note"}

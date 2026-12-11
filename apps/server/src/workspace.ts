@@ -8,8 +8,8 @@ import {
   UPLOAD_LIMIT_MB,
 } from "@usercue/shared";
 import { db } from "./db";
-import { userPermissionsSql } from "./roles";
 import { encryptSecret, hashSecret } from "./secret";
+import { userStaffSql } from "./visibility";
 
 export interface WorkspaceRow {
   id: number;
@@ -93,6 +93,20 @@ export interface WorkspaceRow {
   slack_split: number;
   slack_changelog_cipher: string;
   slack_changelog_hash: string;
+  hide_branding: number;
+  custom_css: string;
+  seasonal_theme: string;
+  seasonal_hats: number;
+  seasonal_effects: number;
+  not_found_page: number;
+  not_found_title: string;
+  not_found_message: string;
+  error_title: string;
+  error_message: string;
+  recap_enabled: number;
+  onboarding_pending: number;
+  visitor_guide: number;
+  online_indicators: number;
 }
 
 export interface WorkspaceExtras {
@@ -195,7 +209,7 @@ const setCursor = db.query("UPDATE workspace SET assignment_cursor = ? WHERE id 
 const listStaff = db.query<{ id: number; name: string; avatar_url: string | null }>(
   `SELECT u.id, u.name, u.avatar_url
    FROM users u
-   WHERE u.suspended = 0 AND ${userPermissionsSql("u.id")} LIKE '%"dashboard"%'
+   WHERE u.suspended = 0 AND ${userStaffSql("u.id")}
    ORDER BY u.id`,
 );
 
@@ -281,6 +295,20 @@ const empty: WorkspaceRow = {
   slack_split: 0,
   slack_changelog_cipher: "",
   slack_changelog_hash: "",
+  hide_branding: 0,
+  custom_css: "",
+  seasonal_theme: "off",
+  seasonal_hats: 1,
+  seasonal_effects: 1,
+  not_found_page: 0,
+  not_found_title: "",
+  not_found_message: "",
+  error_title: "",
+  error_message: "",
+  recap_enabled: 1,
+  onboarding_pending: 0,
+  visitor_guide: 0,
+  online_indicators: 1,
 };
 
 function urlOrigin(value: string): string {
@@ -543,8 +571,8 @@ export async function saveBranding(patch: {
   return getWorkspace();
 }
 
-export async function workspaceBranding(): Promise<Branding> {
-  const row = await getWorkspace();
+export async function workspaceBranding(workspace?: WorkspaceRow): Promise<Branding> {
+  const row = workspace ?? (await getWorkspace());
   return {
     name: row.site_name.trim() || SITE_DEFAULTS.name,
     description: row.site_description.trim() || SITE_DEFAULTS.description,
@@ -557,8 +585,8 @@ export async function oauthOnly() {
   return (await getWorkspace()).oauth_only === 1;
 }
 
-export async function customerTagMode() {
-  const row = await getWorkspace();
+export async function customerTagMode(workspace?: WorkspaceRow) {
+  const row = workspace ?? (await getWorkspace());
   const allowed = row.customer_tags === 1;
   return { allowed, required: allowed && row.customer_tags_required === 1 };
 }
@@ -569,8 +597,8 @@ export interface ChangelogFlags {
   reactions: boolean;
 }
 
-export async function changelogFlags(): Promise<ChangelogFlags> {
-  const row = await getWorkspace();
+export async function changelogFlags(workspace?: WorkspaceRow): Promise<ChangelogFlags> {
+  const row = workspace ?? (await getWorkspace());
   return {
     enabled: row.changelog_enabled === 1,
     comments: row.changelog_comments === 1,
@@ -578,8 +606,8 @@ export async function changelogFlags(): Promise<ChangelogFlags> {
   };
 }
 
-export async function staffPageEnabled(): Promise<boolean> {
-  return (await getWorkspace()).staff_page_enabled === 1;
+export async function staffPageEnabled(workspace?: WorkspaceRow): Promise<boolean> {
+  return (workspace ?? (await getWorkspace())).staff_page_enabled === 1;
 }
 
 export async function setStaffPageEnabled(enabled: boolean) {
@@ -587,25 +615,27 @@ export async function setStaffPageEnabled(enabled: boolean) {
   await updateColumns({ staff_page_enabled: enabled ? 1 : 0 });
 }
 
-export async function analyticsMeasurementId(): Promise<string | null> {
-  const row = await getWorkspace();
+export async function analyticsMeasurementId(workspace?: WorkspaceRow): Promise<string | null> {
+  const row = workspace ?? (await getWorkspace());
   return row.analytics_enabled === 1 && row.analytics_id ? row.analytics_id : null;
 }
 
-export async function guestsAllowed(): Promise<boolean> {
-  return (await getWorkspace()).allow_guest_feedback === 1;
+export async function guestsAllowed(workspace?: WorkspaceRow): Promise<boolean> {
+  return (workspace ?? (await getWorkspace())).allow_guest_feedback === 1;
 }
 
-export async function assignmentMode(): Promise<AssignmentMode> {
-  return parseAssignmentMode((await getWorkspace()).assignment_mode);
+export async function assignmentMode(workspace?: WorkspaceRow): Promise<AssignmentMode> {
+  return parseAssignmentMode((workspace ?? (await getWorkspace())).assignment_mode);
 }
 
-export async function workspaceAccent(): Promise<string> {
-  return parseAccent((await getWorkspace()).accent);
+export async function workspaceAccent(workspace?: WorkspaceRow): Promise<string> {
+  return parseAccent((workspace ?? (await getWorkspace())).accent);
 }
 
-export async function workspaceLogos(): Promise<{ light: string | null; dark: string | null }> {
-  const row = await getWorkspace();
+export async function workspaceLogos(
+  workspace?: WorkspaceRow,
+): Promise<{ light: string | null; dark: string | null }> {
+  const row = workspace ?? (await getWorkspace());
   return {
     light: row.logo_url.trim() || null,
     dark: row.logo_dark_url.trim() || null,
@@ -633,8 +663,8 @@ export async function pickNextAssignee(): Promise<StaffAssignee | null> {
 const megabytes = (value: number) =>
   Math.round((value === 0 ? UPLOAD_LIMIT_MB.max : value) * 1_000_000);
 
-export async function uploadLimits() {
-  const row = await getWorkspace();
+export async function uploadLimits(workspace?: WorkspaceRow) {
+  const row = workspace ?? (await getWorkspace());
   if (row.upload_limit_enabled !== 1) {
     return { imageBytes: LIMITS.imageBytes, videoBytes: LIMITS.videoBytes };
   }
@@ -671,8 +701,8 @@ async function setTriageBoards(slugs: string[]) {
   });
 }
 
-export async function triageBoardSlugs(): Promise<string[]> {
-  if ((await getWorkspace()).triage_enabled !== 1) return [];
+export async function triageBoardSlugs(workspace?: WorkspaceRow): Promise<string[]> {
+  if ((workspace ?? (await getWorkspace())).triage_enabled !== 1) return [];
   return (await listTriageBoards.all()).map((row) => row.slug);
 }
 

@@ -3,6 +3,7 @@ import type { CaptchaAction } from "@usercue/shared";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
 import { useMe } from "../lib/queries";
+import { useTheme } from "../lib/theme";
 
 export interface CaptchaHandle {
   reset: () => void;
@@ -45,6 +46,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
 ) {
   const widget = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
+  const [theme] = useTheme();
   const onVerifyRef = useRef(onVerify);
   onVerifyRef.current = onVerify;
 
@@ -87,7 +89,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
   return (
     <div
       className={`min-h-[60px] w-[304px] max-w-full ${className ?? ""}`}
-      style={{ colorScheme: document.documentElement.dataset.theme === "light" ? "light" : "dark" }}
+      style={{ colorScheme: theme }}
     >
       {ready && (
         <altcha-widget
@@ -105,6 +107,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
   ref,
 ) {
   const { siteKey, provider } = useCaptcha(action);
+  const [theme] = useTheme();
   const altcha = useRef<CaptchaHandle>(null);
   const recaptcha = useRef<ReCAPTCHA>(null);
   const hcaptcha = useRef<HCaptcha>(null);
@@ -132,7 +135,7 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
         <HCaptcha
           ref={hcaptcha}
           sitekey={siteKey}
-          theme={document.documentElement.dataset.theme === "light" ? "light" : "dark"}
+          theme={theme}
           onVerify={onVerify}
           onExpire={() => onVerify(null)}
           onError={() => onVerify(null)}

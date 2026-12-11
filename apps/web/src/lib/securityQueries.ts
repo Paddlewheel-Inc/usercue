@@ -29,6 +29,22 @@ export function useTransferPrimaryOwner() {
   });
 }
 
+export function useSetCoOwner() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, coOwner }: { id: number; coOwner: boolean }) =>
+      withStepUp(() =>
+        unwrap(
+          api.security["co-owners"][":id"].$put({ param: { id: String(id) }, json: { coOwner } }),
+        ),
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(["security"], data);
+      return qc.invalidateQueries({ queryKey: ["settings-users"] });
+    },
+  });
+}
+
 export function useSaveSecurity() {
   const qc = useQueryClient();
   return useMutation({

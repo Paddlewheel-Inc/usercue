@@ -6,6 +6,7 @@ import { usePageTitle } from "../lib/title";
 import { CustomCss } from "./CustomCss";
 import { Logo } from "./PublicLayout";
 import { ThemeToggle } from "./ThemeToggle";
+import { useToast } from "./ui";
 
 const RECHECK_MS = 60_000;
 
@@ -23,6 +24,7 @@ function useRecheck() {
 export function MaintenancePage({ message }: { message: string }) {
   const { data: me } = useMe();
   const { logout } = useAuth();
+  const toast = useToast();
   useRecheck();
   usePageTitle(["Down for maintenance"]);
   const user = me?.user;
@@ -60,7 +62,11 @@ export function MaintenancePage({ message }: { message: string }) {
                 type="button"
                 className="text-fg underline-offset-2 hover:underline"
                 disabled={logout.isPending}
-                onClick={() => logout.mutate()}
+                onClick={() =>
+                  logout.mutate(undefined, {
+                    onError: (cause) => toast({ message: cause.message, tone: "error" }),
+                  })
+                }
               >
                 Sign out
               </button>

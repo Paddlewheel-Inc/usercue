@@ -33,6 +33,7 @@ import {
   assignmentMode,
   changelogFlags,
   customerTagMode,
+  getWorkspace,
   guestsAllowed,
   oauthOnly,
   staffPageEnabled,
@@ -68,7 +69,7 @@ const firstSetupSchema = v.object({
   setupKey: v.optional(v.pipe(v.string(), v.maxLength(200))),
 });
 
-const userCount = db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users");
+const anyUser = db.query<{ found: boolean }>("SELECT EXISTS (SELECT 1 FROM users) AS found");
 const insertUser = db.query<{ id: number }>(
   `WITH created AS (
      INSERT INTO users (email, name, password_hash, role_id) VALUES (?, ?, ?, ?) RETURNING id, role_id
@@ -112,7 +113,7 @@ const acceptInvite = db.query<{ id: number }>(
    WHERE token = ? AND email = ? AND accepted_at IS NULL AND expires_at > EXTRACT(EPOCH FROM NOW())::bigint RETURNING id`,
 );
 
-const needsSetup = async () => ((await userCount.get())?.n ?? 0) === 0;
+const needsSetup = async () => !(await anyUser.get())?.found;
 
 let dummyHash: Promise<string> | null = null;
 const dummyPasswordHash = () => {
@@ -123,46 +124,47 @@ const dummyPasswordHash = () => {
 export const auth = new Hono<AppEnv>()
   .get("/me", async (c) => {
     const user = c.get("user");
-    const logos = await workspaceLogos();
-    const branding = await workspaceBranding();
-    const setupPending = await needsSetup();
+    const workspace = await getWorkspace();
+    const logos = await workspaceLogos(workspace);
+    const branding = await workspaceBranding(workspace);
+    const setupPending = !user && (await needsSetup());
     const maintenance = await maintenanceState();
     return c.json({
       user: user ? toPublicUser(user) : null,
       identity: c.get("identity"),
       needsSetup: setupPending,
       setupKeyRequired: setupPending && setupKeyRequired(),
-      allowGuestFeedback: await guestsAllowed(),
-      customerTags: (await customerTagMode()).allowed,
-      customerTagsRequired: (await customerTagMode()).required,
-      changelogEnabled: (await changelogFlags()).enabled,
-      staffPageEnabled: await staffPageEnabled(),
+      allowGuestFeedback: await guestsAllowed(workspace),
+      customerTags: (await customerTagMode(workspace)).allowed,
+      customerTagsRequired: (await customerTagMode(workspace)).required,
+      changelogEnabled: (await changelogFlags(workspace)).enabled,
+      staffPageEnabled: await staffPageEnabled(workspace),
       liveUpdates: env.liveUpdates,
-      uploadLimits: await uploadLimits(),
-      assignmentMode: await assignmentMode(),
-      aiEnabled: user?.staff ? await aiAvailable() : false,
-      triageBoards: user?.staff ? await triageBoardSlugs() : [],
-      captcha: await captchaSettings(),
-      analyticsId: await analyticsMeasurementId(),
-      accent: await workspaceAccent(),
+      uploadLimits: await uploadLimits(workspace),
+      assignmentMode: await assignmentMode(workspace),
+      aiEnabled: user?.staff ? await aiAvailable(workspace) : false,
+      triageBoards: user?.staff ? await triageBoardSlugs(workspace) : [],
+      captcha: await captchaSettings(workspace),
+      analyticsId: await analyticsMeasurementId(workspace),
+      accent: await workspaceAccent(workspace),
       logoUrl: logos.light,
       logoDarkUrl: logos.dark,
       siteName: branding.name,
       faviconUrl: branding.faviconUrl,
-      hideBranding: await brandingHidden(),
-      errorPages: await errorPages(),
-      customCss: (await customCssState()).version,
-      season: await seasonalTheme(),
-      recapEnabled: await recapEnabled(),
+      hideBranding: await brandingHidden(workspace),
+      errorPages: await errorPages(workspace),
+      customCss: (await customCssState(workspace)).version,
+      season: await seasonalTheme(workspace),
+      recapEnabled: await recapEnabled(workspace),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
         user &&
           hasPermission(user.permissions, "manage_settings") &&
           (await isPrimaryOwner(user.id)) &&
-          (await onboardingPending()),
+          (await onboardingPending(workspace)),
       ),
-      visitorGuide: await visitorGuideEnabled(),
-      onlineIndicators: await onlineIndicatorsEnabled(),
+      visitorGuide: await visitorGuideEnabled(workspace),
+      onlineIndicators: await onlineIndicatorsEnabled(workspace),
       maintenance: maintenance.enabled
         ? { message: maintenanceMessage(maintenance), bypass: bypassesMaintenance(user) }
         : null,

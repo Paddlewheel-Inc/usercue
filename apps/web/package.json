@@ -16,6 +16,7 @@
     "altcha": "^3.8.0",
     "gemoji": "^8.1.0",
     "hash-wasm": "^4.13.0",
+    "hono": "^4.13.23",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-google-recaptcha": "^3.1.0",

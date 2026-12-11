@@ -62,3 +62,37 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("the widget feed follows the changel
     assert.deepEqual((await feed()).map(Number), [100]);
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "deleting a person stops changelog emails to their address",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { db } from "./apps/server/src/db";
+    import { subscribe } from "./apps/server/src/changelogSubscribers";
+
+    const person = db.query("INSERT INTO users (email, name) VALUES (?, ?) RETURNING id");
+    const gone = await person.get("Gone@Example.test", "Gone");
+    const twin = await person.get("twin@example.test", "Twin");
+    await person.get("TWIN@example.test", "Twin again");
+    await person.get("kept@example.test", "Kept");
+    await subscribe("Gone@Example.test", ["New"]);
+    await subscribe("twin@example.test", ["New"]);
+    await subscribe("kept@example.test", ["New"]);
+    const { id: entry } = await db.query(
+      "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100) RETURNING id",
+    ).get();
+    await db.query(
+      "INSERT INTO changelog_deliveries (subscriber_id, entry_id, origin) SELECT id, ?, 'https://example.test' FROM changelog_subscribers",
+    ).run(entry);
+
+    const remove = (id) => app.request("/api/settings/users/" + id, { method: "DELETE", headers });
+    assert.equal((await remove(gone.id)).status, 200);
+    assert.equal((await remove(twin.id)).status, 200);
+
+    const left = await db.query(
+      "SELECT s.email FROM changelog_subscribers s JOIN changelog_deliveries d ON d.subscriber_id = s.id ORDER BY s.email",
+    ).all();
+    assert.deepEqual(left.map((row) => row.email), ["kept@example.test", "twin@example.test"]);
+  `),
+);

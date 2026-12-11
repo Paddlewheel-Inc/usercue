@@ -314,7 +314,7 @@ function PriorityPicker({ task }: { task: Task }) {
     <span
       className={
         task.priority === "none"
-          ? "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+          ? "pointer-fine:opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
           : undefined
       }
     >

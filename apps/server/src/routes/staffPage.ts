@@ -4,9 +4,10 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
-import { hasPermission, userPermissionsSql } from "../roles";
+import { hasPermission } from "../roles";
 import { publicName } from "../text";
 import { vValidator } from "../validator";
+import { userStaffSql } from "../visibility";
 import { setStaffPageEnabled, staffPageEnabled } from "../workspace";
 
 const id = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -57,7 +58,7 @@ interface MemberRow {
   avatar_url: string | null;
 }
 
-const isTeamSql = `${userPermissionsSql("u.id")} LIKE '%"dashboard"%'`;
+const isTeamSql = userStaffSql("u.id");
 const entrySelect = `SELECT e.id, e.user_id, e.group_id, e.title, e.bio, e.photo_url,
      u.name, u.avatar_url, u.suspended, ${isTeamSql} AS team
    FROM staff_page_entries e
@@ -78,6 +79,7 @@ const deleteGroup = db.query("DELETE FROM staff_page_groups WHERE id = ?");
 
 const listEntries = db.query<EntryRow>(`${entrySelect} ORDER BY e.position, e.id`);
 const findEntry = db.query<EntryRow>(`${entrySelect} WHERE e.id = ?`);
+const findProfileEntry = db.query<EntryRow>(`${entrySelect} WHERE e.user_id = ?`);
 const findEntryByUser = db.query<{ id: number }>(
   "SELECT id FROM staff_page_entries WHERE user_id = ?",
 );
@@ -110,6 +112,12 @@ const cleanBio = (html: string) => {
 
 const hiddenReason = (row: EntryRow) =>
   row.suspended === 1 ? "Suspended" : row.team ? null : "No team access";
+
+export async function profileEntry(userId: number) {
+  const row = await findProfileEntry.get(userId);
+  if (!row || hiddenReason(row) || !(await staffPageEnabled())) return null;
+  return { title: row.title, bio: row.bio };
+}
 
 const serializeEntry = (row: EntryRow) => ({
   id: row.id,
