@@ -59,6 +59,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isGone(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
 export const apiKeys = {
   list: () => unwrap(api.settings["api-keys"].$get()),
   create: (body: {

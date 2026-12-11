@@ -866,9 +866,9 @@ function ApiKeysSettings() {
         </div>
         {isLoading ? (
           <p className="py-4 text-[12px] text-muted">Loading API keys…</p>
-        ) : error ? (
+        ) : !keys ? (
           <ErrorText error={error} />
-        ) : keys?.length ? (
+        ) : keys.length ? (
           <ul className="-mx-3 flex flex-col">
             {keys.map((key) => (
               <li
