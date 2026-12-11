@@ -95,7 +95,7 @@ export function Profile() {
             Joined {shortDate(profile.joinedAt)}
             {profile.online && <span className="text-emerald-600"> · Online now</span>}
           </p>
-          {profile.bio && !profile.staffBio && !own && can(me, "manage_users") && (
+          {profile.bio && !own && can(me, "manage_users") && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"

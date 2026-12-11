@@ -7,6 +7,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "./roles";
+import { profileEntry } from "./routes/staffPage";
 import { clip, publicName } from "./text";
 import { postIdVisibleSql, postVisibleSql, type Viewer, viewerParams } from "./visibility";
 
@@ -85,9 +86,6 @@ const profileComments = db.query<CommentRow>(
 const readHidden = db.query<{ profile_hidden: number }>(
   "SELECT profile_hidden FROM users WHERE id = ?",
 );
-const findStaffEntry = db.query<{ title: string; bio: string }>(
-  "SELECT title, bio FROM staff_page_entries WHERE user_id = ?",
-);
 const readBio = db.query<{ bio: string }>("SELECT bio FROM users WHERE id = ?");
 const writeHidden = db.query("UPDATE users SET profile_hidden = ? WHERE id = ?");
 
@@ -99,7 +97,7 @@ export async function loadProfile(id: number, viewer: Viewer) {
     return { id: row.id, name, hidden: true as const };
   }
   const staff = hasPermission(parsePermissions(row.permissions), "dashboard");
-  const entry = staff ? await findStaffEntry.get(row.id) : null;
+  const entry = await profileEntry(row.id);
   const [stats, posts, comments] = await Promise.all([
     profileStats.get({ id: row.id, ...viewerParams(viewer) }),
     profilePosts.all({ id: row.id, ...viewerParams(viewer) }),
