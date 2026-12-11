@@ -356,6 +356,22 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at DESC, id DESC);
 `;
 
+export const REMOVE_DUPLICATE_VOTES = `
+  WITH ranked AS (
+    SELECT post_id, voter_id,
+           ROW_NUMBER() OVER (PARTITION BY post_id, user_id ORDER BY created_at, voter_id) AS n
+    FROM votes WHERE user_id IS NOT NULL
+  ),
+  removed AS (
+    DELETE FROM votes v USING ranked r
+    WHERE r.n > 1 AND v.post_id = r.post_id AND v.voter_id = r.voter_id
+    RETURNING v.post_id
+  ),
+  counts AS (SELECT post_id, COUNT(*)::int AS n FROM removed GROUP BY post_id)
+  UPDATE posts p SET vote_count = GREATEST(p.vote_count - c.n, 0)
+  FROM counts c WHERE p.id = c.post_id;
+`;
+
 const MIGRATE = `
   UPDATE sessions SET id = 'sha256:' || encode(sha256(convert_to(id, 'UTF8')), 'hex') WHERE id NOT LIKE 'sha256:%';
 
@@ -1482,6 +1498,7 @@ const MIGRATE = `
   UPDATE roles
   SET permissions = (permissions::jsonb || '["manage_maintenance"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_maintenance"]'::jsonb;
+${REMOVE_DUPLICATE_VOTES}
 `;
 
 function ident(name: string): string {
