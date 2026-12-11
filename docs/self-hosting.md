@@ -19,7 +19,7 @@ Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j a
 
 Each step then shows a spinner and a tick. Docker's output goes to `install.log` in the install folder, and a step that fails shows its last 20 lines.
 
-On Debian and Ubuntu, the installer also upgrades the server's packages with `apt-get update` and `apt-get upgrade`, just before it starts UserCue. It doesn't ask any questions and keeps configuration files you've changed. If Docker is among the upgrades, every container on the server restarts. UserCue starts again on its own, but other containers only do if they have a restart policy. If the upgrade fails, the install carries on. If the server flags that it needs a restart, as Ubuntu does after a kernel update, the installer says so at the end but doesn't restart it. To leave the packages as they are, turn this off in Advanced or pass `--no-upgrade`.
+On Debian and Ubuntu, the installer can also upgrade the server's packages with `apt-get update` and `apt-get upgrade`, just before it starts UserCue. This is off by default. Turn it on in Advanced, or pass `--upgrade`. It never runs when you update from the menu of an existing install. The upgrade doesn't ask any questions and keeps configuration files you've changed. If Docker is among the upgrades, every container on the server restarts. UserCue starts again on its own, but other containers only do if they have a restart policy. If the upgrade fails, the install carries on. If the server flags that it needs a restart, as Ubuntu does after a kernel update, the installer says so at the end but doesn't restart it.
 
 With `--yes`, or without a terminal (for example in a provisioning script), nothing is asked and the flags below are used.
 
@@ -35,7 +35,7 @@ With `--yes`, or without a terminal (for example in a provisioning script), noth
 | `--update-timezone` | the server's | Time zone of the window, such as `Europe/London` |
 | `--yes` | off | Never prompt |
 | `--force` | off | Continue even if the domain does not point at this server yet |
-| `--no-upgrade` | off | Leave the server's packages as they are. Without it, the installer upgrades them on Debian and Ubuntu |
+| `--upgrade` | off | Upgrade the server's packages with `apt-get` before starting UserCue, on Debian and Ubuntu |
 
 Caddy negotiates hybrid post-quantum key exchange with compatible clients in `auto` mode. For a workspace where every client supports it, pass `--domain feedback.example.com --tls-key-exchange hybrid-only`. Older clients will lose access. The installer remembers the choice, including on upgrades. Use `--tls-key-exchange auto` to restore compatibility. The strict health check needs curl with X25519MLKEM768 support, such as a build using OpenSSL 3.5 or later.
 

@@ -22,7 +22,7 @@
 #   --update-timezone <name>     Time zone of that window (default: the server's)
 #   --yes, -y                    Never prompt
 #   --force, -f                  Continue even if the domain doesn't point at this server
-#   --no-upgrade                 Leave the server's packages as they are (by default apt-get upgrades them)
+#   --upgrade                    Upgrade the server's packages with apt-get before starting (default off)
 #   USERCUE_REGISTRY             Registry of the release images (default ghcr.io/paddlewheel-inc/usercue)
 #   NO_COLOR=1                   Disable colors
 
@@ -39,7 +39,7 @@ WINDOW_FLAG=""
 ZONE_FLAG=""
 ASSUME_YES=0
 FORCE=0
-UPGRADE=1
+UPGRADE=0
 
 if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
   B=$'\033[1m'; R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; D=$'\033[90m'; N=$'\033[0m'
@@ -143,7 +143,7 @@ ${B}UserCue Installer${N}
   --update-timezone <name>      Time zone of that window (default: the server's)
   --yes, -y         Don't prompt
   --force, -f       Continue even if the domain doesn't point at this server yet
-  --no-upgrade      Leave the server's packages as they are
+  --upgrade         Upgrade the server's packages with apt-get before starting
   -h, --help        Show this help
 EOF
 }
@@ -168,7 +168,7 @@ while [ $# -gt 0 ]; do
       ZONE_FLAG="$2"; shift 2 ;;
     --yes|-y)   ASSUME_YES=1;         shift ;;
     --force|-f) FORCE=1;              shift ;;
-    --no-upgrade) UPGRADE=0;          shift ;;
+    --upgrade)  UPGRADE=1;            shift ;;
     -h|--help)  usage; exit 0 ;;
     *) die "Unknown option: $1 (try --help)" ;;
   esac
@@ -1487,7 +1487,7 @@ main() {
   preflight
   choose_target
   if [ "$TUI" -eq 1 ]; then
-    if [ "$EXISTING" -eq 1 ]; then existing_menu; else fresh_questions; fi
+    if [ "$EXISTING" -eq 1 ]; then existing_menu; UPGRADE=0; else fresh_questions; fi
   fi
   STARTED="$SECONDS"
   resolve_address

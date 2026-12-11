@@ -363,8 +363,8 @@ test("the interactive install asks for the address, port and updates, then shows
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");
   expect(result.text).toContain("✔ Started UserCue");
-  expect(result.text).toMatch(/Server packages +Upgrade with apt-get/);
-  expect(result.text).toContain("✔ Upgraded 2 packages");
+  expect(result.text).toMatch(/Server packages +Leave as they are/);
+  expect(result.log).not.toContain("apt-get");
   expect(result.text).toMatch(
     /╭─+╮\s+│ +│\s+│ +UserCue is running\. +│\s+│ +http:\/\/192\.0\.2\.10:3000 +│\s+│ +│\s+╰─+╯/,
   );
@@ -382,24 +382,16 @@ test("a terminal without UTF-8 draws the steps and the summary with plain charac
   expect(result.text).not.toMatch(/[^\x00-\x7f]/);
 });
 
-test("Advanced can leave the server's packages as they are", async () => {
-  const result = await drive("menu-no-upgrade", [
-    "\x1b[B",
-    "\r",
-    "\r",
-    "\r",
-    "\x1b[B",
-    "\x1b[B",
-    "\r",
-    "\x1b[B",
-    "\r",
-    "\x1b[B",
-    "\r",
-    "\r",
-  ]);
+test("Advanced can upgrade the server's packages", async () => {
+  const result = await drive(
+    "menu-upgrade",
+    ["\x1b[B", "\r", "\r", "\r", "\x1b[B", "\x1b[B", "\r", "\x1b[B", "\r", "\x1b[A", "\r", "\r"],
+    [],
+    { STUB_APT_UPGRADES: "2" },
+  );
   expect(result.code).toBe(0);
-  expect(result.text).toMatch(/Server packages +Leave as they are/);
-  expect(result.log).not.toContain("apt-get");
+  expect(result.text).toMatch(/Server packages +Upgrade with apt-get/);
+  expect(result.text).toContain("✔ Upgraded 2 packages");
 }, 20_000);
 
 test("choosing a domain asks for it, rejects a bad one and sets up HTTPS", async () => {
@@ -451,8 +443,14 @@ test("a fresh unattended install pins the newest stable release and turns on upd
   expect(units).toBeLessThan(result.log.indexOf("docker compose up"));
 });
 
-test("the server's packages are upgraded without questions before UserCue starts", () => {
-  const result = install("packages", [], { STUB_APT_UPGRADES: "3" });
+test("the server's packages are left alone unless --upgrade is passed", () => {
+  const result = install("packages-skipped", [], { STUB_APT_UPGRADES: "2" });
+  expect(result.code).toBe(0);
+  expect(result.log).not.toContain("apt-get");
+});
+
+test("--upgrade upgrades the server's packages without questions before UserCue starts", () => {
+  const result = install("packages", ["--upgrade"], { STUB_APT_UPGRADES: "3" });
   expect(result.code).toBe(0);
   expect(result.log).toContain("apt-get frontend=noninteractive -q -y ");
   const update = result.log.indexOf(" update\n");
@@ -469,9 +467,9 @@ test("the server's packages are upgraded without questions before UserCue starts
   expect(result.output).toContain("Upgraded 3 packages");
 });
 
-test("a re-run upgrades packages after the update script has taken its backup", () => {
+test("a re-run with --upgrade upgrades packages after the update script has taken its backup", () => {
   expect(install("packages-rerun", ["--branch", "v1.3.7"]).code).toBe(0);
-  const rerun = install("packages-rerun", [], { STUB_APT_UPGRADES: "1" });
+  const rerun = install("packages-rerun", ["--upgrade"], { STUB_APT_UPGRADES: "1" });
   expect(rerun.code).toBe(0);
   const update = rerun.log.indexOf("usercue-update.sh run --to v1.4.2");
   expect(update).toBeGreaterThan(-1);
@@ -480,14 +478,14 @@ test("a re-run upgrades packages after the update script has taken its backup", 
 });
 
 test("packages that are already up to date aren't upgraded", () => {
-  const result = install("packages-current");
+  const result = install("packages-current", ["--upgrade"]);
   expect(result.code).toBe(0);
   expect(result.log).not.toContain("=--force-confold upgrade --with-new-pkgs\n");
   expect(result.output).toContain("Packages are up to date");
 });
 
 test("a failed package upgrade is reported and the install carries on", () => {
-  const result = install("packages-failed", [], {
+  const result = install("packages-failed", ["--upgrade"], {
     STUB_APT_UPGRADES: "2",
     STUB_APT_UPGRADE_EXIT: "100",
   });
@@ -497,35 +495,29 @@ test("a failed package upgrade is reported and the install carries on", () => {
 });
 
 test("an upgrade apt-get can't plan is reported instead of called up to date", () => {
-  const result = install("packages-unplanned", [], { STUB_APT_PLAN_EXIT: "100" });
+  const result = install("packages-unplanned", ["--upgrade"], { STUB_APT_PLAN_EXIT: "100" });
   expect(result.code).toBe(0);
   expect(result.error).toContain("apt-get can't plan the upgrade");
   expect(result.output).not.toContain("Packages are up to date");
   expect(result.log).not.toContain("=--force-confold upgrade --with-new-pkgs\n");
 });
 
-test("--no-upgrade leaves the server's packages alone", () => {
-  const result = install("packages-skipped", ["--no-upgrade"], { STUB_APT_UPGRADES: "2" });
-  expect(result.code).toBe(0);
-  expect(result.log).not.toContain("apt-get");
-});
-
 test("a package update that needs a restart is mentioned at the end", () => {
   const flag = join(root, "reboot-required");
   writeFileSync(flag, "");
-  const result = install("packages-reboot", [], {
+  const result = install("packages-reboot", ["--upgrade"], {
     STUB_APT_UPGRADES: "1",
     USERCUE_REBOOT_FLAG: flag,
   });
   expect(result.code).toBe(0);
   expect(result.error).toContain("The server needs a restart to finish installing updates.");
-  const offline = install("packages-reboot-offline", [], {
+  const offline = install("packages-reboot-offline", ["--upgrade"], {
     STUB_APT_UPDATE_EXIT: "100",
     USERCUE_REBOOT_FLAG: flag,
   });
   expect(offline.error).toContain("Couldn't check for package updates");
   expect(offline.error).toContain("needs a restart");
-  expect(install("packages-no-reboot").error).not.toContain("needs a restart");
+  expect(install("packages-no-reboot", ["--upgrade"]).error).not.toContain("needs a restart");
 });
 
 test("another registry can stand in for the published one, as in the update script", () => {
@@ -933,6 +925,14 @@ test("re-running on an existing install opens a menu with updates, backups and t
     git("tag", "-d", "v1.4.3");
   }
 }, 60_000);
+
+test("updating from the menu leaves the server's packages alone, even with --upgrade", async () => {
+  expect(install("menu-update", ["--branch", "v1.3.7"]).code).toBe(0);
+  const update = await drive("menu-update", ["\r"], ["--upgrade"], { STUB_APT_UPGRADES: "2" });
+  expect(update.code).toBe(0);
+  expect(update.log).toContain("usercue-update.sh run --to v1.4.2");
+  expect(update.log).not.toContain("apt-get");
+}, 30_000);
 
 test("the menu offers the newest release of this major version and the next major version", async () => {
   expect(install("major-menu", ["--branch", "v1.3.7"]).code).toBe(0);
