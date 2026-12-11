@@ -200,6 +200,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               canTriage={canEdit}
               onChange={(tagIds) => update.mutate({ tagIds })}
             />
+            <ErrorText error={update.error} />
 
             {post.shippedIn && (
               <Link

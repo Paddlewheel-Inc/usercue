@@ -5,7 +5,7 @@ import type { TaskDetail } from "../lib/api";
 import { useAddBlocker, useCreateTask, useRemoveBlocker, useTasks } from "../lib/workQueries";
 import { AutoTextarea } from "./AutoTextarea";
 import { Close, Plus, Search } from "./icons";
-import { ErrorText } from "./ui";
+import { ErrorText, useToast } from "./ui";
 import { SectionTitle, TaskStatusIcon } from "./work";
 
 const isResolved = (status: string) => status === "done" || status === "cancelled";
@@ -21,6 +21,7 @@ export function BlockedSection({
 }) {
   const [reason, setReason] = useState(task.blockedReason);
   const remove = useRemoveBlocker();
+  const toast = useToast();
   const total = task.blockedBy.length;
   const resolved = task.blockedBy.filter((item) => isResolved(item.status)).length;
   const cleared = total > 0 && resolved === total;
@@ -74,7 +75,12 @@ export function BlockedSection({
                   aria-label={`Remove ${item.title}`}
                   className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate({ id: task.id, blockerId: item.id })}
+                  onClick={() =>
+                    remove.mutate(
+                      { id: task.id, blockerId: item.id },
+                      { onError: (cause) => toast({ message: cause.message, tone: "error" }) },
+                    )
+                  }
                 >
                   <Close width={12} height={12} />
                 </button>

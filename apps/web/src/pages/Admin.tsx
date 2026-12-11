@@ -130,6 +130,7 @@ function Sidebar({
   const { statuses } = useWorkflow();
   const { data: counts } = useCounts(filter.board);
   const { logout } = useAuth();
+  const toast = useToast();
   const [, navigate] = useLocation();
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
   const { data: views = [] } = useSavedViews();
@@ -259,7 +260,12 @@ function Sidebar({
             type="button"
             className="inline-flex size-7 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-fg"
             aria-label="Sign out"
-            onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/") })}
+            onClick={() =>
+              logout.mutate(undefined, {
+                onSuccess: () => navigate("/"),
+                onError: (cause) => toast({ message: cause.message, tone: "error" }),
+              })
+            }
           >
             <LogOut />
           </button>

@@ -14,7 +14,7 @@ import { MaintenanceBanner } from "./Maintenance";
 import { NotificationBell } from "./NotificationBell";
 import { SeasonalSky } from "./SeasonalSky";
 import { ThemeToggle } from "./ThemeToggle";
-import { Avatar } from "./ui";
+import { Avatar, useToast } from "./ui";
 
 const LOGO = "/usercue.svg";
 const REPO = "https://github.com/Paddlewheel-Inc/usercue";
@@ -332,6 +332,7 @@ function Footer() {
 function AccountMenu() {
   const { data: me } = useMe();
   const { logout } = useAuth();
+  const toast = useToast();
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -429,7 +430,10 @@ function AccountMenu() {
               className="inline-flex h-7 items-center justify-center rounded-full text-[11px] text-faint transition-colors hover:bg-hover hover:text-muted"
               onClick={() => {
                 setOpen(false);
-                logout.mutate(undefined, { onSuccess: () => navigate("/") });
+                logout.mutate(undefined, {
+                  onSuccess: () => navigate("/"),
+                  onError: (cause) => toast({ message: cause.message, tone: "error" }),
+                });
               }}
             >
               Log out
