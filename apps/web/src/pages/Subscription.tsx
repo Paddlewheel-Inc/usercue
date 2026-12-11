@@ -2,11 +2,13 @@ import { Link, useParams } from "wouter";
 import { Logo } from "../components/PublicLayout";
 import { ErrorText } from "../components/ui";
 import { useLeaveSubscription, useSubscription } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function SubscriptionPage() {
   const token = useParams<{ token: string }>().token ?? "";
   const { data, isLoading, error } = useSubscription(token);
   const leave = useLeaveSubscription(token);
+  usePageTitle([error && !data ? "Link not valid" : "Unsubscribe"]);
 
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">

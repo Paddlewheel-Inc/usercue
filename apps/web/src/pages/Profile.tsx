@@ -8,6 +8,7 @@ import { useProfile } from "../lib/communityQueries";
 import { shortDate, timeAgo } from "../lib/format";
 import { useCanMessage } from "../lib/messages";
 import { useMe } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function Profile() {
   const params = useParams<{ id: string }>();
@@ -16,11 +17,21 @@ export function Profile() {
   const { data: profile, isLoading, isError } = useProfile(id);
   const canMessage = useCanMessage();
   const [messaging, setMessaging] = useState(false);
+  const own = me?.user?.id === profile?.id;
+  usePageTitle(
+    isLoading
+      ? null
+      : [
+          !profile || isError
+            ? "Profile not found"
+            : profile.hidden && !own
+              ? "Private profile"
+              : profile.name,
+        ],
+  );
 
   if (isLoading) return null;
   if (!profile || isError) return <Empty title="Profile not found" />;
-
-  const own = me?.user?.id === profile.id;
   const message =
     canMessage && !own ? (
       <>

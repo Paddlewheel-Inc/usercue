@@ -13,6 +13,7 @@ import {
   useUnlinkAccount,
   useUpdateProfile,
 } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function Account() {
   const { data: me } = useMe();
@@ -22,6 +23,7 @@ export function Account() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(false);
+  usePageTitle(["Account settings"]);
 
   useEffect(() => {
     if (user?.name) setName(user.name);

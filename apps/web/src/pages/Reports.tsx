@@ -5,9 +5,11 @@ import { Empty, ErrorText } from "../components/ui";
 import { useReports, useResolveReport } from "../lib/communityQueries";
 import { timeAgo } from "../lib/format";
 import { can, useMe } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { AdminShell } from "./Admin";
 
 export function Reports() {
+  usePageTitle(["Reports"]);
   return (
     <AdminShell work="reports">
       <section className="min-w-0 flex-1 overflow-y-auto">

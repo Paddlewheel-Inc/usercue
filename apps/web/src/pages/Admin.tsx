@@ -39,11 +39,13 @@ import {
   useDeleteBoard,
   useDeleteView,
   useMe,
+  usePost,
   usePostPages,
   useRenameBoard,
   useSavedViews,
 } from "../lib/queries";
 import { useApprovalCount } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts } from "../lib/workQueries";
@@ -652,6 +654,18 @@ export function Admin() {
   const filter = parseFilter(useSearch());
   const [, navigate] = useLocation();
   const selected = params.id ? Number(params.id) : undefined;
+  const { statuses } = useWorkflow();
+  const { data: post, isLoading } = usePost(selected);
+  const list = filter.status
+    ? (statuses.find((item) => item.id === filter.status)?.name ?? filter.status)
+    : filter.archived === "only"
+      ? "Archived"
+      : "Requests";
+  usePageTitle(
+    selected && isLoading
+      ? null
+      : [selected !== undefined && (post?.title ?? "Post not found"), list],
+  );
 
   return (
     <AdminShell>

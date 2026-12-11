@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { CustomCss } from "../components/CustomCss";
 import { type EmbedSignInProblem, embedSignIn, takeSsoToken } from "../lib/embedSignIn";
 import { SeasonContext, useSeasonState } from "../lib/season";
+import { PageTitle } from "../lib/title";
 import { EMBED_SESSION_KEY } from "../lib/visitor";
 import { Changelog } from "./Changelog";
 import { Feedback } from "./Feedback";
@@ -103,7 +104,10 @@ export function Embed({ kind }: { kind: string }) {
   if (!signIn.ready) return null;
   if (!isPage(kind)) {
     return (
-      <p className="px-4 py-6 text-center text-[13px] text-muted">This embed isn’t available.</p>
+      <>
+        <PageTitle parts={["This embed isn’t available"]} />
+        <p className="px-4 py-6 text-center text-[13px] text-muted">This embed isn’t available.</p>
+      </>
     );
   }
   const Page = PAGES[kind];

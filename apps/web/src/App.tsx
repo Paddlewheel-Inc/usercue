@@ -10,7 +10,8 @@ import { applyAccent } from "./lib/accent";
 import { lazyPage } from "./lib/lazyPage";
 import { useLiveUpdates } from "./lib/live";
 import { useMe } from "./lib/queries";
-import { applySite } from "./lib/site";
+import { applyFavicon } from "./lib/site";
+import { PageTitle } from "./lib/title";
 import { useHostedAvailability } from "./lib/useHostedAvailability";
 import { useOnline } from "./lib/useOnline";
 import { Account } from "./pages/Account";
@@ -76,6 +77,7 @@ class PageBoundary extends Component<PageBoundaryProps, { failed: boolean }> {
     if (this.state.failed) {
       return (
         <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
+          <PageTitle parts={[this.props.title || ERROR_PAGE_DEFAULTS.errorTitle]} />
           <p className="text-[13px] font-medium">
             {navigator.onLine
               ? this.props.title || ERROR_PAGE_DEFAULTS.errorTitle
@@ -108,8 +110,8 @@ export function App() {
     if (me?.accent) applyAccent(me.accent);
   }, [me?.accent]);
   useEffect(() => {
-    if (me?.siteName && me.faviconUrl) applySite(me.siteName, me.faviconUrl);
-  }, [me?.siteName, me?.faviconUrl]);
+    if (me?.faviconUrl) applyFavicon(me.faviconUrl);
+  }, [me?.faviconUrl]);
   const staff = Boolean(me?.user?.staff);
   usePreloadPages(staff, Boolean(me?.changelogEnabled) || staff);
   if (isLoading) {

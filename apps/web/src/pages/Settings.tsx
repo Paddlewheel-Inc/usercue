@@ -89,6 +89,7 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 import { filterUsers } from "../lib/userSearch";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
@@ -332,6 +333,13 @@ export function Settings() {
   const wide = tab === "users" || tab === "roles";
   const group = visible.find((item) => item.id === tab)?.group;
   const siblings = visible.filter((item) => item.group === group);
+  usePageTitle(
+    !tab
+      ? ["Settings"]
+      : tab === requested
+        ? [visible.find((item) => item.id === tab)?.label, "Settings"]
+        : null,
+  );
 
   if (!tab) {
     return (

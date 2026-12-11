@@ -19,6 +19,7 @@ import {
   ogEntry,
   ogPost,
   postMeta,
+  routeTitle,
   siteMeta,
 } from "./og";
 import { loadSeenOrigin } from "./origin";
@@ -45,7 +46,9 @@ if (env.production) {
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
   const page = async (c: Context) => {
-    const tags = metaTags(siteMeta(publicOrigin(c), c.req.path, await workspaceBranding()));
+    const branding = await workspaceBranding();
+    const title = await routeTitle(c.req.path);
+    const tags = metaTags(siteMeta(publicOrigin(c), c.req.path, branding, title));
     return c.html(injectMeta(await shell(), tags), 200, { "Cache-Control": "no-cache" });
   };
 

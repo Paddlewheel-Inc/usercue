@@ -328,6 +328,17 @@ export const SITE_DEFAULTS = {
 
 export const SITE_LIMITS = { name: 60, description: 200 } as const;
 
+export type TitlePart = string | null | undefined | false;
+
+export function pageTitle(parts: readonly TitlePart[], site: string, unread = 0): string {
+  const name = site.trim() || SITE_DEFAULTS.name;
+  const named = parts
+    .map((part) => (part ? part.replace(/\s+/g, " ").trim() : ""))
+    .filter((part, index, all) => part && part !== name && all.indexOf(part) === index);
+  const title = [...named, name].join(" · ");
+  return unread > 0 ? `(${unread > 99 ? "99+" : unread}) ${title}` : title;
+}
+
 export const ERROR_PAGE_DEFAULTS = {
   notFoundTitle: "Page not found",
   notFoundMessage:

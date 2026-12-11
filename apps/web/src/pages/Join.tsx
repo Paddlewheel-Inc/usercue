@@ -4,6 +4,7 @@ import { Captcha, type CaptchaHandle, useCaptcha } from "../components/Captcha";
 import { Logo } from "../components/PublicLayout";
 import { ErrorText } from "../components/ui";
 import { useAcceptInvite, useInvite } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function JoinPage() {
   const params = useParams<{ token: string }>();
@@ -16,6 +17,7 @@ export function JoinPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const { enabled: captchaEnabled } = useCaptcha("setup");
+  usePageTitle(["Join the workspace"]);
 
   function resetCaptcha() {
     captchaRef.current?.reset();
