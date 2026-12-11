@@ -50,7 +50,7 @@ async function securityPayload(user: SessionUser) {
     primaryOwnerId: primary,
     isPrimaryOwner: primary === user.id,
     isOwner: owner,
-    owners: owner ? await listOwners() : [],
+    owners: owner ? await listOwners({ includeSuspended: true }) : [],
     approvals: owner ? await pendingApprovals() : [],
   };
 }
