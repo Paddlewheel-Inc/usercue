@@ -42,6 +42,12 @@ type ApiKeysRoute = (typeof api.settings)["api-keys"];
 export type ApiKey = InferResponseType<ApiKeysRoute["$get"], 200>[number];
 export type CreatedApiKey = InferResponseType<ApiKeysRoute["$post"], 201>;
 
+export const MAINTENANCE_CODE = "maintenance";
+
+export function isMaintenanceError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && error.code === MAINTENANCE_CODE;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -76,7 +82,13 @@ export const apiKeys = {
 };
 
 type JsonResponse = { ok: boolean; status: number; json(): Promise<unknown> };
-type ResponseBody = { error?: string; code?: string; method?: string; url?: string } | null;
+type ResponseBody = {
+  error?: string;
+  code?: string;
+  method?: string;
+  url?: string;
+  maintenance?: boolean;
+} | null;
 
 function statusMessage(status: number) {
   if (status === 413) return "That file is larger than this server accepts. Try a smaller one.";
@@ -131,7 +143,7 @@ export async function unwrap<R extends JsonResponse>(response: Promise<R>): Prom
     throw new ApiError(
       detail?.error ?? statusMessage(res.status),
       res.status,
-      detail?.code,
+      detail?.code ?? (detail?.maintenance === true ? MAINTENANCE_CODE : undefined),
       detail?.method,
     );
   }

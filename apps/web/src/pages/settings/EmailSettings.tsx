@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, ErrorText, useToast } from "../../components/ui";
+import { confirmChange, emailDeliveryChange } from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
 import { useMe, useSaveSettings, useSettings, useTestEmail } from "../../lib/queries";
 
@@ -35,8 +36,11 @@ function PostboundSettings() {
 
   if (!data) return null;
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!data) return;
+    const ask = emailDeliveryChange("Postbound", data.postbound.enabled, enabled);
+    if (!(await confirmChange(ask))) return;
     save.mutate(
       {
         postboundFrom: from,
@@ -134,8 +138,11 @@ function SmtpSettings() {
 
   if (!data) return null;
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!data) return;
+    const ask = emailDeliveryChange("SMTP", Boolean(data.smtp?.enabled), enabled);
+    if (!(await confirmChange(ask))) return;
     save.mutate(
       {
         smtpHost: host,

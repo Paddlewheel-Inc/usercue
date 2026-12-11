@@ -9,6 +9,7 @@ import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
 import { excerpt } from "../lib/format";
 import { can, useCounts, useMe, useMovePost, usePostPages, useVote } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { useRoadmapPage, useWorkflow } from "../lib/workflow";
 
 function hueFor(name: string): number {
@@ -226,6 +227,7 @@ export function Roadmap() {
   const { statuses } = useWorkflow();
   const { data: page } = useRoadmapPage();
   const { data: me } = useMe();
+  usePageTitle(page ? [page.title] : null);
   const [location] = useLocation();
   const movable = can(me, "change_post_status") && !location.startsWith("/embed");
   const [held, setHeld] = useState<Post | null>(null);

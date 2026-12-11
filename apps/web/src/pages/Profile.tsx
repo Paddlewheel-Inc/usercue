@@ -2,12 +2,13 @@ import { type ReactNode, useState } from "react";
 import { Link, useParams } from "wouter";
 import { Comment } from "../components/icons";
 import { MessageDialog } from "../components/MessageDialog";
-import { Avatar, Empty, RoleStack } from "../components/ui";
+import { Avatar, Empty, ErrorText, RoleStack } from "../components/ui";
 import { StatusIcon } from "../components/WorkflowIcon";
 import { useProfile } from "../lib/communityQueries";
 import { shortDate, timeAgo } from "../lib/format";
 import { useCanMessage } from "../lib/messages";
-import { useMe } from "../lib/queries";
+import { can, useClearUserBio, useMe } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function Profile() {
   const params = useParams<{ id: string }>();
@@ -16,11 +17,22 @@ export function Profile() {
   const { data: profile, isLoading, isError } = useProfile(id);
   const canMessage = useCanMessage();
   const [messaging, setMessaging] = useState(false);
+  const own = me?.user?.id === profile?.id;
+  usePageTitle(
+    isLoading
+      ? null
+      : [
+          !profile || isError
+            ? "Profile not found"
+            : profile.hidden && !own
+              ? "Private profile"
+              : profile.name,
+        ],
+  );
+  const clearBio = useClearUserBio();
 
   if (isLoading) return null;
   if (!profile || isError) return <Empty title="Profile not found" />;
-
-  const own = me?.user?.id === profile.id;
   const message =
     canMessage && !own ? (
       <>
@@ -66,10 +78,32 @@ export function Profile() {
             {profile.name}
             <RoleStack roles={profile.roles} />
           </h1>
+          {profile.bio && (
+            <p className="mt-1 max-w-prose text-[13px] leading-5 break-words whitespace-pre-line text-fg/85">
+              {profile.bio}
+            </p>
+          )}
           <p className="mt-0.5 text-[13px] text-muted">
             Joined {shortDate(profile.joinedAt)}
             {profile.online && <span className="text-emerald-600"> · Online now</span>}
           </p>
+          {profile.bio && !own && can(me, "manage_users") && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn-quiet h-7 px-2.5 text-[12px]"
+                disabled={clearBio.isPending}
+                onClick={() => {
+                  if (confirm(`Clear ${profile.name}'s bio? They can write a new one later.`)) {
+                    clearBio.mutate(profile.id);
+                  }
+                }}
+              >
+                Clear bio
+              </button>
+              <ErrorText error={clearBio.error} />
+            </div>
+          )}
         </div>
         {own && (
           <Link href="/account" className="btn-ghost">

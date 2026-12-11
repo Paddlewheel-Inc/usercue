@@ -10,6 +10,7 @@ import { useTheme } from "../lib/theme";
 import { CustomCss } from "./CustomCss";
 import { IconPreview } from "./CustomIcons";
 import { ArrowUpRight, Close, Menu } from "./icons";
+import { MaintenanceBanner } from "./Maintenance";
 import { NotificationBell } from "./NotificationBell";
 import { SeasonalSky } from "./SeasonalSky";
 import { ThemeToggle } from "./ThemeToggle";
@@ -458,6 +459,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
     <SeasonContext.Provider value={seasonal.hats ? seasonal.season : null}>
       <div className="uc-public flex min-h-dvh flex-col bg-bg">
         <CustomCss />
+        <MaintenanceBanner />
         {seasonal.effects && seasonal.season && <SeasonalSky season={seasonal.season} />}
         <header className="uc-header sticky top-0 z-20 bg-bg/75 backdrop-blur-md">
           <div className={`mx-auto flex h-14 w-full items-center gap-3 px-5 sm:gap-6 ${CHROME}`}>
