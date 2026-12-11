@@ -11,6 +11,7 @@ import { lazyPage } from "./lib/lazyPage";
 import { useLiveUpdates } from "./lib/live";
 import { useMe } from "./lib/queries";
 import { applySite } from "./lib/site";
+import { useHostedAvailability } from "./lib/useHostedAvailability";
 import { useOnline } from "./lib/useOnline";
 import { Account } from "./pages/Account";
 import { AuthPage } from "./pages/Auth";
@@ -100,6 +101,7 @@ const Public = ({ children, wide }: { children: ReactNode; wide?: boolean }) => 
 export function App() {
   const { data: me, isLoading, isError, refetch } = useMe();
   const online = useOnline();
+  useHostedAvailability(online && isError && !me, Boolean(me));
   const [path] = useLocation();
   useLiveUpdates();
   useEffect(() => {

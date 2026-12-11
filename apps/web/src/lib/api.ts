@@ -6,6 +6,16 @@ import { visitorHeaders } from "./visitor";
 
 export const api = hc<AppType>("/", { headers: visitorHeaders }).api;
 
+export function probeHostedAvailability(signal: AbortSignal) {
+  return fetch("/_usercue/ready", {
+    method: "HEAD",
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "manual",
+    signal,
+  });
+}
+
 export type Post = InferResponseType<typeof api.posts.$get, 200>[number];
 export type PostDetail = InferResponseType<(typeof api.posts)[":id"]["$get"], 200>;
 export type Triage = InferResponseType<(typeof api.posts)[":id"]["triage"]["$get"], 200>;

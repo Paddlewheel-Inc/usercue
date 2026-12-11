@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Hosted instances: show the instance loading page when a saved copy of the app opens during a restart or update.
+
 - Link previews: staff can give any post its own title and image for shared links. Open the post's menu and choose Link preview.
 - Link previews: design your own card for posts. In Settings, under Branding, download the SVG, edit it and upload it. Boxes named title, description, status, board, author or site are filled from each post.
 - Changelog: signed-in readers can get new updates by email without voting. "Get updates by email" shows on the changelog page when email is set up, and they pick which types of changes to receive. Staff can change the wording under Settings, in the email templates.
@@ -13,6 +15,7 @@
 - Online indicators: the green dot on a comment now sits on the corner of the profile picture instead of at the bottom of the comment.
 - Self-hosting: the emoji font used to draw link preview images no longer carries a second, unused copy of every emoji. The Docker image is 20 MB smaller, and the server uses about 40 MB less memory once it has drawn its first preview.
 - Visitor guide: each of the three clips now loads and plays only while it is on screen, and the clips are now stored with the app's other files, so browsers can keep them between visits instead of downloading 1.4 MB of video every time.
+- Self-hosting: the Docker image no longer includes the tools used to build UserCue. It is 506 MB instead of 1.01 GB, and the part that changes with each release downloads as about 35 MB instead of 147 MB.
 
 ## [1.4.3]
 
