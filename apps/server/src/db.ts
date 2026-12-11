@@ -1449,6 +1449,8 @@ const MIGRATE = `
     replaced_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
   );
   CREATE INDEX IF NOT EXISTS comment_revisions_comment ON comment_revisions(comment_id, id);
+
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
 `;
 
 function ident(name: string): string {

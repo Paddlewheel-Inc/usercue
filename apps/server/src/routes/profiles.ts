@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
 import { onlineAmong, onlineIndicatorsEnabled, setShowsOnline, showsOnline } from "../presence";
-import { loadProfile, profileVisible, setProfileVisible } from "../profiles";
+import { loadProfile, profileBio, profileVisible, setProfileVisible } from "../profiles";
 import { vValidator } from "../validator";
 import { viewerOf } from "../visibility";
 
@@ -24,6 +24,7 @@ export const profiles = new Hono<AppEnv>()
     return c.json({
       id: user.id,
       visible: await profileVisible(user.id),
+      bio: await profileBio(user.id),
       showOnline: await showsOnline(user.id),
       onlineIndicators: await onlineIndicatorsEnabled(),
     });
@@ -46,6 +47,7 @@ export const profiles = new Hono<AppEnv>()
       return c.json({
         id: user.id,
         visible: await profileVisible(user.id),
+        bio: await profileBio(user.id),
         showOnline: await showsOnline(user.id),
         onlineIndicators: await onlineIndicatorsEnabled(),
       });

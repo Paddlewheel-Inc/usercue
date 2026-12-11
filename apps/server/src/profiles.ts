@@ -16,6 +16,7 @@ interface ProfileRow {
   id: number;
   name: string;
   avatar_url: string | null;
+  bio: string;
   suspended: number;
   profile_hidden: number;
   created_at: number;
@@ -49,7 +50,7 @@ interface CommentRow {
 }
 
 const findProfile = db.query<ProfileRow>(
-  `SELECT u.id, u.name, u.avatar_url, u.suspended, u.profile_hidden, u.created_at,
+  `SELECT u.id, u.name, u.avatar_url, u.bio, u.suspended, u.profile_hidden, u.created_at,
           ${userRolesSql("u.id")} AS roles, ${userPermissionsSql("u.id")} AS permissions
    FROM users u
    WHERE u.id = ?`,
@@ -84,6 +85,7 @@ const profileComments = db.query<CommentRow>(
 const readHidden = db.query<{ profile_hidden: number }>(
   "SELECT profile_hidden FROM users WHERE id = ?",
 );
+const readBio = db.query<{ bio: string }>("SELECT bio FROM users WHERE id = ?");
 const writeHidden = db.query("UPDATE users SET profile_hidden = ? WHERE id = ?");
 
 export async function loadProfile(id: number, viewer: Viewer) {
@@ -104,6 +106,7 @@ export async function loadProfile(id: number, viewer: Viewer) {
     name,
     hidden: false as const,
     avatarUrl: row.avatar_url || null,
+    bio: row.bio,
     roles: staff ? readRoles(row.roles) : [],
     joinedAt: Number(row.created_at),
     stats: {
@@ -137,4 +140,8 @@ export async function profileVisible(userId: number): Promise<boolean> {
 
 export async function setProfileVisible(userId: number, visible: boolean): Promise<void> {
   await writeHidden.run(visible ? 0 : 1, userId);
+}
+
+export async function profileBio(userId: number): Promise<string> {
+  return (await readBio.get(userId))?.bio ?? "";
 }

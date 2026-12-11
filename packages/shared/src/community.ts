@@ -16,3 +16,15 @@ export const PIN_LIMIT = 5;
 export const GUIDELINES_LIMIT = 4000;
 
 export const AUTO_ARCHIVE_MAX_DAYS = 3650;
+
+export const BIO_LIMIT = 190;
+
+export function normalizeBio(value: string): string {
+  return value
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

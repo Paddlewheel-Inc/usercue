@@ -65,6 +65,7 @@ import {
   type AuthProvider,
   can,
   useApiKeys,
+  useClearUserBio,
   useCreateApiKey,
   useCreateRole,
   useCreateTag,
@@ -1549,6 +1550,7 @@ function UsersSettings() {
   const { data: roles } = useRoles();
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
+  const clearBio = useClearUserBio();
   const resetLink = useResetLink();
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
@@ -1647,6 +1649,11 @@ function UsersSettings() {
                     )}
                   </p>
                   <p className="mt-0.5 truncate text-[12px] text-faint">{person.email}</p>
+                  {person.bio && (
+                    <p className="mt-1 line-clamp-2 text-[12px] leading-4 break-words text-muted">
+                      {person.bio}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <RolePicker
@@ -1672,7 +1679,20 @@ function UsersSettings() {
                     <UserMore
                       name={person.name}
                       suspended={person.suspended}
-                      busy={update.isPending || remove.isPending || resetLink.isPending}
+                      hasBio={Boolean(person.bio)}
+                      busy={
+                        update.isPending ||
+                        remove.isPending ||
+                        resetLink.isPending ||
+                        clearBio.isPending
+                      }
+                      onClearBio={() => {
+                        if (
+                          confirm(`Clear ${person.name}'s bio? They can write a new one later.`)
+                        ) {
+                          clearBio.mutate(person.id);
+                        }
+                      }}
                       onResetLink={() =>
                         resetLink.mutate(person.id, {
                           onSuccess: (result) => setReset({ name: person.name, url: result.url }),
@@ -1694,7 +1714,7 @@ function UsersSettings() {
           })}
         </ul>
       )}
-      <ErrorText error={update.error ?? remove.error ?? resetLink.error} />
+      <ErrorText error={update.error ?? remove.error ?? resetLink.error ?? clearBio.error} />
     </div>
   );
 }
@@ -1858,15 +1878,19 @@ function RolePicker({
 function UserMore({
   name,
   suspended,
+  hasBio,
   busy,
   onResetLink,
+  onClearBio,
   onSuspend,
   onDelete,
 }: {
   name: string;
   suspended: boolean;
+  hasBio: boolean;
   busy?: boolean;
   onResetLink: () => void;
+  onClearBio: () => void;
   onSuspend: () => void;
   onDelete: () => void;
 }) {
@@ -1910,6 +1934,19 @@ function UserMore({
               }}
             >
               Reset password
+            </button>
+          )}
+          {hasBio && (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-8 w-full items-center rounded-lg px-2.5 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+              onClick={() => {
+                close();
+                onClearBio();
+              }}
+            >
+              Clear bio
             </button>
           )}
           <button

@@ -208,7 +208,7 @@ test.skipIf(!databaseUrl)("reports, pins, guidelines, archiving and profiles", a
         text: false,
       },
       ownerRoles: 1,
-      hide: { id: 3, visible: false, showOnline: false, onlineIndicators: true },
+      hide: { id: 3, visible: false, bio: "", showOnline: false, onlineIndicators: true },
       hidden: { id: 3, name: "Quiet Person", hidden: true, online: false },
       missing: 404,
       notifications: 1,

@@ -1,3 +1,4 @@
+import { BIO_LIMIT, normalizeBio } from "@usercue/shared";
 import { Hono } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import * as v from "valibot";
@@ -41,6 +42,15 @@ import {
   workspaceLogos,
 } from "../workspace";
 
+const BIO_TOO_LONG = `Your bio is too long. Keep it to ${BIO_LIMIT} characters or fewer.`;
+
+const bioSchema = v.pipe(
+  v.string(),
+  v.maxLength(BIO_LIMIT * 10, BIO_TOO_LONG),
+  v.transform(normalizeBio),
+  v.maxLength(BIO_LIMIT, BIO_TOO_LONG),
+);
+
 const credentials = v.object({
   email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email()),
   password: v.pipe(v.string(), v.minLength(8), v.maxLength(200)),
@@ -70,7 +80,8 @@ const updateProfile = db.query(
   `UPDATE users SET
      name = ?,
      password_hash = CASE WHEN ? <> '' THEN ? ELSE password_hash END,
-     avatar_url = CASE WHEN ? = 1 THEN ? ELSE avatar_url END
+     avatar_url = CASE WHEN ? = 1 THEN ? ELSE avatar_url END,
+     bio = COALESCE(?::text, bio)
    WHERE id = ? AND (?::text IS NULL OR password_hash = ?)`,
 );
 const updateEmailPreferences = db.query(
@@ -163,6 +174,7 @@ export const auth = new Hono<AppEnv>()
         password: v.optional(v.pipe(v.string(), v.minLength(8), v.maxLength(200))),
         currentPassword: v.optional(v.pipe(v.string(), v.maxLength(200))),
         avatarUrl: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+        bio: v.optional(bioSchema),
         emailUpdates: v.optional(v.boolean()),
         emailDigest: v.optional(v.boolean()),
       }),
@@ -196,6 +208,7 @@ export const auth = new Hono<AppEnv>()
           hash,
           body.avatarUrl === undefined ? 0 : 1,
           body.avatarUrl ?? "",
+          body.bio ?? null,
           user.id,
           expectedHash,
           expectedHash,

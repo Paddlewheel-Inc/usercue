@@ -1338,6 +1338,19 @@ export function useDeleteWorkspaceUser() {
   });
 }
 
+export function useClearUserBio() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      unwrap(api.settings.users[":id"].bio.$delete({ param: { id: String(id) } })),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["settings-users"] }),
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+      ]),
+  });
+}
+
 export const useRoles = () =>
   useQuery({
     queryKey: ["settings-roles"],
@@ -1401,14 +1414,23 @@ export function useUpdateProfile() {
       password?: string;
       currentPassword?: string;
       avatarUrl?: string;
+      bio?: string;
       emailUpdates?: boolean;
       emailDigest?: boolean;
     }) => unwrap(api.auth.me.$patch({ json })),
     onSuccess: () =>
       Promise.all(
-        ["me", "posts", "post", "changelog", "settings", "settings-users", "two-factor"].map(
-          (key) => qc.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "me",
+          "posts",
+          "post",
+          "changelog",
+          "settings",
+          "settings-users",
+          "two-factor",
+          "profile",
+          "profile-visibility",
+        ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
       ),
   });
 }

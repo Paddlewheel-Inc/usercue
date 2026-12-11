@@ -1,3 +1,4 @@
+import { BIO_LIMIT, normalizeBio } from "@usercue/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Check } from "../components/icons";
@@ -6,6 +7,7 @@ import { ProfileVisibility } from "../components/ProfileVisibility";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { Avatar, Checkbox, ErrorText } from "../components/ui";
 import { uploadImage } from "../lib/api";
+import { useProfileVisibility } from "../lib/communityQueries";
 import {
   useAuthMethods,
   useLinkedAccounts,
@@ -19,7 +21,9 @@ export function Account() {
   const { data: me } = useMe();
   const save = useUpdateProfile();
   const user = me?.user;
+  const { data: profile } = useProfileVisibility(Boolean(user));
   const [name, setName] = useState(user?.name ?? "");
+  const [bio, setBio] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(false);
@@ -29,6 +33,11 @@ export function Account() {
     if (user?.name) setName(user.name);
   }, [user?.name]);
 
+  const savedBio = profile?.bio;
+  useEffect(() => {
+    if (savedBio !== undefined) setBio(savedBio);
+  }, [savedBio]);
+
   if (!user) return null;
 
   function submit(e: FormEvent) {
@@ -37,6 +46,7 @@ export function Account() {
     save.mutate(
       {
         name,
+        bio: bio ?? undefined,
         password: next || undefined,
         currentPassword: user?.hasPassword && next ? currentPassword : undefined,
       },
@@ -44,6 +54,7 @@ export function Account() {
         onSuccess: () => {
           setCurrentPassword("");
           setPassword("");
+          setBio((value) => (value === null ? value : normalizeBio(value)));
           setSaved(true);
           window.setTimeout(() => setSaved(false), 2000);
         },
@@ -72,6 +83,8 @@ export function Account() {
             required
           />
         </label>
+
+        <BioField value={bio} onChange={setBio} />
 
         <label className="flex flex-col gap-1.5">
           <span className="px-1 text-[11px] text-muted">Email</span>
@@ -136,6 +149,40 @@ export function Account() {
       <ConnectedAccounts />
       <YearInReview />
     </div>
+  );
+}
+
+function BioField({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (value: string) => void;
+}) {
+  const length = normalizeBio(value ?? "").length;
+  const over = length > BIO_LIMIT;
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex items-baseline justify-between gap-2 px-1 text-[11px] text-muted">
+        <span>Bio</span>
+        <span className={`tabular-nums ${over ? "text-rose-500" : "text-faint"}`}>
+          {length}/{BIO_LIMIT}
+        </span>
+      </span>
+      <textarea
+        className="input h-auto min-h-24 resize-none rounded-2xl py-2.5 leading-5"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={value === null}
+        maxLength={BIO_LIMIT * 2}
+        rows={4}
+        placeholder="A line or two about you"
+        aria-invalid={over || undefined}
+      />
+      <span className="px-1 text-[11px] text-muted">
+        Shown on your profile under your name. Plain text only.
+      </span>
+    </label>
   );
 }
 
