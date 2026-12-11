@@ -19,6 +19,11 @@
 - New posts: the "Already suggested?" lookup is faster when a title matches many posts. With 20,000 matching posts it took about 1.2 seconds instead of 4 in testing, and a title that matches a few posts still uses the search index.
 - Speed: the request every page makes to learn who is signed in and how the site is set up now reads the settings once. It runs 4 database queries instead of 22 for a visitor, 5 instead of 24 for a member, and 7 instead of 29 for staff, and no longer counts every account to check whether setup is needed.
 - Speed: assigning a post or task and opening the staff page settings now look up the team from the people who hold a role with dashboard access, instead of working out every account's permissions. With 20,000 accounts the lookup takes 7 ms instead of 126 ms.
+- Changelog emails: deleting a user in Settings now also removes their changelog email subscription. Before, the deleted account's address kept getting every new update.
+- Merging: when you merge a suggestion into another, its GitHub links, Linear and Jira issue links, project management card and preview links now move to the suggestion you merge into instead of being deleted. Links the other suggestion already has are kept once, and if both have a card, the one it already had stays.
+- API: filtering the post list by an author, assignee or tag ID above 2147483647 now returns a 400 with a readable message instead of a server error.
+- Installer: on Debian and Ubuntu, the installer can upgrade the server's packages with `apt-get update` and `apt-get upgrade` just before it starts UserCue. It's off by default: turn it on in Advanced on the summary screen, or pass `--upgrade` in a script. It never runs when you update from the menu of an existing install. It runs without questions and keeps configuration files you've changed. If Docker is upgraded, every container on the server restarts, and UserCue starts again on its own. The installer says at the end if the server needs a restart.
+- Installer: the installer has a new look. It opens with a UserCue banner, joins each step to its results with a line down the left, shows how long the slower steps take, and ends with the address in a box once UserCue is running. Colours follow UserCue's pink. Terminals without UTF-8 get plain characters, and `NO_COLOR=1` still turns colour off.
 
 ## [1.4.4]
 

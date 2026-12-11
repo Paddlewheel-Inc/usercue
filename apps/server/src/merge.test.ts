@@ -57,3 +57,73 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await db.query("SELECT comment_count FROM posts WHERE id = ?").get(target.id)).comment_count, 3);
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "merging moves issue, GitHub, card and preview links to the target once",
+  () =>
+    withDatabase(`
+    import { mergePosts } from "./apps/server/src/merge";
+    const board = await db.query("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas') RETURNING id").get();
+    const post = db.query("INSERT INTO posts (board_id,title,author_name) VALUES (?,?,'Guest') RETURNING id");
+    const source = await post.get(board.id, "Source");
+    const target = await post.get(board.id, "Target");
+    const issue = db.query("INSERT INTO post_issue_links (post_id,provider,key,title,public) VALUES (?,'jira',?,?,?)");
+    await issue.run(source.id, "ABC-1", "Only on source", 1);
+    await issue.run(source.id, "ABC-2", "Source copy", 0);
+    await issue.run(target.id, "ABC-2", "Target copy", 1);
+    const github = db.query("INSERT INTO post_github_links (post_id,kind,owner,repo,ref,url) VALUES (?,'issue','acme','app',?,?)");
+    await github.run(source.id, "5", "https://github.com/acme/app/issues/5");
+    await github.run(source.id, "6", "https://github.com/acme/app/issues/6");
+    await github.run(target.id, "6", "https://github.com/acme/app/issues/6");
+    await db.query("INSERT INTO pm_links (post_id,provider,external_id,key) VALUES (?,'linear','card-1','ENG-1')").run(source.id);
+    const preview = db.query("INSERT INTO post_previews (post_id,label,url) VALUES (?,?,?)");
+    await preview.run(source.id, "Staging", "https://staging.example.test/a");
+    await preview.run(source.id, "Same", "https://staging.example.test/b");
+    await preview.run(target.id, "Same", "https://staging.example.test/b");
+
+    assert.equal(await mergePosts(source.id, target.id), true);
+
+    assert.deepEqual(
+      await db.query("SELECT post_id, key, title, public FROM post_issue_links ORDER BY key").all(),
+      [
+        { post_id: target.id, key: "ABC-1", title: "Only on source", public: 1 },
+        { post_id: target.id, key: "ABC-2", title: "Target copy", public: 1 },
+      ],
+    );
+    assert.deepEqual(
+      await db.query("SELECT post_id, ref FROM post_github_links ORDER BY ref").all(),
+      [{ post_id: target.id, ref: "5" }, { post_id: target.id, ref: "6" }],
+    );
+    assert.deepEqual(
+      await db.query("SELECT post_id, external_id, key FROM pm_links").all(),
+      [{ post_id: target.id, external_id: "card-1", key: "ENG-1" }],
+    );
+    assert.deepEqual(
+      await db.query("SELECT post_id, label, url FROM post_previews ORDER BY url").all(),
+      [
+        { post_id: target.id, label: "Staging", url: "https://staging.example.test/a" },
+        { post_id: target.id, label: "Same", url: "https://staging.example.test/b" },
+      ],
+    );
+  `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "merging keeps the target's own project card when both posts have one",
+  () =>
+    withDatabase(`
+    import { mergePosts } from "./apps/server/src/merge";
+    const board = await db.query("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas') RETURNING id").get();
+    const post = db.query("INSERT INTO posts (board_id,title,author_name) VALUES (?,?,'Guest') RETURNING id");
+    const source = await post.get(board.id, "Source");
+    const target = await post.get(board.id, "Target");
+    const card = db.query("INSERT INTO pm_links (post_id,provider,external_id) VALUES (?,'linear',?)");
+    await card.run(source.id, "source-card");
+    await card.run(target.id, "target-card");
+    assert.equal(await mergePosts(source.id, target.id), true);
+    assert.deepEqual(
+      await db.query("SELECT post_id, external_id FROM pm_links").all(),
+      [{ post_id: target.id, external_id: "target-card" }],
+    );
+  `),
+);

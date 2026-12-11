@@ -112,15 +112,24 @@ const listQuery = v.object({
       v.string(),
       v.regex(/^\d+(,\d+){0,7}$/),
       v.check(
-        (value) =>
-          value.split(",").every((id) => Number.isSafeInteger(Number(id)) && Number(id) > 0),
-        "Use up to eight tag ids",
+        (value) => value.split(",").every((id) => Number(id) > 0 && Number(id) <= 2_147_483_647),
+        "Use tag IDs from 1 to 2147483647.",
       ),
     ),
   ),
   tagMode: v.optional(v.picklist(["any", "all"]), "any"),
-  assignee: v.optional(v.union([v.literal("none"), numberParam(1, Number.MAX_SAFE_INTEGER)])),
-  author: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(60))),
+  assignee: v.optional(v.union([v.literal("none"), numberParam(1, 2_147_483_647)])),
+  author: v.optional(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.maxLength(60),
+      v.check(
+        (value) => !/^\d+$/.test(value) || Number(value) <= 2_147_483_647,
+        "Author ID is too high. Use at most 2147483647.",
+      ),
+    ),
+  ),
   createdAfter: v.optional(dateParam),
   createdBefore: v.optional(dateParam),
   minVotes: v.optional(numberParam(0, 1_000_000), "0"),
