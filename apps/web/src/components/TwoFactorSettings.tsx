@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { copyText } from "../lib/clipboard";
 import { useMe } from "../lib/queries";
 import {
   useDisableTwoFactor,
@@ -8,10 +9,15 @@ import {
   useTwoFactor,
 } from "../lib/securityQueries";
 import { QrCode } from "./QrCode";
-import { CopyField, ErrorText } from "./ui";
+import { CopyField, ErrorText, useToast } from "./ui";
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join("\n");
+  const toast = useToast();
+  async function copyCodes() {
+    if (await copyText(text)) toast({ message: "Recovery codes copied." });
+    else toast({ message: "Couldn't copy the codes. Download them instead.", tone: "error" });
+  }
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-hover/60 px-4 py-3">
       <p className="text-[13px] font-medium">Save your recovery codes</p>
@@ -24,11 +30,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="btn-ghost h-8"
-          onClick={() => void navigator.clipboard.writeText(text)}
-        >
+        <button type="button" className="btn-ghost h-8" onClick={() => void copyCodes()}>
           Copy codes
         </button>
         <a
