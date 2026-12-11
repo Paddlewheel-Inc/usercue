@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import { copyOrPrompt } from "./clipboard";
+import { copyOrPrompt, copyText } from "./clipboard";
 
 const realClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const prompt = mock((_message?: string, _value?: string) => null);
@@ -34,4 +34,10 @@ test("asks the person to copy by hand on plain HTTP, where there is no clipboard
   stub(undefined);
   expect(await copyOrPrompt("abc", "Reset link")).toBe(false);
   expect(prompt).toHaveBeenCalledWith("Reset link", "abc");
+});
+
+test("reports a failed copy on plain HTTP instead of throwing", async () => {
+  stub(undefined);
+  expect(await copyText("abc")).toBe(false);
+  expect(prompt).not.toHaveBeenCalled();
 });

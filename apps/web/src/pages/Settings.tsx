@@ -59,6 +59,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import {
   confirmChange,
   isLastSignInMethod,
@@ -718,10 +719,9 @@ function ApiKeysSettings() {
   }
 
   async function copyKey(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyText(value)) {
       toast({ message: "API key copied." });
-    } catch {
+    } else {
       toast({ message: "Could not copy the API key. Select and copy it manually.", tone: "error" });
     }
   }
@@ -866,9 +866,9 @@ function ApiKeysSettings() {
         </div>
         {isLoading ? (
           <p className="py-4 text-[12px] text-muted">Loading API keys…</p>
-        ) : error ? (
+        ) : !keys ? (
           <ErrorText error={error} />
-        ) : keys?.length ? (
+        ) : keys.length ? (
           <ul className="-mx-3 flex flex-col">
             {keys.map((key) => (
               <li

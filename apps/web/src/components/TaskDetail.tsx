@@ -7,7 +7,7 @@ import {
 } from "@usercue/shared";
 import { type ReactNode, useState } from "react";
 import { Link } from "wouter";
-import type { TaskActivity, TaskDetail as TaskDetailData } from "../lib/api";
+import { isGone, type TaskActivity, type TaskDetail as TaskDetailData } from "../lib/api";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import {
   type TaskInput,
@@ -48,7 +48,8 @@ import {
 export function TaskDetail({ id, onDeleted }: { id: number; onDeleted: () => void }) {
   const { data: task, isLoading, error } = useTask(id);
   if (isLoading) return <div className="min-h-40" aria-busy="true" />;
-  if (error || !task) return <Empty title="Task not found">It may have been deleted.</Empty>;
+  if (!task || isGone(error))
+    return <Empty title="Task not found">It may have been deleted.</Empty>;
   return <TaskBody key={task.id} task={task} onDeleted={onDeleted} />;
 }
 
