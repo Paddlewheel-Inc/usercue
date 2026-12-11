@@ -11,6 +11,7 @@
 - Errors: actions that failed without saying so now show why. This covers Follow, changing a post's tags, Mark all read, logging out, deleting a task or a task update, unlinking a request from a task, removing a blocker, and turning off or creating the GitHub and Jira webhook secrets.
 - New posts: the "Already suggested?" list under the title now looks for similar posts once you pause typing, instead of after every key. Before, a title of about 35 characters used up the limit of 30 lookups a minute, and the list stopped following what you typed.
 - Embeds: when the widget signs people in from your own app, clicking a post or link opens it in a new tab again, as it does in other widgets. Since 1.4.3 it opened inside the widget, where the person was no longer signed in.
+- Light theme: the New, Changed, Fixed and Removed labels in changelog updates are readable now: their text contrast is about 5:1 instead of 1.4:1. Status colours on GitHub, Jira and Linear links and on the Health page now follow the theme you pick in UserCue instead of your device's setting, and the hCaptcha and ALTCHA checks now match it too: they were always dark.
 
 ## [1.4.4]
 
