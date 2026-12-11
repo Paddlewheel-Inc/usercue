@@ -24,8 +24,13 @@ const ownerCandidate = db.query<{ id: number }>(
    JOIN roles r ON r.id = ur.role_id
    WHERE r.key = 'owner' AND u.id = ? AND u.suspended = 0`,
 );
-const listOwnerRows = db.query<{ id: number; name: string; email: string | null }>(
-  `SELECT u.id, u.name, u.email FROM users u
+const listOwnerRows = db.query<{
+  id: number;
+  name: string;
+  email: string | null;
+  co_owner: number;
+}>(
+  `SELECT u.id, u.name, u.email, u.co_owner FROM users u
    JOIN user_roles ur ON ur.user_id = u.id
    JOIN roles r ON r.id = ur.role_id
    WHERE r.key = 'owner' AND u.suspended = 0
@@ -50,8 +55,15 @@ export async function setPrimaryOwner(userId: number) {
   await savePrimary.run(userId);
 }
 
+const markCoOwner = db.query("UPDATE users SET co_owner = 1 WHERE id = ?");
+const unmarkCoOwner = db.query("UPDATE users SET co_owner = 0 WHERE id = ? AND co_owner = 1");
+
 export async function isActiveOwner(userId: number): Promise<boolean> {
   return Boolean(await ownerCandidate.get(userId));
+}
+
+export async function setCoOwner(userId: number, coOwner: boolean): Promise<boolean> {
+  return (await (coOwner ? markCoOwner : unmarkCoOwner).run(userId)).changes > 0;
 }
 
 export async function listOwners() {
@@ -59,5 +71,6 @@ export async function listOwners() {
     id: row.id,
     name: row.name,
     email: row.email ?? "",
+    coOwner: row.co_owner === 1,
   }));
 }

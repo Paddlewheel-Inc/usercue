@@ -36,7 +36,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       await q("UPDATE workspace SET accent = 'teal', site_name = 'Acme feedback', vote_limit = 5, maintenance_mode = 1, maintenance_reason = 'Moving' WHERE id = 1");
       await q("INSERT INTO workflow_statuses (id, name, icon, color, category, position) VALUES ('shipping', 'Shipping', 'default', '#123456', 'in_progress', 9)");
       const role = await q("INSERT INTO roles (name, key, permissions, position) VALUES ('Support', NULL, '[\\"dashboard\\"]', 7) RETURNING id");
-      const member = await q("INSERT INTO users (email, name, password_hash) VALUES ('member@example.test', 'Member', 'secret-hash-value') RETURNING id");
+      const member = await q("INSERT INTO users (email, name, password_hash, co_owner) VALUES ('member@example.test', 'Member', 'secret-hash-value', 1) RETURNING id");
       await q("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", member.id, role.id);
       const board = await q("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id");
       const tag = await q("INSERT INTO tags (name, color) VALUES ('UI', 'blue') RETURNING id");
@@ -126,8 +126,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       const originalAudit = original.tables.audit_log.map((row) => row.id);
       assert.deepEqual(again.tables.audit_log.slice(0, originalAudit.length).map((row) => row.id), originalAudit);
       assert.deepEqual(again.settings, original.settings);
-      const memberRow = await db.query("SELECT password_hash FROM users WHERE email = 'member@example.test'").get();
+      const memberRow = await db.query("SELECT password_hash, co_owner FROM users WHERE email = 'member@example.test'").get();
       assert.equal(memberRow.password_hash, "");
+      assert.equal(memberRow.co_owner, 1);
       const ghost = await db.query("SELECT COUNT(*)::int AS n FROM users WHERE email = 'other@example.test'").get();
       assert.equal(ghost.n, 0);
 

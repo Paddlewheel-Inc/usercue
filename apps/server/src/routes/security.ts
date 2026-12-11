@@ -16,7 +16,13 @@ import {
 import { publicOrigin } from "../oauth";
 import { emailOrigin } from "../origin";
 import { createResetToken, RESET_TTL, resetUrl } from "../password-reset";
-import { isActiveOwner, listOwners, primaryOwnerId, setPrimaryOwner } from "../primary-owner";
+import {
+  isActiveOwner,
+  listOwners,
+  primaryOwnerId,
+  setCoOwner,
+  setPrimaryOwner,
+} from "../primary-owner";
 import { hasOwnerRole, parsePermissions } from "../roles";
 import { isOwnerAccount, saveSecuritySettings, securitySettings } from "../security-settings";
 import { stepUpError } from "../two-factor";
@@ -27,6 +33,7 @@ import {
   findPerson,
   findRole,
   inviteStaff,
+  lockOwnerRole,
   protectOwner,
   type RoleRow,
 } from "./settings";
@@ -223,6 +230,7 @@ export const security = new Hono<AppEnv>()
         if (userId === user.id) return "not-owner" as const;
         if (!(await isActiveOwner(userId))) return "not-owner" as const;
         await setPrimaryOwner(userId);
+        await setCoOwner(userId, false);
         return "ok" as const;
       });
       if (outcome === "not-primary") {
@@ -233,6 +241,48 @@ export const security = new Hono<AppEnv>()
       }
       const name = (await findName.get(userId))?.name ?? `user #${userId}`;
       await recordAudit(c, "user.primary_owner", `Made ${name} the primary owner`);
+      return c.json(await securityPayload(user));
+    },
+  )
+
+  .put(
+    "/co-owners/:id",
+    requireUser,
+    vValidator("param", idParam),
+    vValidator("json", v.object({ coOwner: v.boolean() })),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const id = Number(c.req.valid("param").id);
+      const { coOwner } = c.req.valid("json");
+      const stale = await stepUpError(c);
+      if (stale) return stale;
+      const outcome = await db.transaction(async () => {
+        await lockOwnerRole.get();
+        await lockWorkspace.get();
+        if ((await primaryOwnerId()) !== user.id) return "not-primary" as const;
+        if (!coOwner) {
+          return (await setCoOwner(id, false)) ? ("ok" as const) : ("not-co-owner" as const);
+        }
+        if (id === user.id || !(await isActiveOwner(id))) return "not-owner" as const;
+        await setCoOwner(id, true);
+        return "ok" as const;
+      });
+      if (outcome === "not-primary") {
+        return c.json({ error: "Only the primary owner can choose co-owners." }, 403);
+      }
+      if (outcome === "not-owner") {
+        return c.json({ error: "Pick another active owner to make a co-owner." }, 400);
+      }
+      if (outcome === "not-co-owner") {
+        return c.json({ error: "This person isn't a co-owner." }, 400);
+      }
+      const name = (await findName.get(id))?.name ?? `user #${id}`;
+      await recordAudit(
+        c,
+        "user.co_owner",
+        coOwner ? `Made ${name} a co-owner` : `Removed ${name} as a co-owner`,
+      );
       return c.json(await securityPayload(user));
     },
   );
