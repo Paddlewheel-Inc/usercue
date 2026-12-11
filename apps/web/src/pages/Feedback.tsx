@@ -19,6 +19,7 @@ import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
 import { useBoards, useCounts, usePostPages } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 
@@ -86,6 +87,7 @@ export function Feedback() {
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
   const current = boards.find((item) => item.slug === board);
+  usePageTitle([q && `Search: ${q}`, current && current.slug !== boards[0]?.slug && current.name]);
 
   function update(patch: Record<string, string | undefined>) {
     const next = new URLSearchParams(rawSearch);

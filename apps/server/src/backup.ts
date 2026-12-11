@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { version } from "../../../package.json";
-import { db } from "./db";
+import { db, REMOVE_DUPLICATE_VOTES } from "./db";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
 import { uploadsDir } from "./routes/uploads";
@@ -74,6 +74,10 @@ const INTERNAL_SETTINGS = new Set([
   "seen_origin",
   "assignment_cursor",
   "digest_last_sent_at",
+  "maintenance_mode",
+  "maintenance_reason",
+  "maintenance_since",
+  "maintenance_by",
 ]);
 const INTEGRATION_SETTINGS =
   /^(smtp|postbound|inbound|ai|discord|teams|slack|captcha|recaptcha|hcaptcha|github|linear|jira)_/;
@@ -299,7 +303,7 @@ export async function restoreBackup(
       await db
         .query(
           `INSERT INTO workspace
-           SELECT * FROM jsonb_populate_record(NULL::workspace, ?::text::jsonb - 'primary_owner_id')
+           SELECT * FROM jsonb_populate_record(NULL::workspace, ?::text::jsonb - 'primary_owner_id' - 'maintenance_by')
            ON CONFLICT (id) DO NOTHING`,
         )
         .run(saved.row);
@@ -319,6 +323,7 @@ export async function restoreBackup(
       }
     }
     if (!doc.tables.workflow_statuses?.length) await defaultStatuses.run();
+    await db.exec(REMOVE_DUPLICATE_VOTES);
 
     const workspaceColumns = (await columns("workspace")).map((col) => col.name);
     const settingColumns = Object.keys(doc.settings).filter(

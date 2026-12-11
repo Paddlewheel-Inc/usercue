@@ -1,8 +1,9 @@
-import { AUTO_ARCHIVE_MAX_DAYS } from "@usercue/shared";
+import { AUTO_ARCHIVE_MAX_DAYS, COOLDOWN_MAX_SECONDS } from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { autoArchiveDays, setAutoArchiveDays } from "../archive";
 import { recordAudit } from "../audit";
+import { cooldownSettings, setCooldowns } from "../cooldowns";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
 import { setVisitorGuide, visitorGuideEnabled } from "../onboarding";
@@ -15,6 +16,13 @@ const readNotify = db.query<{ report_notify: number }>(
 );
 const writeNotify = db.query("UPDATE workspace SET report_notify = ? WHERE id = 1");
 
+const cooldownSeconds = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(0),
+  v.maxValue(COOLDOWN_MAX_SECONDS),
+);
+
 async function snapshot() {
   return {
     autoArchiveDays: await autoArchiveDays(),
@@ -22,6 +30,7 @@ async function snapshot() {
     recapEnabled: await recapEnabled(),
     visitorGuide: await visitorGuideEnabled(),
     onlineIndicators: await onlineIndicatorsEnabled(),
+    ...(await cooldownSettings()),
   };
 }
 
@@ -41,6 +50,8 @@ export const community = new Hono<AppEnv>()
         recapEnabled: v.optional(v.boolean()),
         visitorGuide: v.optional(v.boolean()),
         onlineIndicators: v.optional(v.boolean()),
+        postCooldownSeconds: v.optional(cooldownSeconds),
+        commentCooldownSeconds: v.optional(cooldownSeconds),
       }),
     ),
     async (c) => {
@@ -50,6 +61,7 @@ export const community = new Hono<AppEnv>()
       if (body.recapEnabled !== undefined) await setRecapEnabled(body.recapEnabled);
       if (body.visitorGuide !== undefined) await setVisitorGuide(body.visitorGuide);
       if (body.onlineIndicators !== undefined) await setOnlineIndicators(body.onlineIndicators);
+      await setCooldowns(body);
       const changed = Object.keys(body);
       if (changed.length) {
         await recordAudit(c, "settings.updated", `Changed settings: ${changed.join(", ")}`);

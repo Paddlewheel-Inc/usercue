@@ -218,10 +218,12 @@ export const PERMISSIONS = [
   "manage_roles",
   "manage_staff",
   "manage_staff_page",
+  "manage_maintenance",
   "view_development",
   "view_previews",
   "view_tasks",
   "view_team_notes",
+  "skip_cooldowns",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -292,6 +294,12 @@ export const PERMISSION_META: Record<
     description: "Edit the public staff page. Also needs Dashboard.",
     group: "Workspace",
   },
+  manage_maintenance: {
+    label: "Maintenance mode",
+    description:
+      "Turn maintenance mode on and off, and keep using the site while it is on. Also needs Dashboard to open Settings.",
+    group: "Workspace",
+  },
   view_development: {
     label: "View development",
     description: "See staff-only GitHub links on posts. Also needs Dashboard.",
@@ -312,6 +320,11 @@ export const PERMISSION_META: Record<
     description: "Read and add internal notes, and use AI assist. Also needs Dashboard.",
     group: "Posts",
   },
+  skip_cooldowns: {
+    label: "Skip cooldowns",
+    description: "Post suggestions and comments without waiting for the cooldown.",
+    group: "Posts",
+  },
 };
 
 export const UPLOAD_LIMIT_MB = { max: 100, image: 1.5, video: 32 } as const;
@@ -328,6 +341,17 @@ export const SITE_DEFAULTS = {
 
 export const SITE_LIMITS = { name: 60, description: 200 } as const;
 
+export type TitlePart = string | null | undefined | false;
+
+export function pageTitle(parts: readonly TitlePart[], site: string, unread = 0): string {
+  const name = site.trim() || SITE_DEFAULTS.name;
+  const named = parts
+    .map((part) => (part ? part.replace(/\s+/g, " ").trim() : ""))
+    .filter((part, index, all) => part && part !== name && all.indexOf(part) === index);
+  const title = [...named, name].join(" · ");
+  return unread > 0 ? `(${unread > 99 ? "99+" : unread}) ${title}` : title;
+}
+
 export const ERROR_PAGE_DEFAULTS = {
   notFoundTitle: "Page not found",
   notFoundMessage:
@@ -340,6 +364,11 @@ export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
 export const CUSTOM_CSS_LIMIT = 20_000;
 
 export const TEAM_BOARD_LIMITS = { body: 2000, pinned: 5, shown: 50 } as const;
+
+export const MAINTENANCE_LIMITS = { reason: 500 } as const;
+
+export const MAINTENANCE_DEFAULT_REASON =
+  "This site is down for maintenance. Please check back soon.";
 
 export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
 

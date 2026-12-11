@@ -5,6 +5,7 @@ import { ChevronLeft } from "../components/icons";
 import { Logo } from "../components/PublicLayout";
 import { ErrorText } from "../components/ui";
 import { useCompleteReset, useForgotPassword, useResetInfo } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 
 function Shell({
   title,
@@ -15,6 +16,7 @@ function Shell({
   subtitle: string;
   children: ReactNode;
 }) {
+  usePageTitle([title]);
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-12">
       <div className="flex w-full max-w-[22rem] animate-in flex-col items-center gap-6">

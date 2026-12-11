@@ -9,6 +9,7 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
+import { changelogChange, confirmChange, guestFeedbackChange } from "../../lib/confirmChange";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 export function GeneralSettings() {
@@ -31,7 +32,11 @@ export function GeneralSettings() {
         <Checkbox
           checked={data.allowGuestFeedback}
           disabled={save.isPending}
-          onChange={(allowGuestFeedback) => save.mutate({ allowGuestFeedback })}
+          onChange={async (allowGuestFeedback) => {
+            if (await confirmChange(guestFeedbackChange(allowGuestFeedback))) {
+              save.mutate({ allowGuestFeedback });
+            }
+          }}
         >
           Allow guests to post feedback without signing in
         </Checkbox>
@@ -48,7 +53,11 @@ export function GeneralSettings() {
         <Checkbox
           checked={data.changelogEnabled}
           disabled={save.isPending}
-          onChange={(changelogEnabled) => save.mutate({ changelogEnabled })}
+          onChange={async (changelogEnabled) => {
+            if (await confirmChange(changelogChange(changelogEnabled))) {
+              save.mutate({ changelogEnabled });
+            }
+          }}
         >
           Publish the changelog
         </Checkbox>

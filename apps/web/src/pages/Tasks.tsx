@@ -2,6 +2,8 @@ import { useLocation, useParams } from "wouter";
 import { TaskBrowser } from "../components/TaskBrowser";
 import { TaskDetail } from "../components/TaskDetail";
 import { useTaskPrefs } from "../lib/taskPrefs";
+import { usePageTitle } from "../lib/title";
+import { useTask } from "../lib/workQueries";
 import { AdminShell } from "./Admin";
 
 export function Tasks() {
@@ -9,6 +11,12 @@ export function Tasks() {
   const [, navigate] = useLocation();
   const selected = params.id ? Number(params.id) : undefined;
   const [prefs, setPrefs] = useTaskPrefs();
+  const { data: task, isLoading } = useTask(selected);
+  usePageTitle(
+    selected && isLoading
+      ? null
+      : [selected !== undefined && (task?.title ?? "Task not found"), "Tasks"],
+  );
 
   return (
     <AdminShell work="tasks">
