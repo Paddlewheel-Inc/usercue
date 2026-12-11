@@ -40,16 +40,18 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: "autoUpdate",
-        includeAssets: [
-          "apple-touch-icon.png",
-          "pwa-192x192.png",
-          "pwa-512x512.png",
-          "maskable-512x512.png",
-        ],
         manifest: false,
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
-          globIgnores: ["**/staff-*.js", "**/node_modules/**/*"],
+          globIgnores: [
+            "**/staff-*.js",
+            "**/node_modules/**/*",
+            "**/Embed-*.js",
+            "**/altcha-*.js",
+            "**/gemoji-*.js",
+            "**/geist-{cyrillic,cyrillic-ext,latin-ext,vietnamese}-*.woff2",
+            "**/{azure,roblox,link-preview-template}.svg",
+          ],
           runtimeCaching: [
             {
               urlPattern: /\/assets\/staff-[^/]+\.js$/,
@@ -98,7 +100,9 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           chunkFileNames: (chunk) =>
-            ["Admin", "Dashboard", "Settings", "Tasks"].includes(chunk.name)
+            ["Admin", "Dashboard", "Reports", "Settings", "Tasks", "Welcome", "updates"].includes(
+              chunk.name,
+            )
               ? "assets/staff-[name]-[hash].js"
               : "assets/[name]-[hash].js",
         },
