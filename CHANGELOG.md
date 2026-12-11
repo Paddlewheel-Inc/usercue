@@ -12,6 +12,7 @@
 - New posts: the "Already suggested?" list under the title now looks for similar posts once you pause typing, instead of after every key. Before, a title of about 35 characters used up the limit of 30 lookups a minute, and the list stopped following what you typed.
 - Embeds: when the widget signs people in from your own app, clicking a post or link opens it in a new tab again, as it does in other widgets. Since 1.4.3 it opened inside the widget, where the person was no longer signed in.
 - Light theme: the New, Changed, Fixed and Removed labels in changelog updates are readable now: their text contrast is about 5:1 instead of 1.4:1. Status colours on GitHub, Jira and Linear links and on the Health page now follow the theme you pick in UserCue instead of your device's setting, and the hCaptcha and ALTCHA checks now match it too: they were always dark.
+- Phones and tablets: buttons that only appeared when you hovered, such as deleting a saved view, renaming a board, removing a task's blocker, member or linked request, deleting a task update and the task actions on the team board, now always show on touch screens, which have no hover. Computers with a mouse keep showing them on hover. Long links and words in posts, comments, post titles and changelog updates now wrap instead of widening the page, and the account menu and notification toasts no longer run off the edge of the screen.
 
 ## [1.4.4]
 

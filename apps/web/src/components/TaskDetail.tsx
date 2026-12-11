@@ -526,7 +526,7 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
             <button
               type="button"
               aria-label="Delete update"
-              className="ml-auto text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
+              className="ml-auto text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
               disabled={remove.isPending}
               onClick={() =>
                 remove.mutate(

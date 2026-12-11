@@ -73,7 +73,7 @@ export function BlockedSection({
                 <button
                   type="button"
                   aria-label={`Remove ${item.title}`}
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
                   disabled={remove.isPending}
                   onClick={() =>
                     remove.mutate(

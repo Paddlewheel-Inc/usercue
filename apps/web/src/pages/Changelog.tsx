@@ -309,8 +309,8 @@ function PublishedEntry({
           <Title
             className={
               heading === "h1"
-                ? "text-[22px] leading-7 font-semibold tracking-tight"
-                : "text-[18px] leading-7 font-semibold tracking-tight"
+                ? "text-[22px] leading-7 font-semibold tracking-tight wrap-anywhere"
+                : "text-[18px] leading-7 font-semibold tracking-tight wrap-anywhere"
             }
           >
             {titleHref ? (
@@ -774,7 +774,9 @@ function EntryForm({
         {preview ? (
           <div className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
             <span className="text-[11px] font-medium text-muted">Preview · not published</span>
-            <h2 className="text-lg font-semibold tracking-tight">{title || "Untitled update"}</h2>
+            <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">
+              {title || "Untitled update"}
+            </h2>
             {linked.length > 0 && (
               <p className="flex flex-wrap gap-1.5">
                 {linked.map((post) => (

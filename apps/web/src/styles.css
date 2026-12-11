@@ -316,7 +316,7 @@
 }
 
 .rich {
-  @apply text-[13px] leading-6 text-fg/90;
+  @apply text-[13px] leading-6 text-fg/90 wrap-anywhere;
 }
 .rich a {
   @apply text-accent-text underline underline-offset-2;

@@ -101,7 +101,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
           <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
             <header className="flex flex-col gap-3">
               <div className="flex items-start gap-3">
-                <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight">
+                <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight wrap-anywhere">
                   {post.title}
                 </h1>
                 <div className="flex shrink-0 items-center gap-1 pt-1.5">

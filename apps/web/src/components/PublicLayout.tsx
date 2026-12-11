@@ -376,7 +376,7 @@ function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute top-full left-1/2 z-30 mt-3.5 w-52 origin-top -translate-x-1/2 animate-rise overflow-hidden rounded-xl bg-raised shadow-[var(--shadow-pop)]"
+          className="absolute top-full right-0 z-30 mt-3.5 w-52 origin-top-right animate-rise overflow-hidden rounded-xl bg-raised shadow-[var(--shadow-pop)]"
         >
           <div className="px-3 pt-3 pb-2.5 text-center">
             <p className="truncate text-[12px] font-medium tracking-tight text-fg">{user.name}</p>
