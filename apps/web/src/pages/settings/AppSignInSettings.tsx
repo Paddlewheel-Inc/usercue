@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Copy } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
-import { Checkbox, CopyField, ErrorText } from "../../components/ui";
+import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import {
   exampleCode,
   useAppSignIn,
@@ -9,9 +9,11 @@ import {
   useRevealSigningSecret,
   useSaveAppSignIn,
 } from "../../lib/appSignIn";
+import { copyText } from "../../lib/clipboard";
 
 function CodeBlock({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
   return (
     <div>
       <div className="mb-1.5 flex items-center px-1">
@@ -19,8 +21,14 @@ function CodeBlock({ label, value }: { label: string; value: string }) {
         <button
           type="button"
           className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] text-muted hover:bg-hover hover:text-fg"
-          onClick={() => {
-            void navigator.clipboard.writeText(value);
+          onClick={async () => {
+            if (!(await copyText(value))) {
+              toast({
+                message: "Couldn't copy. Select the code and copy it by hand.",
+                tone: "error",
+              });
+              return;
+            }
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
           }}
