@@ -12,6 +12,7 @@ import {
   useSaveCommunitySettings,
   useSaveGuidelines,
 } from "../../lib/communityQueries";
+import { autoArchiveChange, confirmChange } from "../../lib/confirmChange";
 import { can, useBoards, useMe } from "../../lib/queries";
 
 const DEFAULT_ARCHIVE_DAYS = 30;
@@ -237,15 +238,23 @@ function ModerationSection() {
         <Checkbox
           checked={archiving}
           disabled={save.isPending || (!archiving && !validDays)}
-          onChange={(on) => save.mutate({ autoArchiveDays: on ? parsed : 0 })}
+          onChange={async (on) => {
+            const next = on ? parsed : 0;
+            if (await confirmChange(autoArchiveChange(next, data.autoArchiveDays))) {
+              save.mutate({ autoArchiveDays: next });
+            }
+          }}
         >
           Archive finished suggestions automatically
         </Checkbox>
         <form
           className="flex items-center gap-2 pl-1"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            if (validDays) save.mutate({ autoArchiveDays: parsed });
+            if (!validDays) return;
+            if (await confirmChange(autoArchiveChange(parsed, data.autoArchiveDays))) {
+              save.mutate({ autoArchiveDays: parsed });
+            }
           }}
         >
           <span className="text-[12px] text-muted">After</span>

@@ -2,6 +2,7 @@ import { ERROR_PAGE_DEFAULTS } from "@usercue/shared";
 import { Component, type ReactNode, Suspense, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Analytics } from "./components/Analytics";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { CookieNotice } from "./components/CookieNotice";
 import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
 import { MaintenancePage } from "./components/Maintenance";
@@ -349,6 +350,7 @@ export function App() {
       </PageBoundary>
       <Analytics />
       <StepUpDialog />
+      <ConfirmDialog />
       <CookieNotice />
       <ExternalLinkNotice />
     </>

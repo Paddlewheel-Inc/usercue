@@ -59,6 +59,17 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import {
+  confirmChange,
+  isLastSignInMethod,
+  passwordSignInChange,
+  permissionRemoval,
+  providerChange,
+  providerRemoval,
+  suspendChange,
+  userDeletion,
+  userRoleRemoval,
+} from "../lib/confirmChange";
 import { useAddCustomIcon } from "../lib/customize";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
@@ -1412,7 +1423,11 @@ function AuthSettings() {
         <Checkbox
           checked={settings?.oauthOnly ?? false}
           disabled={save.isPending}
-          onChange={(checked) => save.mutate({ oauthOnly: checked })}
+          onChange={async (checked) => {
+            if (await confirmChange(passwordSignInChange(checked))) {
+              save.mutate({ oauthOnly: checked });
+            }
+          }}
         >
           Require a connected account. Email and password stay off the login page.
         </Checkbox>
@@ -1426,7 +1441,11 @@ function AuthSettings() {
         Client secrets are hashed and encrypted at rest. The raw key is never shown again.
       </p>
       {providers?.map((provider) => (
-        <ProviderCard key={provider.id} provider={provider} />
+        <ProviderCard
+          key={provider.id}
+          provider={provider}
+          last={isLastSignInMethod(settings?.oauthOnly ?? false, providers, provider.id)}
+        />
       ))}
       {!isLoading && !providers?.length && (
         <p className="text-muted">No authentication providers are available.</p>
@@ -1436,7 +1455,7 @@ function AuthSettings() {
   );
 }
 
-function ProviderCard({ provider }: { provider: AuthProvider }) {
+function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolean }) {
   const save = useSaveProvider(provider.id);
   const remove = useDeleteProvider(provider.id);
   const [clientId, setClientId] = useState(provider.clientId);
@@ -1451,8 +1470,10 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
     setAllowSignup(provider.allowSignup);
   }, [provider]);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    const ask = providerChange(provider.label, provider.enabled, enabled, last);
+    if (!(await confirmChange(ask))) return;
     save.mutate({
       clientId,
       secret: secret.trim() || undefined,
@@ -1538,10 +1559,8 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
             type="button"
             className="btn-quiet"
             disabled={remove.isPending}
-            onClick={() => {
-              if (confirm(`Remove ${provider.label} and delete its stored secret?`)) {
-                remove.mutate();
-              }
+            onClick={async () => {
+              if (await confirmChange(providerRemoval(provider.label, last))) remove.mutate();
             }}
           >
             Remove
@@ -1673,7 +1692,14 @@ function UsersSettings() {
                     roles={roles?.roles ?? []}
                     busy={update.isPending}
                     disabled={locked || !can(me, "manage_roles")}
-                    onChange={(roleIds) =>
+                    onChange={async (roleIds) => {
+                      const ask = userRoleRemoval(
+                        person.name,
+                        person.roles.map((role) => role.id),
+                        roleIds,
+                        (id) => roles?.roles.find((role) => role.id === id)?.name ?? "Unknown",
+                      );
+                      if (!(await confirmChange(ask))) return;
                       update.mutate(
                         { id: person.id, roleIds },
                         {
@@ -1683,8 +1709,8 @@ function UsersSettings() {
                             }
                           },
                         },
-                      )
-                    }
+                      );
+                    }}
                   />
                   {!locked && (
                     <UserMore
@@ -1709,11 +1735,14 @@ function UsersSettings() {
                           onSuccess: (result) => setReset({ name: person.name, url: result.url }),
                         })
                       }
-                      onSuspend={() =>
-                        update.mutate({ id: person.id, suspended: !person.suspended })
-                      }
-                      onDelete={() => {
-                        if (confirm(`Delete ${person.name}'s account? This cannot be undone.`)) {
+                      onSuspend={async () => {
+                        const suspended = !person.suspended;
+                        if (await confirmChange(suspendChange(person.name, suspended))) {
+                          update.mutate({ id: person.id, suspended });
+                        }
+                      }}
+                      onDelete={async () => {
+                        if (await confirmChange(userDeletion(person.name))) {
                           remove.mutate(person.id);
                         }
                       }}
@@ -2134,7 +2163,15 @@ function RolesSettings() {
                       catalog={data.catalog}
                       selected={role.permissions}
                       disabled={role.locked || update.isPending}
-                      onChange={(permissions) => update.mutate({ id: role.id, permissions })}
+                      onChange={async (permissions) => {
+                        const ask = permissionRemoval(
+                          role,
+                          role.permissions,
+                          permissions,
+                          (id) => data.catalog.find((item) => item.id === id)?.label ?? id,
+                        );
+                        if (await confirmChange(ask)) update.mutate({ id: role.id, permissions });
+                      }}
                     />
                   </div>
                 )}
