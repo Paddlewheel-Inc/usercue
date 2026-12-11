@@ -1,7 +1,7 @@
 import { sanitizeHtml, stripHtml } from "@usercue/shared";
 import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, type WorkspaceRow } from "./workspace";
 
 const TIMEOUT_MS = 45_000;
 const MAX_TAGS = 3;
@@ -46,9 +46,9 @@ async function config(): Promise<AiConfig> {
   return { baseUrl: workspace.ai_base_url, model: workspace.ai_model, key };
 }
 
-export async function aiAvailable(): Promise<boolean> {
-  const workspace = await getWorkspace();
-  return Boolean(workspace.ai_enabled && workspace.ai_base_url && workspace.ai_model);
+export async function aiAvailable(workspace?: WorkspaceRow): Promise<boolean> {
+  const row = workspace ?? (await getWorkspace());
+  return Boolean(row.ai_enabled && row.ai_base_url && row.ai_model);
 }
 
 async function complete(system: string, prompt: string): Promise<string> {
