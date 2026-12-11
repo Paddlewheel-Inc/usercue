@@ -63,6 +63,28 @@ const addRedirect = db.query(
 const moveCommentReports = db.query(
   "UPDATE reports SET post_id = ? WHERE post_id = ? AND comment_id IS NOT NULL",
 );
+const moveIssueLinks = db.query(
+  `UPDATE post_issue_links s SET post_id = $target::int
+   WHERE s.post_id = $source::int AND NOT EXISTS (
+     SELECT 1 FROM post_issue_links t
+     WHERE t.post_id = $target::int AND t.provider = s.provider AND t.key = s.key)`,
+);
+const moveGithubLinks = db.query(
+  `UPDATE post_github_links s SET post_id = $target::int
+   WHERE s.post_id = $source::int AND NOT EXISTS (
+     SELECT 1 FROM post_github_links t
+     WHERE t.post_id = $target::int AND t.kind = s.kind AND t.owner = s.owner
+       AND t.repo = s.repo AND t.ref = s.ref)`,
+);
+const moveCard = db.query(
+  `UPDATE pm_links SET post_id = $target::int
+   WHERE post_id = $source::int AND NOT EXISTS (SELECT 1 FROM pm_links WHERE post_id = $target::int)`,
+);
+const movePreviews = db.query(
+  `UPDATE post_previews s SET post_id = $target::int
+   WHERE s.post_id = $source::int AND NOT EXISTS (
+     SELECT 1 FROM post_previews t WHERE t.post_id = $target::int AND t.url = s.url)`,
+);
 const removePost = db.query("DELETE FROM posts WHERE id = ?");
 const recount = db.query(
   `UPDATE posts
@@ -91,6 +113,10 @@ export function mergePosts(sourceId: number, targetId: number) {
     await moveRedirects.run(targetId, sourceId);
     await addRedirect.run(sourceId, targetId);
     await moveCommentReports.run(targetId, sourceId);
+    await moveIssueLinks.run({ source: sourceId, target: targetId });
+    await moveGithubLinks.run({ source: sourceId, target: targetId });
+    await moveCard.run({ source: sourceId, target: targetId });
+    await movePreviews.run({ source: sourceId, target: targetId });
     await removePost.run(sourceId);
     await recount.run({ id: targetId });
     return true;
