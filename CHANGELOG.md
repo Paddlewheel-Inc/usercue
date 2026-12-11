@@ -9,6 +9,7 @@
 - Browser tabs now name the page you're on, followed by your workspace name, for example "Roadmap · Acme Feedback" or "Dark mode for the whole app · Acme Feedback". This covers the board, posts, roadmap, changelog, profiles, sign-in pages, your account, and every staff and Settings page. Without a workspace name, tabs use "UserCue". Posts and profiles you can't see show "Post not found" or "Private profile" instead of their real title. Signed in, the tab also shows how many notifications you haven't read, and shared links to the roadmap, changelog and sign-in pages name the page in link previews.
 - Votes: when an account has more than one vote on the same suggestion, left over from before votes were tied to accounts across devices, the extra votes are removed and the count corrected. This runs when the server starts and after a backup is restored.
 - Errors: actions that failed without saying so now show why. This covers Follow, changing a post's tags, Mark all read, logging out, deleting a task or a task update, unlinking a request from a task, removing a blocker, and turning off or creating the GitHub and Jira webhook secrets.
+- New posts: the "Already suggested?" list under the title now looks for similar posts once you pause typing, instead of after every key. Before, a title of about 35 characters used up the limit of 30 lookups a minute, and the list stopped following what you typed.
 
 ## [1.4.4]
 
