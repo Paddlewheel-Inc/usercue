@@ -66,7 +66,7 @@ function readSort(value: string | null): Sort {
 export function Feedback() {
   const { statuses } = useWorkflow();
   const params = useParams<{ board?: string }>();
-  const { data: boards = [] } = useBoards();
+  const { data: boards = [], isPending: boardsPending } = useBoards();
   const [location, navigate] = useLocation();
   const rawSearch = useSearch();
   const query = new URLSearchParams(rawSearch);
@@ -88,6 +88,7 @@ export function Feedback() {
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
   const current = boards.find((item) => item.slug === board);
   usePageTitle([q && `Search: ${q}`, current && current.slug !== boards[0]?.slug && current.name]);
+  const boardKnown = board !== undefined || !boardsPending;
 
   function update(patch: Record<string, string | undefined>) {
     const next = new URLSearchParams(rawSearch);
@@ -110,14 +111,17 @@ export function Feedback() {
     setSearch("");
     update({ ...NO_EXTRAS, status: undefined });
   };
-  const { data: counts } = useCounts(board);
-  const page = usePostPages({
-    board,
-    status,
-    sort,
-    q: q || undefined,
-    ...extras,
-  });
+  const { data: counts } = useCounts(board, boardKnown);
+  const page = usePostPages(
+    {
+      board,
+      status,
+      sort,
+      q: q || undefined,
+      ...extras,
+    },
+    boardKnown,
+  );
 
   const { data: posts, isLoading } = page;
   return (
