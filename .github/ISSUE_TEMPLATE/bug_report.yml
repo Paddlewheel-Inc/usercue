@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in UserCue doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Found a security problem? Don't report it here. Follow the [security policy](https://github.com/Paddlewheel-Inc/usercue/blob/main/SECURITY.md) instead.
+  - type: input
+    id: version
+    attributes:
+      label: UserCue version
+      description: Open `/api/version` on your server to see it, for example `https://feedback.example.com/api/version`.
+      placeholder: "1.4.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How you run UserCue
+      options:
+        - Hosted on usercue.app
+        - The installer (install.sh)
+        - Docker Compose
+        - From source
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a member
+        2. Open a post on the Ideas board
+        3. Press Vote
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or console errors
+      description: Remove email addresses, keys and tokens before you paste them.
+      render: text
