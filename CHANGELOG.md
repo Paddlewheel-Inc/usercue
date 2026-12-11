@@ -12,6 +12,7 @@
 - Errors: when a proxy in front of UserCue answers instead of the app, for example while the server restarts or when an upload is over the proxy's size limit, people now see what happened and what to do, such as "That file is larger than this server accepts. Try a smaller one." Before, they saw a raw message like "JSON Parse error: Unrecognized token '<'".
 - Plain HTTP: on sites served without HTTPS, the embed widget works again (before, every request failed and it showed "Couldn't reach the server"), and the copy buttons for two-factor recovery codes and app sign-in code now say when the browser won't copy, instead of doing nothing.
 - Posts: going from one post's page straight to another, for example after merging or through a link in a comment, now opens the new post fresh. Before, the merge panel opened again on the post you merged into, and an open edit form carried over and could save the first post's title and text onto the second.
+- Settings: the Settings link in the workspace sidebar, and the Workspace and General tabs in Settings, now show a cog. Before, the icon looked like the sun on the Lights on switch.
 
 ## [1.4.4]
 
