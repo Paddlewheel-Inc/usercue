@@ -1,0 +1,21 @@
+name: Feature idea
+description: Suggest something UserCue should do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The problem or the situation, in your own words. Leave the solution for the next box.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you picture it working. Screenshots and sketches help.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: Any workaround you use now, or another tool that does this well.

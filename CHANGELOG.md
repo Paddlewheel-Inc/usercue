@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Hosted instances: show the instance loading page when a saved copy of the app opens during a restart or update.
+
 - Link previews: staff can give any post its own title and image for shared links. Open the post's menu and choose Link preview.
 - Link previews: design your own card for posts. In Settings, under Branding, download the SVG, edit it and upload it. Boxes named title, description, status, board, author or site are filled from each post.
 - Changelog: signed-in readers can get new updates by email without voting. "Get updates by email" shows on the changelog page when email is set up, and they pick which types of changes to receive. Staff can change the wording under Settings, in the email templates.

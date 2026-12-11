@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { hostedAvailabilityNavigation } from "./src/lib/hostedAvailability";
 
 const STUB_ID = "\0usercue-server-stub";
 
@@ -60,6 +61,8 @@ export default defineConfig(({ mode }) => {
             },
           ],
           navigateFallbackDenylist: [
+            /^\/_usercue\//,
+            hostedAvailabilityNavigation,
             /^\/api\//,
             /^\/uploads\//,
             /^\/embed\//,
