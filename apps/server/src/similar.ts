@@ -14,14 +14,19 @@ interface SimilarRow {
 }
 
 const findSimilar = db.query<SimilarRow>(
-  `SELECT p.id, p.title, p.status, p.vote_count, b.slug AS board,
+  `SELECT p.id, p.title, p.status, p.vote_count, p.board,
           (SELECT COUNT(*)::int
            FROM unnest(string_to_array($terms::text, ',')) AS t(term)
-           WHERE to_tsvector('english', p.title || ' ' || p.body) @@ to_tsquery('english', t.term || ':*')) AS hits
-   FROM posts p
-   JOIN boards b ON b.id = p.board_id
-   WHERE to_tsvector('english', p.title || ' ' || p.body) @@ to_tsquery('english', $any)
-     AND ${postVisibleSql("p", "b")}
+           WHERE p.document @@ to_tsquery('english', t.term || ':*')) AS hits
+   FROM (
+     SELECT p.id, p.title, p.status, p.vote_count, b.slug AS board,
+            to_tsvector('english', p.title || ' ' || p.body) AS document
+     FROM posts p
+     JOIN boards b ON b.id = p.board_id
+     WHERE ${postVisibleSql("p", "b")}
+     OFFSET 0
+   ) p
+   WHERE p.document @@ to_tsquery('english', $any)
    ORDER BY hits DESC, p.vote_count DESC, p.id DESC
    LIMIT 20`,
 );
