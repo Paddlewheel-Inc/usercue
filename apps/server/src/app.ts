@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT, publishedUpdates } from "./embed";
@@ -171,6 +172,7 @@ const isUnstorableText = (err: Error) =>
 const isEmbedPath = (path: string) => /^\/embed\/(?:feedback|roadmap|changelog)\/?$/.test(path);
 
 export const app = new Hono()
+  .use(compress())
   .use((c, next) =>
     secureHeaders({
       xFrameOptions: isEmbedPath(c.req.path) ? false : "SAMEORIGIN",
