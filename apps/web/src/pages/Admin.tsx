@@ -19,6 +19,7 @@ import {
   Trash,
 } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
+import { MaintenanceBanner } from "../components/Maintenance";
 import { NotificationBell } from "../components/NotificationBell";
 import { PostDetail } from "../components/PostDetail";
 import { PostRow } from "../components/PostRow";
@@ -39,11 +40,13 @@ import {
   useDeleteBoard,
   useDeleteView,
   useMe,
+  usePost,
   usePostPages,
   useRenameBoard,
   useSavedViews,
 } from "../lib/queries";
 import { useApprovalCount } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts } from "../lib/workQueries";
@@ -610,6 +613,7 @@ export function AdminShell({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <MaintenanceBanner />
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 md:hidden">
         <button
           type="button"
@@ -652,6 +656,18 @@ export function Admin() {
   const filter = parseFilter(useSearch());
   const [, navigate] = useLocation();
   const selected = params.id ? Number(params.id) : undefined;
+  const { statuses } = useWorkflow();
+  const { data: post, isLoading } = usePost(selected);
+  const list = filter.status
+    ? (statuses.find((item) => item.id === filter.status)?.name ?? filter.status)
+    : filter.archived === "only"
+      ? "Archived"
+      : "Requests";
+  usePageTitle(
+    selected && isLoading
+      ? null
+      : [selected !== undefined && (post?.title ?? "Post not found"), list],
+  );
 
   return (
     <AdminShell>

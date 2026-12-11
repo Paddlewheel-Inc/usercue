@@ -356,6 +356,22 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at DESC, id DESC);
 `;
 
+export const REMOVE_DUPLICATE_VOTES = `
+  WITH ranked AS (
+    SELECT post_id, voter_id,
+           ROW_NUMBER() OVER (PARTITION BY post_id, user_id ORDER BY created_at, voter_id) AS n
+    FROM votes WHERE user_id IS NOT NULL
+  ),
+  removed AS (
+    DELETE FROM votes v USING ranked r
+    WHERE r.n > 1 AND v.post_id = r.post_id AND v.voter_id = r.voter_id
+    RETURNING v.post_id
+  ),
+  counts AS (SELECT post_id, COUNT(*)::int AS n FROM removed GROUP BY post_id)
+  UPDATE posts p SET vote_count = GREATEST(p.vote_count - c.n, 0)
+  FROM counts c WHERE p.id = c.post_id;
+`;
+
 const MIGRATE = `
   UPDATE sessions SET id = 'sha256:' || encode(sha256(convert_to(id, 'UTF8')), 'hex') WHERE id NOT LIKE 'sha256:%';
 
@@ -1449,6 +1465,40 @@ const MIGRATE = `
     replaced_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM NOW())::BIGINT)
   );
   CREATE INDEX IF NOT EXISTS comment_revisions_comment ON comment_revisions(comment_id, id);
+
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS post_cooldown_seconds INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS comment_cooldown_seconds INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS action_cooldowns (
+    actor   TEXT NOT NULL,
+    kind    TEXT NOT NULL CHECK (kind IN ('post', 'comment')),
+    last_at BIGINT NOT NULL,
+    PRIMARY KEY (actor, kind)
+  );
+  CREATE INDEX IF NOT EXISTS action_cooldowns_last_at ON action_cooldowns(last_at);
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'skip_cooldowns_permission') THEN
+      UPDATE roles
+      SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      UPDATE api_keys
+      SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      INSERT INTO schema_marks (key) VALUES ('skip_cooldowns_permission');
+    END IF;
+  END $$;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["skip_cooldowns"]'::jsonb;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_mode INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_reason TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_since BIGINT;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_by INTEGER;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["manage_maintenance"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_maintenance"]'::jsonb;
+${REMOVE_DUPLICATE_VOTES}
 `;
 
 function ident(name: string): string {

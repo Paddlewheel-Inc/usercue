@@ -4,6 +4,7 @@ import { Empty } from "../components/ui";
 import { isGone } from "../lib/api";
 import { useMe } from "../lib/queries";
 import { useRecap } from "../lib/recap";
+import { usePageTitle } from "../lib/title";
 import { useWorkflow } from "../lib/workflow";
 
 const MONTHS = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -30,6 +31,13 @@ export function Recap() {
   const asked = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
   const signedIn = Boolean(me?.user);
   const { data, isLoading, error } = useRecap(asked, signedIn && Boolean(me?.recapEnabled));
+  usePageTitle(
+    !me?.recapEnabled
+      ? ["Recaps are turned off"]
+      : isLoading
+        ? null
+        : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
+  );
 
   if (!signedIn) return <Redirect to="/signin" />;
   if (!me?.recapEnabled) return <Empty title="Recaps are turned off" />;

@@ -16,6 +16,7 @@ import {
 import { Hono } from "hono";
 import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
+import { claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { db } from "../db";
 import { emailEnabled } from "../mail";
 import { notifyMentions } from "../mentions";
@@ -825,7 +826,13 @@ export const changelog = new Hono<AppEnv>()
         return c.json({ error: "Not found" }, 404);
       const clean = cleanBody(c.req.valid("json").body);
       if (!clean) return c.json({ error: "Comment cannot be empty" }, 400);
-      const created = await insertComment.get(id, user.id, user.name, clean, user.staff ? 1 : 0);
+      const cooldown = await cooldownFor(c, "comment");
+      const created = await db.transaction(async () => {
+        const wait = await claimCooldown(cooldown);
+        if (wait > 0) return { wait };
+        return insertComment.get(id, user.id, user.name, clean, user.staff ? 1 : 0);
+      });
+      if (created && "wait" in created) return cooldownRefusal(c, "comment", created.wait);
       if (!created) return c.json({ error: "Could not post that comment." }, 500);
       const row = await findComment.get(created.id, id);
       if (!row) return c.json({ error: "Could not post that comment." }, 500);

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { InboundError, inboundSecret, noteInbound, processInbound } from "../inbound";
+import { maintenanceState } from "../maintenance";
 import { verifyWebhookSignature } from "../signatures";
 
 interface PostboundEvent {
@@ -31,6 +32,11 @@ export const inbound = new Hono().post(
         "A request failed the signature check. Paste the signing secret from the same Postbound webhook.",
       );
       return c.json({ error: "Invalid signature" }, 401);
+    }
+
+    if ((await maintenanceState()).enabled) {
+      noteInbound(false, "Maintenance mode is on, so the email was refused for now.");
+      return c.json({ error: "Maintenance mode is on. Try again later.", maintenance: true }, 503);
     }
 
     let event: PostboundEvent;

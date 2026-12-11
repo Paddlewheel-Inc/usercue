@@ -7,6 +7,7 @@ import { isGone } from "../lib/api";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import { useDeleteMessage, useMessages, useReadMessages } from "../lib/messages";
 import { useMe } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function Messages() {
   const { data: me } = useMe();
@@ -30,6 +31,7 @@ export function Messages() {
   }, [unread, markRead]);
 
   useCommentAnchor(Boolean(data));
+  usePageTitle([me && !signedIn ? "Sign in to see your messages" : "Messages"]);
 
   if (me && !signedIn) {
     return (

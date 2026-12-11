@@ -59,12 +59,24 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import {
+  confirmChange,
+  isLastSignInMethod,
+  passwordSignInChange,
+  permissionRemoval,
+  providerChange,
+  providerRemoval,
+  suspendChange,
+  userDeletion,
+  userRoleRemoval,
+} from "../lib/confirmChange";
 import { useAddCustomIcon } from "../lib/customize";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type AuthProvider,
   can,
   useApiKeys,
+  useClearUserBio,
   useCreateApiKey,
   useCreateRole,
   useCreateTag,
@@ -89,6 +101,7 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 import { filterUsers } from "../lib/userSearch";
 import { AdminShell } from "./Admin";
 import { AnalyticsSettings } from "./settings/AnalyticsSettings";
@@ -110,6 +123,7 @@ import { HealthSettings } from "./settings/HealthSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
+import { MaintenanceSettings } from "./settings/MaintenanceSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
 import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
@@ -147,6 +161,13 @@ const TABS = [
     href: "/admin/settings/links",
     label: "Links",
     icon: LinkIcon,
+    group: "workspace",
+  },
+  {
+    id: "maintenance",
+    href: "/admin/settings/maintenance",
+    label: "Maintenance",
+    icon: Alert,
     group: "workspace",
   },
   { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "boards" },
@@ -294,6 +315,7 @@ export function Settings() {
     if (tab.id === "team") return can(me, "manage_staff");
     if (tab.id === "staff-page") return can(me, "manage_staff_page");
     if (tab.id === "branding") return can(me, "manage_branding");
+    if (tab.id === "maintenance") return can(me, "manage_maintenance");
     if (tab.id === "icons") {
       return can(me, "manage_settings") || can(me, "manage_boards") || can(me, "manage_roles");
     }
@@ -332,6 +354,13 @@ export function Settings() {
   const wide = tab === "users" || tab === "roles";
   const group = visible.find((item) => item.id === tab)?.group;
   const siblings = visible.filter((item) => item.group === group);
+  usePageTitle(
+    !tab
+      ? ["Settings"]
+      : tab === requested
+        ? [visible.find((item) => item.id === tab)?.label, "Settings"]
+        : null,
+  );
 
   if (!tab) {
     return (
@@ -444,6 +473,8 @@ export function Settings() {
               <BackupSettings />
             ) : tab === "updates" ? (
               <UpdateSettings />
+            ) : tab === "maintenance" ? (
+              <MaintenanceSettings />
             ) : tab === "danger" ? (
               <DangerSettings />
             ) : (
@@ -1392,7 +1423,11 @@ function AuthSettings() {
         <Checkbox
           checked={settings?.oauthOnly ?? false}
           disabled={save.isPending}
-          onChange={(checked) => save.mutate({ oauthOnly: checked })}
+          onChange={async (checked) => {
+            if (await confirmChange(passwordSignInChange(checked))) {
+              save.mutate({ oauthOnly: checked });
+            }
+          }}
         >
           Require a connected account. Email and password stay off the login page.
         </Checkbox>
@@ -1406,7 +1441,11 @@ function AuthSettings() {
         Client secrets are hashed and encrypted at rest. The raw key is never shown again.
       </p>
       {providers?.map((provider) => (
-        <ProviderCard key={provider.id} provider={provider} />
+        <ProviderCard
+          key={provider.id}
+          provider={provider}
+          last={isLastSignInMethod(settings?.oauthOnly ?? false, providers, provider.id)}
+        />
       ))}
       {!isLoading && !providers?.length && (
         <p className="text-muted">No authentication providers are available.</p>
@@ -1416,7 +1455,7 @@ function AuthSettings() {
   );
 }
 
-function ProviderCard({ provider }: { provider: AuthProvider }) {
+function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolean }) {
   const save = useSaveProvider(provider.id);
   const remove = useDeleteProvider(provider.id);
   const [clientId, setClientId] = useState(provider.clientId);
@@ -1431,8 +1470,10 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
     setAllowSignup(provider.allowSignup);
   }, [provider]);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    const ask = providerChange(provider.label, provider.enabled, enabled, last);
+    if (!(await confirmChange(ask))) return;
     save.mutate({
       clientId,
       secret: secret.trim() || undefined,
@@ -1518,10 +1559,8 @@ function ProviderCard({ provider }: { provider: AuthProvider }) {
             type="button"
             className="btn-quiet"
             disabled={remove.isPending}
-            onClick={() => {
-              if (confirm(`Remove ${provider.label} and delete its stored secret?`)) {
-                remove.mutate();
-              }
+            onClick={async () => {
+              if (await confirmChange(providerRemoval(provider.label, last))) remove.mutate();
             }}
           >
             Remove
@@ -1541,6 +1580,7 @@ function UsersSettings() {
   const { data: roles } = useRoles();
   const update = useUpdateWorkspaceUser();
   const remove = useDeleteWorkspaceUser();
+  const clearBio = useClearUserBio();
   const resetLink = useResetLink();
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
@@ -1639,6 +1679,11 @@ function UsersSettings() {
                     )}
                   </p>
                   <p className="mt-0.5 truncate text-[12px] text-faint">{person.email}</p>
+                  {person.bio && (
+                    <p className="mt-1 line-clamp-2 text-[12px] leading-4 break-words text-muted">
+                      {person.bio}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <RolePicker
@@ -1647,7 +1692,14 @@ function UsersSettings() {
                     roles={roles?.roles ?? []}
                     busy={update.isPending}
                     disabled={locked || !can(me, "manage_roles")}
-                    onChange={(roleIds) =>
+                    onChange={async (roleIds) => {
+                      const ask = userRoleRemoval(
+                        person.name,
+                        person.roles.map((role) => role.id),
+                        roleIds,
+                        (id) => roles?.roles.find((role) => role.id === id)?.name ?? "Unknown",
+                      );
+                      if (!(await confirmChange(ask))) return;
                       update.mutate(
                         { id: person.id, roleIds },
                         {
@@ -1657,24 +1709,40 @@ function UsersSettings() {
                             }
                           },
                         },
-                      )
-                    }
+                      );
+                    }}
                   />
                   {!locked && (
                     <UserMore
                       name={person.name}
                       suspended={person.suspended}
-                      busy={update.isPending || remove.isPending || resetLink.isPending}
+                      hasBio={Boolean(person.bio)}
+                      busy={
+                        update.isPending ||
+                        remove.isPending ||
+                        resetLink.isPending ||
+                        clearBio.isPending
+                      }
+                      onClearBio={() => {
+                        if (
+                          confirm(`Clear ${person.name}'s bio? They can write a new one later.`)
+                        ) {
+                          clearBio.mutate(person.id);
+                        }
+                      }}
                       onResetLink={() =>
                         resetLink.mutate(person.id, {
                           onSuccess: (result) => setReset({ name: person.name, url: result.url }),
                         })
                       }
-                      onSuspend={() =>
-                        update.mutate({ id: person.id, suspended: !person.suspended })
-                      }
-                      onDelete={() => {
-                        if (confirm(`Delete ${person.name}'s account? This cannot be undone.`)) {
+                      onSuspend={async () => {
+                        const suspended = !person.suspended;
+                        if (await confirmChange(suspendChange(person.name, suspended))) {
+                          update.mutate({ id: person.id, suspended });
+                        }
+                      }}
+                      onDelete={async () => {
+                        if (await confirmChange(userDeletion(person.name))) {
                           remove.mutate(person.id);
                         }
                       }}
@@ -1686,7 +1754,7 @@ function UsersSettings() {
           })}
         </ul>
       )}
-      <ErrorText error={update.error ?? remove.error ?? resetLink.error} />
+      <ErrorText error={update.error ?? remove.error ?? resetLink.error ?? clearBio.error} />
     </div>
   );
 }
@@ -1850,15 +1918,19 @@ function RolePicker({
 function UserMore({
   name,
   suspended,
+  hasBio,
   busy,
   onResetLink,
+  onClearBio,
   onSuspend,
   onDelete,
 }: {
   name: string;
   suspended: boolean;
+  hasBio: boolean;
   busy?: boolean;
   onResetLink: () => void;
+  onClearBio: () => void;
   onSuspend: () => void;
   onDelete: () => void;
 }) {
@@ -1902,6 +1974,19 @@ function UserMore({
               }}
             >
               Reset password
+            </button>
+          )}
+          {hasBio && (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-8 w-full items-center rounded-lg px-2.5 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+              onClick={() => {
+                close();
+                onClearBio();
+              }}
+            >
+              Clear bio
             </button>
           )}
           <button
@@ -2078,7 +2163,15 @@ function RolesSettings() {
                       catalog={data.catalog}
                       selected={role.permissions}
                       disabled={role.locked || update.isPending}
-                      onChange={(permissions) => update.mutate({ id: role.id, permissions })}
+                      onChange={async (permissions) => {
+                        const ask = permissionRemoval(
+                          role,
+                          role.permissions,
+                          permissions,
+                          (id) => data.catalog.find((item) => item.id === id)?.label ?? id,
+                        );
+                        if (await confirmChange(ask)) update.mutate({ id: role.id, permissions });
+                      }}
                     />
                   </div>
                 )}
