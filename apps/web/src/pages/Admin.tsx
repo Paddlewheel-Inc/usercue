@@ -130,6 +130,7 @@ function Sidebar({
   const { statuses } = useWorkflow();
   const { data: counts } = useCounts(filter.board);
   const { logout } = useAuth();
+  const toast = useToast();
   const [, navigate] = useLocation();
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
   const { data: views = [] } = useSavedViews();
@@ -259,7 +260,12 @@ function Sidebar({
             type="button"
             className="inline-flex size-7 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-fg"
             aria-label="Sign out"
-            onClick={() => logout.mutate(undefined, { onSuccess: () => navigate("/") })}
+            onClick={() =>
+              logout.mutate(undefined, {
+                onSuccess: () => navigate("/"),
+                onError: (cause) => toast({ message: cause.message, tone: "error" }),
+              })
+            }
           >
             <LogOut />
           </button>
@@ -321,7 +327,7 @@ function ViewsNav({
             type="button"
             aria-label={`Delete ${view.name}`}
             disabled={remove.isPending}
-            className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-600 focus-visible:opacity-100"
+            className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-faint pointer-fine:opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-600 focus-visible:opacity-100"
             onClick={() => {
               if (confirm(`Delete the ${view.name} view?`))
                 remove.mutate(view.id, {
@@ -428,7 +434,9 @@ function BoardRow({
       {canRename && (
         <div
           className={`absolute top-1/2 right-1.5 flex -translate-y-1/2 rounded-full transition-opacity focus-within:opacity-100 ${
-            active ? "text-accent-text/70" : "text-faint opacity-0 group-hover:opacity-100"
+            active
+              ? "text-accent-text/70"
+              : "text-faint pointer-fine:opacity-0 group-hover:opacity-100"
           }`}
         >
           <button

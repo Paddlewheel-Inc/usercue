@@ -183,7 +183,7 @@ function Notes({ postId }: { postId: number }) {
                 {note.canDelete && (
                   <button
                     type="button"
-                    className="text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-500 focus-visible:opacity-100"
+                    className="text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-500 focus-visible:opacity-100"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(note.id)}
                   >

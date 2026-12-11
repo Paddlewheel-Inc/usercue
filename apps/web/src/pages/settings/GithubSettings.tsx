@@ -95,7 +95,9 @@ export function GithubSettings() {
               disabled={removeSecret.isPending}
               onClick={() => {
                 createSecret.reset();
-                removeSecret.mutate();
+                removeSecret.mutate(undefined, {
+                  onError: (cause) => toast({ message: cause.message, tone: "error" }),
+                });
               }}
             >
               Turn off
@@ -114,7 +116,9 @@ export function GithubSettings() {
               ) {
                 return;
               }
-              createSecret.mutate();
+              createSecret.mutate(undefined, {
+                onError: (cause) => toast({ message: cause.message, tone: "error" }),
+              });
             }}
           >
             {data.webhookSecretSet ? "New secret" : "Create secret"}
