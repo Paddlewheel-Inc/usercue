@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import { withDatabase } from "../test/database";
+import { staffSession, withDatabase } from "../test/database";
 
 test.skipIf(!process.env.TEST_DATABASE_URL)(
   "validation failures return one plain error and never echo the input",
@@ -37,4 +37,24 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     await expectError(await app.request("/api/posts?sort=sideways"), "Sort is missing or not valid.");
     await expectError(await app.request("/api/posts?limit=500"), "Limit is too high. Use at most 100.");
   `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "post list filters refuse ids larger than the database can store",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    const list = async query => {
+      const response = await app.request("/api/posts?" + query, { headers });
+      return [response.status, await response.json()];
+    };
+    assert.deepEqual(await list("author=2147483648"), [400, { error: "Author ID is too high. Use at most 2147483647." }]);
+    assert.deepEqual(await list("assignee=2147483648"), [400, { error: "Assignee is too high. Use at most 2147483647." }]);
+    assert.deepEqual(await list("tag=1,2147483648"), [400, { error: "Use tag IDs from 1 to 2147483647." }]);
+    assert.deepEqual(await list("author=2147483647"), [200, []]);
+    assert.deepEqual(await list("assignee=2147483647"), [200, []]);
+    assert.deepEqual(await list("tag=2147483647"), [200, []]);
+  `,
+    ),
 );
