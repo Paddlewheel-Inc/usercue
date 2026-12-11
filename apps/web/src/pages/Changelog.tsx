@@ -17,7 +17,7 @@ import { Select } from "../components/Select";
 import { SubscribeForm } from "../components/SubscribeForm";
 import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
-import { type ChangelogComment, type ChangelogEntry, uploadImage } from "../lib/api";
+import { type ChangelogComment, type ChangelogEntry, isGone, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type ChangelogDraft,
@@ -58,7 +58,7 @@ function ChangelogList() {
   if (!me?.changelogEnabled && !staff) {
     return <Empty title="Changelog isn't available" />;
   }
-  if (isError) return <Empty title="Couldn't load the changelog" />;
+  if (isError && !data) return <Empty title="Couldn't load the changelog" />;
 
   const hidden = data ? !data.enabled && staff : !me?.changelogEnabled && staff;
 
@@ -188,7 +188,7 @@ function FeedEntry({
 function EntryPage({ id }: { id: number }) {
   const { data: me } = useMe();
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
-  const { data, isLoading, isError } = useChangelogEntry(
+  const { data, isLoading, error } = useChangelogEntry(
     me?.changelogEnabled || staff ? id : undefined,
     staff,
   );
@@ -200,7 +200,7 @@ function EntryPage({ id }: { id: number }) {
 
   if (!me?.changelogEnabled && !staff) return <Empty title="Changelog isn't available" />;
   if (isLoading) return null;
-  if (isError || !data) return <Empty title="Update not found" />;
+  if (!data || isGone(error)) return <Empty title="Update not found" />;
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-10">

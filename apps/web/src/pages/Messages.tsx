@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Trash } from "../components/icons";
 import { Avatar, Empty, ErrorText } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
+import { isGone } from "../lib/api";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import { useDeleteMessage, useMessages, useReadMessages } from "../lib/messages";
 import { useMe } from "../lib/queries";
@@ -39,7 +40,7 @@ export function Messages() {
       </Empty>
     );
   }
-  if (error) return <ErrorText error={error} />;
+  if (error && (!data || isGone(error))) return <ErrorText error={error} />;
   if (isLoading || !data) return null;
 
   return (

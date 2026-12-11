@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Pages: when the connection drops or the server restarts, a page that has already loaded now stays on screen instead of turning into an error. Before, waking a laptop could replace the whole site with "Couldn't reach the server" and lose unsaved edits. This covers the whole site, the changelog, open tasks, the staff page, messages, recaps, profiles, API keys and post forms. A page that has been deleted, or that you can no longer see, still says so.
+
 ## [1.4.4]
 
 - Updates: installs made with the installer now follow stable releases, pinning the exact release image instead of `latest`. Every update downloads the new image first, takes a backup of the database, uploads, and settings, and restores it automatically if the new version doesn't start within 3 minutes. The newest 3 backups are kept. Automatic updates run at a random moment in a window you choose, 02:00 to 03:00 by default, and stay within the major version. They're on for new installs and off for existing ones until you turn them on. In Settings › Updates, owners can see the running and newest versions, press Update now and follow it on a progress bar, and change the schedule. They also see a dashboard notice when an update is available or didn't finish. Running the installer again on an existing server opens a menu to update, change automatic updates or the address, restore the newest backup, or read the recent logs. An install from the previous installer moves to the newest stable release, with a backup, the first time the installer runs again.
