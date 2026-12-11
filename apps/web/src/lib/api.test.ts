@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { unwrap, uploadFile } from "./api";
+import { isMaintenanceError, unwrap, uploadFile } from "./api";
 
 const proxyPage = (status: number) =>
   new Response("<html><body><h1>502 Bad Gateway</h1></body></html>", {
@@ -38,6 +38,20 @@ test("the server's own error message is still shown", async () => {
   const res = Response.json({ error: "Titles can't be empty.", code: "title" }, { status: 400 });
   const error = await failure(unwrap(Promise.resolve(res)));
   expect(error).toMatchObject({ message: "Titles can't be empty.", status: 400, code: "title" });
+});
+
+test("maintenance mode's answer keeps its code, so open pages switch to the maintenance screen", async () => {
+  const res = Response.json(
+    { error: "Maintenance mode is on. Try again later.", maintenance: true },
+    { status: 503 },
+  );
+  const error = await failure(unwrap(Promise.resolve(res)));
+  expect(error).toMatchObject({
+    message: "Maintenance mode is on. Try again later.",
+    status: 503,
+    code: "maintenance",
+  });
+  expect(isMaintenanceError(error)).toBe(true);
 });
 
 test("a file the proxy refuses as too large says so", async () => {
