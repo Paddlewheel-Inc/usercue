@@ -9,6 +9,7 @@ import { initDb } from "./db";
 import { env } from "./env";
 import { startJobs } from "./jobs";
 import { liveSocket, serveLive } from "./live";
+import { maintenanceState } from "./maintenance";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
 import {
@@ -19,6 +20,7 @@ import {
   ogEntry,
   ogPost,
   postMeta,
+  routeTitle,
   siteMeta,
 } from "./og";
 import { loadSeenOrigin } from "./origin";
@@ -45,13 +47,16 @@ if (env.production) {
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
   const page = async (c: Context) => {
-    const tags = metaTags(siteMeta(publicOrigin(c), c.req.path, await workspaceBranding()));
+    const branding = await workspaceBranding();
+    const title = await routeTitle(c.req.path);
+    const tags = metaTags(siteMeta(publicOrigin(c), c.req.path, branding, title));
     return c.html(injectMeta(await shell(), tags), 200, { "Cache-Control": "no-cache" });
   };
 
   app.get("/", page);
 
   app.get("/post/:id", async (c) => {
+    if ((await maintenanceState()).enabled) return page(c);
     const base = await shell();
     const id = Number(c.req.param("id"));
     const post = Number.isInteger(id) ? await ogPost.get(id) : null;
@@ -64,6 +69,7 @@ if (env.production) {
   });
 
   app.get("/changelog/:id", async (c) => {
+    if ((await maintenanceState()).enabled) return page(c);
     const base = await shell();
     const id = Number(c.req.param("id"));
     const entry = Number.isInteger(id) ? await ogEntry.get(id) : null;

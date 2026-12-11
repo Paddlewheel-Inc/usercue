@@ -11,6 +11,7 @@ import { TaskRow } from "../components/work";
 import type { Post } from "../lib/api";
 import { excerpt, timeAgo } from "../lib/format";
 import { can, useCounts, useMe, usePosts, useWorkspaceUsers } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { useWorkflow } from "../lib/workflow";
 import { useTaskCounts, useTasks } from "../lib/workQueries";
 import { AdminShell } from "./Admin";
@@ -38,6 +39,7 @@ function DashboardHome() {
   const canSeeUsers = can(me, "manage_users");
   const { data: people } = useWorkspaceUsers(canSeeUsers);
   const { statuses } = useWorkflow();
+  usePageTitle(["Overview"]);
 
   const first = me?.user?.name.split(/\s+/)[0] ?? "there";
   const tally = counts ?? {};

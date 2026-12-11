@@ -13,6 +13,7 @@ const STAFF_PERMS = [
   "view_previews",
   "view_tasks",
   "view_team_notes",
+  "skip_cooldowns",
 ] satisfies Permission[];
 
 const insertRole = db.query<{ id: number }>(

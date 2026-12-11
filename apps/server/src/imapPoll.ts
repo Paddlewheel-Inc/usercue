@@ -10,6 +10,7 @@ import {
 } from "./imap";
 import { ingest, noteInbound } from "./inbound";
 import { parseMessage } from "./mailparse";
+import { maintenanceState } from "./maintenance";
 import { decryptSecret, encryptSecret, hashSecret } from "./secret";
 
 const MESSAGES_PER_POLL = 25;
@@ -248,6 +249,7 @@ export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
 }
 
 export async function runImapPoll(now = new Date()): Promise<void> {
+  if ((await maintenanceState()).enabled) return;
   const seconds = Math.floor(now.getTime() / 1000);
   if (!(await claimPoll.get({ now: seconds }))) return;
   await pollMailbox();

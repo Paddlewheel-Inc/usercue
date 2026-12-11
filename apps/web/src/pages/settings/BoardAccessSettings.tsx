@@ -6,8 +6,9 @@ import { Select } from "../../components/Select";
 import { ErrorText } from "../../components/ui";
 import { RoleChecklist } from "../../components/Visibility";
 import type { Board } from "../../lib/api";
+import { boardAccessChange, confirmChange } from "../../lib/confirmChange";
 import { useBoards } from "../../lib/queries";
-import { useSaveBoardVisibility } from "../../lib/visibilityQueries";
+import { useRoleChoices, useSaveBoardVisibility } from "../../lib/visibilityQueries";
 
 const HINTS: Record<BoardVisibility, string> = {
   public: "Anyone can read the board, including guests.",
@@ -35,6 +36,7 @@ export function BoardAccessSettings() {
 
 function BoardAccess({ board }: { board: Board }) {
   const save = useSaveBoardVisibility();
+  const { data: roles = [] } = useRoleChoices();
   const [visibility, setVisibility] = useState<BoardVisibility>(board.visibility);
   const [roleIds, setRoleIds] = useState<number[]>(board.roleIds);
   const [saved, setSaved] = useState(false);
@@ -50,10 +52,13 @@ function BoardAccess({ board }: { board: Board }) {
     (visibility === "roles" &&
       roleIds.slice().sort().join(",") !== board.roleIds.slice().sort().join(","));
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    const next = { visibility, roleIds: visibility === "roles" ? roleIds : [] };
+    const roleName = (id: number) => roles.find((role) => role.id === id)?.name ?? "Unknown";
+    if (!(await confirmChange(boardAccessChange(board.name, board, next, roleName)))) return;
     save.mutate(
-      { slug: board.slug, visibility, roleIds: visibility === "roles" ? roleIds : [] },
+      { slug: board.slug, ...next },
       {
         onSuccess: () => {
           setSaved(true);

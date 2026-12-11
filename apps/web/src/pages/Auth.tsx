@@ -18,6 +18,7 @@ import { ErrorText } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth, useAuthMethods, useMe } from "../lib/queries";
 import { useTwoFactorLogin } from "../lib/securityQueries";
+import { usePageTitle } from "../lib/title";
 
 function Field({
   icon,
@@ -67,6 +68,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const forceOAuth = isFetched && methods?.passwordLogin === false;
   const showPassword = isSetup || (!isSignin && isFetched && !forceOAuth);
   const siteName = me?.siteName?.trim() || "your workspace";
+  usePageTitle([twoFactor ? "Two-factor check" : isSetup ? "Create your workspace" : "Sign in"]);
 
   function resetCaptcha() {
     captchaRef.current?.reset();

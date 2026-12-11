@@ -1,11 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
-import { ACCENTS, isHexColor, type Status, stripHtml } from "@usercue/shared";
+import { ACCENTS, isHexColor, pageTitle, type Status, stripHtml } from "@usercue/shared";
 import satori from "satori";
 import { db } from "./db";
 import { fillPostCard, type PostCardValues, plainDescription, postCardTemplate } from "./postCard";
 import { publicPostSql } from "./visibility";
-import type { Branding } from "./workspace";
+import { roadmapPage } from "./workflow";
+import { type Branding, changelogFlags, staffPageEnabled } from "./workspace";
 
 const DESCRIPTION_LIMIT = 200;
 const DEFAULT_ACCENT = "#ff2b87";
@@ -79,6 +80,7 @@ export const ogEntry = db.query<OgEntry>(
 interface Meta {
   site: string;
   type: "website" | "article";
+  pageTitle: string;
   title: string;
   description: string;
   url: string;
@@ -94,7 +96,7 @@ function absolute(origin: string, url: string): string {
 
 export function metaTags(meta: Meta): string {
   const tags = [
-    `<title>${escapeHtml(meta.title)}</title>`,
+    `<title>${escapeHtml(meta.pageTitle)}</title>`,
     `<meta name="description" content="${escapeHtml(meta.description)}" />`,
     `<link rel="canonical" href="${escapeHtml(meta.url)}" />`,
     `<link rel="icon" href="${escapeHtml(meta.favicon)}" />`,
@@ -124,11 +126,33 @@ export function metaTags(meta: Meta): string {
   return tags.join("\n    ");
 }
 
-export function siteMeta(origin: string, path: string, branding: Branding): Meta {
+const ROUTE_TITLES: Record<string, string> = {
+  "/login": "Sign in",
+  "/signin": "Sign in",
+  "/forgot-password": "Reset your password",
+  "/account": "Account settings",
+  "/messages": "Messages",
+};
+
+export async function routeTitle(path: string): Promise<string | null> {
+  if (path === "/roadmap") return (await roadmapPage()).title;
+  if (path === "/changelog") return (await changelogFlags()).enabled ? "Changelog" : null;
+  if (path === "/staff") return (await staffPageEnabled()) ? "Staff" : null;
+  return ROUTE_TITLES[path] ?? null;
+}
+
+export function siteMeta(
+  origin: string,
+  path: string,
+  branding: Branding,
+  page: string | null = null,
+): Meta {
+  const title = pageTitle([page], branding.name);
   return {
     site: branding.name,
     type: "website",
-    title: branding.name,
+    pageTitle: title,
+    title,
     description: branding.description,
     url: `${origin}${path}`,
     image: absolute(origin, branding.shareImageUrl),
@@ -141,7 +165,8 @@ export function postMeta(origin: string, post: OgPost, branding: Branding): Meta
     site: branding.name,
     type: "article",
     favicon: branding.faviconUrl,
-    title: `${post.og_title || post.title} · ${branding.name}`,
+    pageTitle: pageTitle([post.title], branding.name),
+    title: pageTitle([post.og_title || post.title], branding.name),
     description: excerpt(post.body, `${post.status_name} · ${post.board_name}`),
     url: `${origin}/post/${post.id}`,
     image: post.og_image ? `${origin}${post.og_image}` : `${origin}/api/og/post/${post.id}.png`,
@@ -156,7 +181,8 @@ export function entryMeta(origin: string, entry: OgEntry, branding: Branding): M
     site: branding.name,
     type: "article",
     favicon: branding.faviconUrl,
-    title: `${entry.title} · ${branding.name}`,
+    pageTitle: pageTitle([entry.title], branding.name),
+    title: pageTitle([entry.title], branding.name),
     description: excerpt(entry.body, `${branding.name} changelog`),
     url: `${origin}/changelog/${entry.id}`,
     image: custom ? absolute(origin, custom) : `${origin}/api/og/changelog/${entry.id}.png`,

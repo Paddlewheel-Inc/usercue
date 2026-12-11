@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
+import { confirmChange, primaryOwnerChange, twoFactorChange } from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
 import {
   useDecideApproval,
@@ -111,7 +112,11 @@ function TwoFactorRule({ data }: { data: SecurityData }) {
       <Checkbox
         checked={data.requireTwoFactorStaff}
         disabled={!data.isOwner || save.isPending}
-        onChange={(requireTwoFactorStaff) => save.mutate({ requireTwoFactorStaff })}
+        onChange={async (requireTwoFactorStaff) => {
+          if (await confirmChange(twoFactorChange(requireTwoFactorStaff))) {
+            save.mutate({ requireTwoFactorStaff });
+          }
+        }}
       >
         Require two-factor for staff
       </Checkbox>
@@ -192,10 +197,10 @@ function PrimaryOwner({ data }: { data: SecurityData }) {
                 type="button"
                 className="btn-ghost shrink-0"
                 disabled={!target || transfer.isPending}
-                onClick={() => {
+                onClick={async () => {
                   const owner = others.find((item) => String(item.id) === target);
                   if (!owner) return;
-                  if (confirm(`Make ${owner.name} the primary owner? You stay an owner.`)) {
+                  if (await confirmChange(primaryOwnerChange(owner.name))) {
                     transfer.mutate(owner.id, { onSuccess: () => setTarget("") });
                   }
                 }}

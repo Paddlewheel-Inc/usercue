@@ -200,6 +200,7 @@ export interface UserListRow {
   email: string | null;
   name: string;
   avatar_url: string | null;
+  bio: string;
   created_at: number;
   suspended: number;
   role_id: number | null;
@@ -225,14 +226,16 @@ const listStaff = db.query<StaffRow>(
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name,
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.role_id,
+          r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
    ORDER BY u.created_at DESC, u.id DESC`,
 );
 export const findPerson = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.created_at, u.suspended, u.role_id, r.name AS role_name,
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.role_id,
+          r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
@@ -247,6 +250,7 @@ const activeOwners = db.query<{ n: number }>(
 );
 const deleteUser = db.query("DELETE FROM users WHERE id = ?");
 const setSuspended = db.query("UPDATE users SET suspended = ? WHERE id = ?");
+const clearBio = db.query("UPDATE users SET bio = '' WHERE id = ?");
 
 const listRoles = db.query<RoleRow>(
   "SELECT id, name, locked, permissions, icon_url FROM roles ORDER BY position, id",
@@ -316,6 +320,7 @@ function serializeUser(row: UserListRow) {
     email: row.email,
     name: row.name,
     avatarUrl: row.avatar_url || null,
+    bio: row.bio,
     createdAt: row.created_at,
     suspended: row.suspended === 1,
     roleId: row.role_id,
@@ -1209,6 +1214,23 @@ export const settings = new Hono<AppEnv>()
       await deleteUser.run(id);
       await recordAudit(c, "user.deleted", `Deleted user ${person.name}`);
       return c.json({ ok: true });
+    },
+  )
+
+  .delete(
+    "/users/:id/bio",
+    manageAccounts("manage_users"),
+    vValidator("param", v.object({ id: v.string() })),
+    async (c) => {
+      const id = Number(c.req.valid("param").id);
+      if (!Number.isInteger(id)) return c.json({ error: "Invalid user" }, 400);
+      const person = await findPerson.get(id);
+      if (!person) return c.json({ error: "User not found" }, 404);
+      const denied = await protectOwner(c, person, false);
+      if (denied) return denied;
+      await clearBio.run(id);
+      await recordAudit(c, "user.bio_cleared", `Cleared the bio of ${person.name}`);
+      return c.json({ user: serializeUser({ ...person, bio: "" }) });
     },
   )
 

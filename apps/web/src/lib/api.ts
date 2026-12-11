@@ -42,6 +42,12 @@ type ApiKeysRoute = (typeof api.settings)["api-keys"];
 export type ApiKey = InferResponseType<ApiKeysRoute["$get"], 200>[number];
 export type CreatedApiKey = InferResponseType<ApiKeysRoute["$post"], 201>;
 
+export const MAINTENANCE_CODE = "maintenance";
+
+export function isMaintenanceError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && error.code === MAINTENANCE_CODE;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -113,11 +119,16 @@ export async function unwrap<R extends JsonResponse>(response: Promise<R>): Prom
   const res = await response;
   const body = await res.json();
   if (!res.ok) {
-    const detail = body as { error?: string; code?: string; method?: string } | null;
+    const detail = body as {
+      error?: string;
+      code?: string;
+      method?: string;
+      maintenance?: boolean;
+    } | null;
     throw new ApiError(
       detail?.error ?? "Something went wrong",
       res.status,
-      detail?.code,
+      detail?.code ?? (detail?.maintenance === true ? MAINTENANCE_CODE : undefined),
       detail?.method,
     );
   }

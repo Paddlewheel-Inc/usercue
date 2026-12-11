@@ -243,6 +243,48 @@ export const identify = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+type ApiKeyResult =
+  | { ok: true; user: SessionUser; row: ApiKeySessionRow; restricted: boolean }
+  | { ok: false; error: string; status: 401 | 403 };
+
+async function resolveApiKey(c: Context<AppEnv>, authorization: string): Promise<ApiKeyResult> {
+  const match = /^Bearer\s+(uc_[A-Za-z0-9_-]+)$/i.exec(authorization);
+  const token = match?.[1];
+  if (!token) return { ok: false, error: "Invalid API key", status: 401 };
+
+  const row = await findApiKeySession.get(hashSecret(token));
+  if (!row) return { ok: false, error: "Invalid API key", status: 401 };
+  if (isExpired(row.api_key_expires_at)) {
+    return { ok: false, error: "API key expired", status: 401 };
+  }
+  if (!ipAllowed(clientIp(c), readIpRules(row.api_key_allowed_ips))) {
+    return { ok: false, error: "This API key can't be used from this IP address.", status: 403 };
+  }
+
+  const owner = toSessionUser(row);
+  const permissions = parsePermissions(row.api_key_permissions).filter((permission) =>
+    owner.permissions.includes(permission),
+  );
+  const user: SessionUser = {
+    ...owner,
+    permissions,
+    staff: hasPermission(permissions, "dashboard"),
+  };
+  if (user.suspended) return { ok: false, error: "Your account has been suspended.", status: 403 };
+  const restricted =
+    row.api_key_expires_at !== null ||
+    readIpRules(row.api_key_allowed_ips).length > 0 ||
+    owner.permissions.some((p) => !permissions.includes(p));
+  return { ok: true, user, row, restricted };
+}
+
+export async function apiKeyUser(c: Context<AppEnv>): Promise<SessionUser | null> {
+  const authorization = c.req.header("Authorization");
+  if (!authorization) return null;
+  const result = await resolveApiKey(c, authorization);
+  return result.ok ? result.user : null;
+}
+
 function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
   return createMiddleware<AppEnv>(async (c, next) => {
     if (c.get("apiKeyId") !== null) return next();
@@ -253,38 +295,15 @@ function apiKeyMiddleware(required: boolean): MiddlewareHandler<AppEnv> {
       return next();
     }
 
-    const match = /^Bearer\s+(uc_[A-Za-z0-9_-]+)$/i.exec(authorization);
-    const token = match?.[1];
-    if (!token) return c.json({ error: "Invalid API key" }, 401);
-
-    const row = await findApiKeySession.get(hashSecret(token));
-    if (!row) return c.json({ error: "Invalid API key" }, 401);
-    if (isExpired(row.api_key_expires_at)) return c.json({ error: "API key expired" }, 401);
-    if (!ipAllowed(clientIp(c), readIpRules(row.api_key_allowed_ips))) {
-      return c.json({ error: "This API key can't be used from this IP address." }, 403);
-    }
-
-    const owner = toSessionUser(row);
-    const permissions = parsePermissions(row.api_key_permissions).filter((permission) =>
-      owner.permissions.includes(permission),
-    );
-    const user: SessionUser = {
-      ...owner,
-      permissions,
-      staff: hasPermission(permissions, "dashboard"),
-    };
-    if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+    const result = await resolveApiKey(c, authorization);
+    if (!result.ok) return c.json({ error: result.error }, result.status);
+    const { user, row } = result;
 
     c.set("user", user);
     c.set("identity", null);
     c.set("visitorId", `api-key:${row.api_key_id}`);
     c.set("apiKeyId", row.api_key_id);
-    c.set(
-      "restrictedKey",
-      row.api_key_expires_at !== null ||
-        readIpRules(row.api_key_allowed_ips).length > 0 ||
-        owner.permissions.some((p) => !permissions.includes(p)),
-    );
+    c.set("restrictedKey", result.restricted);
     const lastUsed = row.api_key_last_used_at;
     if (lastUsed === null || Date.now() / 1000 - lastUsed > API_KEY_USE_INTERVAL) {
       await markApiKeyUsed.run(row.api_key_id, API_KEY_USE_INTERVAL);
