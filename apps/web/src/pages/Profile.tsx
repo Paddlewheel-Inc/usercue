@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Link, useParams } from "wouter";
 import { Comment } from "../components/icons";
 import { MessageDialog } from "../components/MessageDialog";
+import { RichText } from "../components/RichText";
 import { Avatar, Empty, ErrorText, RoleStack } from "../components/ui";
 import { StatusIcon } from "../components/WorkflowIcon";
 import { useProfile } from "../lib/communityQueries";
@@ -78,16 +79,23 @@ export function Profile() {
             {profile.name}
             <RoleStack roles={profile.roles} />
           </h1>
-          {profile.bio && (
-            <p className="mt-1 max-w-prose text-[13px] leading-5 break-words whitespace-pre-line text-fg/85">
-              {profile.bio}
-            </p>
+          {profile.title && <p className="text-[13px] text-muted">{profile.title}</p>}
+          {profile.staffBio ? (
+            <div className="mt-1 max-w-prose text-[13px]">
+              <RichText html={profile.staffBio} />
+            </div>
+          ) : (
+            profile.bio && (
+              <p className="mt-1 max-w-prose text-[13px] leading-5 break-words whitespace-pre-line text-fg/85">
+                {profile.bio}
+              </p>
+            )
           )}
           <p className="mt-0.5 text-[13px] text-muted">
             Joined {shortDate(profile.joinedAt)}
             {profile.online && <span className="text-emerald-600"> · Online now</span>}
           </p>
-          {profile.bio && !own && can(me, "manage_users") && (
+          {profile.bio && !profile.staffBio && !own && can(me, "manage_users") && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
