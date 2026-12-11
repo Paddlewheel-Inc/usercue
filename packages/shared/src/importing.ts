@@ -49,7 +49,6 @@ export const POST_IMPORT_FIELDS = {
   ],
   tags: ["tags", "tag", "labels"],
 } as const;
-export type PostImportField = keyof typeof POST_IMPORT_FIELDS;
 
 export type Mapping<F extends string> = Record<F, string | null>;
 

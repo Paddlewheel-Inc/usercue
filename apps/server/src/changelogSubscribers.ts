@@ -31,6 +31,11 @@ const findSubscriber = db.query<{ email: string }>(
   "SELECT email FROM changelog_subscribers WHERE id = ?",
 );
 const deleteRow = db.query("DELETE FROM changelog_subscribers WHERE id = ?");
+const deleteForUser = db.query(
+  `DELETE FROM changelog_subscribers s USING users u
+   WHERE u.id = ? AND s.email = lower(u.email)
+     AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> u.id AND lower(o.email) = s.email)`,
+);
 
 export const hasSubscription = async (id: number) => Boolean(await findSubscriber.get(id));
 export const subscriptionKinds = async (email: string) => {
@@ -41,6 +46,7 @@ export const subscribe = (email: string, kinds: ChangelogSection[]) =>
   upsert.run({ email: email.toLowerCase(), kinds: kinds.join(",") });
 export const unsubscribeEmail = (email: string) => deleteByEmail.run(email.toLowerCase());
 export const removeSubscription = (id: number) => deleteRow.run(id);
+export const unsubscribeUser = (userId: number) => deleteForUser.run(userId);
 
 const queue = db.query(
   `INSERT INTO changelog_deliveries (subscriber_id, entry_id, origin)

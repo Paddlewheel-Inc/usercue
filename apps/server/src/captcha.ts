@@ -110,8 +110,8 @@ export function activeProvider(workspace: WorkspaceRow): CaptchaProvider | null 
   return CAPTCHA_PROVIDERS.find((provider) => available[provider]) ?? null;
 }
 
-export async function captchaSettings(): Promise<CaptchaSettings> {
-  const workspace = await getWorkspace();
+export async function captchaSettings(row?: WorkspaceRow): Promise<CaptchaSettings> {
+  const workspace = row ?? (await getWorkspace());
   const provider = activeProvider(workspace);
   const configured = provider !== null;
   const enabled = (action: CaptchaAction, column: number) =>

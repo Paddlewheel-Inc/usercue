@@ -136,10 +136,6 @@ export async function memberRoleId(): Promise<number> {
   return ensureRole("Member", "member", 0, []);
 }
 
-export async function isOwnerRole(roleId: number | null | undefined): Promise<boolean> {
-  return roleId === (await ownerRoleId());
-}
-
 export async function hasOwnerRole(roles: { id: number }[]): Promise<boolean> {
   const owner = await ownerRoleId();
   return roles.some((role) => role.id === owner);

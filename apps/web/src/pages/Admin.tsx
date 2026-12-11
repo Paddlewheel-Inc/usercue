@@ -357,7 +357,6 @@ function BoardRow({
   const rename = useRenameBoard();
   const remove = useDeleteBoard();
   const toast = useToast();
-  const [, navigate] = useLocation();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(board.name);
   const done = useRef(false);

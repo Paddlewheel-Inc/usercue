@@ -7,6 +7,7 @@ import { Pwa } from "./components/Pwa";
 import { ToastProvider } from "./components/ui";
 import { isMaintenanceError } from "./lib/api";
 import { applyTheme, getTheme } from "./lib/theme";
+import { isEmbedded } from "./lib/visitor";
 import "./styles.css";
 
 applyTheme(getTheme());
@@ -21,6 +22,7 @@ const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: false, refetchOnWindowFocus: false } },
 });
 
+const framed = window.self !== window.top || isEmbedded();
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
 
@@ -29,7 +31,7 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <App />
-        <Pwa />
+        {!framed && <Pwa />}
       </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
