@@ -158,7 +158,9 @@ function PasswordResets({ data }: { data: SecurityData }) {
 
 function PrimaryOwner({ data }: { data: SecurityData }) {
   const transfer = useTransferPrimaryOwner();
-  const others = data.owners.filter((owner) => owner.id !== data.primaryOwnerId);
+  const others = data.owners.filter(
+    (owner) => owner.id !== data.primaryOwnerId && !owner.suspended,
+  );
   const [target, setTarget] = useState("");
   const current = data.owners.find((owner) => owner.id === data.primaryOwnerId);
 
@@ -221,7 +223,9 @@ function PrimaryOwner({ data }: { data: SecurityData }) {
 function CoOwners({ data }: { data: SecurityData }) {
   const setCoOwner = useSetCoOwner();
   if (!data.isOwner) return null;
-  const others = data.owners.filter((owner) => owner.id !== data.primaryOwnerId);
+  const others = data.owners.filter(
+    (owner) => owner.id !== data.primaryOwnerId && (!owner.suspended || owner.coOwner),
+  );
   const chosen = others.filter((owner) => owner.coOwner);
 
   return (
@@ -256,6 +260,11 @@ function CoOwners({ data }: { data: SecurityData }) {
               onChange={(coOwner) => setCoOwner.mutate({ id: owner.id, coOwner })}
             >
               {owner.name}
+              {owner.suspended && (
+                <span className="ml-1.5 inline-flex h-4 items-center rounded-full bg-rose-500/10 px-1.5 text-[10px] font-medium text-rose-500">
+                  Suspended
+                </span>
+              )}
             </Checkbox>
           ))}
         </div>
