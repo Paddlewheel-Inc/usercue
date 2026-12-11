@@ -18,7 +18,7 @@ export function PostPage() {
       >
         <ChevronLeft /> All feedback
       </Link>
-      <PostDetail id={Number(id)} onDeleted={() => navigate("/")} />
+      <PostDetail key={id} id={Number(id)} onDeleted={() => navigate("/")} />
     </div>
   );
 }
