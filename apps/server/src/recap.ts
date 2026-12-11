@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { postVisibleSql, type Viewer, viewerParams } from "./visibility";
+import type { WorkspaceRow } from "./workspace";
 
 const VISIBLE = postVisibleSql("p", "b");
 
@@ -92,8 +93,10 @@ const readEnabled = db.query<{ recap_enabled: number }>(
 );
 const writeEnabled = db.query("UPDATE workspace SET recap_enabled = ? WHERE id = 1");
 
-export async function recapEnabled(): Promise<boolean> {
-  return ((await readEnabled.get())?.recap_enabled ?? 1) === 1;
+export async function recapEnabled(
+  workspace?: Pick<WorkspaceRow, "recap_enabled">,
+): Promise<boolean> {
+  return ((workspace ?? (await readEnabled.get()))?.recap_enabled ?? 1) === 1;
 }
 
 export async function setRecapEnabled(enabled: boolean) {

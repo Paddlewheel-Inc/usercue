@@ -1,4 +1,4 @@
-import { type Status, tagColorHex } from "@usercue/shared";
+import { tagColorHex } from "@usercue/shared";
 import {
   createContext,
   type ReactNode,
@@ -15,7 +15,6 @@ import { useVoters } from "../lib/queries";
 import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
 import { SeasonHat } from "./SeasonHat";
-import { StatusIcon, StatusName } from "./WorkflowIcon";
 
 export function TagChip({
   name,
@@ -32,15 +31,6 @@ export function TagChip({
     >
       <span className="size-1.5 shrink-0 rounded-full" style={{ background: tagColorHex(color) }} />
       <span className="min-w-0 truncate">{name}</span>
-    </span>
-  );
-}
-
-export function StatusBadge({ status }: { status: Status }) {
-  return (
-    <span className="chip text-muted">
-      <StatusIcon status={status} />
-      <StatusName status={status} />
     </span>
   );
 }
@@ -450,7 +440,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={notify}>
       {children}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex max-w-sm flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-[100] flex flex-col gap-2 sm:left-auto sm:max-w-sm">
         {toasts.map((toast) => (
           <div
             key={toast.id}

@@ -1498,6 +1498,7 @@ const MIGRATE = `
   UPDATE roles
   SET permissions = (permissions::jsonb || '["manage_maintenance"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_maintenance"]'::jsonb;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS co_owner INTEGER NOT NULL DEFAULT 0;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 

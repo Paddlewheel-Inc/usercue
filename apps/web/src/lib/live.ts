@@ -26,6 +26,12 @@ const KEYS: Record<LiveArea, string[]> = {
   reports: ["reports", "report-count", "notifications"],
 };
 
+export function liveKeys(areas: Iterable<LiveArea>, hidden: boolean): string[] {
+  const keys = new Set([...areas].flatMap((area) => KEYS[area] ?? []));
+  if (!hidden) return [...keys];
+  return keys.has("notifications") ? ["notifications"] : [];
+}
+
 export function useLiveUpdates() {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -41,17 +47,17 @@ export function useLiveUpdates() {
     let delay = 1000;
     let dropped = false;
 
+    function refresh() {
+      window.clearTimeout(flush);
+      flush = undefined;
+      const hidden = document.visibilityState === "hidden";
+      for (const key of liveKeys(changed, hidden)) void qc.invalidateQueries({ queryKey: [key] });
+      if (!hidden) changed.clear();
+    }
+
     function queue(area: LiveArea) {
       changed.add(area);
-      flush ??= window.setTimeout(
-        () => {
-          const keys = new Set([...changed].flatMap((item) => KEYS[item] ?? []));
-          changed.clear();
-          flush = undefined;
-          for (const key of keys) void qc.invalidateQueries({ queryKey: [key] });
-        },
-        300 + Math.random() * 700,
-      );
+      flush ??= window.setTimeout(refresh, 300 + Math.random() * 700);
     }
 
     function connect() {
@@ -69,7 +75,9 @@ export function useLiveUpdates() {
     }
 
     connect();
+    document.addEventListener("visibilitychange", refresh);
     return () => {
+      document.removeEventListener("visibilitychange", refresh);
       socket.onclose = null;
       socket.close();
       window.clearTimeout(flush);

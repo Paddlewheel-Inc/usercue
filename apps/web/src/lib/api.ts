@@ -18,8 +18,6 @@ export function probeHostedAvailability(signal: AbortSignal) {
 
 export type Post = InferResponseType<typeof api.posts.$get, 200>[number];
 export type PostDetail = InferResponseType<(typeof api.posts)[":id"]["$get"], 200>;
-export type Triage = InferResponseType<(typeof api.posts)[":id"]["triage"]["$get"], 200>;
-export type SavedView = InferResponseType<typeof api.views.$get, 200>[number];
 export type Webhook = InferResponseType<typeof api.integrations.webhooks.$get, 200>[number];
 export type Comment = PostDetail["comments"][number];
 export type ChangelogList = InferResponseType<typeof api.changelog.$get, 200>;
@@ -37,10 +35,8 @@ export type StaffPage = InferResponseType<(typeof api)["staff-page"]["$get"], 20
 export type StaffProfile = StaffPage["entries"][number];
 export type StaffPageManage = InferResponseType<(typeof api)["staff-page"]["manage"]["$get"], 200>;
 export type AuthProvider = InferResponseType<typeof api.auth.providers.$get, 200>[number];
-export type WorkspaceSettings = InferResponseType<typeof api.settings.$get, 200>;
 type ApiKeysRoute = (typeof api.settings)["api-keys"];
 export type ApiKey = InferResponseType<ApiKeysRoute["$get"], 200>[number];
-export type CreatedApiKey = InferResponseType<ApiKeysRoute["$post"], 201>;
 
 export const MAINTENANCE_CODE = "maintenance";
 
@@ -57,6 +53,10 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+export function isGone(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
 }
 
 export const apiKeys = {
@@ -82,14 +82,35 @@ export const apiKeys = {
 };
 
 type JsonResponse = { ok: boolean; status: number; json(): Promise<unknown> };
+type ResponseBody = {
+  error?: string;
+  code?: string;
+  method?: string;
+  url?: string;
+  maintenance?: boolean;
+} | null;
+
+function statusMessage(status: number) {
+  if (status === 413) return "That file is larger than this server accepts. Try a smaller one.";
+  if (status === 429) return "Too many requests. Wait a minute, then try again.";
+  if (status >= 502 && status <= 504) {
+    return "The server isn't responding right now. Try again in a moment.";
+  }
+  return `Something went wrong on the server (error ${status}). Try again in a moment.`;
+}
+
+async function jsonOrNull(res: JsonResponse) {
+  return (await res.json().catch(() => null)) as ResponseBody;
+}
 type Success<R extends JsonResponse> = Awaited<ReturnType<Exclude<R, { ok: false }>["json"]>>;
 
 export async function uploadFile(file: File): Promise<string> {
   const data = new FormData();
   data.append("file", file);
   const res = await fetch("/api/uploads", { method: "POST", body: data });
-  const body = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !body.url) throw new ApiError(body.error ?? "Could not upload file", res.status);
+  const body = await jsonOrNull(res);
+  if (!res.ok) throw new ApiError(body?.error ?? statusMessage(res.status), res.status);
+  if (!body?.url) throw new ApiError("Could not upload file", res.status);
   return body.url;
 }
 
@@ -117,20 +138,14 @@ export function uploadImage(file: File): Promise<string> {
 
 export async function unwrap<R extends JsonResponse>(response: Promise<R>): Promise<Success<R>> {
   const res = await response;
-  const body = await res.json();
   if (!res.ok) {
-    const detail = body as {
-      error?: string;
-      code?: string;
-      method?: string;
-      maintenance?: boolean;
-    } | null;
+    const detail = await jsonOrNull(res);
     throw new ApiError(
-      detail?.error ?? "Something went wrong",
+      detail?.error ?? statusMessage(res.status),
       res.status,
       detail?.code ?? (detail?.maintenance === true ? MAINTENANCE_CODE : undefined),
       detail?.method,
     );
   }
-  return body as Success<R>;
+  return (await res.json()) as Success<R>;
 }

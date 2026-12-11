@@ -77,6 +77,13 @@ const syncPrimary = db.query(
    )
    WHERE id = ?`,
 );
+const holdsOwner = db.query<{ held: boolean }>(
+  `SELECT EXISTS (
+     SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+     WHERE ur.user_id = ? AND r.key = 'owner'
+   ) AS held`,
+);
+const clearCoOwner = db.query("UPDATE users SET co_owner = 0 WHERE id = ? AND co_owner = 1");
 const listUserRoleIds = db.query<{ role_id: number }>(
   "SELECT role_id FROM user_roles WHERE user_id = ? ORDER BY role_id",
 );
@@ -136,10 +143,6 @@ export async function memberRoleId(): Promise<number> {
   return ensureRole("Member", "member", 0, []);
 }
 
-export async function isOwnerRole(roleId: number | null | undefined): Promise<boolean> {
-  return roleId === (await ownerRoleId());
-}
-
 export async function hasOwnerRole(roles: { id: number }[]): Promise<boolean> {
   const owner = await ownerRoleId();
   return roles.some((role) => role.id === owner);
@@ -165,9 +168,12 @@ export async function setUserRoles(userId: number, roleIds: number[]): Promise<v
   const ids = [...new Set(roleIds)];
   if (!ids.length) ids.push(await memberRoleId());
   await db.transaction(async () => {
+    const wasOwner = (await holdsOwner.get(userId))?.held === true;
     await clearUserRoles.run(userId);
     for (const id of ids) await insertUserRole.run(userId, id);
     await syncPrimary.run(userId);
+    const isOwner = (await holdsOwner.get(userId))?.held === true;
+    if (!wasOwner || !isOwner) await clearCoOwner.run(userId);
   });
 }
 

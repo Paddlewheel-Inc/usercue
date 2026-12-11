@@ -5,6 +5,7 @@ import { MessageDialog } from "../components/MessageDialog";
 import { RichText } from "../components/RichText";
 import { Avatar, Empty, ErrorText, RoleStack } from "../components/ui";
 import { StatusIcon } from "../components/WorkflowIcon";
+import { isGone } from "../lib/api";
 import { useProfile } from "../lib/communityQueries";
 import { shortDate, timeAgo } from "../lib/format";
 import { useCanMessage } from "../lib/messages";
@@ -15,7 +16,7 @@ export function Profile() {
   const params = useParams<{ id: string }>();
   const id = /^\d{1,10}$/.test(params.id ?? "") ? Number(params.id) : undefined;
   const { data: me } = useMe();
-  const { data: profile, isLoading, isError } = useProfile(id);
+  const { data: profile, isLoading, error } = useProfile(id);
   const canMessage = useCanMessage();
   const [messaging, setMessaging] = useState(false);
   const own = me?.user?.id === profile?.id;
@@ -23,7 +24,7 @@ export function Profile() {
     isLoading
       ? null
       : [
-          !profile || isError
+          !profile || isGone(error)
             ? "Profile not found"
             : profile.hidden && !own
               ? "Private profile"
@@ -33,7 +34,7 @@ export function Profile() {
   const clearBio = useClearUserBio();
 
   if (isLoading) return null;
-  if (!profile || isError) return <Empty title="Profile not found" />;
+  if (!profile || isGone(error)) return <Empty title="Profile not found" />;
   const message =
     canMessage && !own ? (
       <>

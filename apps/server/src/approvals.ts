@@ -66,8 +66,6 @@ function serialize(row: ApprovalRow) {
   };
 }
 
-export type ApprovalRequest = ReturnType<typeof serialize>;
-
 function queued(row: ApprovalRow) {
   return { pending: true as const, request: serialize(row) };
 }

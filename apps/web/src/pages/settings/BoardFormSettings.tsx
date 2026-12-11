@@ -88,8 +88,8 @@ export function BoardFormSettings() {
 
 function BoardFormLoader({ slug }: { slug: string }) {
   const { data: form, error } = useBoardForm(slug);
-  if (error) return <ErrorText error={error} />;
-  if (!form) return <p className="text-[12px] text-muted">Loading…</p>;
+  if (!form)
+    return error ? <ErrorText error={error} /> : <p className="text-[12px] text-muted">Loading…</p>;
   return <BoardFormEditor form={form} />;
 }
 

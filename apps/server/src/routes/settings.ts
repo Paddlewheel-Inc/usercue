@@ -21,6 +21,7 @@ import { expiryFrom, isExpired } from "../apikey-expiry";
 import { needsOwnerApproval, queueInvite, queueRoleChange } from "../approvals";
 import { recordAudit } from "../audit";
 import { activeProvider, captchaProviderDetails, captchaSettings } from "../captcha";
+import { unsubscribeUser } from "../changelogSubscribers";
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
@@ -203,6 +204,7 @@ export interface UserListRow {
   bio: string;
   created_at: number;
   suspended: number;
+  co_owner: number;
   role_id: number | null;
   role_name: string | null;
   permissions: string | null;
@@ -226,7 +228,8 @@ const listStaff = db.query<StaffRow>(
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.role_id,
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.co_owner,
+          u.role_id,
           r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
@@ -234,7 +237,8 @@ const listUsers = db.query<UserListRow>(
    ORDER BY u.created_at DESC, u.id DESC`,
 );
 export const findPerson = db.query<UserListRow>(
-  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.role_id,
+  `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.co_owner,
+          u.role_id,
           r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
@@ -242,7 +246,7 @@ export const findPerson = db.query<UserListRow>(
    WHERE u.id = ?`,
 );
 const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
-const lockOwnerRole = db.query("SELECT id FROM roles WHERE key = 'owner' FOR NO KEY UPDATE");
+export const lockOwnerRole = db.query("SELECT id FROM roles WHERE key = 'owner' FOR NO KEY UPDATE");
 const activeOwners = db.query<{ n: number }>(
   `SELECT COUNT(*)::int AS n FROM user_roles ur
    JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id
@@ -323,6 +327,7 @@ function serializeUser(row: UserListRow) {
     bio: row.bio,
     createdAt: row.created_at,
     suspended: row.suspended === 1,
+    coOwner: row.co_owner === 1,
     roleId: row.role_id,
     roleName: row.role_name,
     roles: readRoles(row.roles),
@@ -528,13 +533,19 @@ export async function protectOwner(
   person: UserListRow,
   removingAccess: boolean,
 ) {
-  if (person.id !== c.get("user")?.id && (await isPrimaryOwner(person.id))) {
+  const actorId = c.get("user")?.id;
+  if (person.id !== actorId && (await isPrimaryOwner(person.id))) {
     return c.json({ error: "Only the primary owner can change the primary owner's account." }, 403);
+  }
+  const owner = await hasOwnerRole(readRoles(person.roles));
+  const coOwner = owner && person.co_owner === 1;
+  if (coOwner && person.id !== actorId && !(await isPrimaryOwner(actorId))) {
+    return c.json({ error: "Only the primary owner can change a co-owner's account." }, 403);
   }
   if (beyondActor(c.get("user"), parsePermissions(person.permissions))) {
     return c.json({ error: "You can only manage accounts whose permissions you also have." }, 403);
   }
-  if (!(await hasOwnerRole(readRoles(person.roles)))) return;
+  if (!owner) return;
   if (!(await canManageOwners(c.get("user")))) {
     return c.json({ error: "Only an owner can change another owner's account." }, 403);
   }
@@ -1211,7 +1222,10 @@ export const settings = new Hono<AppEnv>()
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
       const denied = await protectOwner(c, person, true);
       if (denied) return denied;
-      await deleteUser.run(id);
+      await db.transaction(async () => {
+        await unsubscribeUser(id);
+        await deleteUser.run(id);
+      });
       await recordAudit(c, "user.deleted", `Deleted user ${person.name}`);
       return c.json({ ok: true });
     },

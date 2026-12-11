@@ -16,21 +16,10 @@ import { applyFavicon } from "./lib/site";
 import { PageTitle } from "./lib/title";
 import { useHostedAvailability } from "./lib/useHostedAvailability";
 import { useOnline } from "./lib/useOnline";
-import { Account } from "./pages/Account";
-import { AuthPage } from "./pages/Auth";
 import { Feedback } from "./pages/Feedback";
-import { JoinPage } from "./pages/Join";
-import { Messages } from "./pages/Messages";
 import { NotFound } from "./pages/NotFound";
-import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordReset";
 import { PostPage } from "./pages/Post";
-import { Profile } from "./pages/Profile";
-import { Recap } from "./pages/Recap";
 import { Roadmap } from "./pages/Roadmap";
-import { Staff } from "./pages/Staff";
-import { SubscriptionPage } from "./pages/Subscription";
-import { UnsubscribePage } from "./pages/Unsubscribe";
-import { Welcome } from "./pages/Welcome";
 
 const Changelog = lazyPage(() => import("./pages/Changelog").then((module) => module.Changelog));
 const Embed = lazyPage(() => import("./pages/Embed").then((module) => module.Embed));
@@ -39,12 +28,36 @@ const Dashboard = lazyPage(() => import("./pages/Dashboard").then((module) => mo
 const Settings = lazyPage(() => import("./pages/Settings").then((module) => module.Settings));
 const Tasks = lazyPage(() => import("./pages/Tasks").then((module) => module.Tasks));
 const Reports = lazyPage(() => import("./pages/Reports").then((module) => module.Reports));
-const STAFF_PAGES = [Dashboard, Admin, Settings, Tasks, Reports];
+const Welcome = lazyPage(() => import("./pages/Welcome").then((module) => module.Welcome));
+const Account = lazyPage(() => import("./pages/Account").then((module) => module.Account));
+const AuthPage = lazyPage(() => import("./pages/Auth").then((module) => module.AuthPage));
+const JoinPage = lazyPage(() => import("./pages/Join").then((module) => module.JoinPage));
+const Messages = lazyPage(() => import("./pages/Messages").then((module) => module.Messages));
+const Profile = lazyPage(() => import("./pages/Profile").then((module) => module.Profile));
+const Recap = lazyPage(() => import("./pages/Recap").then((module) => module.Recap));
+const Staff = lazyPage(() => import("./pages/Staff").then((module) => module.Staff));
+const ForgotPasswordPage = lazyPage(() =>
+  import("./pages/PasswordReset").then((module) => module.ForgotPasswordPage),
+);
+const ResetPasswordPage = lazyPage(() =>
+  import("./pages/PasswordReset").then((module) => module.ResetPasswordPage),
+);
+const SubscriptionPage = lazyPage(() =>
+  import("./pages/Subscription").then((module) => module.SubscriptionPage),
+);
+const UnsubscribePage = lazyPage(() =>
+  import("./pages/Unsubscribe").then((module) => module.UnsubscribePage),
+);
+const STAFF_PAGES = [Dashboard, Admin, Settings, Tasks, Reports, Welcome];
+const LINKED_PAGES = [AuthPage, ForgotPasswordPage, Account, Messages, Profile, Recap, Staff];
 
 function usePreloadPages(staff: boolean, changelog: boolean) {
   useEffect(() => {
-    const pages = [...(changelog ? [Changelog] : []), ...(staff ? STAFF_PAGES : [])];
-    if (!pages.length) return;
+    const pages = [
+      ...LINKED_PAGES,
+      ...(changelog ? [Changelog] : []),
+      ...(staff ? STAFF_PAGES : []),
+    ];
     const run = () => {
       for (const page of pages) page.preload().catch(() => {});
     };
@@ -56,6 +69,8 @@ function usePreloadPages(staff: boolean, changelog: boolean) {
     return () => window.clearTimeout(id);
   }, [staff, changelog]);
 }
+
+const loadingPage = <div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />;
 
 type PageBoundaryProps = {
   children: ReactNode;
@@ -127,7 +142,7 @@ export function App() {
   if (isLoading) {
     return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   }
-  if (isError || !me) {
+  if (!me) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-bg px-4 text-center">
         <p className="text-[13px] font-medium">
@@ -147,14 +162,22 @@ export function App() {
 
   if (me.needsSetup) {
     return (
-      <Switch>
-        <Route path="/setup">
-          <AuthPage mode="setup" />
-        </Route>
-        <Route>
-          <Redirect to="/setup" />
-        </Route>
-      </Switch>
+      <PageBoundary
+        path={path}
+        title={me.errorPages.error.title}
+        message={me.errorPages.error.message}
+      >
+        <Suspense fallback={loadingPage}>
+          <Switch>
+            <Route path="/setup">
+              <AuthPage mode="setup" />
+            </Route>
+            <Route>
+              <Redirect to="/setup" />
+            </Route>
+          </Switch>
+        </Suspense>
+      </PageBoundary>
     );
   }
 
@@ -182,9 +205,7 @@ export function App() {
         title={me.errorPages.error.title}
         message={me.errorPages.error.message}
       >
-        <Suspense
-          fallback={<div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />}
-        >
+        <Suspense fallback={loadingPage}>
           <Switch>
             <Route path="/embed/:kind">{(params) => <Embed kind={params.kind} />}</Route>
             <Route path="/subscription/:token">

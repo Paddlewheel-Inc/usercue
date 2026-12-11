@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CustomCss } from "../components/CustomCss";
 import { MaintenanceNotice } from "../components/Maintenance";
 import { type EmbedSignInProblem, embedSignIn, takeSsoToken } from "../lib/embedSignIn";
@@ -40,14 +40,9 @@ function useReportHeight() {
   }, []);
 }
 
-function useExternalLinks() {
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = root.current;
-    element?.addEventListener("click", openInNewTab, true);
-    return () => element?.removeEventListener("click", openInNewTab, true);
-  }, []);
-  return root;
+function openLinksInNewTab(element: HTMLDivElement | null) {
+  element?.addEventListener("click", openInNewTab, true);
+  return () => element?.removeEventListener("click", openInNewTab, true);
 }
 
 function useEmbedSignIn() {
@@ -99,7 +94,6 @@ function SignInProblem({ problem }: { problem: EmbedSignInProblem }) {
 }
 
 export function Embed({ kind }: { kind: string }) {
-  const root = useExternalLinks();
   const seasonal = useSeasonState();
   const signIn = useEmbedSignIn();
   const { data: me } = useMe();
@@ -126,7 +120,7 @@ export function Embed({ kind }: { kind: string }) {
 
   return (
     <SeasonContext.Provider value={seasonal.hats ? seasonal.season : null}>
-      <div ref={root} className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
+      <div ref={openLinksInNewTab} className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
         <CustomCss />
         {signIn.problem && <SignInProblem problem={signIn.problem} />}
         <Page />

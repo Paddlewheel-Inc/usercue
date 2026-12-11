@@ -23,8 +23,8 @@ const write = db.query(
    WHERE id = 1`,
 );
 
-export async function errorPages(): Promise<ErrorPages> {
-  const row = await read.get();
+export async function errorPages(workspace?: ErrorPageRow): Promise<ErrorPages> {
+  const row = workspace ?? (await read.get());
   return {
     notFound: {
       enabled: row?.not_found_page === 1,

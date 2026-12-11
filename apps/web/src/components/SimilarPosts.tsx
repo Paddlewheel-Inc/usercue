@@ -1,11 +1,11 @@
 import { SIMILAR_MIN_LENGTH } from "@usercue/shared";
-import { useDeferredValue } from "react";
 import { Link } from "wouter";
 import { useSimilarPosts } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { StatusIcon } from "./WorkflowIcon";
 
 export function SimilarPosts({ text }: { text: string }) {
-  const query = useDeferredValue(text.trim());
+  const query = useDebouncedValue(text.trim(), 300);
   const { data } = useSimilarPosts(query);
   const posts = query.length >= SIMILAR_MIN_LENGTH ? (data?.posts ?? []) : [];
   if (posts.length === 0) return null;

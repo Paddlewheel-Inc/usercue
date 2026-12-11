@@ -59,6 +59,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
 import { type ApiKey, uploadImage } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import {
   confirmChange,
   isLastSignInMethod,
@@ -718,10 +719,9 @@ function ApiKeysSettings() {
   }
 
   async function copyKey(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyText(value)) {
       toast({ message: "API key copied." });
-    } catch {
+    } else {
       toast({ message: "Could not copy the API key. Select and copy it manually.", tone: "error" });
     }
   }
@@ -866,9 +866,9 @@ function ApiKeysSettings() {
         </div>
         {isLoading ? (
           <p className="py-4 text-[12px] text-muted">Loading API keys…</p>
-        ) : error ? (
+        ) : !keys ? (
           <ErrorText error={error} />
-        ) : keys?.length ? (
+        ) : keys.length ? (
           <ul className="-mx-3 flex flex-col">
             {keys.map((key) => (
               <li
@@ -1650,7 +1650,8 @@ function UsersSettings() {
           {shown.map((person) => {
             const self = person.id === me?.user?.id;
             const primary = person.id === data.primaryOwnerId;
-            const locked = self || primary;
+            const protectedCoOwner = person.coOwner && me?.user?.id !== data.primaryOwnerId;
+            const locked = self || primary || protectedCoOwner;
             return (
               <li
                 key={person.id}
@@ -1670,6 +1671,11 @@ function UsersSettings() {
                     {primary && (
                       <span className="inline-flex h-4 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent-text">
                         Primary owner
+                      </span>
+                    )}
+                    {person.coOwner && (
+                      <span className="inline-flex h-4 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent-text">
+                        Co-owner
                       </span>
                     )}
                     {person.suspended && (

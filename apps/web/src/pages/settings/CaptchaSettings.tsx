@@ -5,7 +5,6 @@ import {
   CAPTCHA_PROVIDERS,
   type CaptchaAction,
   type CaptchaKeyedProvider,
-  type CaptchaProvider,
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { Checkbox, ErrorText, useToast } from "../../components/ui";

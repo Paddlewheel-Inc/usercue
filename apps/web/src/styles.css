@@ -1,5 +1,7 @@
 @import "tailwindcss" source(".");
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @property --accent {
   syntax: "<color>";
   inherits: true;
@@ -314,7 +316,7 @@
 }
 
 .rich {
-  @apply text-[13px] leading-6 text-fg/90;
+  @apply text-[13px] leading-6 text-fg/90 wrap-anywhere;
 }
 .rich a {
   @apply text-accent-text underline underline-offset-2;
@@ -488,21 +490,37 @@
 .changelog-chip.is-new,
 .rich span[data-section="New"] {
   background: color-mix(in srgb, #a78bfa 18%, transparent);
+  color: #6d28d9;
+}
+[data-theme="dark"] .changelog-chip.is-new,
+[data-theme="dark"] .rich span[data-section="New"] {
   color: #c4b5fd;
 }
 .changelog-chip.is-changed,
 .rich span[data-section="Changed"] {
   background: color-mix(in srgb, #38bdf8 18%, transparent);
+  color: #0369a1;
+}
+[data-theme="dark"] .changelog-chip.is-changed,
+[data-theme="dark"] .rich span[data-section="Changed"] {
   color: #7dd3fc;
 }
 .changelog-chip.is-fixed,
 .rich span[data-section="Fixed"] {
   background: color-mix(in srgb, #34d399 18%, transparent);
+  color: #047857;
+}
+[data-theme="dark"] .changelog-chip.is-fixed,
+[data-theme="dark"] .rich span[data-section="Fixed"] {
   color: #6ee7b7;
 }
 .changelog-chip.is-removed,
 .rich span[data-section="Removed"] {
   background: color-mix(in srgb, #fb7185 18%, transparent);
+  color: #be123c;
+}
+[data-theme="dark"] .changelog-chip.is-removed,
+[data-theme="dark"] .rich span[data-section="Removed"] {
   color: #fda4af;
 }
 .flash {

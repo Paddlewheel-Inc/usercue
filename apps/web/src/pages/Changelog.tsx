@@ -17,7 +17,7 @@ import { Select } from "../components/Select";
 import { SubscribeForm } from "../components/SubscribeForm";
 import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
-import { type ChangelogComment, type ChangelogEntry, uploadImage } from "../lib/api";
+import { type ChangelogComment, type ChangelogEntry, isGone, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type ChangelogDraft,
@@ -66,7 +66,7 @@ function ChangelogList() {
   if (!me?.changelogEnabled && !staff) {
     return <Empty title="Changelog isn't available" />;
   }
-  if (isError) return <Empty title="Couldn't load the changelog" />;
+  if (isError && !data) return <Empty title="Couldn't load the changelog" />;
 
   const hidden = data ? !data.enabled && staff : !me?.changelogEnabled && staff;
 
@@ -196,7 +196,7 @@ function FeedEntry({
 function EntryPage({ id }: { id: number }) {
   const { data: me } = useMe();
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
-  const { data, isLoading, isError } = useChangelogEntry(
+  const { data, isLoading, error } = useChangelogEntry(
     me?.changelogEnabled || staff ? id : undefined,
     staff,
   );
@@ -211,12 +211,12 @@ function EntryPage({ id }: { id: number }) {
       ? ["Changelog isn't available"]
       : isLoading
         ? null
-        : [data ? data.title || "Untitled update" : "Update not found"],
+        : [data && !isGone(error) ? data.title || "Untitled update" : "Update not found"],
   );
 
   if (!available) return <Empty title="Changelog isn't available" />;
   if (isLoading) return null;
-  if (isError || !data) return <Empty title="Update not found" />;
+  if (!data || isGone(error)) return <Empty title="Update not found" />;
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-10">
@@ -309,8 +309,8 @@ function PublishedEntry({
           <Title
             className={
               heading === "h1"
-                ? "text-[22px] leading-7 font-semibold tracking-tight"
-                : "text-[18px] leading-7 font-semibold tracking-tight"
+                ? "text-[22px] leading-7 font-semibold tracking-tight wrap-anywhere"
+                : "text-[18px] leading-7 font-semibold tracking-tight wrap-anywhere"
             }
           >
             {titleHref ? (
@@ -774,7 +774,9 @@ function EntryForm({
         {preview ? (
           <div className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
             <span className="text-[11px] font-medium text-muted">Preview · not published</span>
-            <h2 className="text-lg font-semibold tracking-tight">{title || "Untitled update"}</h2>
+            <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">
+              {title || "Untitled update"}
+            </h2>
             {linked.length > 0 && (
               <p className="flex flex-wrap gap-1.5">
                 {linked.map((post) => (
