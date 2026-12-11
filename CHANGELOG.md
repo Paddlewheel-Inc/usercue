@@ -10,6 +10,7 @@
 - Votes: when an account has more than one vote on the same suggestion, left over from before votes were tied to accounts across devices, the extra votes are removed and the count corrected. This runs when the server starts and after a backup is restored.
 - Changelog emails: deleting a user in Settings now also removes their changelog email subscription. Before, the deleted account's address kept getting every new update.
 - Merging: when you merge a suggestion into another, its GitHub links, Linear and Jira issue links, project management card and preview links now move to the suggestion you merge into instead of being deleted. Links the other suggestion already has are kept once, and if both have a card, the one it already had stays.
+- API: filtering the post list by an author, assignee or tag ID above 2147483647 now returns a 400 with a readable message instead of a server error.
 
 ## [1.4.4]
 
