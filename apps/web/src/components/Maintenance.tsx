@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link } from "wouter";
 import { useAuth, useMe } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { CustomCss } from "./CustomCss";
 import { Logo } from "./PublicLayout";
 import { ThemeToggle } from "./ThemeToggle";
@@ -23,6 +24,7 @@ export function MaintenancePage({ message }: { message: string }) {
   const { data: me } = useMe();
   const { logout } = useAuth();
   useRecheck();
+  usePageTitle(["Down for maintenance"]);
   const user = me?.user;
 
   return (
@@ -76,6 +78,7 @@ export function MaintenancePage({ message }: { message: string }) {
 
 export function MaintenanceNotice({ message }: { message: string }) {
   useRecheck();
+  usePageTitle(["Down for maintenance"]);
   return (
     <div className="card flex flex-col items-center gap-1.5 px-4 py-8 text-center">
       <p className="text-[13px] font-medium">Down for maintenance</p>
