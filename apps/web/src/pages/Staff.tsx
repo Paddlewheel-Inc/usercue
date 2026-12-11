@@ -4,7 +4,7 @@ import { Editor } from "../components/Editor";
 import { ChevronLeft } from "../components/icons";
 import { RichText } from "../components/RichText";
 import { Avatar, Empty, ErrorText } from "../components/ui";
-import type { StaffProfile } from "../lib/api";
+import { isGone, type StaffProfile } from "../lib/api";
 import { can, useMe, useStaffPage, useUpdateStaffBio } from "../lib/queries";
 import { usePageTitle } from "../lib/title";
 
@@ -90,14 +90,14 @@ function Profile({ person }: { person: StaffProfile }) {
 export function Staff() {
   const params = useParams<{ id?: string }>();
   const { data: me } = useMe();
-  const { data, isLoading, isError } = useStaffPage();
+  const { data, isLoading, error } = useStaffPage();
   const person = params.id ? data?.entries.find((entry) => entry.id === Number(params.id)) : null;
   usePageTitle(
     isLoading
       ? null
       : !me?.staffPageEnabled && !data
         ? ["Staff page isn't available"]
-        : isError || !data
+        : !data || isGone(error)
           ? ["Couldn't load the staff page"]
           : params.id
             ? [person ? person.name : "Profile not found", "Staff"]
@@ -106,7 +106,7 @@ export function Staff() {
 
   if (isLoading) return null;
   if (!me?.staffPageEnabled && !data) return <Empty title="Staff page isn't available" />;
-  if (isError || !data) return <Empty title="Couldn't load the staff page" />;
+  if (!data || isGone(error)) return <Empty title="Couldn't load the staff page" />;
 
   if (params.id) {
     if (!person) return <Empty title="Profile not found" />;

@@ -1,6 +1,7 @@
 import { Link, Redirect, useLocation, useParams } from "wouter";
 import { Select } from "../components/Select";
 import { Empty } from "../components/ui";
+import { isGone } from "../lib/api";
 import { useMe } from "../lib/queries";
 import { useRecap } from "../lib/recap";
 import { usePageTitle } from "../lib/title";
@@ -29,22 +30,19 @@ export function Recap() {
   const { statuses } = useWorkflow();
   const asked = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
   const signedIn = Boolean(me?.user);
-  const { data, isLoading, isError, error } = useRecap(
-    asked,
-    signedIn && Boolean(me?.recapEnabled),
-  );
+  const { data, isLoading, error } = useRecap(asked, signedIn && Boolean(me?.recapEnabled));
   usePageTitle(
     !me?.recapEnabled
       ? ["Recaps are turned off"]
       : isLoading
         ? null
-        : [isError || !data ? "No recap here" : `Year in review ${data.year}`],
+        : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
   );
 
   if (!signedIn) return <Redirect to="/signin" />;
   if (!me?.recapEnabled) return <Empty title="Recaps are turned off" />;
   if (isLoading) return null;
-  if (isError || !data) {
+  if (!data || isGone(error)) {
     return <Empty title="No recap here">{error?.message}</Empty>;
   }
 
