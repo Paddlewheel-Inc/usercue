@@ -1,4 +1,9 @@
-import { AUTO_ARCHIVE_MAX_DAYS, GUIDELINES_LIMIT } from "@usercue/shared";
+import {
+  AUTO_ARCHIVE_MAX_DAYS,
+  COOLDOWN_CHOICES,
+  formatWait,
+  GUIDELINES_LIMIT,
+} from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
@@ -10,6 +15,14 @@ import {
 import { can, useBoards, useMe } from "../../lib/queries";
 
 const DEFAULT_ARCHIVE_DAYS = 30;
+
+function cooldownOptions(current: number) {
+  const choices: number[] = [...COOLDOWN_CHOICES];
+  if (!choices.includes(current)) choices.push(current);
+  return choices
+    .sort((a, b) => a - b)
+    .map((seconds) => ({ value: String(seconds), label: seconds ? formatWait(seconds) : "Off" }));
+}
 
 export function CommunitySettings() {
   const { data: me } = useMe();
@@ -126,6 +139,39 @@ function ModerationSection() {
         >
           Notify people who manage posts when something is reported
         </Checkbox>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Cooldowns</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Make people wait before they post another suggestion or comment. Guests are counted by
+            network. Roles with the Skip cooldowns permission never wait.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div className="flex w-56 flex-col gap-1.5">
+            <span className="px-1 text-[11px] text-muted">Between suggestions</span>
+            <Select
+              label="Between suggestions"
+              value={String(data.postCooldownSeconds)}
+              options={cooldownOptions(data.postCooldownSeconds)}
+              disabled={save.isPending}
+              onChange={(value) => save.mutate({ postCooldownSeconds: Number(value) })}
+            />
+          </div>
+          <div className="flex w-56 flex-col gap-1.5">
+            <span className="px-1 text-[11px] text-muted">Between comments</span>
+            <Select
+              label="Between comments"
+              value={String(data.commentCooldownSeconds)}
+              options={cooldownOptions(data.commentCooldownSeconds)}
+              disabled={save.isPending}
+              onChange={(value) => save.mutate({ commentCooldownSeconds: Number(value) })}
+            />
+          </div>
+        </div>
+        <ErrorText error={save.error} />
       </section>
 
       <section className="flex flex-col gap-3">

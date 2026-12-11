@@ -222,6 +222,7 @@ export const PERMISSIONS = [
   "view_previews",
   "view_tasks",
   "view_team_notes",
+  "skip_cooldowns",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -310,6 +311,11 @@ export const PERMISSION_META: Record<
   view_team_notes: {
     label: "View team notes",
     description: "Read and add internal notes, and use AI assist. Also needs Dashboard.",
+    group: "Posts",
+  },
+  skip_cooldowns: {
+    label: "Skip cooldowns",
+    description: "Post suggestions and comments without waiting for the cooldown.",
     group: "Posts",
   },
 };

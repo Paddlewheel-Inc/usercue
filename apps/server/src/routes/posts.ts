@@ -32,6 +32,7 @@ import {
   visibleAnswers,
 } from "../boardForm";
 import { checkCaptcha } from "../captcha";
+import { type Cooldown, claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { type CommentRow, db, type PostRow } from "../db";
 import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
 import { markPrivateChange } from "../live";
@@ -443,8 +444,11 @@ const addComment = (
   authorId: number | null,
   avatarUrl: string | null,
   roles: RoleRef[],
+  cooldown: Cooldown | null,
 ) =>
   db.transaction(async () => {
+    const wait = await claimCooldown(cooldown);
+    if (wait > 0) return { wait, row: undefined };
     const comment = await insertComment.get(
       postId,
       parentId,
@@ -454,14 +458,17 @@ const addComment = (
       authorId,
     );
     await bumpComments.run(postId);
-    return comment
-      ? {
-          ...comment,
-          author_avatar: avatarUrl,
-          author_roles: roles,
-          author_role_perms: isTeam ? '["dashboard"]' : null,
-        }
-      : comment;
+    return {
+      wait,
+      row: comment
+        ? {
+            ...comment,
+            author_avatar: avatarUrl,
+            author_roles: roles,
+            author_role_perms: isTeam ? '["dashboard"]' : null,
+          }
+        : comment,
+    };
   });
 
 const removeComment = (postId: number, commentId: number) =>
@@ -857,7 +864,10 @@ export const posts = new Hono<AppEnv>()
       if (unmet) return c.json({ error: unmet }, 400);
     }
 
+    const cooldown = await cooldownFor(c, "post");
     const created = await db.transaction(async () => {
+      const wait = await claimCooldown(cooldown);
+      if (wait > 0) return { wait } as const;
       const post = await insertPost.get(
         form.boardId,
         prepared.title,
@@ -874,6 +884,7 @@ export const posts = new Hono<AppEnv>()
       await insertStatusChange.run(post.id, "open", team?.id ?? null, author);
       return post;
     });
+    if (created && "wait" in created) return cooldownRefusal(c, "post", created.wait);
     if (!created) return c.json({ error: "Could not create post" }, 500);
 
     const post = await getPost.get({
@@ -994,7 +1005,7 @@ export const posts = new Hono<AppEnv>()
       const clean = sanitizeHtml(body);
       if (isEmptyHtml(clean)) return c.json({ error: "Comment cannot be empty" }, 400);
 
-      const row = await addComment(
+      const added = await addComment(
         id,
         replyTo,
         author,
@@ -1003,7 +1014,10 @@ export const posts = new Hono<AppEnv>()
         team?.id ?? null,
         team?.avatarUrl ?? null,
         team?.staff ? team.roles : [],
+        await cooldownFor(c, "comment"),
       );
+      if (added.wait > 0) return cooldownRefusal(c, "comment", added.wait);
+      const row = added.row;
       if (!row) return c.json({ error: "Could not create comment" }, 500);
       await autoFollow(id, team?.id ?? null, "comment");
       const origin = publicOrigin(c);

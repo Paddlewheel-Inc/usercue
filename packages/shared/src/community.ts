@@ -28,3 +28,17 @@ export function normalizeBio(value: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+export const COOLDOWN_MAX_SECONDS = 86_400;
+export const COOLDOWN_CHOICES = [0, 10, 30, 60, 300, 600, 1800, 3600, 86_400] as const;
+export const COOLDOWN_CODE = "cooldown";
+
+export function formatWait(seconds: number): string {
+  const unit = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  if (seconds < 60) return unit(Math.max(1, Math.ceil(seconds)), "second");
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return unit(minutes, "minute");
+  const hours = Math.ceil(seconds / 3600);
+  if (hours < 24) return unit(hours, "hour");
+  return unit(Math.ceil(seconds / 86_400), "day");
+}

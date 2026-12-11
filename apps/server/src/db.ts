@@ -1451,6 +1451,30 @@ const MIGRATE = `
   CREATE INDEX IF NOT EXISTS comment_revisions_comment ON comment_revisions(comment_id, id);
 
   ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS post_cooldown_seconds INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS comment_cooldown_seconds INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS action_cooldowns (
+    actor   TEXT NOT NULL,
+    kind    TEXT NOT NULL CHECK (kind IN ('post', 'comment')),
+    last_at BIGINT NOT NULL,
+    PRIMARY KEY (actor, kind)
+  );
+  CREATE INDEX IF NOT EXISTS action_cooldowns_last_at ON action_cooldowns(last_at);
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'skip_cooldowns_permission') THEN
+      UPDATE roles
+      SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      UPDATE api_keys
+      SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb;
+      INSERT INTO schema_marks (key) VALUES ('skip_cooldowns_permission');
+    END IF;
+  END $$;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["skip_cooldowns"]'::jsonb;
 `;
 
 function ident(name: string): string {

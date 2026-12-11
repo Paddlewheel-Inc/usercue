@@ -184,6 +184,8 @@ test.skipIf(!databaseUrl)("reports, pins, guidelines, archiving and profiles", a
         recapEnabled: true,
         visitorGuide: false,
         onlineIndicators: true,
+        postCooldownSeconds: 0,
+        commentCooldownSeconds: 0,
       },
       lateReport: 201,
       unarchiveKept: 200,
