@@ -114,7 +114,10 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
             disabled={remove.isPending}
             onClick={() => {
               if (!confirm("Delete this task?")) return;
-              remove.mutate(task.id, { onSuccess: onDeleted });
+              remove.mutate(task.id, {
+                onSuccess: onDeleted,
+                onError: (cause) => toast({ message: cause.message, tone: "error" }),
+              });
             }}
           >
             <Trash />
@@ -347,7 +350,7 @@ function Requests({ task }: { task: TaskDetailData }) {
         posts={task.posts}
         canEdit
         pending={link.isPending || unlink.isPending}
-        error={link.error}
+        error={link.error ?? unlink.error}
         onLink={(postId, done) => link.mutate({ id: task.id, postId }, { onSuccess: done })}
         onUnlink={(postId) => unlink.mutate({ id: task.id, postId })}
       />
@@ -473,6 +476,7 @@ function ActivityRun({ taskId, items }: { taskId: number; items: TaskActivity[] 
 
 function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) {
   const remove = useDeleteTaskActivity();
+  const toast = useToast();
 
   if (item.kind === "status") {
     const status = item.value as TaskStatus;
@@ -523,9 +527,14 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
             <button
               type="button"
               aria-label="Delete update"
-              className="ml-auto text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
+              className="ml-auto text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
               disabled={remove.isPending}
-              onClick={() => remove.mutate({ id: taskId, activityId: item.id })}
+              onClick={() =>
+                remove.mutate(
+                  { id: taskId, activityId: item.id },
+                  { onError: (cause) => toast({ message: cause.message, tone: "error" }) },
+                )
+              }
             >
               <Trash width={13} height={13} />
             </button>

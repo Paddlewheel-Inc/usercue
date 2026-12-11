@@ -1,4 +1,5 @@
 import { db } from "./db";
+import type { WorkspaceRow } from "./workspace";
 
 export const ONLINE_WINDOW_SECONDS = 5 * 60;
 const WRITE_EVERY_MS = 60_000;
@@ -35,8 +36,8 @@ export function notePresence(userId: number) {
   touch.run(userId).catch(() => lastWrite.delete(userId));
 }
 
-export async function onlineIndicatorsEnabled() {
-  return ((await readWorkspace.get())?.online_indicators ?? 1) === 1;
+export async function onlineIndicatorsEnabled(workspace?: Pick<WorkspaceRow, "online_indicators">) {
+  return ((workspace ?? (await readWorkspace.get()))?.online_indicators ?? 1) === 1;
 }
 
 export async function setOnlineIndicators(enabled: boolean) {

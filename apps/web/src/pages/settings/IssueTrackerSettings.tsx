@@ -316,7 +316,9 @@ function JiraSettings({ data }: { data: Settings["jira"] }) {
               disabled={removeSecret.isPending}
               onClick={() => {
                 createSecret.reset();
-                removeSecret.mutate();
+                removeSecret.mutate(undefined, {
+                  onError: (cause) => toast({ message: cause.message, tone: "error" }),
+                });
               }}
             >
               Turn off
@@ -335,7 +337,9 @@ function JiraSettings({ data }: { data: Settings["jira"] }) {
               ) {
                 return;
               }
-              createSecret.mutate();
+              createSecret.mutate(undefined, {
+                onError: (cause) => toast({ message: cause.message, tone: "error" }),
+              });
             }}
           >
             {data.webhookSecretSet ? "New secret" : "Create secret"}

@@ -16,9 +16,11 @@ function visibleRows<T extends { id: number }>(data: InfiniteData<T[]>): T[] {
 export function usePagedList<T extends { id: number }>(
   queryKey: readonly unknown[],
   load: (page: { limit: string; offset: string }) => Promise<T[]>,
+  enabled = true,
 ) {
   return useInfiniteQuery({
     queryKey,
+    enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => load({ limit: String(PAGE_SIZE + 1), offset: String(pageParam) }),
     getNextPageParam: (last, _pages, offset) =>

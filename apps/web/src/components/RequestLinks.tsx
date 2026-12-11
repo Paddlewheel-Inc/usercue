@@ -88,7 +88,7 @@ export function RequestLinks({
               {canEdit && (
                 <button
                   type="button"
-                  className="mr-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] text-faint opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
+                  className="mr-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
                   disabled={pending}
                   onClick={() => onUnlink(post.id)}
                 >

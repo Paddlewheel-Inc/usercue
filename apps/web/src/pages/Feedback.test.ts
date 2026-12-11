@@ -55,3 +55,22 @@ test("the chosen status and sort are marked as pressed", () => {
   expect(html).toMatch(/<button type="button" aria-pressed="true"[^>]*>Top<\/button>/);
   expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>New<\/button>/);
 });
+
+test("a cold load waits for the board list before asking for posts", () => {
+  const client = new QueryClient();
+  client.setQueryData(["me"], { user: null });
+  renderToStaticMarkup(
+    createElement(Router, {
+      ssrPath: "/",
+      children: createElement(QueryClientProvider, { client }, createElement(Feedback)),
+    }),
+  );
+  const waiting = (key: string) =>
+    client
+      .getQueryCache()
+      .findAll({ queryKey: [key] })
+      .map(({ options }) => ("enabled" in options ? options.enabled : true));
+  expect(waiting("posts")).toEqual([false]);
+  expect(waiting("counts")).toEqual([false]);
+  client.clear();
+});

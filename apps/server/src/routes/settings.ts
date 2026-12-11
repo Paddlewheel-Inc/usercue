@@ -21,6 +21,7 @@ import { expiryFrom, isExpired } from "../apikey-expiry";
 import { needsOwnerApproval, queueInvite, queueRoleChange } from "../approvals";
 import { recordAudit } from "../audit";
 import { activeProvider, captchaProviderDetails, captchaSettings } from "../captcha";
+import { unsubscribeUser } from "../changelogSubscribers";
 import { db } from "../db";
 import { planSnapshot, withinPlanLimit } from "../entitlements";
 import { env } from "../env";
@@ -1221,7 +1222,10 @@ export const settings = new Hono<AppEnv>()
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
       const denied = await protectOwner(c, person, true);
       if (denied) return denied;
-      await deleteUser.run(id);
+      await db.transaction(async () => {
+        await unsubscribeUser(id);
+        await deleteUser.run(id);
+      });
       await recordAudit(c, "user.deleted", `Deleted user ${person.name}`);
       return c.json({ ok: true });
     },

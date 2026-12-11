@@ -383,7 +383,7 @@ export function TaskBrowser({
                             if (closed) toggle(group.key);
                             setAddingTo(group.key);
                           }}
-                          className="inline-flex size-6 items-center justify-center rounded-md text-faint opacity-0 transition hover:bg-fg/[0.08] hover:text-fg focus-visible:opacity-100 group-hover/head:opacity-100"
+                          className="inline-flex size-6 items-center justify-center rounded-md text-faint pointer-fine:opacity-0 transition hover:bg-fg/[0.08] hover:text-fg focus-visible:opacity-100 group-hover/head:opacity-100"
                         >
                           <Plus width={13} height={13} />
                         </button>
