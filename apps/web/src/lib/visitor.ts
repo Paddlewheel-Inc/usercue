@@ -6,7 +6,8 @@ const SESSION_PATTERN = /^[A-Za-z0-9_-]{40,64}$/;
 export const isEmbedded = () => window.location.pathname.startsWith("/embed");
 
 function createId() {
-  return crypto.randomUUID().replaceAll("-", "");
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export function visitorId(): string {

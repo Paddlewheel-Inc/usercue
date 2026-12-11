@@ -142,7 +142,7 @@ export function App() {
   if (isLoading) {
     return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   }
-  if (isError || !me) {
+  if (!me) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-bg px-4 text-center">
         <p className="text-[13px] font-medium">
