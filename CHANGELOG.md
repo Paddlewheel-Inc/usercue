@@ -8,6 +8,7 @@
 - Settings ask you to confirm before changes that could lock people out or hide things from them: turning off guest posting, hiding the changelog, turning off password sign-in or a sign-in provider, limiting who can see a board, taking a role or permission away from people, suspending or deleting an account, requiring two-factor for staff, handing over primary ownership, turning off email sending, and starting auto-archive. Turning something back on never asks, and every other setting still saves straight away.
 - Browser tabs now name the page you're on, followed by your workspace name, for example "Roadmap · Acme Feedback" or "Dark mode for the whole app · Acme Feedback". This covers the board, posts, roadmap, changelog, profiles, sign-in pages, your account, and every staff and Settings page. Without a workspace name, tabs use "UserCue". Posts and profiles you can't see show "Post not found" or "Private profile" instead of their real title. Signed in, the tab also shows how many notifications you haven't read, and shared links to the roadmap, changelog and sign-in pages name the page in link previews.
 - Votes: when an account has more than one vote on the same suggestion, left over from before votes were tied to accounts across devices, the extra votes are removed and the count corrected. This runs when the server starts and after a backup is restored.
+- Changelog emails: deleting a user in Settings now also removes their changelog email subscription. Before, the deleted account's address kept getting every new update.
 
 ## [1.4.4]
 
