@@ -42,27 +42,92 @@ FORCE=0
 UPGRADE=1
 
 if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
-  B=$'\033[1m'; R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; C=$'\033[36m'; D=$'\033[90m'; N=$'\033[0m'
+  B=$'\033[1m'; R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; D=$'\033[90m'; N=$'\033[0m'
+  if [[ "${COLORTERM:-}" =~ ^(truecolor|24bit)$ ]]; then
+    SHADES=($'\033[38;2;255;122;179m' $'\033[38;2;255;77;155m' $'\033[38;2;255;43;135m' $'\033[38;2;215;15;104m')
+  elif [[ "${TERM:-}" == *256color* ]]; then
+    SHADES=($'\033[38;5;211m' $'\033[38;5;205m' $'\033[38;5;198m' $'\033[38;5;161m')
+  else
+    SHADES=($'\033[35m' $'\033[35m' $'\033[35m' $'\033[35m')
+  fi
+  A="${SHADES[2]}"
 else
-  B=""; R=""; G=""; Y=""; C=""; D=""; N=""
+  B=""; R=""; G=""; Y=""; A=""; D=""; N=""
+  SHADES=("" "" "" "")
 fi
 
 case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
   *UTF-8*|*utf-8*|*UTF8*|*utf8*)
-    SYM_OK="✔"; SYM_ERR="✖"; SYM_WARN="⚠"; SYM_ARROW="➜"; SYM_POINTER="❯"; KEYS_MOVE="↑↓"
-    KEYS_SIDE="←→"; LEFT="‹"; RIGHT="›"; ELLIPSIS="…"
+    SYM_OK="✔"; SYM_ERR="✖"; SYM_WARN="▲"; SYM_STEP="◆"; SYM_POINTER="❯"; KEYS_MOVE="↑↓"
+    KEYS_SIDE="←→"; LEFT="‹"; RIGHT="›"; ELLIPSIS="…"; DOT="·"; RAIL="│"; RAIL_END="└"
+    BOX_TL="╭"; BOX_TR="╮"; BOX_BL="╰"; BOX_BR="╯"; BOX_H="─"; BOX_V="│"
     SPINNER=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) ;;
   *)
-    SYM_OK="OK"; SYM_ERR="x"; SYM_WARN="!"; SYM_ARROW="==>"; SYM_POINTER=">"; KEYS_MOVE="Up/Down"
-    KEYS_SIDE="Left/Right"; LEFT="<"; RIGHT=">"; ELLIPSIS="..."
+    SYM_OK="OK"; SYM_ERR="x"; SYM_WARN="!"; SYM_STEP="*"; SYM_POINTER=">"; KEYS_MOVE="Up/Down"
+    KEYS_SIDE="Left/Right"; LEFT="<"; RIGHT=">"; ELLIPSIS="..."; DOT="-"; RAIL="|"; RAIL_END="+"
+    BOX_TL="+"; BOX_TR="+"; BOX_BL="+"; BOX_BR="+"; BOX_H="-"; BOX_V="|"
     SPINNER=('|' '/' '-' '\') ;;
 esac
 
-step() { printf '\n%s%s%s %s%s%s\n' "$G" "$SYM_ARROW" "$N" "$B" "$*" "$N"; }
-info() { printf '    %s%s%s\n' "$D" "$*" "$N"; }
-ok()   { printf '    %s%s%s %s\n' "$G" "$SYM_OK" "$N" "$*"; }
-warn() { printf '%s%s warn%s  %s\n' "$Y" "$SYM_WARN" "$N" "$*" >&2; }
-die()  { printf '%s%s error%s %s\n' "$R" "$SYM_ERR" "$N" "$*" >&2; exit 1; }
+PAD="  "
+
+step() {
+  if [ "$PAD" = "  " ]; then printf '\n'; else printf '%s\n' "${PAD% }"; fi
+  PAD="  $D$RAIL$N "
+  printf '  %s%s%s %s%s%s\n' "$A" "$SYM_STEP" "$N" "$B" "$*" "$N"
+}
+
+rail_end() {
+  if [ "$PAD" != "  " ]; then printf '%s\n  %s%s%s ' "${PAD% }" "$D" "$RAIL_END" "$N"; else printf '  '; fi
+  printf '%s\n' "$1"
+  PAD="  "
+}
+
+info() { printf '%s%s%s%s\n' "$PAD" "$D" "$*" "$N"; }
+ok()   { printf '%s%s%s%s %s\n' "$PAD" "$G" "$SYM_OK" "$N" "$*"; }
+warn() { printf '%s%s%s%s %s\n' "$PAD" "$Y" "$SYM_WARN" "$N" "$*" >&2; }
+die()  { rail_end "$R$SYM_ERR$N $*" >&2; exit 1; }
+
+duration() {
+  if [ "$1" -ge 60 ]; then printf '%dm %02ds' $(( $1 / 60 )) $(( $1 % 60 )); else printf '%ds' "$1"; fi
+}
+
+took() {
+  local seconds=$(( SECONDS - $1 ))
+  if [ "$seconds" -ge 3 ]; then printf '  %s%s%s' "$D" "$(duration "$seconds")" "$N"; fi
+}
+
+banner() {
+  local line shade=0
+  if [ ! -t 1 ]; then printf 'UserCue installer\n'; return 0; fi
+  printf '\n'
+  while IFS= read -r line; do
+    printf '  %s%s%s%s\n' "$B" "${SHADES[shade]}" "$line" "$N"
+    shade=$(( shade + 1 ))
+  done <<'EOF'
+ _   _              ___
+| | | |___ ___ _ _ / __|  _ ___
+| |_| (_-</ -_) '_| (_| || / -_)
+ \___//__/\___|_|  \___\_,_\___|
+EOF
+  printf '  %sInstaller%s\n' "$D" "$N"
+}
+
+card() {
+  local title="$1" url="$2" width bar
+  width=$(( ${#title} > ${#url} ? ${#title} : ${#url} ))
+  if [ $(( width + 12 )) -gt "$COLS" ]; then
+    printf '\n  %s%s%s\n  %s%s%s\n' "$G$B" "$title" "$N" "$A$B" "$url" "$N"
+    return 0
+  fi
+  printf -v bar '%*s' $(( width + 6 )) ''
+  printf '\n  %s%s%s%s%s\n' "$A" "$BOX_TL" "${bar// /$BOX_H}" "$BOX_TR" "$N"
+  printf '  %s%s%s%s%s\n' "$A" "$BOX_V" "$bar" "$BOX_V" "$N"
+  printf '  %s%s%s   %s%-*s%s   %s%s%s\n' "$A" "$BOX_V" "$N" "$G$B" "$width" "$title" "$N" "$A" "$BOX_V" "$N"
+  printf '  %s%s%s   %s%-*s%s   %s%s%s\n' "$A" "$BOX_V" "$N" "$A$B" "$width" "$url" "$N" "$A" "$BOX_V" "$N"
+  printf '  %s%s%s%s%s\n' "$A" "$BOX_V" "$bar" "$BOX_V" "$N"
+  printf '  %s%s%s%s%s\n' "$A" "$BOX_BL" "${bar// /$BOX_H}" "$BOX_BR" "$N"
+}
 
 usage() {
   cat <<EOF
@@ -232,12 +297,12 @@ tui_restore() {
 
 tui_quit() {
   tui_clear
-  printf '\n  %s\n' "${1:-Stopped. Nothing was changed.}"
+  rail_end "${1:-Stopped. Nothing was changed.}"
   exit "${2:-130}"
 }
 
 fit() {
-  local text="$1" max="${2:-$(( COLS - 6 ))}"
+  local text="$1" max="${2:-$(( COLS - 8 ))}"
   if [ "$max" -lt 1 ]; then return 0; fi
   if [ "${#text}" -gt "$max" ]; then text="${text:0:max-1}$ELLIPSIS"; fi
   printf '%s' "$text"
@@ -255,7 +320,7 @@ tui_line() {
 
 tui_done() {
   tui_clear
-  printf '  %s%s%s %s %s%s%s\n' "$G" "$SYM_OK" "$N" "$1" "$B" "$2" "$N"
+  printf '%s%s%s%s %s %s%s%s\n' "$PAD" "$G" "$SYM_OK" "$N" "$1" "$B" "$2" "$N"
 }
 
 read_key() {
@@ -286,30 +351,30 @@ tui_menu() {
   printf '\033[?25l'
   while true; do
     tui_clear
-    tui_line ""
-    tui_line "  $B$(fit "$title")$N"
+    tui_line "$PAD"
+    tui_line "$PAD$B$(fit "$title")$N"
     if [ -n "${MENU_NOTE:-}" ]; then
-      while IFS= read -r line; do tui_line "  $D$line$N"; done < <(printf '%s\n' "$MENU_NOTE" | fold -s -w $(( COLS - 4 )))
+      while IFS= read -r line; do tui_line "$PAD$D$line$N"; done < <(printf '%s\n' "$MENU_NOTE" | fold -s -w $(( COLS - 6 )))
     fi
     if [ -n "${MENU_BODY:-}" ]; then
-      tui_line ""
-      while IFS= read -r line; do tui_line "    $(fit "$line")"; done <<< "$MENU_BODY"
-      tui_line ""
+      tui_line "$PAD"
+      while IFS= read -r line; do tui_line "$PAD  $(fit "$line")"; done <<< "$MENU_BODY"
+      tui_line "$PAD"
     fi
     for i in "${!options[@]}"; do
       label="$(fit "${options[$i]%%|*}")"
       detail=""
       if [[ "${options[$i]}" == *"|"* ]]; then
-        detail="$(fit "${options[$i]#*|}" $(( COLS - 10 - ${#label} )))"
+        detail="$(fit "${options[$i]#*|}" $(( COLS - 12 - ${#label} )))"
         if [ -n "$detail" ]; then detail="  $D$detail$N"; fi
       fi
       if [ "$i" -eq "$selected" ]; then
-        tui_line "  $C$SYM_POINTER $B$label$N$detail"
+        tui_line "$PAD$A$SYM_POINTER $B$label$N$detail"
       else
-        tui_line "    $label$detail"
+        tui_line "$PAD  $label$detail"
       fi
     done
-    tui_line "  $D$KEYS_MOVE move · Enter choose${MENU_BACK:+ · Esc back} · q quit$N"
+    tui_line "$PAD$D$(fit "$KEYS_MOVE move $DOT Enter choose${MENU_BACK:+ $DOT Esc back} $DOT q quit")$N"
     read_key
     case "$KEY" in
       up) selected=$(( (selected - 1 + ${#options[@]}) % ${#options[@]} )) ;;
@@ -329,10 +394,10 @@ tui_prompt() {
   local question="$1" default="${2:-}" validator="${3:-}" answer="" error=""
   while true; do
     tui_clear
-    tui_line ""
-    tui_line "  $B$(fit "$question")$N${default:+  $D(Enter for $default)$N}"
-    if [ -n "$error" ]; then tui_line "  $R$error$N"; fi
-    printf '  %s%s%s ' "$C" "$SYM_POINTER" "$N"
+    tui_line "$PAD"
+    tui_line "$PAD$B$(fit "$question")$N${default:+  $D(Enter for $default)$N}"
+    if [ -n "$error" ]; then tui_line "$PAD$R$error$N"; fi
+    printf '%s%s%s%s ' "$PAD" "$A" "$SYM_POINTER" "$N"
     printf '\033[?25h'
     stty echo icanon <&3
     if ! IFS= read -r -u 3 answer; then stty -echo -icanon min 1 time 0 <&3; tui_quit; fi
@@ -352,18 +417,18 @@ tui_window() {
     from="$(printf '%02d:00' "$start")"
     until="$(printf '%02d:00' "$end")"
     if [ "$focus" -eq 0 ]; then
-      from="$C$B$LEFT $from $RIGHT$N"; until="  $until  "
+      from="$A$B$LEFT $from $RIGHT$N"; until="  $until  "
     else
-      from="  $from  "; until="$C$B$LEFT $until $RIGHT$N"
+      from="  $from  "; until="$A$B$LEFT $until $RIGHT$N"
     fi
     tui_clear
-    tui_line ""
-    tui_line "  ${B}When should updates run?$N"
-    tui_line "  $D$(fit "Times are in $UPDATE_ZONE. Each update starts at a random moment in the window.")$N"
-    tui_line ""
-    tui_line "    From $from    Until $until"
-    if [ -n "$error" ]; then tui_line "  $R$error$N"; fi
-    tui_line "  $D$KEYS_SIDE change hour · Tab switch · Enter save · q quit$N"
+    tui_line "$PAD"
+    tui_line "$PAD${B}When should updates run?$N"
+    tui_line "$PAD$D$(fit "Times are in $UPDATE_ZONE. Each update starts at a random moment in the window.")$N"
+    tui_line "$PAD"
+    tui_line "$PAD  From $from    Until $until"
+    if [ -n "$error" ]; then tui_line "$PAD$R$error$N"; fi
+    tui_line "$PAD$D$(fit "$KEYS_SIDE change hour $DOT Tab switch $DOT Enter save $DOT q quit")$N"
     read_key
     case "$KEY" in
       left)
@@ -386,27 +451,27 @@ tui_window() {
 }
 
 run_step() {
-  local doing="$1" done_label="$2" status=0 frame=0 pid
+  local doing="$1" done_label="$2" status=0 frame=0 pid started="$SECONDS"
   shift 2
   if [ "$TUI" -ne 1 ]; then
     "$@" < /dev/null || return
-    ok "$done_label"
+    ok "$done_label$(took "$started")"
     return 0
   fi
   printf '\033[?25l'
   "$@" < /dev/null >> "$INSTALL_LOG" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    printf '\r  %s%s%s %s\033[K' "$C" "${SPINNER[frame % ${#SPINNER[@]}]}" "$N" "$doing"
+    printf '\r%s%s%s%s %s%s\033[K' "$PAD" "$A" "${SPINNER[frame % ${#SPINNER[@]}]}" "$N" "$doing" "$(took "$started")"
     frame=$(( frame + 1 ))
     sleep 0.1
   done
   wait "$pid" || status=$?
   if [ "$status" -eq 0 ]; then
-    printf '\r  %s%s%s %s\033[K\n' "$G" "$SYM_OK" "$N" "$done_label"
+    printf '\r%s%s%s%s %s%s\033[K\n' "$PAD" "$G" "$SYM_OK" "$N" "$done_label" "$(took "$started")"
   else
-    printf '\r  %s%s%s %s\033[K\n' "$R" "$SYM_ERR" "$N" "$doing"
-    tail -n 20 "$INSTALL_LOG" | sed "s/^/    $D/; s/\$/$N/"
+    printf '\r%s%s%s%s %s\033[K\n' "$PAD" "$R" "$SYM_ERR" "$N" "$doing"
+    tail -n 20 "$INSTALL_LOG" | sed "s/^/$PAD  $D/; s/\$/$N/"
   fi
   printf '\033[?25h'
   return "$status"
@@ -906,7 +971,7 @@ summary() {
     rows="$(printf '%-19s %s\n' "${details[@]}")"
     MENU_BODY="$rows" tui_menu "Ready to install UserCue" "Install" "Change an answer" "Advanced" "Quit"
     case "$REPLY" in
-      0) printf '%s\n' "$rows" | sed 's/^/    /'; return 0 ;;
+      0) printf '%s\n' "$rows" | sed "s/^/$PAD  /"; return 0 ;;
       1) change_answer ;;
       2) advanced ;;
       *) tui_quit "Stopped. Nothing was installed." ;;
@@ -915,6 +980,7 @@ summary() {
 }
 
 fresh_questions() {
+  step "Choosing your settings"
   find_server_ip
   if [ -n "$DOMAIN" ]; then
     check_domain "$DOMAIN" >/dev/null || die "Use a hostname for --domain."
@@ -990,20 +1056,21 @@ restore_backup() {
         die "The restore stopped with an error. Details are in $INSTALL_DIR/logs/update.log."
       fi ;;
   esac
-  printf '\n  %s%s%s UserCue %s is running from the backup.%s\n\n' "$G" "$B" "$SYM_OK" "${name#*-}" "$N"
+  rail_end "$G$B$SYM_OK UserCue ${name#*-} is running from the backup.$N"
+  printf '\n'
   exit 0
 }
 
 show_logs() {
-  printf '\n  %sUpdate log%s\n' "$B" "$N"
+  printf '%s\n%s%sUpdate log%s\n' "$PAD" "$PAD" "$B" "$N"
   if [ -f "$INSTALL_DIR/logs/update.log" ]; then
-    tail -n 40 "$INSTALL_DIR/logs/update.log" | sed 's/^/    /'
+    tail -n 40 "$INSTALL_DIR/logs/update.log" | sed "s/^/$PAD  /"
   else
-    printf '    No updates yet.\n'
+    printf '%s  No updates yet.\n' "$PAD"
   fi
-  printf '\n  %sUserCue%s\n' "$B" "$N"
-  (cd "$INSTALL_DIR" && docker compose logs --no-color --tail 40 app 2>&1 | sed 's/^/    /') || true
-  printf '\n  %sPress any key to go back.%s' "$D" "$N"
+  printf '%s\n%s%sUserCue%s\n' "$PAD" "$PAD" "$B" "$N"
+  (cd "$INSTALL_DIR" && docker compose logs --no-color --tail 40 app 2>&1 | sed "s/^/$PAD  /") || true
+  printf '%s\n%s%sPress any key to go back.%s' "$PAD" "$PAD" "$D" "$N"
   read_key
   printf '\n'
   if [ "$KEY" = quit ]; then tui_quit "Nothing was changed." 0; fi
@@ -1011,6 +1078,7 @@ show_logs() {
 
 existing_menu() {
   local options backup title choice script="$INSTALL_DIR/scripts/usercue-update.sh"
+  step "Existing install"
   while true; do
     options=()
     backup="$(newest_backup || true)"
@@ -1370,7 +1438,7 @@ wait_for_app() {
 }
 
 finish() {
-  local updates running
+  local updates running url="${PUBLIC_URL:-http://127.0.0.1:$PORT}"
   if [ -n "$UPDATES_NOTE" ]; then
     updates="$UPDATES_NOTE"
   elif [ "$AUTO_UPDATES" = on ]; then
@@ -1380,24 +1448,6 @@ finish() {
   fi
   running="$(read_setting USERCUE_VERSION)"
   running="${running:-${DEPLOY_REF:-$image}}"
-  cat <<EOF
-
-${G}${B}${SYM_OK} UserCue is running.${N}
-
-  URL:        ${C}${B}${PUBLIC_URL:-http://127.0.0.1:$PORT}${N}
-  Version:    $running
-  Updates:    $updates
-  Install:    $INSTALL_DIR
-  Config:     $INSTALL_DIR/.env   ${Y}${B}(back this up!)${N}${N}
-
-Useful commands (run from $INSTALL_DIR):
-  docker compose logs -f app      ${D}# view logs${N}
-  docker compose restart          ${D}# restart${N}
-  docker compose down             ${D}# stop${N}
-
-To update, change settings or restore a backup, run the install command again. Your .env and data are kept.
-EOF
-
   if [ -n "$NEXT_MAJOR" ] && [ "$TARGET_RELEASE" != "$NEXT_MAJOR" ]; then
     info "UserCue $NEXT_MAJOR is a new major version, which can need changes on the server. Read its release notes, then run the installer again with --branch $NEXT_MAJOR to move to it."
   fi
@@ -1411,16 +1461,35 @@ EOF
   if [ "$REBOOT_NEEDED" -eq 1 ]; then
     warn "The server needs a restart to finish installing updates. Restart it when it suits you: UserCue starts again on its own."
   fi
+  rail_end "Done in $(duration $(( SECONDS - STARTED )))"
+  card "UserCue is running." "$url"
+  cat <<EOF
+
+    ${D}Version${N}   $running
+    ${D}Updates${N}   $updates
+    ${D}Install${N}   $INSTALL_DIR
+    ${D}Config${N}    $INSTALL_DIR/.env  ${Y}${B}(back this up!)${N}
+
+  Useful commands, run from $INSTALL_DIR:
+    docker compose logs -f app      ${D}# view logs${N}
+    docker compose restart          ${D}# restart${N}
+    docker compose down             ${D}# stop${N}
+
+  To update, change settings or restore a backup, run the install command again.
+  Your .env and data are kept.
+
+EOF
 }
 
 main() {
   tui_start
-  if [ "$TUI" -eq 1 ]; then printf '\n  %sUserCue installer%s\n' "$B" "$N"; fi
+  banner
   preflight
   choose_target
   if [ "$TUI" -eq 1 ]; then
     if [ "$EXISTING" -eq 1 ]; then existing_menu; else fresh_questions; fi
   fi
+  STARTED="$SECONDS"
   resolve_address
   plan_update
   fetch_code

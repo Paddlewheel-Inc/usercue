@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Installer: on Debian and Ubuntu, the installer now upgrades the server's packages with `apt-get update` and `apt-get upgrade` whenever it installs, updates or reconfigures UserCue, just before it starts the app. It runs without questions and keeps configuration files you've changed. If Docker is upgraded, every container on the server restarts, and UserCue starts again on its own. The installer says at the end if the server needs a restart. The summary screen shows the upgrade, and Advanced or `--no-upgrade` turns it off.
+- Installer: the installer has a new look. It opens with a UserCue banner, joins each step to its results with a line down the left, shows how long the slower steps take, and ends with the address in a box once UserCue is running. Colours follow UserCue's pink. Terminals without UTF-8 get plain characters, and `NO_COLOR=1` still turns colour off.
 
 ## [1.4.4]
 
