@@ -22,3 +22,28 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "the similar posts query can still use the search index",
+  () =>
+    withDatabase(`
+    const { app } = await import("./apps/server/src/app");
+    const ideas = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+    await db.query("INSERT INTO posts (board_id, title, body, author_name) VALUES (?, 'Export reports to CSV', '', 'x')").run(ideas.id);
+    const proto = Object.getPrototypeOf(db.query("SELECT 1"));
+    const all = proto.all;
+    let search;
+    proto.all = function (...args) {
+      if (this.text.includes("to_tsquery")) search = { text: this.text, params: args[0] };
+      return all.apply(this, args);
+    };
+    assert.equal((await app.request("/api/posts/similar?q=" + encodeURIComponent("Export reports"))).status, 200);
+    proto.all = all;
+    const plan = await db.transaction(async () => {
+      await db.exec("SET LOCAL enable_seqscan = off");
+      return db.query("EXPLAIN " + search.text).all(search.params);
+    });
+    assert.match(plan.map((row) => Object.values(row)[0]).join("\\n"), /posts_search/);
+  `),
+  30000,
+);
