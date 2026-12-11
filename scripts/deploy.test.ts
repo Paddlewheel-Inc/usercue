@@ -31,6 +31,7 @@ const env = {
   USERCUE_TLS_KEY_EXCHANGE: "",
   USERCUE_PORT: "",
   PUBLIC_URL: "",
+  USERCUE_REBOOT_FLAG: join(root, "no-restart-needed"),
 };
 
 function git(...args: string[]) {
@@ -200,6 +201,15 @@ beforeAll(() => {
   stub("timedatectl", "echo Europe/London");
   stub("sleep", "exit 0");
   stub(
+    "apt-get",
+    `echo "apt-get frontend=$DEBIAN_FRONTEND $*" >> "$COMMAND_LOG"
+case "$*" in
+  *update) exit "\${STUB_APT_UPDATE_EXIT:-0}" ;;
+  *--simulate*) [ -z "\${STUB_APT_PLAN_EXIT:-}" ] || exit "$STUB_APT_PLAN_EXIT"; i=0; while [ "$i" -lt "\${STUB_APT_UPGRADES:-0}" ]; do echo "Inst package$i [1.0] (1.1 stable)"; i=$((i + 1)); done ;;
+  *upgrade*) exit "\${STUB_APT_UPGRADE_EXIT:-0}" ;;
+esac`,
+  );
+  stub(
     "docker",
     'echo "docker $*" >> "$COMMAND_LOG"; if [ "$*" = "compose version --short" ]; then echo 2.30.0; fi',
   );
@@ -339,7 +349,9 @@ test("a direct HTTP address follows its port and a missing proxy address stays u
 });
 
 test("the interactive install asks for the address, port and updates, then shows a summary", async () => {
-  const result = await drive("menu-address", ["\x1b[B", "\r", "\r", "\r", "\r"]);
+  const result = await drive("menu-address", ["\x1b[B", "\r", "\r", "\r", "\r"], [], {
+    STUB_APT_UPGRADES: "2",
+  });
   expect(result.screen).toContain("How will people reach UserCue?");
   expect(result.screen).toContain("At this server's address");
   expect(result.text).toContain("Yes, from 02:00 to 03:00");
@@ -351,7 +363,29 @@ test("the interactive install asks for the address, port and updates, then shows
   expect(result.setting("USERCUE_AUTO_UPDATES")).toBe("on");
   expect(result.setting("PUBLIC_URL")).toBe("http://192.0.2.10:3000");
   expect(result.text).toContain("✔ Started UserCue");
+  expect(result.text).toMatch(/Server packages +Upgrade with apt-get/);
+  expect(result.text).toContain("✔ Upgraded 2 packages");
 });
+
+test("Advanced can leave the server's packages as they are", async () => {
+  const result = await drive("menu-no-upgrade", [
+    "\x1b[B",
+    "\r",
+    "\r",
+    "\r",
+    "\x1b[B",
+    "\x1b[B",
+    "\r",
+    "\x1b[B",
+    "\r",
+    "\x1b[B",
+    "\r",
+    "\r",
+  ]);
+  expect(result.code).toBe(0);
+  expect(result.text).toMatch(/Server packages +Leave as they are/);
+  expect(result.log).not.toContain("apt-get");
+}, 20_000);
 
 test("choosing a domain asks for it, rejects a bad one and sets up HTTPS", async () => {
   const result = await drive("menu-domain", [
@@ -372,6 +406,7 @@ test("q quits before anything is written and restores the cursor", async () => {
   expect(result.code).toBe(130);
   expect(result.screen).toContain("\x1b[?25h");
   expect(existsSync(result.dir)).toBe(false);
+  expect(result.log).not.toContain("apt-get");
 });
 
 test("Ctrl-C restores the cursor and stops", async () => {
@@ -399,6 +434,83 @@ test("a fresh unattended install pins the newest stable release and turns on upd
   const units = result.log.indexOf("usercue-update.sh units");
   expect(units).toBeGreaterThan(-1);
   expect(units).toBeLessThan(result.log.indexOf("docker compose up"));
+});
+
+test("the server's packages are upgraded without questions before UserCue starts", () => {
+  const result = install("packages", [], { STUB_APT_UPGRADES: "3" });
+  expect(result.code).toBe(0);
+  expect(result.log).toContain("apt-get frontend=noninteractive -q -y ");
+  const update = result.log.indexOf(" update\n");
+  const upgrade = result.log.indexOf("=--force-confold upgrade --with-new-pkgs\n");
+  expect(update).toBeGreaterThan(-1);
+  expect(upgrade).toBeGreaterThan(update);
+  expect(upgrade).toBeLessThan(result.log.indexOf("docker compose up"));
+  for (const option of [
+    "-o DPkg::Lock::Timeout=300",
+    "-o Dpkg::Options::=--force-confdef",
+    "-o Dpkg::Options::=--force-confold",
+  ])
+    expect(result.log).toContain(option);
+  expect(result.output).toContain("Upgraded 3 packages");
+});
+
+test("a re-run upgrades packages after the update script has taken its backup", () => {
+  expect(install("packages-rerun", ["--branch", "v1.3.7"]).code).toBe(0);
+  const rerun = install("packages-rerun", [], { STUB_APT_UPGRADES: "1" });
+  expect(rerun.code).toBe(0);
+  const update = rerun.log.indexOf("usercue-update.sh run --to v1.4.2");
+  expect(update).toBeGreaterThan(-1);
+  expect(rerun.log.indexOf("=--force-confold upgrade --with-new-pkgs\n")).toBeGreaterThan(update);
+  expect(rerun.output).toMatch(/Upgraded 1 package(?!s)/);
+});
+
+test("packages that are already up to date aren't upgraded", () => {
+  const result = install("packages-current");
+  expect(result.code).toBe(0);
+  expect(result.log).not.toContain("=--force-confold upgrade --with-new-pkgs\n");
+  expect(result.output).toContain("Packages are up to date");
+});
+
+test("a failed package upgrade is reported and the install carries on", () => {
+  const result = install("packages-failed", [], {
+    STUB_APT_UPGRADES: "2",
+    STUB_APT_UPGRADE_EXIT: "100",
+  });
+  expect(result.code).toBe(0);
+  expect(result.error).toContain("Couldn't upgrade the server's packages");
+  expect(result.log).toContain("docker compose up");
+});
+
+test("an upgrade apt-get can't plan is reported instead of called up to date", () => {
+  const result = install("packages-unplanned", [], { STUB_APT_PLAN_EXIT: "100" });
+  expect(result.code).toBe(0);
+  expect(result.error).toContain("apt-get can't plan the upgrade");
+  expect(result.output).not.toContain("Packages are up to date");
+  expect(result.log).not.toContain("=--force-confold upgrade --with-new-pkgs\n");
+});
+
+test("--no-upgrade leaves the server's packages alone", () => {
+  const result = install("packages-skipped", ["--no-upgrade"], { STUB_APT_UPGRADES: "2" });
+  expect(result.code).toBe(0);
+  expect(result.log).not.toContain("apt-get");
+});
+
+test("a package update that needs a restart is mentioned at the end", () => {
+  const flag = join(root, "reboot-required");
+  writeFileSync(flag, "");
+  const result = install("packages-reboot", [], {
+    STUB_APT_UPGRADES: "1",
+    USERCUE_REBOOT_FLAG: flag,
+  });
+  expect(result.code).toBe(0);
+  expect(result.error).toContain("The server needs a restart to finish installing updates.");
+  const offline = install("packages-reboot-offline", [], {
+    STUB_APT_UPDATE_EXIT: "100",
+    USERCUE_REBOOT_FLAG: flag,
+  });
+  expect(offline.error).toContain("Couldn't check for package updates");
+  expect(offline.error).toContain("needs a restart");
+  expect(install("packages-no-reboot").error).not.toContain("needs a restart");
 });
 
 test("another registry can stand in for the published one, as in the update script", () => {

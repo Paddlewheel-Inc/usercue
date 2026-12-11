@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Installer: on Debian and Ubuntu, the installer now upgrades the server's packages with `apt-get update` and `apt-get upgrade` whenever it installs, updates or reconfigures UserCue, just before it starts the app. It runs without questions and keeps configuration files you've changed. If Docker is upgraded, every container on the server restarts, and UserCue starts again on its own. The installer says at the end if the server needs a restart. The summary screen shows the upgrade, and Advanced or `--no-upgrade` turns it off.
+
 ## [1.4.4]
 
 - Updates: installs made with the installer now follow stable releases, pinning the exact release image instead of `latest`. Every update downloads the new image first, takes a backup of the database, uploads, and settings, and restores it automatically if the new version doesn't start within 3 minutes. The newest 3 backups are kept. Automatic updates run at a random moment in a window you choose, 02:00 to 03:00 by default, and stay within the major version. They're on for new installs and off for existing ones until you turn them on. In Settings › Updates, owners can see the running and newest versions, press Update now and follow it on a progress bar, and change the schedule. They also see a dashboard notice when an update is available or didn't finish. Running the installer again on an existing server opens a menu to update, change automatic updates or the address, restore the newest backup, or read the recent logs. An install from the previous installer moves to the newest stable release, with a backup, the first time the installer runs again.
