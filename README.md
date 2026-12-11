@@ -243,7 +243,7 @@ bun run dev
 
 The app opens at [localhost:5173](http://localhost:5173) and the API at [localhost:3000](http://localhost:3000). The [development guide](docs/development.md) has the scripts, Docker setup, and project layout. Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and the [release guide](docs/releases.md) explains how changes ship.
 
-Found a bug or want a feature? [Open an issue](https://github.com/Paddlewheel-Inc/usercue/issues). For a security problem, please follow the [security policy](SECURITY.md) instead of posting it publicly. Questions and setup help are best in [Discord](https://discord.usercue.app). Release notes are in the [changelog](CHANGELOG.md).
+Before your first pull request, read [CONTRIBUTING.md](CONTRIBUTING.md). Found a bug or want a feature? [Open an issue](https://github.com/Paddlewheel-Inc/usercue/issues). For a security problem, please follow the [security policy](SECURITY.md) instead of posting it publicly. Questions and setup help are best in [Discord](https://discord.usercue.app). Release notes are in the [changelog](CHANGELOG.md).
 
 <br />
 
