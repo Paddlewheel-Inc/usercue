@@ -7,6 +7,7 @@ import {
   useDecideApproval,
   useSaveSecurity,
   useSecurity,
+  useSetCoOwner,
   useTransferPrimaryOwner,
 } from "../../lib/securityQueries";
 
@@ -21,6 +22,7 @@ export function SecuritySettings() {
       <TwoFactorRule data={data} />
       <PasswordResets data={data} />
       <PrimaryOwner data={data} />
+      <CoOwners data={data} />
     </div>
   );
 }
@@ -105,8 +107,8 @@ function TwoFactorRule({ data }: { data: SecurityData }) {
         <p className="mt-1 text-[12px] text-muted">
           Anyone with a password can turn on an authenticator app in Account. Turning it on,
           changing roles, inviting or removing staff, creating or changing API keys, deleting
-          boards, handing over primary ownership, and approving requests ask for a fresh code, or
-          the password when two-factor is off.
+          boards, handing over primary ownership, choosing co-owners, and approving requests ask for
+          a fresh code, or the password when two-factor is off.
         </p>
       </div>
       <Checkbox
@@ -212,6 +214,53 @@ function PrimaryOwner({ data }: { data: SecurityData }) {
           <ErrorText error={transfer.error} />
         </div>
       )}
+    </section>
+  );
+}
+
+function CoOwners({ data }: { data: SecurityData }) {
+  const setCoOwner = useSetCoOwner();
+  if (!data.isOwner) return null;
+  const others = data.owners.filter((owner) => owner.id !== data.primaryOwnerId);
+  const chosen = others.filter((owner) => owner.coOwner);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Co-owners</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          Other owners can't remove a co-owner. Only the primary owner can change their roles,
+          suspend them, or delete them.
+        </p>
+      </div>
+      {!data.isPrimaryOwner ? (
+        <>
+          <p className="text-[13px]">
+            {chosen.length === 0
+              ? "There are no co-owners."
+              : chosen.map((owner) => owner.name).join(", ")}
+          </p>
+          <p className="text-[12px] text-faint">Only the primary owner can choose co-owners.</p>
+        </>
+      ) : others.length === 0 ? (
+        <p className="text-[12px] text-muted">
+          Give someone the Owner role to make them a co-owner.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          {others.map((owner) => (
+            <Checkbox
+              key={owner.id}
+              checked={owner.coOwner}
+              disabled={setCoOwner.isPending}
+              onChange={(coOwner) => setCoOwner.mutate({ id: owner.id, coOwner })}
+            >
+              {owner.name}
+            </Checkbox>
+          ))}
+        </div>
+      )}
+      <ErrorText error={setCoOwner.error} />
     </section>
   );
 }

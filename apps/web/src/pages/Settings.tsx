@@ -1650,7 +1650,8 @@ function UsersSettings() {
           {shown.map((person) => {
             const self = person.id === me?.user?.id;
             const primary = person.id === data.primaryOwnerId;
-            const locked = self || primary;
+            const protectedCoOwner = person.coOwner && me?.user?.id !== data.primaryOwnerId;
+            const locked = self || primary || protectedCoOwner;
             return (
               <li
                 key={person.id}
@@ -1670,6 +1671,11 @@ function UsersSettings() {
                     {primary && (
                       <span className="inline-flex h-4 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent-text">
                         Primary owner
+                      </span>
+                    )}
+                    {person.coOwner && (
+                      <span className="inline-flex h-4 items-center rounded-full bg-accent-soft px-1.5 text-[10px] font-medium text-accent-text">
+                        Co-owner
                       </span>
                     )}
                     {person.suspended && (
