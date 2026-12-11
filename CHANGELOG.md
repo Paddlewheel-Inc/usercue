@@ -10,6 +10,7 @@
 - Votes: when an account has more than one vote on the same suggestion, left over from before votes were tied to accounts across devices, the extra votes are removed and the count corrected. This runs when the server starts and after a backup is restored.
 - Errors: actions that failed without saying so now show why. This covers Follow, changing a post's tags, Mark all read, logging out, deleting a task or a task update, unlinking a request from a task, removing a blocker, and turning off or creating the GitHub and Jira webhook secrets.
 - New posts: the "Already suggested?" list under the title now looks for similar posts once you pause typing, instead of after every key. Before, a title of about 35 characters used up the limit of 30 lookups a minute, and the list stopped following what you typed.
+- Embeds: when the widget signs people in from your own app, clicking a post or link opens it in a new tab again, as it does in other widgets. Since 1.4.3 it opened inside the widget, where the person was no longer signed in.
 
 ## [1.4.4]
 
