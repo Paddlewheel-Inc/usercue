@@ -116,10 +116,6 @@ export const EMAIL_SAMPLE_VALUES: Record<string, string> = {
   title: "Dark mode is here",
 };
 
-export function isEmailTemplateKind(value: unknown): value is EmailTemplateKind {
-  return typeof value === "string" && (EMAIL_TEMPLATE_KINDS as readonly string[]).includes(value);
-}
-
 export function unknownPlaceholders(kind: EmailTemplateKind, text: string): string[] {
   return unsupportedPlaceholders(EMAIL_TEMPLATE_INFO[kind].placeholders, text);
 }

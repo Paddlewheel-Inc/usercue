@@ -23,7 +23,6 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { runAutoReplies } from "../autoreplies";
 import {
-  type AnswerViewer,
   fieldValuesSql,
   loadBoardForm,
   preparePost,

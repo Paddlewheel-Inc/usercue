@@ -6,10 +6,6 @@ export const ISSUE_TRACKER_LABELS: Record<IssueTracker, string> = {
   jira: "Jira",
 };
 
-export function isIssueTracker(value: unknown): value is IssueTracker {
-  return typeof value === "string" && (ISSUE_TRACKERS as readonly string[]).includes(value);
-}
-
 export const ISSUE_STATES = ["backlog", "todo", "in_progress", "done", "canceled"] as const;
 export type IssueState = (typeof ISSUE_STATES)[number];
 

@@ -4,8 +4,6 @@ import type { Context } from "hono";
 import { jobOrigin, trustedRequestOrigin } from "./origin";
 import { fetchIntegration } from "./transport";
 
-export const PROVIDER_IDS = AUTH_PROVIDERS;
-
 export function isProvider(value: string): value is AuthProviderId {
   return (AUTH_PROVIDERS as readonly string[]).includes(value);
 }

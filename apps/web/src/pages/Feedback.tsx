@@ -1,11 +1,4 @@
-import {
-  type IconChoice,
-  isDateOnly,
-  SORTS,
-  type Sort,
-  STAFF_SORTS,
-  type Status,
-} from "@usercue/shared";
+import { type IconChoice, isDateOnly, SORTS, type Sort, STAFF_SORTS } from "@usercue/shared";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
