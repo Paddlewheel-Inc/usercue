@@ -218,6 +218,7 @@ export const PERMISSIONS = [
   "manage_roles",
   "manage_staff",
   "manage_staff_page",
+  "manage_maintenance",
   "view_development",
   "view_previews",
   "view_tasks",
@@ -293,6 +294,12 @@ export const PERMISSION_META: Record<
     description: "Edit the public staff page. Also needs Dashboard.",
     group: "Workspace",
   },
+  manage_maintenance: {
+    label: "Maintenance mode",
+    description:
+      "Turn maintenance mode on and off, and keep using the site while it is on. Also needs Dashboard to open Settings.",
+    group: "Workspace",
+  },
   view_development: {
     label: "View development",
     description: "See staff-only GitHub links on posts. Also needs Dashboard.",
@@ -357,6 +364,11 @@ export const ERROR_PAGE_LIMITS = { title: 80, message: 500 } as const;
 export const CUSTOM_CSS_LIMIT = 20_000;
 
 export const TEAM_BOARD_LIMITS = { body: 2000, pinned: 5, shown: 50 } as const;
+
+export const MAINTENANCE_LIMITS = { reason: 500 } as const;
+
+export const MAINTENANCE_DEFAULT_REASON =
+  "This site is down for maintenance. Please check back soon.";
 
 export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
 

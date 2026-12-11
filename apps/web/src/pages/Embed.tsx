@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { CustomCss } from "../components/CustomCss";
+import { MaintenanceNotice } from "../components/Maintenance";
 import { type EmbedSignInProblem, embedSignIn, takeSsoToken } from "../lib/embedSignIn";
+import { useMe } from "../lib/queries";
 import { SeasonContext, useSeasonState } from "../lib/season";
 import { PageTitle } from "../lib/title";
 import { EMBED_SESSION_KEY } from "../lib/visitor";
@@ -100,8 +102,18 @@ export function Embed({ kind }: { kind: string }) {
   const root = useExternalLinks();
   const seasonal = useSeasonState();
   const signIn = useEmbedSignIn();
+  const { data: me } = useMe();
   useReportHeight();
   if (!signIn.ready) return null;
+  const maintenance = me?.maintenance;
+  if (maintenance && !maintenance.bypass) {
+    return (
+      <div className="uc-embed mx-auto w-full max-w-3xl bg-bg px-4 py-4">
+        <CustomCss />
+        <MaintenanceNotice message={maintenance.message} />
+      </div>
+    );
+  }
   if (!isPage(kind)) {
     return (
       <>

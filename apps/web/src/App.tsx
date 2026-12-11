@@ -4,6 +4,7 @@ import { Redirect, Route, Switch, useLocation } from "wouter";
 import { Analytics } from "./components/Analytics";
 import { CookieNotice } from "./components/CookieNotice";
 import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
+import { MaintenancePage } from "./components/Maintenance";
 import { PublicLayout } from "./components/PublicLayout";
 import { StepUpDialog } from "./components/StepUpDialog";
 import { applyAccent } from "./lib/accent";
@@ -96,6 +97,14 @@ class PageBoundary extends Component<PageBoundaryProps, { failed: boolean }> {
   }
 }
 
+const SIGN_IN_PATHS = ["/login", "/signin", "/forgot-password", "/reset-password", "/join"];
+
+function openDuringMaintenance(path: string, twoFactorSetup: boolean) {
+  if (path.startsWith("/embed/")) return true;
+  if (twoFactorSetup && path === "/account") return true;
+  return SIGN_IN_PATHS.some((open) => path === open || path.startsWith(`${open}/`));
+}
+
 const Public = ({ children, wide }: { children: ReactNode; wide?: boolean }) => (
   <PublicLayout wide={wide}>{children}</PublicLayout>
 );
@@ -154,6 +163,14 @@ export function App() {
 
   if (me.onboarding && path.startsWith("/admin") && path !== "/admin/welcome") {
     return <Redirect to="/admin/welcome" />;
+  }
+
+  if (
+    me.maintenance &&
+    !me.maintenance.bypass &&
+    !openDuringMaintenance(path, Boolean(me.user?.twoFactorRequired))
+  ) {
+    return <MaintenancePage message={me.maintenance.message} />;
   }
 
   return (

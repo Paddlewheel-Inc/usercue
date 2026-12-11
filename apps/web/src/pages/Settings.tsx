@@ -112,6 +112,7 @@ import { HealthSettings } from "./settings/HealthSettings";
 import { IconSettings } from "./settings/IconSettings";
 import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
+import { MaintenanceSettings } from "./settings/MaintenanceSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
 import { RuleSettings } from "./settings/RuleSettings";
 import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
@@ -149,6 +150,13 @@ const TABS = [
     href: "/admin/settings/links",
     label: "Links",
     icon: LinkIcon,
+    group: "workspace",
+  },
+  {
+    id: "maintenance",
+    href: "/admin/settings/maintenance",
+    label: "Maintenance",
+    icon: Alert,
     group: "workspace",
   },
   { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "boards" },
@@ -296,6 +304,7 @@ export function Settings() {
     if (tab.id === "team") return can(me, "manage_staff");
     if (tab.id === "staff-page") return can(me, "manage_staff_page");
     if (tab.id === "branding") return can(me, "manage_branding");
+    if (tab.id === "maintenance") return can(me, "manage_maintenance");
     if (tab.id === "icons") {
       return can(me, "manage_settings") || can(me, "manage_boards") || can(me, "manage_roles");
     }
@@ -453,6 +462,8 @@ export function Settings() {
               <BackupSettings />
             ) : tab === "updates" ? (
               <UpdateSettings />
+            ) : tab === "maintenance" ? (
+              <MaintenanceSettings />
             ) : tab === "danger" ? (
               <DangerSettings />
             ) : (

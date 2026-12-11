@@ -19,6 +19,7 @@ import {
   Trash,
 } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
+import { MaintenanceBanner } from "../components/Maintenance";
 import { NotificationBell } from "../components/NotificationBell";
 import { PostDetail } from "../components/PostDetail";
 import { PostRow } from "../components/PostRow";
@@ -612,6 +613,7 @@ export function AdminShell({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <MaintenanceBanner />
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 md:hidden">
         <button
           type="button"

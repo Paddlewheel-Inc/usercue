@@ -9,6 +9,7 @@ import { initDb } from "./db";
 import { env } from "./env";
 import { startJobs } from "./jobs";
 import { liveSocket, serveLive } from "./live";
+import { maintenanceState } from "./maintenance";
 import { redirectTarget } from "./merge";
 import { publicOrigin } from "./oauth";
 import {
@@ -55,6 +56,7 @@ if (env.production) {
   app.get("/", page);
 
   app.get("/post/:id", async (c) => {
+    if ((await maintenanceState()).enabled) return page(c);
     const base = await shell();
     const id = Number(c.req.param("id"));
     const post = Number.isInteger(id) ? await ogPost.get(id) : null;
@@ -67,6 +69,7 @@ if (env.production) {
   });
 
   app.get("/changelog/:id", async (c) => {
+    if ((await maintenanceState()).enabled) return page(c);
     const base = await shell();
     const id = Number(c.req.param("id"));
     const entry = Number.isInteger(id) ? await ogEntry.get(id) : null;

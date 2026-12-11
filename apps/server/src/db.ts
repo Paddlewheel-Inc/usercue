@@ -1475,6 +1475,13 @@ const MIGRATE = `
   UPDATE roles
   SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["skip_cooldowns"]'::jsonb;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_mode INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_reason TEXT NOT NULL DEFAULT '';
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_since BIGINT;
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_by INTEGER;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["manage_maintenance"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_maintenance"]'::jsonb;
 `;
 
 function ident(name: string): string {

@@ -9,6 +9,7 @@ import { db } from "../db";
 import { setupKeyError, setupKeyRequired } from "../entitlements";
 import { env } from "../env";
 import { errorPages } from "../errorPages";
+import { bypassesMaintenance, maintenanceMessage, maintenanceState } from "../maintenance";
 import { unreadMessages } from "../messages";
 import {
   type AppEnv,
@@ -125,6 +126,7 @@ export const auth = new Hono<AppEnv>()
     const logos = await workspaceLogos();
     const branding = await workspaceBranding();
     const setupPending = await needsSetup();
+    const maintenance = await maintenanceState();
     return c.json({
       user: user ? toPublicUser(user) : null,
       identity: c.get("identity"),
@@ -161,6 +163,9 @@ export const auth = new Hono<AppEnv>()
       ),
       visitorGuide: await visitorGuideEnabled(),
       onlineIndicators: await onlineIndicatorsEnabled(),
+      maintenance: maintenance.enabled
+        ? { message: maintenanceMessage(maintenance), bypass: bypassesMaintenance(user) }
+        : null,
     });
   })
 
