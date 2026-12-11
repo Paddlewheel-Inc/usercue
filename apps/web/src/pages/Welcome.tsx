@@ -21,6 +21,7 @@ import {
   useSaveSettings,
   useSettings,
 } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 import { useSaveBoardVisibility } from "../lib/visibilityQueries";
 import {
   type Audience,
@@ -104,6 +105,7 @@ export function Welcome() {
   const [uploading, setUploading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const savedAccent = useRef<string | undefined>(undefined);
+  usePageTitle(["Set up your workspace"]);
 
   useEffect(() => {
     savedAccent.current = settings?.accent;

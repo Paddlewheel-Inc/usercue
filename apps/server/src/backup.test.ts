@@ -33,7 +33,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       import { mkdirSync, writeFileSync } from "node:fs";
       import { join } from "node:path";
       const q = (text, ...args) => db.query(text).get(...args);
-      await q("UPDATE workspace SET accent = 'teal', site_name = 'Acme feedback', vote_limit = 5 WHERE id = 1");
+      await q("UPDATE workspace SET accent = 'teal', site_name = 'Acme feedback', vote_limit = 5, maintenance_mode = 1, maintenance_reason = 'Moving' WHERE id = 1");
       await q("INSERT INTO workflow_statuses (id, name, icon, color, category, position) VALUES ('shipping', 'Shipping', 'default', '#123456', 'in_progress', 9)");
       const role = await q("INSERT INTO roles (name, key, permissions, position) VALUES ('Support', NULL, '[\\"dashboard\\"]', 7) RETURNING id");
       const member = await q("INSERT INTO users (email, name, password_hash) VALUES ('member@example.test', 'Member', 'secret-hash-value') RETURNING id");
@@ -76,6 +76,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal(doc.tables.sessions, undefined);
       assert.equal(doc.tables.api_keys, undefined);
       assert.equal(doc.settings.accent, "teal");
+      assert.equal(doc.settings.maintenance_mode, undefined);
+      assert.equal(doc.settings.maintenance_reason, undefined);
       const zip = await app.request("/api/backup?uploads=true", { headers });
       assert.equal(zip.headers.get("content-type"), "application/zip");
       writeFileSync(join(${JSON.stringify(work)}, "backup.json"), text);
@@ -113,8 +115,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal((await restored.json()).uploads, 1);
       assert.ok(existsSync(join(process.env.DATA_DIR, "uploads", "abcdefghijklmnop.png")));
 
-      const me = await app.request("/api/auth/me", { headers });
-      assert.equal((await me.json()).user.email, "staff@example.test");
+      const me = await (await app.request("/api/auth/me", { headers })).json();
+      assert.equal(me.user.email, "staff@example.test");
+      assert.equal(me.maintenance, null);
       const again = await (await app.request("/api/backup", { headers })).json();
       for (const [table, rows] of Object.entries(original.tables)) {
         if (table === "audit_log") continue;

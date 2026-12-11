@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT, publishedUpdates } from "./embed";
 import { announceChanges } from "./live";
+import { maintenanceGate, maintenanceGateForCookies, maintenanceState } from "./maintenance";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
 import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
@@ -30,6 +31,7 @@ import { inbound } from "./routes/inbound";
 import { integrations } from "./routes/integrations";
 import { issuePosts, jiraWebhook, linearWebhook, trackers } from "./routes/issues";
 import { links } from "./routes/links";
+import { maintenance } from "./routes/maintenance";
 import { messages } from "./routes/messages";
 import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
@@ -69,6 +71,7 @@ import { guardPostPaths } from "./visibility";
 
 const publicApi = new Hono<AppEnv>()
   .use("*", requireApiKey)
+  .use("*", maintenanceGate)
   .use("/posts/*", guardPostPaths)
   .route("/workflow", workflow)
   .route("/boards", boards)
@@ -101,6 +104,7 @@ const publicApi = new Hono<AppEnv>()
 
 const api = new Hono<AppEnv>()
   .use(identify)
+  .use(maintenanceGateForCookies)
   .use("/posts/*", guardPostPaths)
   .route("/v1", publicApi)
   .route("/auth", auth)
@@ -148,6 +152,7 @@ const api = new Hono<AppEnv>()
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings", settings)
   .route("/security", security)
+  .route("/maintenance", maintenance)
   .route("/tags", tags)
   .route("/auto-replies", autoReplies)
   .route("/rules", rules)
@@ -187,7 +192,7 @@ export const app = new Hono()
     }),
   )
   .get("/api/embed/updates", async (c) =>
-    c.json({ published: await publishedUpdates() }, 200, {
+    c.json({ published: (await maintenanceState()).enabled ? [] : await publishedUpdates() }, 200, {
       "Cache-Control": "public, max-age=300",
       "Access-Control-Allow-Origin": "*",
     }),

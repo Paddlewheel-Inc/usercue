@@ -99,6 +99,8 @@ export function useSaveCommunitySettings() {
       recapEnabled?: boolean;
       visitorGuide?: boolean;
       onlineIndicators?: boolean;
+      postCooldownSeconds?: number;
+      commentCooldownSeconds?: number;
     }) => unwrap(api.community.settings.$patch({ json })),
     onSuccess: (data) => {
       qc.setQueryData(["community-settings"], data);

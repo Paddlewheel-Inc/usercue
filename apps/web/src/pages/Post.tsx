@@ -1,10 +1,14 @@
 import { Link, useLocation, useParams } from "wouter";
 import { ChevronLeft } from "../components/icons";
 import { PostDetail } from "../components/PostDetail";
+import { usePost } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function PostPage() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const { data: post, isLoading } = usePost(Number(id));
+  usePageTitle(isLoading ? null : [post?.title ?? "Post not found"]);
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-8">

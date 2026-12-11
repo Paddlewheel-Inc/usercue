@@ -10,6 +10,12 @@ import {
   useSaveAppSignIn,
 } from "../../lib/appSignIn";
 import { copyText } from "../../lib/clipboard";
+import {
+  appSignInChange,
+  confirmChange,
+  REPLACE_SIGNING_SECRET,
+  trustEmailsChange,
+} from "../../lib/confirmChange";
 
 function CodeBlock({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -98,13 +104,8 @@ export function AppSignInSettings() {
             type="button"
             className={data.hasSecret ? "btn-quiet h-8" : "btn-primary h-8 px-4"}
             disabled={create.isPending}
-            onClick={() => {
-              if (
-                data.hasSecret &&
-                !confirm("Replace the secret? Tokens signed with the old one stop working.")
-              ) {
-                return;
-              }
+            onClick={async () => {
+              if (data.hasSecret && !(await confirmChange(REPLACE_SIGNING_SECRET))) return;
               create.mutate(undefined, { onSuccess: (r) => setShown(r.secret) });
             }}
           >
@@ -117,7 +118,11 @@ export function AppSignInSettings() {
       <Checkbox
         checked={data.enabled}
         disabled={!data.hasSecret || save.isPending}
-        onChange={(enabled) => save.mutate({ enabled, trustEmails: data.trustEmails })}
+        onChange={async (enabled) => {
+          if (await confirmChange(appSignInChange(enabled))) {
+            save.mutate({ enabled, trustEmails: data.trustEmails });
+          }
+        }}
       >
         Let people sign in from your app
       </Checkbox>
@@ -126,7 +131,11 @@ export function AppSignInSettings() {
         <Checkbox
           checked={data.trustEmails}
           disabled={save.isPending}
-          onChange={(trustEmails) => save.mutate({ enabled: data.enabled, trustEmails })}
+          onChange={async (trustEmails) => {
+            if (await confirmChange(trustEmailsChange(trustEmails))) {
+              save.mutate({ enabled: data.enabled, trustEmails });
+            }
+          }}
         >
           Trust email addresses from your app
         </Checkbox>

@@ -35,14 +35,20 @@ import {
   useMe,
   useUpdateChangelogEntry,
 } from "../lib/queries";
+import { usePageTitle } from "../lib/title";
 
 export function Changelog() {
   const params = useParams<{ id?: string }>();
   const id = params.id ? Number(params.id) : undefined;
   const valid = id !== undefined && Number.isInteger(id) && id > 0;
-  if (params.id && !valid) return <Empty title="Update not found" />;
+  if (params.id && !valid) return <NotFoundEntry />;
   if (valid && id !== undefined) return <EntryPage id={id} />;
   return <ChangelogList />;
+}
+
+function NotFoundEntry() {
+  usePageTitle(["Update not found"]);
+  return <Empty title="Update not found" />;
 }
 
 function ChangelogList() {
@@ -51,6 +57,8 @@ function ChangelogList() {
   const { data, isLoading, isError } = useChangelog(Boolean(me?.changelogEnabled || staff), staff);
   const [composing, setComposing] = useState(false);
   const [view, setView] = useState<ChangelogPublicationStatus>("published");
+  const available = Boolean(me?.changelogEnabled || staff);
+  usePageTitle([available ? "Changelog" : "Changelog isn't available"]);
   const entries = (data?.entries ?? []).filter(
     (entry) => entry.publicationStatus === (staff ? view : "published"),
   );
@@ -197,8 +205,16 @@ function EntryPage({ id }: { id: number }) {
   const [, navigate] = useLocation();
   const [editing, setEditing] = useState(false);
   useCommentAnchor(Boolean(data));
+  const available = Boolean(me?.changelogEnabled || staff);
+  usePageTitle(
+    !available
+      ? ["Changelog isn't available"]
+      : isLoading
+        ? null
+        : [data ? data.title || "Untitled update" : "Update not found"],
+  );
 
-  if (!me?.changelogEnabled && !staff) return <Empty title="Changelog isn't available" />;
+  if (!available) return <Empty title="Changelog isn't available" />;
   if (isLoading) return null;
   if (isError || !data) return <Empty title="Update not found" />;
 
