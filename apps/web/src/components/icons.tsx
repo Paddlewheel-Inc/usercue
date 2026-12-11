@@ -127,12 +127,6 @@ export const ChevronRight = (p: P) => (
     <path d="m6 4 4 4-4 4" />
   </Icon>
 );
-export const Globe = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5.5" />
-    <path d="M2.5 8h11M8 2.5c1.7 1.6 2.5 3.4 2.5 5.5S9.7 11.9 8 13.5C6.3 11.9 5.5 10.1 5.5 8S6.3 4.1 8 2.5z" />
-  </Icon>
-);
 export const Trash = (p: P) => (
   <Icon {...p}>
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5" />
@@ -157,12 +151,6 @@ export const Pen = (p: P) => (
   <Icon {...p}>
     <path d="M10 3.2 12.8 6 6.4 12.4 3.5 13l.6-2.9z" />
     <path d="M8.8 4.4 11.6 7.2" />
-  </Icon>
-);
-export const Home = (p: P) => (
-  <Icon {...p}>
-    <path d="M2.5 8 8 3.2 13.5 8" />
-    <path d="M4.5 7.2V13h7V7.2" />
   </Icon>
 );
 export const Sun = (p: P) => (
@@ -312,35 +300,6 @@ export const ImageIcon = (p: P) => (
     <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
     <circle cx="6" cy="7" r="1" />
     <path d="m5 12.5 3.2-3.2 2 2L12.5 9" />
-  </Icon>
-);
-export const StatusOpen = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5" />
-  </Icon>
-);
-export const StatusPlanned = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5" />
-    <circle cx="8" cy="8" r="2" />
-  </Icon>
-);
-export const StatusProgress = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5" />
-    <path d="M8 3a5 5 0 0 1 0 10" />
-  </Icon>
-);
-export const StatusComplete = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5" />
-    <path d="m5.5 8.2 1.8 1.8 3.4-3.6" />
-  </Icon>
-);
-export const StatusClosed = (p: P) => (
-  <Icon {...p}>
-    <circle cx="8" cy="8" r="5" />
-    <path d="m6 6 4 4M10 6l-4 4" />
   </Icon>
 );
 

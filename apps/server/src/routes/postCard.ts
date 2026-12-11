@@ -40,7 +40,7 @@ export const postCard = new Hono<AppEnv>()
     }),
   )
 
-  .get("/post-card/preview.png", requirePermission("manage_branding"), async (c) => {
+  .get("/post-card/preview.png", requirePermission("manage_branding"), async () => {
     const svg = (await postCardTemplate()) ?? STARTER_POST_CARD;
     const png = await renderTemplateCard(svg, await sample());
     return new Response(png as unknown as BodyInit, {

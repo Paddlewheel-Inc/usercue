@@ -120,10 +120,6 @@ export function can(
   return Boolean(me?.user?.permissions.includes(permission));
 }
 
-export function isStaff(me: { user: { staff?: boolean } | null } | undefined) {
-  return Boolean(me?.user?.staff);
-}
-
 export const useBoards = () =>
   useQuery({
     queryKey: ["boards"],

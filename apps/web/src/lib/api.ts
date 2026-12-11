@@ -18,8 +18,6 @@ export function probeHostedAvailability(signal: AbortSignal) {
 
 export type Post = InferResponseType<typeof api.posts.$get, 200>[number];
 export type PostDetail = InferResponseType<(typeof api.posts)[":id"]["$get"], 200>;
-export type Triage = InferResponseType<(typeof api.posts)[":id"]["triage"]["$get"], 200>;
-export type SavedView = InferResponseType<typeof api.views.$get, 200>[number];
 export type Webhook = InferResponseType<typeof api.integrations.webhooks.$get, 200>[number];
 export type Comment = PostDetail["comments"][number];
 export type ChangelogList = InferResponseType<typeof api.changelog.$get, 200>;
@@ -37,10 +35,8 @@ export type StaffPage = InferResponseType<(typeof api)["staff-page"]["$get"], 20
 export type StaffProfile = StaffPage["entries"][number];
 export type StaffPageManage = InferResponseType<(typeof api)["staff-page"]["manage"]["$get"], 200>;
 export type AuthProvider = InferResponseType<typeof api.auth.providers.$get, 200>[number];
-export type WorkspaceSettings = InferResponseType<typeof api.settings.$get, 200>;
 type ApiKeysRoute = (typeof api.settings)["api-keys"];
 export type ApiKey = InferResponseType<ApiKeysRoute["$get"], 200>[number];
-export type CreatedApiKey = InferResponseType<ApiKeysRoute["$post"], 201>;
 
 export const MAINTENANCE_CODE = "maintenance";
 
