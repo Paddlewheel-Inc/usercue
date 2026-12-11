@@ -134,15 +134,18 @@ export const usePosts = (filters: PostFilters) =>
     placeholderData: keepPreviousData,
   });
 
-export const usePostPages = (filters: PostFilters) =>
-  usePagedList(["posts", "pages", filters], (page) =>
-    unwrap(api.posts.$get({ query: { ...filters, ...page } })),
+export const usePostPages = (filters: PostFilters, enabled = true) =>
+  usePagedList(
+    ["posts", "pages", filters],
+    (page) => unwrap(api.posts.$get({ query: { ...filters, ...page } })),
+    enabled,
   );
 
-export const useCounts = (board?: string) =>
+export const useCounts = (board?: string, enabled = true) =>
   useQuery({
     queryKey: ["counts", board],
     queryFn: () => unwrap(api.posts.counts.$get({ query: { board } })),
+    enabled,
   });
 
 export const usePostAuthors = (board?: string) =>

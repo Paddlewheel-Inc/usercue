@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { SQL } from "bun";
+import { staffSession, withDatabase } from "../test/database";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -73,3 +74,60 @@ test.skipIf(!databaseUrl)("limits staff page API keys to their permissions", asy
     await admin.end();
   }
 });
+
+test.skipIf(!databaseUrl)(
+  "only unsuspended people with a dashboard role count as staff for assignment and the staff page",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { listAssignableStaff } from "./apps/server/src/workspace";
+    import { memberRoleId, staffRoleId } from "./apps/server/src/roles";
+    const role = db.query("INSERT INTO roles (name, permissions) VALUES (?, ?) RETURNING id");
+    const helper = (await role.get("Helper", '["dashboard"]')).id;
+    const editor = (await role.get("Editor", '["manage_posts"]')).id;
+    const lookalike = (await role.get("Lookalike", JSON.stringify(["dashboards", 'x"dashboard"']))).id;
+    const empty = (await role.get("Empty", "[]")).id;
+    const person = db.query("INSERT INTO users (name, email, suspended) VALUES (?, ?, ?) RETURNING id");
+    const grant = db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)");
+    const people = {};
+    for (const [name, roles, suspended] of [
+      ["Helper", [helper], 0],
+      ["Built-in staff", [await staffRoleId()], 0],
+      ["Editor and helper", [editor, helper], 0],
+      ["Editor", [editor], 0],
+      ["Member", [await memberRoleId()], 0],
+      ["Lookalike", [lookalike, empty], 0],
+      ["No roles", [], 0],
+      ["Suspended helper", [helper], 1],
+    ]) {
+      const { id } = await person.get(name, name.replaceAll(" ", ".") + "@example.test", suspended);
+      for (const roleId of roles) await grant.run(id, roleId);
+      people[name] = id;
+      await db.query("INSERT INTO staff_page_entries (user_id) VALUES (?)").run(id);
+    }
+    const owner = (await db.query("SELECT id FROM users WHERE name = 'Staff'").get()).id;
+
+    const expected = ["Staff", "Helper", "Built-in staff", "Editor and helper"];
+    assert.deepEqual((await listAssignableStaff()).map((row) => row.name), expected);
+    assert.equal((await listAssignableStaff())[0].id, owner);
+
+    const manage = await (await app.request("/api/staff-page/manage", { headers })).json();
+    assert.deepEqual(
+      manage.members.map((row) => row.name),
+      ["Built-in staff", "Editor and helper", "Helper", "Staff"],
+    );
+    assert.deepEqual(
+      Object.fromEntries(manage.entries.map((row) => [row.name, row.hidden])),
+      {
+        Helper: null,
+        "Built-in staff": null,
+        "Editor and helper": null,
+        Editor: "No team access",
+        Member: "No team access",
+        Lookalike: "No team access",
+        "No roles": "No team access",
+        "Suspended helper": "Suspended",
+      },
+    );
+  `),
+);
