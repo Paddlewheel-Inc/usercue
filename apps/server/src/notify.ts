@@ -162,7 +162,11 @@ async function postMessage(url: string, payload: unknown): Promise<string | null
   }
 }
 
-async function editMessage(url: string, messageId: string, payload: unknown): Promise<boolean> {
+async function editMessage(
+  url: string,
+  messageId: string,
+  payload: unknown,
+): Promise<"edited" | "gone" | "failed"> {
   try {
     const response = await fetchIntegration(`${url}/messages/${messageId}`, {
       method: "PATCH",
@@ -170,9 +174,10 @@ async function editMessage(url: string, messageId: string, payload: unknown): Pr
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(8000),
     });
-    return response.ok;
+    if (response.ok) return "edited";
+    return response.status === 404 ? "gone" : "failed";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -253,7 +258,7 @@ async function syncPostMessage(origin: string, post: PostInfo): Promise<void> {
 
   const payload = { embeds: [await postEmbed(origin, post)] };
   const existing = (await readMessageId.get(post.id))?.message_id ?? "";
-  if (existing && (await editMessage(url, existing, payload))) return;
+  if (existing && (await editMessage(url, existing, payload)) !== "gone") return;
 
   const created = await postMessage(url, payload);
   if (created && created !== existing) await saveMessageId.run(post.id, created);
@@ -472,7 +477,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
     ],
   };
   const existing = (await readChangelogMessageId.get(entry.id))?.message_id ?? "";
-  if (existing && (await editMessage(url, existing, payload))) return;
+  if (existing && (await editMessage(url, existing, payload)) !== "gone") return;
 
   const created = await postMessage(url, payload);
   if (created) await saveChangelogMessageId.run(entry.id, created);
