@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Plus, Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { ErrorText } from "../../components/ui";
 import {
   useBoards,
@@ -239,7 +240,7 @@ export function RuleSettings() {
 
       {tagRules && settings && !settings.customerTags && (
         <p className="text-[12px] text-amber-500">
-          Tag rules only apply while people can choose a tag. Turn that on in Settings, Tags.
+          <SettingsText text="Tag rules only apply while people can choose a tag. Turn that on in Settings, Tags." />
         </p>
       )}
 

@@ -7,6 +7,7 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { Checkbox, CopyField, ErrorText } from "../../components/ui";
 import type { Webhook } from "../../lib/api";
 import { timeAgo } from "../../lib/format";
@@ -429,9 +430,9 @@ function InboundSettings() {
       </SectionHead>
       {missingPostbound.length > 0 && (
         <p className="rounded-2xl bg-hover/60 px-3.5 py-3 text-[12px] text-muted">
-          Add a Postbound {joinList(missingPostbound)} under Settings → Notifications → Email
-          delivery first. The key needs full access, because it is used to read the incoming
-          message.
+          <SettingsText
+            text={`Add a Postbound ${joinList(missingPostbound)} in Email delivery under Settings, Notifications first. The key needs full access, because it is used to read the incoming message.`}
+          />
         </p>
       )}
       {isLocalUrl(data.inbound.url) && (

@@ -15,6 +15,7 @@ import { useVoters } from "../lib/queries";
 import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
 import { SeasonHat } from "./SeasonHat";
+import { SettingsText } from "./SettingsText";
 
 export function TagChip({
   name,
@@ -411,7 +412,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? (
     <p role="alert" className="text-xs text-rose-500">
-      {error.message}
+      <SettingsText text={error.message} />
     </p>
   ) : null;
 }

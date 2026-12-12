@@ -5,6 +5,7 @@ import { Plus, Trash } from "../../components/icons";
 import { RichText } from "../../components/RichText";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { Avatar, Checkbox, ErrorText } from "../../components/ui";
 import {
   type AutoReplyDraft,
@@ -131,7 +132,9 @@ export function AutoReplySettings() {
           get a reply when you turn that on for it, and their authors are notified like anyone else.
         </SectionHead>
         {tags.length === 0 ? (
-          <p className="text-[12px] text-muted">Add a tag under Settings, Tags first.</p>
+          <p className="text-[12px] text-muted">
+            <SettingsText text="Add a tag under Settings, Tags first." />
+          </p>
         ) : (
           <ReplyForm
             key={formKey}

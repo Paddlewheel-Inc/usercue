@@ -43,6 +43,7 @@ import { PresenceContext, useOnline, usePresence } from "./Presence";
 import { ReportDialog, useCanReport } from "./ReportDialog";
 import { RichText } from "./RichText";
 import { Select } from "./Select";
+import { SettingsText } from "./SettingsText";
 import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
 import { Avatar, Empty, ErrorText, RoleStack, ShareButton, TagChip, VoteButton } from "./ui";
 import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
@@ -1149,7 +1150,7 @@ function PostTags({
             <div role="menu" className="menu absolute top-full left-0 z-30 mt-1.5 w-52">
               {allTags.length === 0 ? (
                 <p className="px-3 py-2.5 text-[12px] leading-5 text-muted">
-                  No tags yet. Add them in Settings.
+                  <SettingsText text="No tags yet. Add them in Settings, Tags." />
                 </p>
               ) : (
                 allTags.map((tag) => {

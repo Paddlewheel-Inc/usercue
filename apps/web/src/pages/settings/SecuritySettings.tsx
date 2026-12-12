@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { confirmChange, primaryOwnerChange, twoFactorChange } from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
@@ -138,9 +139,13 @@ function PasswordResets({ data }: { data: SecurityData }) {
       <div>
         <h2 className="text-[13px] font-medium">Password resets</h2>
         <p className="mt-1 text-[12px] text-muted">
-          {data.emailEnabled
-            ? "People can reset a forgotten password from the sign-in page. Links work once, for one hour."
-            : "Email is off, so people can't reset a password themselves. Create a reset link for them from Settings, Users."}
+          <SettingsText
+            text={
+              data.emailEnabled
+                ? "People can reset a forgotten password from the sign-in page. Links work once, for one hour."
+                : "Email is off, so people can't reset a password themselves. Create a reset link for them from Settings, Users."
+            }
+          />
         </p>
       </div>
       <Checkbox
