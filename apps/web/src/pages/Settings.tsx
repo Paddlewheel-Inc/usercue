@@ -1013,7 +1013,7 @@ function ImageSlot({
       {preview(value || fallback)}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[12px] text-muted">{label}</span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={input}
             type="file"
@@ -1049,8 +1049,8 @@ function ImageSlot({
             </a>
           )}
         </div>
+        <ErrorText error={error ?? save.error ?? null} />
       </div>
-      <ErrorText error={error ?? save.error ?? null} />
     </div>
   );
 }
