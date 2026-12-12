@@ -460,6 +460,7 @@ function BoardPostForm({
               <Captcha ref={captchaRef} action="posts" onVerify={setCaptchaToken} />
             </div>
           )}
+          <ErrorText error={create.error} />
           <div className="flex items-center gap-2 border-t pt-3">
             {guest && allowGuest && (
               <input
@@ -476,7 +477,6 @@ function BoardPostForm({
               <span className="px-1 text-[13px] text-muted">{user?.name ?? identity?.name}</span>
             )}
             {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-            <ErrorText error={create.error} />
             <div className="flex-1" />
             <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>
               Cancel

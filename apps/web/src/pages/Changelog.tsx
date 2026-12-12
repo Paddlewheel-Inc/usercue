@@ -1116,6 +1116,11 @@ function CommentForm({ entryId }: { entryId: number }) {
           <OAuthButtons next="board" className="btn-quiet h-9 w-full bg-hover" />
         </div>
       )}
+      {add.error && (
+        <div className="mt-3">
+          <ErrorText error={add.error} />
+        </div>
+      )}
       <div className="mt-4 flex items-center gap-3">
         {user ? (
           <span className="inline-flex min-w-0 items-center gap-1.5 px-1 text-[13px] text-muted">
@@ -1132,7 +1137,6 @@ function CommentForm({ entryId }: { entryId: number }) {
         )}
         <div className="flex-1" />
         {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-        <ErrorText error={add.error} />
         <button
           type="submit"
           className="btn-primary h-7 px-2.5"

@@ -1064,9 +1064,13 @@ function CommentEditForm({
       {captchaEnabled && (
         <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
       )}
+      {edit.error && (
+        <div className="mt-2">
+          <ErrorText error={edit.error} />
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2">
         <div className="flex-1" />
-        <ErrorText error={edit.error} />
         <button type="button" className="btn-quiet h-7 px-2.5" onClick={onDone}>
           Cancel
         </button>
@@ -1317,6 +1321,11 @@ function CommentForm({
       {captchaEnabled && (
         <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
       )}
+      {add.error && (
+        <div className="mt-2">
+          <ErrorText error={add.error} />
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2">
         {guest && allowGuest && (
           <input
@@ -1337,7 +1346,6 @@ function CommentForm({
         )}
         <div className="flex-1" />
         {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-        <ErrorText error={add.error} />
         {onCancel && (
           <button type="button" className="btn-quiet h-7 px-2.5" onClick={onCancel}>
             Cancel
