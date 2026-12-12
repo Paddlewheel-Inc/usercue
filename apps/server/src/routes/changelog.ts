@@ -409,13 +409,14 @@ function serializeEntry(
   sections: SectionRow[],
   contributors: ContributorRow[],
   posts: PostLinkRow[],
+  staff: boolean,
 ) {
   const linkedPosts = posts.map((post) => ({ id: post.post_id, title: post.title }));
   return {
     id: row.id,
     title: row.title,
     body: entryBodyHtml(row.body, sections),
-    markdown: row.body_markdown,
+    markdown: staff ? row.body_markdown : null,
     authorName: row.author_name,
     authorAvatar: row.author_avatar || null,
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
@@ -562,6 +563,7 @@ async function loadEntry(
     await sectionsFor.all(id),
     await contributorsFor.all(id),
     await postLinksFor.all({ entry: id, ...viewerParams(viewer) }),
+    viewer.staff,
   );
 }
 
@@ -624,6 +626,7 @@ export const changelog = new Hono<AppEnv>()
           sections.get(row.id) ?? [],
           contributors.get(row.id) ?? [],
           postLinks.get(row.id) ?? [],
+          staff,
         ),
       ),
     });
