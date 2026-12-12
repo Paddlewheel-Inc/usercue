@@ -134,7 +134,7 @@ function PostboundSettings() {
           </span>
         )}
         {!data.postbound.keyHash && data.postbound.fromEnv && (
-          <p className="px-1 text-[11px] text-faint">Using the key from the environment.</p>
+          <span className="px-1 text-[11px] text-faint">Using the key from the environment.</span>
         )}
       </label>
       <Checkbox checked={enabled} onChange={setEnabled}>
@@ -267,14 +267,14 @@ function SmtpSettings({
           required={!keeps && Boolean(user.trim())}
         />
         {!data.smtp.passConfigured && data.smtp.fromEnv && (
-          <p className="px-1 text-[11px] text-faint">
+          <span className="px-1 text-[11px] text-faint">
             Using SMTP credentials from the environment.
-          </p>
+          </span>
         )}
         {data.smtp.passConfigured && (
-          <p className="px-1 text-[11px] text-faint">
+          <span className="px-1 text-[11px] text-faint">
             Changing the server or username clears the saved password.
-          </p>
+          </span>
         )}
       </label>
       <label className="flex flex-col gap-1.5">

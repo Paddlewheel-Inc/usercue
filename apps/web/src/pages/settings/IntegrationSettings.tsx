@@ -120,9 +120,9 @@ function AiSettings() {
           }
         />
         {data.ai.keyHash && (
-          <p className="px-1 text-[11px] text-faint">
+          <span className="px-1 text-[11px] text-faint">
             Changing the base URL to another site clears the saved key.
-          </p>
+          </span>
         )}
       </label>
       <Checkbox checked={enabled} onChange={setEnabled}>
