@@ -1,14 +1,35 @@
 import { db } from "./db";
-import { changelogFlags } from "./workspace";
 
+const UPDATES_TTL_MS = 60_000;
+
+const readSwitches = db.query<{ maintenance_mode: number; changelog_enabled: number }>(
+  "SELECT maintenance_mode, changelog_enabled FROM workspace WHERE id = 1",
+);
 const listPublished = db.query<{ published_at: number }>(
   `SELECT published_at FROM changelog_entries
    WHERE published_at <= EXTRACT(EPOCH FROM NOW())::bigint ORDER BY published_at DESC LIMIT 10`,
 );
 
-export async function publishedUpdates() {
-  if (!(await changelogFlags()).enabled) return [];
+let cached: { published: number[]; expires: number } | undefined;
+let generation = 0;
+
+export function forgetPublishedUpdates() {
+  cached = undefined;
+  generation++;
+}
+
+async function loadPublishedUpdates() {
+  const switches = await readSwitches.get();
+  if (switches?.maintenance_mode === 1 || switches?.changelog_enabled !== 1) return [];
   return (await listPublished.all()).map((row) => Number(row.published_at));
+}
+
+export async function publishedUpdates() {
+  if (cached && cached.expires > Date.now()) return cached.published;
+  const started = generation;
+  const published = await loadPublishedUpdates();
+  if (started === generation) cached = { published, expires: Date.now() + UPDATES_TTL_MS };
+  return published;
 }
 
 export const EMBED_SCRIPT = `(function () {

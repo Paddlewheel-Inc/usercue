@@ -8,6 +8,7 @@ import {
   UPLOAD_LIMIT_MB,
 } from "@usercue/shared";
 import { db } from "./db";
+import { forgetPublishedUpdates } from "./embed";
 import { encryptSecret, hashSecret } from "./secret";
 import { userStaffSql } from "./visibility";
 
@@ -544,6 +545,7 @@ export async function saveWorkspace(patch: WorkspacePatch) {
     customerTagsRequired,
   );
   await saveExtras(patch, current);
+  forgetPublishedUpdates();
   return getWorkspace();
 }
 

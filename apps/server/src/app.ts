@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT, publishedUpdates } from "./embed";
 import { announceChanges } from "./live";
-import { maintenanceGate, maintenanceGateForCookies, maintenanceState } from "./maintenance";
+import { maintenanceGate, maintenanceGateForCookies } from "./maintenance";
 import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
 import { ai } from "./routes/ai";
 import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
@@ -192,7 +192,7 @@ export const app = new Hono()
     }),
   )
   .get("/api/embed/updates", async (c) =>
-    c.json({ published: (await maintenanceState()).enabled ? [] : await publishedUpdates() }, 200, {
+    c.json({ published: await publishedUpdates() }, 200, {
       "Cache-Control": "public, max-age=300",
       "Access-Control-Allow-Origin": "*",
     }),

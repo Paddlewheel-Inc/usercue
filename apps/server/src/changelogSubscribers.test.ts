@@ -47,6 +47,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("the widget feed follows the changel
   withDatabase(`
     import { app } from "./apps/server/src/app";
     import { db } from "./apps/server/src/db";
+    import { saveWorkspace } from "./apps/server/src/workspace";
     const feed = async () => {
       const response = await app.request("/api/embed/updates");
       assert.equal(response.headers.get("access-control-allow-origin"), "*");
@@ -56,9 +57,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("the widget feed follows the changel
     await db.query(
       "INSERT INTO changelog_entries (title, author_name, published_at) VALUES ('Out', 'A', 100), ('Later', 'A', 99999999999)",
     ).run();
-    await db.query("UPDATE workspace SET changelog_enabled = 0").run();
+    await saveWorkspace({ changelogEnabled: false });
     assert.deepEqual(await feed(), []);
-    await db.query("UPDATE workspace SET changelog_enabled = 1").run();
+    await saveWorkspace({ changelogEnabled: true });
     assert.deepEqual((await feed()).map(Number), [100]);
   `),
 );
