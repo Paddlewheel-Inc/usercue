@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Feedback: your search stays in the box when you come back to the board, and it is part of the address, so you can share a search.
+
+- Feedback widget: posting from the widget on your site keeps the widget in place and shows a link to the new post. Before, the whole UserCue site loaded inside the widget.
+
+- Posts, profiles and changelog updates that fail to load now say so and offer Try again. Before, a dropped connection showed "not found".
+
+- Phones: post titles use the full width, with the post's buttons on their own row. Dates in the feedback list stay on one line, and errors under the post and comment forms get their own line.
+
+- Fixes on the public site: the sign-in page has a link back to the board, the email updates dialog can be closed while it loads or after an error, the notifications list shows an error with Try again instead of "Nothing yet" when it can't load, a failed sign-in message clears when you change a filter, All feedback on a post takes you back to that post's board, the post actions and tag menus close with Escape, and the account menu says Sign out like the rest of UserCue.
+
+- Assignees: the assignee picker on a post now lists every teammate who can be assigned. Before, it was empty for staff without permission to manage staff.
+
 - Speed: fewer requests on each page load. Signed-in people no longer download the sign-in pages in the background, guests no longer download the account and recap pages, and staff only download the welcome page while setting up. Only owners, who are the only people who can approve staff invites, now check the approvals count, so other staff make one request fewer on every admin page and once a minute after that.
 
 - Captchas: Settings, Captchas now shows one provider at a time, chosen from a list, instead of all three. Saving reCAPTCHA or hCaptcha keys also switches to that provider, unless CAPTCHA_PROVIDER pins one on the server.
