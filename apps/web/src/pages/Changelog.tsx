@@ -25,7 +25,13 @@ import {
   useHoverCard,
 } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
-import { type ChangelogComment, type ChangelogEntry, isGone, uploadImage } from "../lib/api";
+import {
+  type ChangelogComment,
+  type ChangelogEntry,
+  isGone,
+  UPLOAD_FAILED,
+  uploadImage,
+} from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type ChangelogDraft,
@@ -410,7 +416,7 @@ function BannerField({ value, onChange }: { value: string; onChange: (url: strin
     try {
       onChange(await uploadImage(file));
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }

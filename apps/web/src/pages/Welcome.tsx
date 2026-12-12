@@ -9,7 +9,7 @@ import { Link, useLocation } from "wouter";
 import { Select } from "../components/Select";
 import { Checkbox, CopyField, ErrorText } from "../components/ui";
 import { applyAccent } from "../lib/accent";
-import { uploadImage } from "../lib/api";
+import { UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { useCommunitySettings, useSaveCommunitySettings } from "../lib/communityQueries";
 import { useFinishOnboarding } from "../lib/onboarding";
 import {
@@ -453,7 +453,7 @@ function LogoField({
     try {
       onChange(await uploadImage(file));
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       onBusy(false);
     }
