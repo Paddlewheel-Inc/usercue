@@ -155,7 +155,13 @@ export function ImportTable<F extends string, R>({
       setOutcome(total);
       if (total.imported > 0) onFinished(total.imported);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("The import failed."));
+      setError(
+        err instanceof Error
+          ? err
+          : new Error(
+              "The import didn’t finish. Run it again to bring in the rest. Rows already imported are skipped.",
+            ),
+      );
     }
     setProgress(null);
   }
