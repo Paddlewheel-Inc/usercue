@@ -19,6 +19,7 @@ import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
 import { claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { db } from "../db";
+import { forgetPublishedUpdates } from "../embed";
 import { emailEnabled } from "../mail";
 import { notifyMentions } from "../mentions";
 import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
@@ -685,6 +686,7 @@ export const changelog = new Hono<AppEnv>()
         return row;
       });
       if (!created) return c.json({ error: "Could not save that update." }, 500);
+      forgetPublishedUpdates();
       const flags = await changelogFlags();
       const entry = await loadEntry(
         created.id,
@@ -784,6 +786,7 @@ export const changelog = new Hono<AppEnv>()
         await updateEntry.run(title, content.html, content.markdown, banner, publishedAt, id);
         await writeExtras(id, people, linked ?? undefined);
       });
+      forgetPublishedUpdates();
       const flags = await changelogFlags();
       const entry = await loadEntry(
         id,
@@ -804,6 +807,7 @@ export const changelog = new Hono<AppEnv>()
     const { id } = c.req.valid("param");
     if (!(await findEntry.get(id))) return c.json({ error: "Not found" }, 404);
     await deleteEntry.run(id);
+    forgetPublishedUpdates();
     return c.json({ ok: true });
   })
 

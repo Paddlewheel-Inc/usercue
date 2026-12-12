@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import { withDatabase } from "../test/database";
+import { staffSession, withDatabase } from "../test/database";
 
 test.skipIf(!process.env.TEST_DATABASE_URL)("only the embed pages can be framed", () =>
   withDatabase(`
@@ -68,5 +68,33 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     Date.now = () => now() + 61_000;
     assert.deepEqual(await feed(), [300, 200, 100]);
     Date.now = now;
+  `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "the widget feed changes as soon as an update is published, unpublished or deleted",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { saveWorkspace } from "./apps/server/src/workspace";
+    const feed = async () => (await (await app.request("/api/embed/updates")).json()).published;
+    const changelog = async (method, path, body) => {
+      const response = await app.request("/api/changelog" + path, { method, headers, body: body && JSON.stringify(body) });
+      assert.ok(response.ok, await response.clone().text());
+      return response.json();
+    };
+
+    await saveWorkspace({ changelogEnabled: true });
+    assert.deepEqual(await feed(), []);
+    const first = await changelog("POST", "", { title: "First" });
+    const second = await changelog("POST", "", { title: "Second" });
+    assert.equal((await feed()).length, 2);
+
+    await changelog("PATCH", "/" + first.id, { publicationStatus: "draft" });
+    assert.equal((await feed()).length, 1);
+    await changelog("DELETE", "/" + second.id);
+    assert.deepEqual(await feed(), []);
+    await changelog("PATCH", "/" + first.id, { publicationStatus: "published" });
+    assert.equal((await feed()).length, 1);
   `),
 );
