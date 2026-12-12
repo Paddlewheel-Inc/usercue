@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { Feedback } from "./Feedback";
+import { Feedback, feedbackSearch } from "./Feedback";
 
 const board = { id: 1, slug: "ideas", name: "Ideas", visibility: "public" };
 
@@ -73,4 +73,15 @@ test("a cold load waits for the board list before asking for posts", () => {
   expect(waiting("posts")).toEqual([false]);
   expect(waiting("counts")).toEqual([false]);
   client.clear();
+});
+
+test("changing a filter keeps the other filters", () => {
+  expect(feedbackSearch("status=planned&new=1", { sort: "new" })).toBe("status=planned&sort=new");
+  expect(feedbackSearch("sort=new", { sort: "top" })).toBe("");
+});
+
+test("changing a filter clears a sign-in error from the address", () => {
+  expect(feedbackSearch("error=Sign-in+failed&status=planned", { sort: "new" })).toBe(
+    "status=planned&sort=new",
+  );
 });

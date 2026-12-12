@@ -51,6 +51,18 @@ function readExtras(params: URLSearchParams): ExtraFilters {
   };
 }
 
+export function feedbackSearch(current: string, patch: Record<string, string | undefined>) {
+  const next = new URLSearchParams(current);
+  next.delete("new");
+  next.delete("error");
+  for (const [key, value] of Object.entries(patch)) {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  }
+  if (next.get("sort") === "top") next.delete("sort");
+  return next.toString();
+}
+
 function readSort(value: string | null): Sort {
   const sort = SORTS.find((item) => item === value);
   return sort && !STAFF_SORTS.includes(sort) ? sort : "top";
@@ -84,14 +96,7 @@ export function Feedback() {
   const boardKnown = board !== undefined || !boardsPending;
 
   function update(patch: Record<string, string | undefined>) {
-    const next = new URLSearchParams(rawSearch);
-    next.delete("new");
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    if (next.get("sort") === "top") next.delete("sort");
-    const text = next.toString();
+    const text = feedbackSearch(rawSearch, patch);
     navigate(`${location}${text ? `?${text}` : ""}`, { replace: true });
   }
 
