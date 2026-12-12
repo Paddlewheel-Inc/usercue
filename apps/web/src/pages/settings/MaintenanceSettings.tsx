@@ -80,7 +80,7 @@ export function MaintenanceSettings() {
       <label className="flex flex-col gap-1.5">
         <span className="px-1 text-[12px] text-muted">Message for visitors</span>
         <AutoTextarea
-          className="input min-h-20 py-2"
+          className="input h-auto min-h-20 rounded-2xl py-2.5 leading-5"
           value={reason}
           maxLength={MAINTENANCE_LIMITS.reason}
           placeholder={MAINTENANCE_DEFAULT_REASON}
