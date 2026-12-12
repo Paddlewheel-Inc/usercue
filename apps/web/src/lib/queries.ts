@@ -22,7 +22,7 @@ import type {
   TagColor,
   WebhookEvent,
 } from "@usercue/shared";
-import { SIMILAR_MIN_LENGTH } from "@usercue/shared";
+import { SIMILAR_MIN_LENGTH, VOTE_LIMIT_CODE } from "@usercue/shared";
 import { useToast } from "../components/ui";
 import { applyAccent } from "./accent";
 import {
@@ -200,7 +200,6 @@ export const voteErrorMessage = (error: unknown) =>
 
 export function useVote() {
   const qc = useQueryClient();
-  const invalidate = useInvalidatePosts();
   const notify = useToast();
 
   const toggle = <T extends Pick<Post, "id" | "voted" | "voteCount">>(id: number, post: T): T =>
@@ -217,19 +216,33 @@ export function useVote() {
       qc.setQueryData<PostDetail>(["post", id], (old) => old && toggle(id, old));
     },
     onError: (error) => notify({ message: voteErrorMessage(error), tone: "error" }),
-    onSettled: () => {
-      invalidate();
+    onSettled: (_data, error) => {
+      qc.invalidateQueries({ queryKey: ["posts"] });
+      qc.invalidateQueries({ queryKey: ["post"] });
       qc.invalidateQueries({ queryKey: ["voters"] });
-      qc.invalidateQueries({ queryKey: ["vote-budget"] });
+      if (voteBudgetMayChange(qc.getQueryData<VoteBudget>(["vote-budget"]), error)) {
+        qc.invalidateQueries({ queryKey: ["vote-budget"] });
+      }
     },
   });
 }
+
+interface VoteBudget {
+  limit: number;
+  used: number;
+}
+
+export const voteBudgetStaleTime = (budget: VoteBudget | undefined) =>
+  budget?.limit === 0 ? Number.POSITIVE_INFINITY : 30_000;
+
+export const voteBudgetMayChange = (budget: VoteBudget | undefined, error: unknown) =>
+  budget?.limit !== 0 || (error instanceof ApiError && error.code === VOTE_LIMIT_CODE);
 
 export const useVoteBudget = () =>
   useQuery({
     queryKey: ["vote-budget"],
     queryFn: () => unwrap(api.posts.budget.$get()),
-    staleTime: 30_000,
+    staleTime: (query) => voteBudgetStaleTime(query.state.data),
   });
 
 export const useSimilarPosts = (text: string) =>
