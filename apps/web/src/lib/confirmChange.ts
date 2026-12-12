@@ -262,15 +262,45 @@ export function emailDeliveryChange(
 export function emailProviderSwitch(
   current: string | null,
   next: string,
-  replaces: boolean,
+  replaced: string | null,
 ): ConfirmRequest | null {
   if (!current || current === next) return null;
+  const stops =
+    replaced === current
+      ? `These settings replace the ${current} ones, and email goes out through ${next}.`
+      : `${current} stops sending email. Its settings stay saved, so you can switch back.`;
+  const replaces =
+    replaced && replaced !== current ? ` These settings replace the saved ${replaced} ones.` : "";
   return {
     title: `Send email with ${next} instead?`,
-    body: replaces
-      ? `These settings replace the ${current} ones, and email goes out through ${next}.`
-      : `${current} stops sending email. Its settings stay saved, so you can switch back.`,
+    body: `${stops}${replaces}`,
     action: "Switch",
+  };
+}
+
+export function smtpSaveChange(
+  name: string,
+  saved: string | null,
+  sending: string | null,
+  enabled: boolean,
+): ConfirmRequest | null {
+  const replaced = saved && saved !== name ? saved : null;
+  if (enabled) return emailProviderSwitch(sending, name, replaced) ?? smtpReplacement(replaced);
+  if (!sending || sending !== saved) return smtpReplacement(replaced);
+  if (!replaced) return emailDeliveryChange(name, true, false);
+  return {
+    title: `Stop sending email with ${replaced}?`,
+    body: `These ${name} settings replace the ${replaced} ones. Invites, password reset links, digests and alerts won't go out until you turn sending back on.`,
+    action: "Stop sending",
+  };
+}
+
+function smtpReplacement(replaced: string | null): ConfirmRequest | null {
+  if (!replaced) return null;
+  return {
+    title: `Replace the ${replaced} settings?`,
+    body: `Only one SMTP service can be saved at a time, so these settings replace the saved ${replaced} ones. You'll need the ${replaced} password again to switch back.`,
+    action: "Replace",
   };
 }
 

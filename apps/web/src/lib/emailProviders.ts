@@ -161,14 +161,16 @@ export function keepsSmtpPassword(
   );
 }
 
+export function smtpProviderLabel(host: string | null): string | null {
+  if (!host?.trim()) return null;
+  return SMTP_PRESETS.find((item) => item.id === smtpPresetForHost(host))?.label ?? "SMTP";
+}
+
 export function sendingProvider(settings: {
   postbound: { enabled: boolean };
   smtp: { host: string | null; enabled: boolean };
 }): string | null {
   if (settings.postbound.enabled) return "Postbound";
   if (!settings.smtp.enabled) return null;
-  const preset = SMTP_PRESETS.find(
-    (item) => item.id === smtpPresetForHost(settings.smtp.host ?? ""),
-  );
-  return preset?.label ?? "SMTP";
+  return smtpProviderLabel(settings.smtp.host) ?? "SMTP";
 }

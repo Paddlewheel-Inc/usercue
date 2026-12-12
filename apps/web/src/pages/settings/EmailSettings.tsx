@@ -2,7 +2,12 @@ import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { Checkbox, ErrorText, useToast } from "../../components/ui";
-import { confirmChange, emailDeliveryChange, emailProviderSwitch } from "../../lib/confirmChange";
+import {
+  confirmChange,
+  emailDeliveryChange,
+  emailProviderSwitch,
+  smtpSaveChange,
+} from "../../lib/confirmChange";
 import {
   EMAIL_PROVIDERS,
   type EmailProviderId,
@@ -14,6 +19,7 @@ import {
   sendingProvider,
   smtpFormFor,
   smtpPresetForHost,
+  smtpProviderLabel,
 } from "../../lib/emailProviders";
 import { timeAgo } from "../../lib/format";
 import { useMe, useSaveSettings, useSettings, useTestEmail } from "../../lib/queries";
@@ -75,7 +81,7 @@ function PostboundSettings() {
     if (!data) return;
     const ask =
       emailDeliveryChange("Postbound", data.postbound.enabled, enabled) ??
-      (enabled ? emailProviderSwitch(sendingProvider(data), "Postbound", false) : null);
+      (enabled ? emailProviderSwitch(sendingProvider(data), "Postbound", null) : null);
     if (!(await confirmChange(ask))) return;
     save.mutate(
       {
@@ -189,10 +195,12 @@ function SmtpSettings({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!data) return;
-    const sending = sendingProvider(data);
-    const ask =
-      emailDeliveryChange(name, data.smtp.enabled, enabled) ??
-      (enabled ? emailProviderSwitch(sending, name, sending !== "Postbound") : null);
+    const ask = smtpSaveChange(
+      name,
+      smtpProviderLabel(data.smtp.host),
+      sendingProvider(data),
+      enabled,
+    );
     if (!(await confirmChange(ask))) return;
     save.mutate(
       {

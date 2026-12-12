@@ -16,6 +16,7 @@ import {
   permissionRemoval,
   providerChange,
   providerRemoval,
+  smtpSaveChange,
   suspendChange,
   trustEmailsChange,
   twoFactorChange,
@@ -221,18 +222,62 @@ test("lists names in plain English", () => {
 
 describe("emailProviderSwitch", () => {
   test("asks before another provider stops sending", () => {
-    expect(emailProviderSwitch("Postbound", "SendGrid", false)).toEqual({
+    expect(emailProviderSwitch("Postbound", "SendGrid", null)).toEqual({
       title: "Send email with SendGrid instead?",
       body: "Postbound stops sending email. Its settings stay saved, so you can switch back.",
       action: "Switch",
     });
-    expect(emailProviderSwitch("SendGrid", "Mailgun", true)?.body).toBe(
+    expect(emailProviderSwitch("SendGrid", "Mailgun", "SendGrid")?.body).toBe(
       "These settings replace the SendGrid ones, and email goes out through Mailgun.",
     );
   });
 
+  test("says when switching away from Postbound also replaces saved SMTP details", () => {
+    expect(emailProviderSwitch("Postbound", "Mailgun", "SendGrid")?.body).toBe(
+      "Postbound stops sending email. Its settings stay saved, so you can switch back. These settings replace the saved SendGrid ones.",
+    );
+  });
+
   test("doesn't ask when nothing sends yet or the provider stays the same", () => {
-    expect(emailProviderSwitch(null, "SendGrid", false)).toBeNull();
-    expect(emailProviderSwitch("SendGrid", "SendGrid", false)).toBeNull();
+    expect(emailProviderSwitch(null, "SendGrid", null)).toBeNull();
+    expect(emailProviderSwitch("SendGrid", "SendGrid", null)).toBeNull();
+  });
+});
+
+describe("smtpSaveChange", () => {
+  test("asks before replacing saved details that aren't sending", () => {
+    const ask = smtpSaveChange("Mailgun", "SendGrid", null, true);
+    expect(ask?.title).toBe("Replace the SendGrid settings?");
+    expect(smtpSaveChange("Mailgun", "SendGrid", null, false)?.title).toBe(
+      "Replace the SendGrid settings?",
+    );
+    expect(smtpSaveChange("Mailgun", "SendGrid", "Postbound", false)?.title).toBe(
+      "Replace the SendGrid settings?",
+    );
+  });
+
+  test("names the provider that stops sending when another form turns sending off", () => {
+    const ask = smtpSaveChange("Mailgun", "SendGrid", "SendGrid", false);
+    expect(ask?.title).toBe("Stop sending email with SendGrid?");
+    expect(ask?.body).toContain("These Mailgun settings replace the SendGrid ones.");
+    expect(smtpSaveChange("SendGrid", "SendGrid", "SendGrid", false)?.title).toBe(
+      "Stop sending email with SendGrid?",
+    );
+  });
+
+  test("asks once when turning on a provider that replaces the one sending", () => {
+    expect(smtpSaveChange("Mailgun", "SendGrid", "SendGrid", true)?.title).toBe(
+      "Send email with Mailgun instead?",
+    );
+    expect(smtpSaveChange("Mailgun", "SendGrid", "Postbound", true)?.body).toContain(
+      "These settings replace the saved SendGrid ones.",
+    );
+  });
+
+  test("doesn't ask when editing the saved provider or saving the first one", () => {
+    expect(smtpSaveChange("SendGrid", "SendGrid", "SendGrid", true)).toBeNull();
+    expect(smtpSaveChange("SendGrid", "SendGrid", null, false)).toBeNull();
+    expect(smtpSaveChange("Mailgun", null, null, true)).toBeNull();
+    expect(smtpSaveChange("Mailgun", null, "Postbound", false)).toBeNull();
   });
 });

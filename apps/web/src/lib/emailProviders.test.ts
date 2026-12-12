@@ -8,6 +8,7 @@ import {
   sendingProvider,
   smtpFormFor,
   smtpPresetForHost,
+  smtpProviderLabel,
 } from "./emailProviders";
 
 const settings = (
@@ -186,5 +187,14 @@ describe("sendingProvider", () => {
         settings({ configured: false, enabled: false }, { host: null, enabled: false }),
       ),
     ).toBeNull();
+  });
+});
+
+describe("smtpProviderLabel", () => {
+  test("names the service whose SMTP details are saved", () => {
+    expect(smtpProviderLabel("smtp.sendgrid.net")).toBe("SendGrid");
+    expect(smtpProviderLabel("mail.example.com")).toBe("SMTP");
+    expect(smtpProviderLabel("  ")).toBeNull();
+    expect(smtpProviderLabel(null)).toBeNull();
   });
 });
