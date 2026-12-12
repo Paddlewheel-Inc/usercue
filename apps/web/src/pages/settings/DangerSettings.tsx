@@ -4,7 +4,7 @@ import { ErrorText, useToast } from "../../components/ui";
 import { can, useBoards, useCounts, useMe, useWipeBoard } from "../../lib/queries";
 
 export function DangerSettings() {
-  const { data: boards = [], isLoading } = useBoards();
+  const { data: boards, error } = useBoards();
   const { data: me } = useMe();
   const canDelete = can(me, "delete_posts");
 
@@ -20,13 +20,14 @@ export function DangerSettings() {
           You need the Delete posts permission to wipe a board.
         </p>
       )}
-      {!isLoading && boards.length === 0 && (
+      {!boards && <ErrorText error={error} />}
+      {boards?.length === 0 && (
         <p className="rounded-2xl bg-hover/60 px-4 py-8 text-center text-[12px] text-muted">
           No boards yet.
         </p>
       )}
       <ul className="flex flex-col gap-2">
-        {boards.map((board) => (
+        {boards?.map((board) => (
           <WipeRow key={board.slug} board={board} canDelete={canDelete} />
         ))}
       </ul>

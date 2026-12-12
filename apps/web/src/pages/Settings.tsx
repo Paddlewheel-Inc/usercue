@@ -2230,7 +2230,8 @@ function TagsSettings() {
   const canSettings = can(me, "manage_settings");
   const { data: settings } = useSettings(canSettings);
   const save = useSaveSettings();
-  const { data: tags = [], isLoading } = useTags();
+  const { data: tags, isLoading, error: tagsError } = useTags();
+  const noTags = tags?.length === 0;
   const create = useCreateTag();
   const update = useUpdateTag();
   const remove = useDeleteTag();
@@ -2268,7 +2269,7 @@ function TagsSettings() {
           </Checkbox>
           <Checkbox
             checked={settings?.customerTagsRequired ?? false}
-            disabled={save.isPending || (!isLoading && tags.length === 0)}
+            disabled={save.isPending || noTags}
             onChange={(checked) =>
               save.mutate(
                 checked
@@ -2279,7 +2280,7 @@ function TagsSettings() {
           >
             Require a tag before a suggestion can be posted
           </Checkbox>
-          {!isLoading && tags.length === 0 && (
+          {noTags && (
             <p className="text-[12px] text-faint">Add a tag before you can require one.</p>
           )}
           <ErrorText error={save.error} />
@@ -2315,8 +2316,9 @@ function TagsSettings() {
 
       <section className="flex flex-col gap-2">
         {isLoading && <p className="text-[12px] text-muted">Loading tags…</p>}
-        {!isLoading && tags.length === 0 && <p className="text-[12px] text-faint">No tags yet.</p>}
-        {tags.map((tag) => (
+        {!tags && <ErrorText error={tagsError} />}
+        {noTags && <p className="text-[12px] text-faint">No tags yet.</p>}
+        {tags?.map((tag) => (
           <TagRow
             key={tag.id}
             tag={tag}

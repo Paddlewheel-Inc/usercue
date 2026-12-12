@@ -206,7 +206,8 @@ function RuleRow({
 }
 
 export function RuleSettings() {
-  const { data: rules = [], isLoading } = useRules();
+  const { data, isLoading, error } = useRules();
+  const rules = data ?? [];
   const { data: tags = [] } = useTags();
   const { data: boards = [] } = useBoards();
   const { data: settings } = useSettings();
@@ -246,9 +247,8 @@ export function RuleSettings() {
 
       <section className="flex flex-col">
         {isLoading && <p className="text-[12px] text-muted">Loading rules…</p>}
-        {!isLoading && rules.length === 0 && (
-          <p className="text-[12px] text-faint">No rules yet.</p>
-        )}
+        {!data && <ErrorText error={error} />}
+        {data?.length === 0 && <p className="text-[12px] text-faint">No rules yet.</p>}
         {rules.length > 0 && (
           <ul>
             {rules.map((rule) => (
