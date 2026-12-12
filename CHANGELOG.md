@@ -8,7 +8,7 @@
 
 - Captchas: removing a provider's saved keys asks first, and says when that turns captchas off. Choosing a provider with Use confirms with a message.
 
-- Email in: a message that can't be imported no longer stops UserCue reading the rest of the mailbox. It is marked as read, and the failure shows in the inbound activity.
+- Email in: a message that can't be imported no longer stops UserCue reading the rest of the mailbox. It stays unread and is tried again on the next check, while later mail still comes in. A message UserCue can't read at all, such as one with an oversized header, is marked as read and skipped. Both show in the inbound activity.
 
 - Email: a held-email summary that fails to send is retried once an hour, up to 5 times, instead of forever. The server adds two columns to `held_emails` on startup for this.
 
