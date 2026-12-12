@@ -472,7 +472,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               toast.tone === "error" ? "bg-rose-500 text-white" : "bg-fg text-bg"
             }`}
           >
-            {toast.message}
+            <SettingsText
+              text={toast.message}
+              linkClassName="pointer-events-auto font-medium underline underline-offset-2 focus-visible:outline-current"
+            />
           </div>
         ))}
       </div>
