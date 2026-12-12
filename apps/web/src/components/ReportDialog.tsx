@@ -30,6 +30,7 @@ export function ReportDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const report = useReportContent();
   const { enabled: captchaEnabled } = useCaptcha("comments");
@@ -40,7 +41,12 @@ export function ReportDialog({
   const what = commentId ? "comment" : "suggestion";
 
   useEffect(() => {
-    dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    }
+    return () => opener.current?.focus();
   }, []);
 
   function submit(e: FormEvent) {
