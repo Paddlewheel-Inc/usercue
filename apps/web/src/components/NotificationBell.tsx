@@ -25,7 +25,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [, navigate] = useLocation();
-  const { data } = useNotifications(true);
+  const { data, isError, isFetching, refetch } = useNotifications(true);
   const read = useReadNotifications();
   const toast = useToast();
   const unread = data?.unread ?? 0;
@@ -129,7 +129,23 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                 </button>
               )}
             </div>
-            {items.length === 0 ? (
+            {!data ? (
+              isError && (
+                <div className="flex flex-col items-center gap-2 px-4 pt-3 pb-5 text-center">
+                  <p role="alert" className="text-[13px] text-muted">
+                    Couldn't load notifications. Check your connection, then try again.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={isFetching}
+                    onClick={() => refetch()}
+                  >
+                    {isFetching ? "Loading…" : "Try again"}
+                  </button>
+                </div>
+              )
+            ) : items.length === 0 ? (
               <p className="px-4 pt-3 pb-6 text-center text-[13px] text-muted">
                 Nothing yet. You'll see pings here.
               </p>
