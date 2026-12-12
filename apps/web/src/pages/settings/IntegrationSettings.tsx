@@ -10,6 +10,7 @@ import { Select } from "../../components/Select";
 import { SettingsText } from "../../components/SettingsText";
 import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import type { Webhook } from "../../lib/api";
+import { listNames } from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
 import {
   useBoards,
@@ -389,12 +390,6 @@ function isLocalUrl(url: string) {
   }
 }
 
-function joinList(items: string[]) {
-  if (items.length <= 1) return items[0] ?? "";
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
-}
-
 function InboundSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
@@ -439,7 +434,7 @@ function InboundSettings() {
       {missingPostbound.length > 0 && (
         <p className="rounded-2xl bg-hover/60 px-3.5 py-3 text-[12px] text-muted">
           <SettingsText
-            text={`Add a Postbound ${joinList(missingPostbound)} in Email delivery under Settings, Notifications first. The key needs full access, because it is used to read the incoming message.`}
+            text={`Add a Postbound ${listNames(missingPostbound)} in Email delivery under Settings, Notifications first. The key needs full access, because it is used to read the incoming message.`}
           />
         </p>
       )}
@@ -507,8 +502,8 @@ function InboundSettings() {
       {!canEnable && (
         <p className="px-1 text-[11px] text-muted">
           {data.inbound.enabled
-            ? `Setup is incomplete: add ${joinList(missing)} or turn this off.`
-            : `To enable, add ${joinList(missing)} first.`}
+            ? `Setup is incomplete: add ${listNames(missing)} or turn this off.`
+            : `To enable, add ${listNames(missing)} first.`}
         </p>
       )}
       <div className="flex items-center gap-2">

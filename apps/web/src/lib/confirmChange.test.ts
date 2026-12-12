@@ -216,7 +216,7 @@ test("lists names in plain English", () => {
   expect(listNames([])).toBe("");
   expect(listNames(["A"])).toBe("A");
   expect(listNames(["A", "B"])).toBe("A and B");
-  expect(listNames(["A", "B", "C"])).toBe("A, B and C");
+  expect(listNames(["A", "B", "C"])).toBe("A, B, and C");
 });
 
 describe("emailProviderSwitch", () => {
