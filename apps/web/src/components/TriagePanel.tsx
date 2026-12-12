@@ -155,7 +155,7 @@ function AiAssist({ post }: { post: PostDetail }) {
           )}
         </div>
       )}
-      <ErrorText error={summary.error ?? suggest.error} />
+      <ErrorText error={summary.error ?? suggest.error ?? update.error} />
     </div>
   );
 }
