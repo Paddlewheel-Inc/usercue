@@ -1192,7 +1192,13 @@ export function useRemoveStaff() {
   return useMutation({
     mutationFn: (id: number) =>
       withStepUp(() => unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } }))),
-    onSuccess: (data) => qc.setQueryData(["settings"], data),
+    onSuccess: (data) => {
+      qc.setQueryData(["settings"], data);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ["settings-users"] }),
+        qc.invalidateQueries({ queryKey: ["settings-roles"] }),
+      ]);
+    },
   });
 }
 
