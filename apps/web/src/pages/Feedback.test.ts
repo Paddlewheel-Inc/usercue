@@ -85,3 +85,9 @@ test("changing a filter clears a sign-in error from the address", () => {
     "status=planned&sort=new",
   );
 });
+
+test("a search in the address fills the search box and filters the posts", () => {
+  const html = render("q=dark", { q: "dark" });
+  expect(html).toContain('value="dark"');
+  expect(html).toContain("No matches");
+});
