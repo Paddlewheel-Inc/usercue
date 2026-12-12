@@ -66,7 +66,11 @@ export function ScoreRows({ post }: { post: PostDetail }) {
         />
       </PropertyRow>
       <PropertyRow label="Score">
-        <span className="px-3 text-[13px] font-semibold tabular-nums">{triage.score ?? "–"}</span>
+        {triage.score === null ? (
+          <span className="px-3 text-[13px] text-faint">None</span>
+        ) : (
+          <span className="px-3 text-[13px] font-semibold tabular-nums">{triage.score}</span>
+        )}
       </PropertyRow>
       <ErrorText error={update.error} />
     </>
