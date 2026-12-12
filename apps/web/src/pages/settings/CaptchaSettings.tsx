@@ -44,7 +44,10 @@ function AltchaCard() {
   function choose() {
     save.mutate(
       { captchaProvider: "altcha" },
-      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+      {
+        onSuccess: () => toast({ message: `Captchas now use ${CAPTCHA_PROVIDER_LABELS.altcha}.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
     );
   }
 
@@ -111,6 +114,11 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
   }
 
   function remove() {
+    const name = CAPTCHA_PROVIDER_LABELS[provider];
+    const warning = active
+      ? ` ${name} is in use, so captchas turn off unless the server environment has keys for it.`
+      : "";
+    if (!confirm(`Remove the saved ${name} keys?${warning}`)) return;
     save.mutate(
       { captchaClear: provider },
       {
@@ -123,7 +131,11 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
   function choose() {
     save.mutate(
       { captchaProvider: provider },
-      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+      {
+        onSuccess: () =>
+          toast({ message: `Captchas now use ${CAPTCHA_PROVIDER_LABELS[provider]}.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
     );
   }
 
