@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
-import { Checkbox, ErrorText } from "../../components/ui";
+import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 import { DiscordEmbedSettings } from "./DiscordEmbedSettings";
 
@@ -77,6 +77,7 @@ function ChangelogFields({
 function SlackSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(false);
   const target = useChangelogTarget(data?.slack);
@@ -91,13 +92,16 @@ function SlackSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({
-      slackWebhookUrl: webhook.trim() || undefined,
-      slackEnabled: enabled,
-      slackChangelog: target.changelog,
-      slackSplit: target.split,
-      slackChangelogWebhookUrl: target.webhook.trim() || undefined,
-    });
+    save.mutate(
+      {
+        slackWebhookUrl: webhook.trim() || undefined,
+        slackEnabled: enabled,
+        slackChangelog: target.changelog,
+        slackSplit: target.split,
+        slackChangelogWebhookUrl: target.webhook.trim() || undefined,
+      },
+      { onSuccess: () => toast({ message: "Slack settings saved." }) },
+    );
   }
 
   return (
@@ -145,6 +149,7 @@ function SlackSettings() {
 function DiscordSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(Boolean(data?.discord.enabled));
   const target = useChangelogTarget(data?.discord);
@@ -159,13 +164,16 @@ function DiscordSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({
-      discordWebhookUrl: webhook.trim() || undefined,
-      discordEnabled: enabled,
-      discordChangelog: target.changelog,
-      discordSplit: target.split,
-      discordChangelogWebhookUrl: target.webhook.trim() || undefined,
-    });
+    save.mutate(
+      {
+        discordWebhookUrl: webhook.trim() || undefined,
+        discordEnabled: enabled,
+        discordChangelog: target.changelog,
+        discordSplit: target.split,
+        discordChangelogWebhookUrl: target.webhook.trim() || undefined,
+      },
+      { onSuccess: () => toast({ message: "Discord settings saved." }) },
+    );
   }
 
   return (
@@ -213,6 +221,7 @@ function DiscordSettings() {
 function TeamsSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [webhook, setWebhook] = useState("");
   const [enabled, setEnabled] = useState(Boolean(data?.teams.enabled));
   const target = useChangelogTarget(data?.teams);
@@ -227,13 +236,16 @@ function TeamsSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({
-      teamsWebhookUrl: webhook.trim() || undefined,
-      teamsEnabled: enabled,
-      teamsChangelog: target.changelog,
-      teamsSplit: target.split,
-      teamsChangelogWebhookUrl: target.webhook.trim() || undefined,
-    });
+    save.mutate(
+      {
+        teamsWebhookUrl: webhook.trim() || undefined,
+        teamsEnabled: enabled,
+        teamsChangelog: target.changelog,
+        teamsSplit: target.split,
+        teamsChangelogWebhookUrl: target.webhook.trim() || undefined,
+      },
+      { onSuccess: () => toast({ message: "Teams settings saved." }) },
+    );
   }
 
   return (

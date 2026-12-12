@@ -1306,6 +1306,7 @@ function AuthSettings() {
 function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolean }) {
   const save = useSaveProvider(provider.id);
   const remove = useDeleteProvider(provider.id);
+  const toast = useToast();
   const [clientId, setClientId] = useState(provider.clientId);
   const [secret, setSecret] = useState("");
   const [enabled, setEnabled] = useState(provider.enabled);
@@ -1322,12 +1323,15 @@ function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolea
     e.preventDefault();
     const ask = providerChange(provider.label, provider.enabled, enabled, last);
     if (!(await confirmChange(ask))) return;
-    save.mutate({
-      clientId,
-      secret: secret.trim() || undefined,
-      enabled,
-      allowSignup,
-    });
+    save.mutate(
+      {
+        clientId,
+        secret: secret.trim() || undefined,
+        enabled,
+        allowSignup,
+      },
+      { onSuccess: () => toast({ message: `${provider.label} sign-in saved.` }) },
+    );
   }
 
   return (

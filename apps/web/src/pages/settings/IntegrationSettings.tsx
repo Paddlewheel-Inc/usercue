@@ -8,7 +8,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { SettingsText } from "../../components/SettingsText";
-import { Checkbox, CopyField, ErrorText } from "../../components/ui";
+import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import type { Webhook } from "../../lib/api";
 import { timeAgo } from "../../lib/format";
 import {
@@ -49,6 +49,7 @@ export function IntegrationSettings() {
 function AiSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
@@ -66,12 +67,15 @@ function AiSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({
-      aiEnabled: enabled,
-      aiBaseUrl: baseUrl,
-      aiModel: model,
-      aiApiKey: apiKey.trim() || undefined,
-    });
+    save.mutate(
+      {
+        aiEnabled: enabled,
+        aiBaseUrl: baseUrl,
+        aiModel: model,
+        aiApiKey: apiKey.trim() || undefined,
+      },
+      { onSuccess: () => toast({ message: "AI assist settings saved." }) },
+    );
   }
 
   return (
@@ -394,6 +398,7 @@ function joinList(items: string[]) {
 function InboundSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [secret, setSecret] = useState("");
 
@@ -419,7 +424,10 @@ function InboundSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ inboundEnabled: enabled, inboundSecret: secret.trim() || undefined });
+    save.mutate(
+      { inboundEnabled: enabled, inboundSecret: secret.trim() || undefined },
+      { onSuccess: () => toast({ message: "Email in settings saved." }) },
+    );
   }
 
   return (
