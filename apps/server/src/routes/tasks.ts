@@ -399,19 +399,24 @@ export const tasks = new Hono<AppEnv>()
       const problem = await parentError(null, input.parentId);
       if (problem) return c.json({ error: problem }, 400);
     }
-    const created = await insertTask.get({
-      parent: input.parentId ?? null,
-      title: input.title,
-      description: input.description,
-      status: input.status,
-      priority: input.priority,
-      manager: input.managerId ?? null,
-      creator: user.id,
-      creatorName: user.name,
-      due: input.dueDate,
+    const created = await db.transaction(async () => {
+      const task = await insertTask.get({
+        parent: input.parentId ?? null,
+        title: input.title,
+        description: input.description,
+        status: input.status,
+        priority: input.priority,
+        manager: input.managerId ?? null,
+        creator: user.id,
+        creatorName: user.name,
+        due: input.dueDate,
+      });
+      if (task) {
+        for (const memberId of new Set(input.memberIds)) await addMember.run(task.id, memberId);
+      }
+      return task;
     });
     if (!created) return c.json({ error: "Could not create the task" }, 500);
-    for (const memberId of new Set(input.memberIds)) await addMember.run(created.id, memberId);
     const row = await findTask.get(created.id);
     if (!row) return c.json({ error: "Could not create the task" }, 500);
     await notifyUsers(input.memberIds, user, {

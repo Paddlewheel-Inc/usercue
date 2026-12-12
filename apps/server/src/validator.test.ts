@@ -58,3 +58,29 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "board slugs and status IDs in requests have a length limit",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
+    const long = "x".repeat(81);
+    const expectError = async (response, message) => {
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), { error: message });
+    };
+    const send = (method, path, body) => app.request(path, { method, headers, body: JSON.stringify(body) });
+    await expectError(await app.request("/api/posts?board=" + long, { headers }), "Board is too long. Use at most 80 characters.");
+    await expectError(await send("POST", "/api/posts", { board: long, title: "Dark mode" }), "Board is too long. Use at most 80 characters.");
+    await expectError(await send("POST", "/api/boards/ideas/wipe", { confirm: long }), "Confirm is too long. Use at most 80 characters.");
+    await expectError(
+      await send("PATCH", "/api/workflow/" + long, { name: "Open", icon: "default", color: "#a8a29e" }),
+      "ID is too long. Use at most 80 characters.",
+    );
+    const open = await send("PATCH", "/api/workflow/open", { name: "Open", icon: "default", color: "#a8a29e" });
+    assert.equal(open.status, 200);
+  `,
+    ),
+);

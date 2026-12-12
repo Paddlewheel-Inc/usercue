@@ -1,8 +1,9 @@
 import type { Sort } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { type Filter, filterQuery } from "../lib/adminFilter";
-import { useMe, usePostAuthors, useSavedViews, useSaveView, useSettings } from "../lib/queries";
+import { useMe, usePostAuthors, useSavedViews, useSaveView } from "../lib/queries";
 import { useWorkflow } from "../lib/workflow";
+import { useTaskStaff } from "../lib/workQueries";
 import { DatePicker } from "./DatePicker";
 import { Search, Sliders } from "./icons";
 import { TagFilter } from "./PostFilterExtras";
@@ -69,7 +70,7 @@ export function RequestSort({ filter, onChange }: { filter: Filter; onChange: Pa
 }
 
 export function RequestFilters({ filter, onChange }: { filter: Filter; onChange: Patch }) {
-  const { data: settings } = useSettings();
+  const { data: staff = [] } = useTaskStaff();
   const { data: authors = [] } = usePostAuthors(filter.board);
   const { privateStatuses } = useWorkflow();
   const panelCount = PANEL_KEYS.filter((key) => Boolean(filter[key])).length;
@@ -79,7 +80,7 @@ export function RequestFilters({ filter, onChange }: { filter: Filter; onChange:
   const assigneeOptions = [
     { value: "", label: "Anyone" },
     { value: "none", label: "Unassigned" },
-    ...(settings?.staff ?? []).map((person) => ({
+    ...staff.map((person) => ({
       value: String(person.id),
       label: person.name,
     })),

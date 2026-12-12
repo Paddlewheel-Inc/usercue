@@ -24,7 +24,7 @@ export function Reports() {
 function ReportList() {
   const { data: me } = useMe();
   const allowed = can(me, "manage_posts");
-  const { data: reports, isLoading } = useReports(allowed);
+  const { data: reports, isLoading, error, isFetching, refetch } = useReports(allowed);
 
   if (!allowed) {
     return <p className="text-muted">You need the Edit posts permission to review reports.</p>;
@@ -38,6 +38,19 @@ function ReportList() {
           Posts and comments people flagged. The most reported items come first.
         </p>
       </header>
+      {!reports && error && (
+        <div className="flex flex-col items-start gap-2">
+          <ErrorText error={error} />
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={isFetching}
+            onClick={() => refetch()}
+          >
+            {isFetching ? "Loading…" : "Try again"}
+          </button>
+        </div>
+      )}
       {!isLoading && reports?.length === 0 && (
         <Empty title="No open reports">Anything people flag shows up here.</Empty>
       )}

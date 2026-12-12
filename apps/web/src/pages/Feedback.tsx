@@ -1,5 +1,5 @@
 import { type IconChoice, isDateOnly, SORTS, type Sort, STAFF_SORTS } from "@usercue/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
 import { Lock, Search } from "../components/icons";
@@ -51,6 +51,18 @@ function readExtras(params: URLSearchParams): ExtraFilters {
   };
 }
 
+export function feedbackSearch(current: string, patch: Record<string, string | undefined>) {
+  const next = new URLSearchParams(current);
+  next.delete("new");
+  next.delete("error");
+  for (const [key, value] of Object.entries(patch)) {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  }
+  if (next.get("sort") === "top") next.delete("sort");
+  return next.toString();
+}
+
 function readSort(value: string | null): Sort {
   const sort = SORTS.find((item) => item === value);
   return sort && !STAFF_SORTS.includes(sort) ? sort : "top";
@@ -66,7 +78,9 @@ export function Feedback() {
   const sort = readSort(query.get("sort"));
   const status = query.get("status")?.slice(0, 80) || undefined;
   const extras = readExtras(query);
-  const [search, setSearch] = useState("");
+  const q = query.get("q")?.trim() ?? "";
+  const [search, setSearch] = useState(q);
+  const typed = useDebouncedValue(search.trim(), 250);
   const extraCount = [
     extras.tag,
     extras.author,
@@ -75,7 +89,6 @@ export function Feedback() {
     extras.minVotes,
   ].filter(Boolean).length;
   const [showExtras, setShowExtras] = useState(extraCount > 0);
-  const q = useDebouncedValue(search.trim(), 250);
 
   const compose = query.has("new");
   const board = params.board ?? query.get("board") ?? boards[0]?.slug;
@@ -84,26 +97,24 @@ export function Feedback() {
   const boardKnown = board !== undefined || !boardsPending;
 
   function update(patch: Record<string, string | undefined>) {
-    const next = new URLSearchParams(rawSearch);
-    next.delete("new");
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    if (next.get("sort") === "top") next.delete("sort");
-    const text = next.toString();
+    const text = feedbackSearch(rawSearch, patch);
     navigate(`${location}${text ? `?${text}` : ""}`, { replace: true });
   }
+
+  useEffect(() => {
+    if (typed !== q) update({ q: typed || undefined });
+  }, [typed]);
+
+  useEffect(() => {
+    if (q !== typed) setSearch(q);
+  }, [q]);
 
   const setStatus = (value: string | undefined) => update({ status: value });
   const setSort = (value: Sort) => update({ sort: value });
   const setExtras = (patch: Partial<ExtraFilters>) => update(patch);
   const clearExtras = () => update(NO_EXTRAS);
   const filtered = Boolean(q || status || extraCount);
-  const clearFilters = () => {
-    setSearch("");
-    update({ ...NO_EXTRAS, status: undefined });
-  };
+  const clearFilters = () => update({ ...NO_EXTRAS, status: undefined, q: undefined });
   const { data: counts } = useCounts(board, boardKnown);
   const page = usePostPages(
     {

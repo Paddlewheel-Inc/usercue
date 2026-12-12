@@ -15,6 +15,7 @@ import { useVoters } from "../lib/queries";
 import { useHatSeason } from "../lib/season";
 import { ArrowUp, Check, Copy } from "./icons";
 import { SeasonHat } from "./SeasonHat";
+import { SettingsText } from "./SettingsText";
 
 export function TagChip({
   name,
@@ -251,6 +252,8 @@ function AvatarImage({
         src={src}
         alt=""
         title={name}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={`${className} object-cover`}
@@ -408,10 +411,30 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
+export function LoadError({
+  title,
+  retrying,
+  onRetry,
+}: {
+  title: string;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1 px-6 py-20 text-center">
+      <p className="text-[13px] font-medium">{title}</p>
+      <p className="max-w-xs text-muted">Check your connection, then try again.</p>
+      <button type="button" className="btn-ghost mt-2" disabled={retrying} onClick={onRetry}>
+        {retrying ? "Loading…" : "Try again"}
+      </button>
+    </div>
+  );
+}
+
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? (
     <p role="alert" className="text-xs text-rose-500">
-      {error.message}
+      <SettingsText text={error.message} />
     </p>
   ) : null;
 }
@@ -449,7 +472,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               toast.tone === "error" ? "bg-rose-500 text-white" : "bg-fg text-bg"
             }`}
           >
-            {toast.message}
+            <SettingsText
+              text={toast.message}
+              linkClassName="pointer-events-auto font-medium underline underline-offset-2 focus-visible:outline-current"
+            />
           </div>
         ))}
       </div>

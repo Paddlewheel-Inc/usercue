@@ -35,7 +35,11 @@ export function StepUpDialog() {
       await unwrap(api.auth.confirm.$post({ json: code ? { code: value } : { password: value } }));
       request.resolve(true);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Could not confirm"));
+      setError(
+        err instanceof Error
+          ? err
+          : new Error("Couldn’t confirm it’s you. Check what you entered and try again."),
+      );
     } finally {
       setBusy(false);
     }

@@ -4,9 +4,9 @@ import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useEmailPolicy, useSaveEmailPolicy } from "../../lib/emailPolicyQueries";
 
 export function EmailTypeSettings() {
-  const { data } = useEmailPolicy();
+  const { data, error } = useEmailPolicy();
   const save = useSaveEmailPolicy();
-  if (!data) return null;
+  if (!data) return <ErrorText error={error} />;
 
   return (
     <section className="flex flex-col gap-3">
@@ -45,7 +45,7 @@ export function EmailLimitSettings() {
     if (!data) return;
     setHourly(String(data.limits.hourly));
     setDaily(String(data.limits.daily));
-  }, [data]);
+  }, [data?.limits]);
 
   if (!data) return null;
 

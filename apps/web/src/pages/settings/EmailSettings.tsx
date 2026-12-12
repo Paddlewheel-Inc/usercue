@@ -1,20 +1,60 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
+import { Select } from "../../components/Select";
 import { Checkbox, ErrorText, useToast } from "../../components/ui";
-import { confirmChange, emailDeliveryChange } from "../../lib/confirmChange";
+import {
+  confirmChange,
+  emailDeliveryChange,
+  emailProviderSwitch,
+  smtpSaveChange,
+} from "../../lib/confirmChange";
+import {
+  EMAIL_PROVIDERS,
+  type EmailProviderId,
+  emailProviderFor,
+  keepsSmtpPassword,
+  otherProviderOff,
+  SMTP_PRESETS,
+  type SmtpPresetId,
+  sendingProvider,
+  smtpFormFor,
+  smtpPresetForHost,
+  smtpProviderLabel,
+} from "../../lib/emailProviders";
 import { timeAgo } from "../../lib/format";
 import { useMe, useSaveSettings, useSettings, useTestEmail } from "../../lib/queries";
 
 export function EmailSettings() {
+  const { data } = useSettings();
   return (
     <div className="flex flex-col gap-6">
       <SectionHead title="Email delivery">
-        Staff invites, the weekly digest, and shipped alerts go out by email. Pick Postbound or your
-        own SMTP server.
+        Staff invites, the weekly digest, and shipped alerts go out by email. Choose the provider
+        that sends it. Only one sends at a time.
       </SectionHead>
-      <PostboundSettings />
-      <SmtpSettings />
+      {data && <EmailDelivery initial={emailProviderFor(data)} />}
       <TestEmail />
+    </div>
+  );
+}
+
+function EmailDelivery({ initial }: { initial: EmailProviderId }) {
+  const [provider, setProvider] = useState(initial);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="w-64">
+        <Select
+          label="Email provider"
+          value={provider}
+          options={EMAIL_PROVIDERS.map(({ id, label }) => ({ value: id, label }))}
+          onChange={setProvider}
+        />
+      </div>
+      {provider === "postbound" ? (
+        <PostboundSettings />
+      ) : (
+        <SmtpSettings key={provider} provider={provider} onSaved={setProvider} />
+      )}
     </div>
   );
 }
@@ -39,13 +79,16 @@ function PostboundSettings() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!data) return;
-    const ask = emailDeliveryChange("Postbound", data.postbound.enabled, enabled);
+    const ask =
+      emailDeliveryChange("Postbound", data.postbound.enabled, enabled) ??
+      (enabled ? emailProviderSwitch(sendingProvider(data), "Postbound", null) : null);
     if (!(await confirmChange(ask))) return;
     save.mutate(
       {
         postboundFrom: from,
         postboundApiKey: apiKey.trim() || undefined,
         postboundEnabled: enabled,
+        ...otherProviderOff("postbound", enabled),
       },
       {
         onSuccess: () => toast({ message: "Postbound settings saved." }),
@@ -56,10 +99,10 @@ function PostboundSettings() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <SectionHead title="Postbound">
-        Send invites, the weekly digest, and shipped alerts through Postbound. Add an API key and a
-        from address. The key is hashed and encrypted. We never show it again.
-      </SectionHead>
+      <p className="text-[12px] text-muted">
+        Add a Postbound API key and a from address. The key is hashed and encrypted. We never show
+        it again.
+      </p>
       <label className="flex flex-col gap-1.5">
         <span className="px-1 text-[11px] text-muted">From email</span>
         <input
@@ -97,7 +140,7 @@ function PostboundSettings() {
           </span>
         )}
         {!data.postbound.keyHash && data.postbound.fromEnv && (
-          <p className="px-1 text-[11px] text-faint">Using the key from the environment.</p>
+          <span className="px-1 text-[11px] text-faint">Using the key from the environment.</span>
         )}
       </label>
       <Checkbox checked={enabled} onChange={setEnabled}>
@@ -113,35 +156,51 @@ function PostboundSettings() {
   );
 }
 
-function SmtpSettings() {
+function SmtpSettings({
+  provider,
+  onSaved,
+}: {
+  provider: SmtpPresetId | "smtp";
+  onSaved: (provider: SmtpPresetId | "smtp") => void;
+}) {
   const { data } = useSettings();
   const save = useSaveSettings();
   const toast = useToast();
-  const [host, setHost] = useState(data?.smtp?.host ?? "");
-  const [port, setPort] = useState(String(data?.smtp?.port ?? 587));
-  const [user, setUser] = useState(data?.smtp?.user ?? "");
+  const preset = SMTP_PRESETS.find((item) => item.id === provider);
+  const name = preset?.label ?? "SMTP";
+  const form = data ? smtpFormFor(data.smtp, provider) : null;
+  const [host, setHost] = useState(form?.host ?? "");
+  const [port, setPort] = useState(String(form?.port ?? 587));
+  const [user, setUser] = useState(form?.user ?? "");
   const [password, setPassword] = useState("");
-  const [from, setFrom] = useState(data?.smtp?.from ?? "");
-  const [secure, setSecure] = useState(Boolean(data?.smtp?.secure));
-  const [enabled, setEnabled] = useState(Boolean(data?.smtp?.enabled));
+  const [from, setFrom] = useState(data?.smtp.from ?? "");
+  const [secure, setSecure] = useState(Boolean(form?.secure));
+  const [enabled, setEnabled] = useState(Boolean(form?.enabled));
 
   useEffect(() => {
-    if (!data?.smtp) return;
-    setHost(data.smtp.host ?? "");
-    setPort(String(data.smtp.port ?? 587));
-    setUser(data.smtp.user ?? "");
+    if (!data) return;
+    const next = smtpFormFor(data.smtp, provider);
+    setHost(next.host);
+    setPort(String(next.port));
+    setUser(next.user);
     setPassword("");
     setFrom(data.smtp.from ?? "");
-    setSecure(data.smtp.secure);
-    setEnabled(data.smtp.enabled);
-  }, [data?.smtp]);
+    setSecure(next.secure);
+    setEnabled(next.enabled);
+  }, [data?.smtp, provider]);
 
   if (!data) return null;
+  const keeps = keepsSmtpPassword(data.smtp, { host, user });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!data) return;
-    const ask = emailDeliveryChange("SMTP", Boolean(data.smtp?.enabled), enabled);
+    const ask = smtpSaveChange(
+      name,
+      smtpProviderLabel(data.smtp.host),
+      sendingProvider(data),
+      enabled,
+    );
     if (!(await confirmChange(ask))) return;
     save.mutate(
       {
@@ -152,9 +211,13 @@ function SmtpSettings() {
         smtpFrom: from,
         smtpSecure: secure,
         smtpEnabled: enabled,
+        ...otherProviderOff("smtp", enabled),
       },
       {
-        onSuccess: () => toast({ message: "SMTP settings saved." }),
+        onSuccess: () => {
+          toast({ message: `${name} settings saved.` });
+          onSaved(smtpPresetForHost(host) ?? "smtp");
+        },
         onError: (error) => toast({ message: error.message, tone: "error" }),
       },
     );
@@ -162,9 +225,10 @@ function SmtpSettings() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <SectionHead title="SMTP">
-        Or use your own SMTP server. The password is encrypted and never shown again.
-      </SectionHead>
+      <p className="text-[12px] text-muted">
+        {preset?.hint ?? "Use your own SMTP server."} The password is encrypted and never shown
+        again.
+      </p>
       <div className="grid grid-cols-[1fr_7rem] gap-2">
         <label className="flex flex-col gap-1.5">
           <span className="px-1 text-[11px] text-muted">Host</span>
@@ -207,21 +271,18 @@ function SmtpSettings() {
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
           spellCheck={false}
-          placeholder={
-            data.smtp?.passConfigured || data.smtp?.fromEnv
-              ? "Leave blank to keep the current password"
-              : "SMTP password"
-          }
+          placeholder={keeps ? "Leave blank to keep the current password" : "SMTP password"}
+          required={!keeps && Boolean(user.trim())}
         />
-        {!data.smtp?.passConfigured && data.smtp?.fromEnv && (
-          <p className="px-1 text-[11px] text-faint">
+        {!data.smtp.passConfigured && data.smtp.fromEnv && (
+          <span className="px-1 text-[11px] text-faint">
             Using SMTP credentials from the environment.
-          </p>
+          </span>
         )}
-        {data.smtp?.passConfigured && (
-          <p className="px-1 text-[11px] text-faint">
+        {data.smtp.passConfigured && (
+          <span className="px-1 text-[11px] text-faint">
             Changing the server or username clears the saved password.
-          </p>
+          </span>
         )}
       </label>
       <label className="flex flex-col gap-1.5">
@@ -239,7 +300,7 @@ function SmtpSettings() {
         Use a secure connection
       </Checkbox>
       <Checkbox checked={enabled} onChange={setEnabled}>
-        Send email with SMTP
+        Send email with {name}
       </Checkbox>
       <div className="flex items-center gap-2">
         <div className="flex-1" />
@@ -263,7 +324,6 @@ function TestEmail() {
   function send() {
     test.mutate(undefined, {
       onSuccess: () => toast({ message: `Test email sent to ${me?.user?.email}.` }),
-      onError: (error) => toast({ message: error.message, tone: "error" }),
     });
   }
 
@@ -274,7 +334,7 @@ function TestEmail() {
         that is turned on.
       </SectionHead>
       {!data.postbound.enabled && !data.smtp.enabled && (
-        <p className="px-1 text-[12px] text-muted">Turn on Postbound or SMTP first.</p>
+        <p className="px-1 text-[12px] text-muted">Turn on an email provider first.</p>
       )}
       {last && (
         <p className="flex items-start gap-2 px-1 text-[12px] leading-5 text-muted">
@@ -289,13 +349,15 @@ function TestEmail() {
             : `Failed: ${last.message} ${timeAgo(last.at)}.`}
         </p>
       )}
-      <ErrorText error={test.error} />
       <div className="flex items-center gap-2">
+        <ErrorText error={test.error} />
         <div className="flex-1" />
         <button
           type="button"
           className="btn-primary"
-          disabled={test.isPending || !me?.user?.email}
+          disabled={
+            test.isPending || !me?.user?.email || (!data.postbound.enabled && !data.smtp.enabled)
+          }
           onClick={send}
         >
           {test.isPending ? "Sending…" : "Send test email"}

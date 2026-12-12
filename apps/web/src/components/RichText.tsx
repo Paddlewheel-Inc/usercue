@@ -1,5 +1,5 @@
 import { linkifyHtml, sanitizeHtml } from "@usercue/shared";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { excerpt, postIdFromHref, timeAgo } from "../lib/format";
@@ -46,7 +46,7 @@ function useSuggestionPreview() {
 }
 
 export function RichText({ html }: { html: string }) {
-  const safe = sanitizeHtml(linkifyHtml(sanitizeHtml(html)));
+  const safe = useMemo(() => sanitizeHtml(linkifyHtml(sanitizeHtml(html))), [html]);
   const body = useRef<HTMLDivElement>(null);
   const [, navigate] = useLocation();
   const { preview, show, hide, hold } = useSuggestionPreview();

@@ -6,7 +6,7 @@ import { ProviderIcon } from "../components/OAuthButtons";
 import { ProfileVisibility } from "../components/ProfileVisibility";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { Avatar, Checkbox, ErrorText } from "../components/ui";
-import { uploadImage } from "../lib/api";
+import { UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { useProfileVisibility } from "../lib/communityQueries";
 import {
   useAuthMethods,
@@ -253,7 +253,7 @@ function PhotoField() {
       const avatarUrl = await uploadImage(file);
       save.mutate({ avatarUrl }, { onError: (err) => setError(err) });
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }

@@ -30,17 +30,23 @@ export function ReportDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const report = useReportContent();
   const { enabled: captchaEnabled } = useCaptcha("comments");
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ title: string; body: string } | null>(null);
   const what = commentId ? "comment" : "suggestion";
 
   useEffect(() => {
-    dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    }
+    return () => opener.current?.focus();
   }, []);
 
   function submit(e: FormEvent) {
@@ -55,11 +61,14 @@ export function ReportDialog({
         captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
       },
       {
-        onSuccess: () => setDone("Thanks. The team will take a look."),
+        onSuccess: () =>
+          setDone({ title: "Report sent", body: "Thanks. The team will take a look." }),
         onError: (error) => {
           captchaRef.current?.reset();
           setCaptchaToken(null);
-          if (error instanceof ApiError && error.status === 409) setDone(error.message);
+          if (error instanceof ApiError && error.status === 409) {
+            setDone({ title: "Already reported", body: error.message });
+          }
         },
       },
     );
@@ -75,9 +84,9 @@ export function ReportDialog({
       {done ? (
         <div className="flex flex-col gap-3">
           <p id="report-title" className="text-[13px] font-medium">
-            Report sent
+            {done.title}
           </p>
-          <p className="text-[12px] text-muted">{done}</p>
+          <p className="text-[12px] text-muted">{done.body}</p>
           <div className="flex justify-end">
             <button type="button" className="btn-primary h-8 px-4" onClick={onClose}>
               Done

@@ -7,10 +7,10 @@ import { withSenderName } from "./sender";
 import { sendSmtpEmail, smtpEnabled } from "./smtp";
 import { fetchIntegration } from "./transport";
 import { EMAIL_KIND_LABELS, type UnsubscribeLinks } from "./unsubscribe";
-import { getWorkspace, workspaceBranding } from "./workspace";
+import { getWorkspace, type WorkspaceRow, workspaceBranding } from "./workspace";
 
-async function postboundFields(): Promise<{ key: string; from: string }> {
-  const workspace = await getWorkspace();
+async function postboundFields(row?: WorkspaceRow): Promise<{ key: string; from: string }> {
+  const workspace = row ?? (await getWorkspace());
   const key = workspace.postbound_key_cipher
     ? decryptSecret(workspace.postbound_key_cipher)
     : env.postboundApiKey;
@@ -18,30 +18,33 @@ async function postboundFields(): Promise<{ key: string; from: string }> {
   return { key, from };
 }
 
-export async function postboundCredentials(): Promise<{ key: string; from: string } | null> {
-  const fields = await postboundFields();
+export async function postboundCredentials(
+  workspace?: WorkspaceRow,
+): Promise<{ key: string; from: string } | null> {
+  const fields = await postboundFields(workspace);
   return fields.key && fields.from ? fields : null;
 }
 
-export async function postboundConfigured(): Promise<boolean> {
-  return (await postboundCredentials()) !== null;
+export async function postboundConfigured(workspace?: WorkspaceRow): Promise<boolean> {
+  return (await postboundCredentials(workspace)) !== null;
 }
 
-export async function postboundStatus(): Promise<{
+export async function postboundStatus(workspace?: WorkspaceRow): Promise<{
   key: boolean;
   from: boolean;
   ready: boolean;
 }> {
-  const { key, from } = await postboundFields();
+  const { key, from } = await postboundFields(workspace);
   return { key: Boolean(key), from: Boolean(from), ready: Boolean(key && from) };
 }
 
-export async function postboundEnabled(): Promise<boolean> {
-  return (await postboundConfigured()) && (await getWorkspace()).postbound_enabled === 1;
+export async function postboundEnabled(row?: WorkspaceRow): Promise<boolean> {
+  const workspace = row ?? (await getWorkspace());
+  return (await postboundConfigured(workspace)) && workspace.postbound_enabled === 1;
 }
 
-export async function emailEnabled(): Promise<boolean> {
-  return (await postboundEnabled()) || (await smtpEnabled());
+export async function emailEnabled(workspace?: WorkspaceRow): Promise<boolean> {
+  return (await postboundEnabled(workspace)) || (await smtpEnabled(workspace));
 }
 
 export interface EmailTestActivity {

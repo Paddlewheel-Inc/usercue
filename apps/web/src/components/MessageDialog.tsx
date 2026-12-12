@@ -15,13 +15,19 @@ export function MessageDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const send = useSendMessage();
   const toast = useToast();
   const [subject, setSubject] = useState(post ? `About “${post.title.slice(0, 80)}”` : "");
   const [body, setBody] = useState("");
 
   useEffect(() => {
-    dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    }
+    return () => opener.current?.focus();
   }, []);
 
   function submit(event?: FormEvent) {
@@ -113,10 +119,16 @@ export function DeletePostDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [reason, setReason] = useState("");
 
   useEffect(() => {
-    dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    }
+    return () => opener.current?.focus();
   }, []);
 
   function submit(event: FormEvent) {

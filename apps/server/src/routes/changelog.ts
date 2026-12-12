@@ -14,10 +14,12 @@ import {
   sanitizeHtml,
 } from "@usercue/shared";
 import { Hono } from "hono";
+import { etag } from "hono/etag";
 import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
 import { claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { db } from "../db";
+import { forgetPublishedUpdates } from "../embed";
 import { emailEnabled } from "../mail";
 import { notifyMentions } from "../mentions";
 import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
@@ -409,13 +411,14 @@ function serializeEntry(
   sections: SectionRow[],
   contributors: ContributorRow[],
   posts: PostLinkRow[],
+  staff: boolean,
 ) {
   const linkedPosts = posts.map((post) => ({ id: post.post_id, title: post.title }));
   return {
     id: row.id,
     title: row.title,
     body: entryBodyHtml(row.body, sections),
-    markdown: row.body_markdown,
+    markdown: staff ? row.body_markdown : null,
     authorName: row.author_name,
     authorAvatar: row.author_avatar || null,
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
@@ -562,6 +565,7 @@ async function loadEntry(
     await sectionsFor.all(id),
     await contributorsFor.all(id),
     await postLinksFor.all({ entry: id, ...viewerParams(viewer) }),
+    viewer.staff,
   );
 }
 
@@ -570,7 +574,7 @@ export const changelog = new Hono<AppEnv>()
     c.header("Cache-Control", "private, no-store");
     await next();
   })
-  .get("/rss", async (c) => {
+  .get("/rss", etag(), async (c) => {
     const flags = await changelogFlags();
     if (!flags.enabled) return c.text("Not found", 404);
     const origin = publicOrigin(c);
@@ -624,6 +628,7 @@ export const changelog = new Hono<AppEnv>()
           sections.get(row.id) ?? [],
           contributors.get(row.id) ?? [],
           postLinks.get(row.id) ?? [],
+          staff,
         ),
       ),
     });
@@ -681,6 +686,7 @@ export const changelog = new Hono<AppEnv>()
         return row;
       });
       if (!created) return c.json({ error: "Could not save that update." }, 500);
+      forgetPublishedUpdates();
       const flags = await changelogFlags();
       const entry = await loadEntry(
         created.id,
@@ -780,6 +786,7 @@ export const changelog = new Hono<AppEnv>()
         await updateEntry.run(title, content.html, content.markdown, banner, publishedAt, id);
         await writeExtras(id, people, linked ?? undefined);
       });
+      forgetPublishedUpdates();
       const flags = await changelogFlags();
       const entry = await loadEntry(
         id,
@@ -800,6 +807,7 @@ export const changelog = new Hono<AppEnv>()
     const { id } = c.req.valid("param");
     if (!(await findEntry.get(id))) return c.json({ error: "Not found" }, 404);
     await deleteEntry.run(id);
+    forgetPublishedUpdates();
     return c.json({ ok: true });
   })
 

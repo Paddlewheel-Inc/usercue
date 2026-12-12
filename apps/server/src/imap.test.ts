@@ -212,3 +212,89 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+const pollSetup = `
+    ${staffSession}
+    import { startFakeImap } from "./apps/server/test/imapServer";
+    import { pollMailbox } from "./apps/server/src/imapPoll";
+    await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
+    const mail = (subject, extra = "") => ["From: Ada <ada@example.test>", "To: ideas@example.com", "Subject: " + subject + extra, "", "Hello"].join("\\r\\n");
+    const titles = async () => (await db.query("SELECT title FROM posts ORDER BY id").all()).map((row) => row.title);
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args.join(" "));
+    const connect = async (server) => {
+      const saved = await app.request("/api/settings/email-in", {
+        method: "PATCH", headers,
+        body: JSON.stringify({ imap: { enabled: true, host: "127.0.0.1", port: server.port, security: "none", user: "inbox", pass: "secret", folder: "INBOX", interval: 5 } }),
+      });
+      assert.equal(saved.status, 200);
+    };
+`;
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a message that can't be read is skipped so later mail still arrives",
+  () =>
+    withDatabase(`
+    ${pollSetup}
+    const headers20k = Array.from({ length: 20000 }, (_, i) => "\\r\\nX-Filler-" + i + ": x").join("");
+    const server = await startFakeImap({
+      user: "inbox", pass: "secret",
+      messages: [{ uid: 1, raw: mail("Broken", headers20k) }, { uid: 2, raw: mail("Dark mode") }],
+    });
+    try {
+      await connect(server);
+      const first = await pollMailbox();
+      assert.equal(first.ok, true, first.message);
+      assert.match(first.message, /2 new messages: 1 created, 0 ignored, 1 unreadable\\./);
+      assert.deepEqual(await titles(), ["Dark mode"]);
+      assert.deepEqual(server.messages.map((m) => Boolean(m.seen)), [true, true]);
+      assert.equal(warnings.filter((line) => line.includes("could not be read")).length, 1);
+
+      server.messages[0].seen = false;
+      await pollMailbox();
+      assert.deepEqual(await titles(), ["Dark mode"]);
+      assert.equal(warnings.filter((line) => line.includes("could not be read")).length, 1);
+    } finally {
+      await server.close();
+    }
+  `),
+  30000,
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a message that fails to import stays unread and is tried again on the next poll",
+  () =>
+    withDatabase(`
+    ${pollSetup}
+    await db.exec(\`
+      CREATE FUNCTION refuse_first() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.title = 'First' THEN RAISE EXCEPTION 'database went away'; END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER refuse_first BEFORE INSERT ON posts FOR EACH ROW EXECUTE FUNCTION refuse_first();
+    \`);
+    const server = await startFakeImap({
+      user: "inbox", pass: "secret",
+      messages: [{ uid: 1, raw: mail("First") }, { uid: 2, raw: mail("Dark mode") }],
+    });
+    try {
+      await connect(server);
+      const first = await pollMailbox();
+      assert.equal(first.ok, true, first.message);
+      assert.match(first.message, /2 new messages: 1 created, 0 ignored, 1 left unread to try again\\./);
+      assert.deepEqual(await titles(), ["Dark mode"]);
+      assert.deepEqual(server.messages.map((m) => Boolean(m.seen)), [false, true]);
+      assert.ok(warnings.some((line) => line.includes("database went away")), warnings.join("\\n"));
+
+      await db.exec("DROP TRIGGER refuse_first ON posts");
+      const second = await pollMailbox();
+      assert.match(second.message, /1 new message: 1 created, 0 ignored\\./);
+      assert.deepEqual(await titles(), ["Dark mode", "First"]);
+      assert.deepEqual(server.messages.map((m) => Boolean(m.seen)), [true, true]);
+    } finally {
+      await server.close();
+    }
+  `),
+  30000,
+);

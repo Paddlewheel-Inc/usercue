@@ -55,6 +55,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       await q("INSERT INTO task_blockers (task_id, blocker_id) VALUES (?, ?)", task.id, sub.id);
       await q("INSERT INTO post_github_links (post_id, kind, owner, repo, ref, url, title, state) VALUES (?, 'pull', 'acme', 'app', '7', 'https://github.com/acme/app/pull/7', 'Add dark mode', 'merged')", post.id);
       await q("INSERT INTO post_validations (post_id, voter_key, user_id, author_name, answer, comment) VALUES (?, 'user:' || ?, ?, 'Member', 'partly', 'Needs a toggle')", post.id, member.id, member.id);
+      await q("INSERT INTO post_discord (post_id, message_id) VALUES (?, '1111')", post.id);
+      await q("INSERT INTO post_notices (post_id, kind, created_at) VALUES (?, 'shipped', 1700000000)", post.id);
+      await q("INSERT INTO changelog_discord (entry_id, message_id) VALUES (?, '2222')", entry.id);
       await q("DELETE FROM posts WHERE id = ?", (await q("INSERT INTO posts (board_id, title, author_name) VALUES (?, 'Gone', 'X') RETURNING id", board.id)).id);
       await app.request("/api/github/settings", { method: "PATCH", headers, body: JSON.stringify({ token: "ghp_supersecret" }) });
       await app.request("/api/settings/api-keys", { method: "POST", headers, body: JSON.stringify({ name: "CI" }) });
@@ -126,6 +129,11 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       const originalAudit = original.tables.audit_log.map((row) => row.id);
       assert.deepEqual(again.tables.audit_log.slice(0, originalAudit.length).map((row) => row.id), originalAudit);
       assert.deepEqual(again.settings, original.settings);
+      const restoredPost = original.tables.posts.find((row) => row.title === "Dark mode").id;
+      const restoredEntry = original.tables.changelog_entries[0].id;
+      assert.deepEqual(await db.query("SELECT post_id, message_id FROM post_discord").all(), [{ post_id: restoredPost, message_id: "1111" }]);
+      assert.deepEqual(await db.query("SELECT post_id, kind, created_at FROM post_notices").all(), [{ post_id: restoredPost, kind: "shipped", created_at: 1700000000 }]);
+      assert.deepEqual(await db.query("SELECT entry_id, message_id FROM changelog_discord").all(), [{ entry_id: restoredEntry, message_id: "2222" }]);
       const memberRow = await db.query("SELECT password_hash, co_owner FROM users WHERE email = 'member@example.test'").get();
       assert.equal(memberRow.password_hash, "");
       assert.equal(memberRow.co_owner, 1);

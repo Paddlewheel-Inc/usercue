@@ -172,3 +172,12 @@ test.skipIf(!databaseUrl)(
     ]);
   `),
 );
+
+test.skipIf(!databaseUrl)("recent votes per post are indexed for the trending sort", () =>
+  withDatabase(`
+    const index = await db
+      .query("SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'votes_post_created'")
+      .get();
+    assert.match(index?.indexdef ?? "", /ON \\S*votes USING btree \\(post_id, created_at\\)/);
+  `),
+);

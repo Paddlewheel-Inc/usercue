@@ -17,8 +17,9 @@ const HINTS: Record<BoardVisibility, string> = {
 };
 
 export function BoardAccessSettings() {
-  const { data: boards = [], isLoading } = useBoards();
+  const { data: boards, isLoading, error } = useBoards();
   if (isLoading) return null;
+  if (!boards) return <ErrorText error={error} />;
   if (!boards.length) return <p className="text-[12px] text-faint">Add a board first.</p>;
   return (
     <div className="flex flex-col gap-8">

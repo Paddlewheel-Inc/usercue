@@ -40,9 +40,6 @@ const readSettings = db.query<AppSignInRow>(
 const findLinked = db.query<{ user_id: number }>(
   `SELECT user_id FROM oauth_accounts WHERE provider = '${APP_PROVIDER}' AND subject = ?`,
 );
-const findLinkForUser = db.query<{ subject: string }>(
-  `SELECT subject FROM oauth_accounts WHERE provider = '${APP_PROVIDER}' AND user_id = ?`,
-);
 const insertLink = db.query(
   `INSERT INTO oauth_accounts (provider, subject, user_id) VALUES ('${APP_PROVIDER}', ?, ?)
    ON CONFLICT (provider, subject) DO NOTHING`,
@@ -85,10 +82,6 @@ export async function appSignInReady() {
 
 export async function linkedUserId(sub: string) {
   return (await findLinked.get(sub))?.user_id ?? null;
-}
-
-export async function appLinkFor(userId: number) {
-  return (await findLinkForUser.get(userId))?.subject ?? null;
 }
 
 export async function loadAccount(id: number) {

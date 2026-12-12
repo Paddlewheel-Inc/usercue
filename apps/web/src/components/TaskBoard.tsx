@@ -107,7 +107,7 @@ function Column({
         <span className="text-[12px] text-faint tabular-nums">{total}</span>
         <button
           type="button"
-          aria-label={`Add a ${TASK_STATUS_LABELS[status]} task`}
+          aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`}
           title="Add task"
           onClick={() => setAdding(true)}
           className="ml-auto inline-flex size-6 items-center justify-center rounded-md text-faint transition-colors hover:bg-fg/[0.08] hover:text-fg"

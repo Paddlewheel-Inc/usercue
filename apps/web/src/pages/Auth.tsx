@@ -315,7 +315,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
           </p>
         )}
 
-        {!isSetup && !isSignin && (
+        {!isSetup && (
           <Link
             href="/"
             className="inline-flex items-center gap-1 text-[12px] text-muted transition-colors hover:text-fg"

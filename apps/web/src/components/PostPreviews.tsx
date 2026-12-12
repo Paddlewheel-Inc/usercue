@@ -7,9 +7,9 @@ import {
   useRemovePreview,
   useUpdatePreview,
 } from "../lib/previewQueries";
+import { SectionTitle } from "./details";
 import { ArrowUpRight, Trash } from "./icons";
 import { Checkbox, ErrorText, useToast } from "./ui";
-import { SectionTitle } from "./work";
 
 type PreviewData = NonNullable<ReturnType<typeof usePostPreviews>["data"]>;
 type Preview = PreviewData["previews"][number];

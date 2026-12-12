@@ -32,7 +32,6 @@ import {
   emailEnabled,
   emailTestActivity,
   noteEmailTest,
-  postboundCredentials,
   postboundEnabled,
   postboundStatus,
   sendEmail,
@@ -348,8 +347,7 @@ function serializeRole(row: RoleRow, userCount = 0) {
 
 async function snapshot(origin: string, includeStaff: boolean) {
   const workspace = await getWorkspace();
-  const creds = await postboundCredentials();
-  const postbound = await postboundStatus();
+  const postbound = await postboundStatus(workspace);
   const now = Math.floor(Date.now() / 1000);
   return {
     allowGuestFeedback: workspace.allow_guest_feedback === 1,
@@ -367,16 +365,16 @@ async function snapshot(origin: string, includeStaff: boolean) {
     shareImageUrl: workspace.share_image_url.trim() || null,
     postbound: {
       configured: postbound.ready,
-      enabled: await postboundEnabled(),
+      enabled: await postboundEnabled(workspace),
       from: workspace.postbound_from || env.postboundFrom || null,
       keyReady: postbound.key,
       fromReady: postbound.from,
       keyHash: workspace.postbound_key_hash ? workspace.postbound_key_hash.slice(0, 12) : null,
-      fromEnv: Boolean(!workspace.postbound_key_cipher && creds),
+      fromEnv: !workspace.postbound_key_cipher && postbound.ready,
     },
     emailTest: emailTestActivity(),
     smtp: {
-      configured: await smtpConfigured(),
+      configured: await smtpConfigured(workspace),
       enabled: workspace.smtp_enabled === 1,
       host: workspace.smtp_host || env.smtpHost || null,
       port: workspace.smtp_host ? workspace.smtp_port : env.smtpPort,
@@ -387,7 +385,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       fromEnv: !workspace.smtp_host && Boolean(env.smtpHost || env.smtpFrom),
     },
     discord: {
-      configured: await discordConfigured(),
+      configured: await discordConfigured(workspace),
       enabled: workspace.discord_enabled === 1,
       keyHash: workspace.discord_webhook_hash ? workspace.discord_webhook_hash.slice(0, 12) : null,
       changelog: workspace.discord_changelog === 1,
@@ -395,7 +393,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       changelogConfigured: Boolean(workspace.discord_changelog_cipher),
     },
     teams: {
-      configured: await teamsConfigured(),
+      configured: await teamsConfigured(workspace),
       enabled: workspace.teams_enabled === 1,
       keyHash: workspace.teams_webhook_hash ? workspace.teams_webhook_hash.slice(0, 12) : null,
       changelog: workspace.teams_changelog === 1,
@@ -403,7 +401,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       changelogConfigured: Boolean(workspace.teams_changelog_cipher),
     },
     slack: {
-      configured: await slackConfigured(),
+      configured: await slackConfigured(workspace),
       enabled: workspace.slack_enabled === 1,
       keyHash: workspace.slack_webhook_hash ? workspace.slack_webhook_hash.slice(0, 12) : null,
       changelog: workspace.slack_changelog === 1,
@@ -420,7 +418,7 @@ async function snapshot(origin: string, includeStaff: boolean) {
       enabled: workspace.digest_enabled === 1,
       day: workspace.digest_day,
       hour: workspace.digest_hour,
-      ready: Boolean(jobOrigin()) && (await emailEnabled()),
+      ready: Boolean(jobOrigin()) && (await emailEnabled(workspace)),
     },
     inbound: {
       enabled: workspace.inbound_enabled === 1,
@@ -439,7 +437,10 @@ async function snapshot(origin: string, includeStaff: boolean) {
       model: workspace.ai_model || null,
       keyHash: workspace.ai_key_hash ? workspace.ai_key_hash.slice(0, 12) : null,
     },
-    captcha: { ...(await captchaSettings()), providers: captchaProviderDetails(workspace) },
+    captcha: {
+      ...(await captchaSettings(workspace)),
+      providers: captchaProviderDetails(workspace),
+    },
     analytics: { enabled: workspace.analytics_enabled === 1, id: workspace.analytics_id || null },
     oauthOnly: workspace.oauth_only === 1,
     customerTags: workspace.customer_tags === 1,
@@ -1001,10 +1002,16 @@ export const settings = new Hono<AppEnv>()
       if (body.inboundEnabled) {
         const postbound = await postboundStatus();
         if (!postbound.key) {
-          return c.json({ error: "Add a Postbound API key under Notifications first." }, 400);
+          return c.json(
+            { error: "Add a Postbound API key in Settings, Notifications first." },
+            400,
+          );
         }
         if (!postbound.from) {
-          return c.json({ error: "Add a Postbound from address under Notifications first." }, 400);
+          return c.json(
+            { error: "Add a Postbound from address in Settings, Notifications first." },
+            400,
+          );
         }
         const hasSecret = Boolean(body.inboundSecret?.trim() || current.inbound_secret_cipher);
         if (!hasSecret) {

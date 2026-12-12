@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { join } from "node:path";
 import { version } from "../../../package.json";
 import { db, REMOVE_DUPLICATE_VOTES } from "./db";
+import { forgetPublishedUpdates } from "./embed";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
 import { uploadsDir } from "./routes/uploads";
@@ -39,6 +40,8 @@ export const BACKUP_TABLES = [
   "status_changes",
   "post_notes",
   "post_redirects",
+  "post_discord",
+  "post_notices",
   "changelog_entries",
   "changelog_sections",
   "changelog_contributors",
@@ -46,6 +49,7 @@ export const BACKUP_TABLES = [
   "changelog_comments",
   "changelog_reactions",
   "changelog_subscribers",
+  "changelog_discord",
   "tasks",
   "task_posts",
   "task_blockers",
@@ -401,6 +405,7 @@ export async function restoreBackup(
       );
     return id;
   });
+  forgetPublishedUpdates();
 
   let restoredUploads = 0;
   const files = options.files ?? [];

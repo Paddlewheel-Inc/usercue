@@ -123,7 +123,7 @@ function Sidebar({
   const { data: mine } = useTaskCounts({ person: "me", status: "open" });
   const moderator = can(me, "manage_posts");
   const { data: reportCount } = useReportCount(moderator);
-  const { data: approvalCount } = useApprovalCount(can(me, "dashboard"));
+  const { data: approvalCount } = useApprovalCount(Boolean(me?.user?.owner));
   const pendingApprovals = approvalCount?.pending ?? 0;
   const away = dashboard || settings || Boolean(work);
   const { data: boards = [] } = useBoards();

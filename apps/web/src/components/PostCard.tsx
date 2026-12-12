@@ -1,9 +1,9 @@
 import { isPmProvider, PM_PROVIDER_LABELS } from "@usercue/shared";
 import { useCreateCard, usePostCard, useUnlinkCard } from "../lib/projectManagement";
 import { can, useMe } from "../lib/queries";
+import { PropertyRow } from "./details";
 import { ArrowUpRight } from "./icons";
 import { ErrorText } from "./ui";
-import { PropertyRow } from "./work";
 
 export function CardRow({ postId }: { postId: number }) {
   const { data: me } = useMe();

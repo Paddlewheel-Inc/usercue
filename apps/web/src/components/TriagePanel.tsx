@@ -13,9 +13,9 @@ import {
   useTags,
   useUpdatePost,
 } from "../lib/queries";
+import { PropertyRow, SectionTitle } from "./details";
 import { Select } from "./Select";
 import { ErrorText } from "./ui";
-import { PropertyRow, SectionTitle } from "./work";
 
 const LEVEL_NAMES: Record<PriorityLevel, string> = {
   1: "Very low",
@@ -66,7 +66,11 @@ export function ScoreRows({ post }: { post: PostDetail }) {
         />
       </PropertyRow>
       <PropertyRow label="Score">
-        <span className="px-3 text-[13px] font-semibold tabular-nums">{triage.score ?? "–"}</span>
+        {triage.score === null ? (
+          <span className="px-3 text-[13px] text-faint">None</span>
+        ) : (
+          <span className="px-3 text-[13px] font-semibold tabular-nums">{triage.score}</span>
+        )}
       </PropertyRow>
       <ErrorText error={update.error} />
     </>
@@ -155,7 +159,7 @@ function AiAssist({ post }: { post: PostDetail }) {
           )}
         </div>
       )}
-      <ErrorText error={summary.error ?? suggest.error} />
+      <ErrorText error={summary.error ?? suggest.error ?? update.error} />
     </div>
   );
 }
@@ -185,7 +189,9 @@ function Notes({ postId }: { postId: number }) {
                     type="button"
                     className="text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-500 focus-visible:opacity-100"
                     disabled={remove.isPending}
-                    onClick={() => remove.mutate(note.id)}
+                    onClick={() => {
+                      if (confirm("Delete this note?")) remove.mutate(note.id);
+                    }}
                   >
                     Delete
                   </button>

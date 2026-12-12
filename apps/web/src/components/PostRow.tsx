@@ -86,7 +86,7 @@ export function PostRow({ post, href, active = false, compact = false, index = 0
           <span className="truncate">{post.authorName}</span>
           <RoleStack roles={post.authorRoles} size="xs" />
           <span className="text-faint">·</span>
-          <span>{shortDate(post.createdAt)}</span>
+          <span className="shrink-0">{shortDate(post.createdAt)}</span>
           {post.status !== "open" && (
             <>
               <span className="text-faint">·</span>

@@ -2,6 +2,7 @@ import { MAINTENANCE_DEFAULT_REASON } from "@usercue/shared";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { db } from "./db";
+import { forgetPublishedUpdates } from "./embed";
 import { type AppEnv, apiKeyUser, type SessionUser } from "./middleware";
 import { hasPermission } from "./roles";
 
@@ -65,6 +66,7 @@ export async function saveMaintenance(enabled: boolean, reason: string, by: numb
     now: Math.floor(Date.now() / 1000),
     by,
   });
+  forgetPublishedUpdates();
 }
 
 export function maintenanceMessage(state: { reason: string }): string {

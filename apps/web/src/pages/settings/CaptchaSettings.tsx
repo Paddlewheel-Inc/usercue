@@ -5,8 +5,10 @@ import {
   CAPTCHA_PROVIDERS,
   type CaptchaAction,
   type CaptchaKeyedProvider,
+  type CaptchaProvider,
 } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
+import { Select } from "../../components/Select";
 import { Checkbox, ErrorText, useToast } from "../../components/ui";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
@@ -42,17 +44,17 @@ function AltchaCard() {
   function choose() {
     save.mutate(
       { captchaProvider: "altcha" },
-      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+      {
+        onSuccess: () => toast({ message: `Captchas now use ${CAPTCHA_PROVIDER_LABELS.altcha}.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS.altcha}</p>
-          <p className="text-[11px] text-faint">Built in, no keys needed</p>
-        </div>
+        <p className="min-w-0 text-[11px] text-faint">Built in, no keys needed</p>
         <span className={`shrink-0 text-[11px] ${active ? "text-fg" : "text-muted"}`}>
           {active ? "In use" : "Ready"}
         </span>
@@ -101,13 +103,22 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate(patchKeys(provider, siteKey.trim(), secret.trim() || undefined), {
-      onSuccess: () => toast({ message: `${CAPTCHA_PROVIDER_LABELS[provider]} keys saved.` }),
-      onError: (error) => toast({ message: error.message, tone: "error" }),
-    });
+    const choose = captcha.providerFromEnv ? {} : { captchaProvider: provider };
+    save.mutate(
+      { ...patchKeys(provider, siteKey.trim(), secret.trim() || undefined), ...choose },
+      {
+        onSuccess: () => toast({ message: `${CAPTCHA_PROVIDER_LABELS[provider]} keys saved.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
+    );
   }
 
   function remove() {
+    const name = CAPTCHA_PROVIDER_LABELS[provider];
+    const warning = active
+      ? ` ${name} is in use, so captchas turn off unless the server environment has keys for it.`
+      : "";
+    if (!confirm(`Remove the saved ${name} keys?${warning}`)) return;
     save.mutate(
       { captchaClear: provider },
       {
@@ -120,17 +131,18 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
   function choose() {
     save.mutate(
       { captchaProvider: provider },
-      { onError: (error) => toast({ message: error.message, tone: "error" }) },
+      {
+        onSuccess: () =>
+          toast({ message: `Captchas now use ${CAPTCHA_PROVIDER_LABELS[provider]}.` }),
+        onError: (error) => toast({ message: error.message, tone: "error" }),
+      },
     );
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[13px]">{CAPTCHA_PROVIDER_LABELS[provider]}</p>
-          {origin && <p className="text-[11px] text-faint">{origin}</p>}
-        </div>
+        <p className="min-w-0 text-[11px] text-faint">{origin}</p>
         <span
           className={`shrink-0 text-[11px] ${active ? "text-fg" : ready ? "text-muted" : "text-faint"}`}
         >
@@ -159,6 +171,7 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
           autoComplete="new-password"
           spellCheck={false}
           placeholder={saved ? "Leave blank to keep the current key" : "Secret key"}
+          required={!saved && details.source !== "env"}
         />
       </label>
       <div className="flex items-center gap-2">
@@ -181,6 +194,26 @@ function ProviderForm({ provider }: { provider: CaptchaKeyedProvider }) {
   );
 }
 
+function ProviderPicker({ initial }: { initial: CaptchaProvider }) {
+  const [provider, setProvider] = useState(initial);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="w-64">
+        <Select
+          label="Captcha provider"
+          value={provider}
+          options={CAPTCHA_PROVIDERS.map((value) => ({
+            value,
+            label: CAPTCHA_PROVIDER_LABELS[value],
+          }))}
+          onChange={setProvider}
+        />
+      </div>
+      {provider === "altcha" ? <AltchaCard /> : <ProviderForm key={provider} provider={provider} />}
+    </div>
+  );
+}
+
 export function CaptchaSettings() {
   const { data, isLoading, error } = useSettings();
   const save = useSaveSettings();
@@ -195,20 +228,13 @@ export function CaptchaSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Provider</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Use reCAPTCHA v2, hCaptcha, or the built-in ALTCHA. For reCAPTCHA and hCaptcha, add the
-            site and secret keys here or set them in the server environment. Keys saved here take
-            priority. The secret key is encrypted and hashed, and we never show it again.
+            Choose reCAPTCHA v2, hCaptcha, or the built-in ALTCHA. For reCAPTCHA and hCaptcha, add
+            the site and secret keys here or set them in the server environment. Saving keys here
+            also switches to that provider. Keys saved here take priority. The secret key is
+            encrypted and hashed, and we never show it again.
           </p>
         </div>
-        <div className="flex flex-col gap-7">
-          {CAPTCHA_PROVIDERS.map((provider) =>
-            provider === "altcha" ? (
-              <AltchaCard key={provider} />
-            ) : (
-              <ProviderForm key={provider} provider={provider} />
-            ),
-          )}
-        </div>
+        <ProviderPicker initial={captcha.provider ?? captcha.choice ?? "altcha"} />
         {!captcha.configured && (
           <p className="text-[12px] text-amber-500">
             Captchas are off until a provider has both keys set.
@@ -219,7 +245,6 @@ export function CaptchaSettings() {
             The provider is pinned by <code>CAPTCHA_PROVIDER</code> on the server.
           </p>
         )}
-        <ErrorText error={save.error} />
       </section>
 
       <section className="flex flex-col gap-4">
@@ -246,6 +271,7 @@ export function CaptchaSettings() {
             </p>
           </div>
         ))}
+        <ErrorText error={save.error} />
       </section>
     </div>
   );

@@ -7,8 +7,10 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
-import { Checkbox, CopyField, ErrorText } from "../../components/ui";
+import { SettingsText } from "../../components/SettingsText";
+import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
 import type { Webhook } from "../../lib/api";
+import { listNames } from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
 import {
   useBoards,
@@ -48,6 +50,7 @@ export function IntegrationSettings() {
 function AiSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
@@ -65,12 +68,15 @@ function AiSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({
-      aiEnabled: enabled,
-      aiBaseUrl: baseUrl,
-      aiModel: model,
-      aiApiKey: apiKey.trim() || undefined,
-    });
+    save.mutate(
+      {
+        aiEnabled: enabled,
+        aiBaseUrl: baseUrl,
+        aiModel: model,
+        aiApiKey: apiKey.trim() || undefined,
+      },
+      { onSuccess: () => toast({ message: "AI assist settings saved." }) },
+    );
   }
 
   return (
@@ -114,9 +120,9 @@ function AiSettings() {
           }
         />
         {data.ai.keyHash && (
-          <p className="px-1 text-[11px] text-faint">
+          <span className="px-1 text-[11px] text-faint">
             Changing the base URL to another site clears the saved key.
-          </p>
+          </span>
         )}
       </label>
       <Checkbox checked={enabled} onChange={setEnabled}>
@@ -384,15 +390,10 @@ function isLocalUrl(url: string) {
   }
 }
 
-function joinList(items: string[]) {
-  if (items.length <= 1) return items[0] ?? "";
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
-}
-
 function InboundSettings() {
   const { data } = useSettings();
   const save = useSaveSettings();
+  const toast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [secret, setSecret] = useState("");
 
@@ -418,7 +419,10 @@ function InboundSettings() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate({ inboundEnabled: enabled, inboundSecret: secret.trim() || undefined });
+    save.mutate(
+      { inboundEnabled: enabled, inboundSecret: secret.trim() || undefined },
+      { onSuccess: () => toast({ message: "Email in settings saved." }) },
+    );
   }
 
   return (
@@ -429,9 +433,9 @@ function InboundSettings() {
       </SectionHead>
       {missingPostbound.length > 0 && (
         <p className="rounded-2xl bg-hover/60 px-3.5 py-3 text-[12px] text-muted">
-          Add a Postbound {joinList(missingPostbound)} under Settings → Notifications → Email
-          delivery first. The key needs full access, because it is used to read the incoming
-          message.
+          <SettingsText
+            text={`Add a Postbound ${listNames(missingPostbound)} in Email delivery under Settings, Notifications first. The key needs full access, because it is used to read the incoming message.`}
+          />
         </p>
       )}
       {isLocalUrl(data.inbound.url) && (
@@ -498,8 +502,8 @@ function InboundSettings() {
       {!canEnable && (
         <p className="px-1 text-[11px] text-muted">
           {data.inbound.enabled
-            ? `Setup is incomplete: add ${joinList(missing)} or turn this off.`
-            : `To enable, add ${joinList(missing)} first.`}
+            ? `Setup is incomplete: add ${listNames(missing)} or turn this off.`
+            : `To enable, add ${listNames(missing)} first.`}
         </p>
       )}
       <div className="flex items-center gap-2">

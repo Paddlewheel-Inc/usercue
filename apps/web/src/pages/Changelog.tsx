@@ -15,9 +15,23 @@ import { OAuthButtons } from "../components/OAuthButtons";
 import { PostLink, RichText } from "../components/RichText";
 import { Select } from "../components/Select";
 import { SubscribeForm } from "../components/SubscribeForm";
-import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
+import {
+  Avatar,
+  Empty,
+  ErrorText,
+  LoadError,
+  PeopleCard,
+  RoleStack,
+  useHoverCard,
+} from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
-import { type ChangelogComment, type ChangelogEntry, isGone, uploadImage } from "../lib/api";
+import {
+  type ChangelogComment,
+  type ChangelogEntry,
+  isGone,
+  UPLOAD_FAILED,
+  uploadImage,
+} from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type ChangelogDraft,
@@ -196,10 +210,11 @@ function FeedEntry({
 function EntryPage({ id }: { id: number }) {
   const { data: me } = useMe();
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
-  const { data, isLoading, error } = useChangelogEntry(
+  const { data, isLoading, error, isFetching, refetch } = useChangelogEntry(
     me?.changelogEnabled || staff ? id : undefined,
     staff,
   );
+  const failed = !data && error !== null && !isGone(error);
   const update = useUpdateChangelogEntry(id);
   const remove = useDeleteChangelogEntry(id);
   const [, navigate] = useLocation();
@@ -211,11 +226,26 @@ function EntryPage({ id }: { id: number }) {
       ? ["Changelog isn't available"]
       : isLoading
         ? null
-        : [data && !isGone(error) ? data.title || "Untitled update" : "Update not found"],
+        : [
+            failed
+              ? "Couldn't load this update"
+              : data && !isGone(error)
+                ? data.title || "Untitled update"
+                : "Update not found",
+          ],
   );
 
   if (!available) return <Empty title="Changelog isn't available" />;
   if (isLoading) return null;
+  if (failed) {
+    return (
+      <LoadError
+        title="Couldn't load this update"
+        retrying={isFetching}
+        onRetry={() => refetch()}
+      />
+    );
+  }
   if (!data || isGone(error)) return <Empty title="Update not found" />;
 
   return (
@@ -386,7 +416,7 @@ function BannerField({ value, onChange }: { value: string; onChange: (url: strin
     try {
       onChange(await uploadImage(file));
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }
@@ -397,8 +427,8 @@ function BannerField({ value, onChange }: { value: string; onChange: (url: strin
       <div>
         <p className="text-[12px] font-medium text-muted">Link preview image</p>
         <p className="mt-0.5 text-[12px] text-faint">
-          Thumbnail for Discord, Slack, and other link embeds — not shown on the page. 1200×630
-          works best. Leave empty to use the automatic card.
+          Thumbnail for Discord, Slack, and other link embeds. Not shown on the page. 1200×630 works
+          best. Leave empty to use the automatic card.
         </p>
       </div>
       <div className="flex items-center gap-3">
@@ -1092,6 +1122,11 @@ function CommentForm({ entryId }: { entryId: number }) {
           <OAuthButtons next="board" className="btn-quiet h-9 w-full bg-hover" />
         </div>
       )}
+      {add.error && (
+        <div className="mt-3">
+          <ErrorText error={add.error} />
+        </div>
+      )}
       <div className="mt-4 flex items-center gap-3">
         {user ? (
           <span className="inline-flex min-w-0 items-center gap-1.5 px-1 text-[13px] text-muted">
@@ -1108,7 +1143,6 @@ function CommentForm({ entryId }: { entryId: number }) {
         )}
         <div className="flex-1" />
         {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-        <ErrorText error={add.error} />
         <button
           type="submit"
           className="btn-primary h-7 px-2.5"

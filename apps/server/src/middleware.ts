@@ -378,7 +378,7 @@ export function rateLimit(limit: number, windowSeconds: number): MiddlewareHandl
     const ip = clientIp(c);
     if ((!user && ip && !byAddress(ip)) || !byIdentity(key)) {
       c.header("Retry-After", String(windowSeconds));
-      return c.json({ error: "Too many requests" }, 429);
+      return c.json({ error: "Too many requests. Wait a minute, then try again." }, 429);
     }
     await next();
   };

@@ -25,8 +25,8 @@ export function smtpPasswordSource(workspace: WorkspaceRow): "saved" | "env" | n
   return sameHost && workspace.smtp_user.trim() === env.smtpUser.trim() ? "env" : null;
 }
 
-export async function smtpCredentials(): Promise<SmtpCredentials | null> {
-  const workspace = await getWorkspace();
+export async function smtpCredentials(row?: WorkspaceRow): Promise<SmtpCredentials | null> {
+  const workspace = row ?? (await getWorkspace());
   const host = (workspace.smtp_host || env.smtpHost).trim();
   const from = (workspace.smtp_from || env.smtpFrom).trim();
   if (!host || !from) return null;
@@ -47,12 +47,13 @@ export async function smtpCredentials(): Promise<SmtpCredentials | null> {
   };
 }
 
-export async function smtpConfigured(): Promise<boolean> {
-  return (await smtpCredentials()) !== null;
+export async function smtpConfigured(workspace?: WorkspaceRow): Promise<boolean> {
+  return (await smtpCredentials(workspace)) !== null;
 }
 
-export async function smtpEnabled(): Promise<boolean> {
-  return (await smtpConfigured()) && (await getWorkspace()).smtp_enabled === 1;
+export async function smtpEnabled(row?: WorkspaceRow): Promise<boolean> {
+  const workspace = row ?? (await getWorkspace());
+  return (await smtpConfigured(workspace)) && workspace.smtp_enabled === 1;
 }
 
 export async function sendSmtpEmail(input: {

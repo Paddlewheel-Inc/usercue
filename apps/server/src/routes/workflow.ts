@@ -28,6 +28,7 @@ const fields = {
   roadmap: v.optional(v.boolean()),
   description: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(ROADMAP_LIMITS.description))),
 };
+const statusParam = v.object({ id: v.pipe(v.string(), v.maxLength(80)) });
 const RETURNING = `RETURNING ${WORKFLOW_COLUMNS}`;
 const update = db.query<WorkflowStatus>(
   `UPDATE workflow_statuses SET name = ?, icon = ?, color = ?, private = COALESCE(?::int, private),
@@ -100,11 +101,12 @@ export const workflow = new Hono<AppEnv>()
   .patch(
     "/:id",
     requirePermission("manage_settings"),
+    vValidator("param", statusParam),
     vValidator("json", v.object({ ...fields, private: v.optional(v.boolean()) })),
     async (c) => {
       const { name, icon, color, roadmap, description } = c.req.valid("json");
       const wanted = c.req.valid("json").private;
-      const id = c.req.param("id");
+      const { id } = c.req.valid("param");
       const current = await findWorkflowStatus.get(id);
       if (!current) return c.json({ error: "Status not found" }, 404);
       const problem = await iconChoiceError(icon, false);

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { ErrorText } from "../../components/ui";
-import { uploadImage } from "../../lib/api";
+import { UPLOAD_FAILED, uploadImage } from "../../lib/api";
 import { useAppIcon, useSaveAppIcon } from "../../lib/customize";
 
 export function AppIconSettings() {
@@ -18,7 +18,7 @@ export function AppIconSettings() {
       const url = await uploadImage(file);
       save.mutate(url, { onError: setError });
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }

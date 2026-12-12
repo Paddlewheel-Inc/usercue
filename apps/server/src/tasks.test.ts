@@ -76,3 +76,25 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a task whose members can't be saved is not created at all",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    const staff = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    await db.exec(\`
+      CREATE FUNCTION refuse_member() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'member storage is broken'; END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER refuse_member BEFORE INSERT ON task_members FOR EACH ROW EXECUTE FUNCTION refuse_member();
+    \`);
+    console.error = () => {};
+    const created = await app.request("/api/tasks", {
+      method: "POST", headers, body: JSON.stringify({ title: "Half made", memberIds: [staff.id] }),
+    });
+    assert.equal(created.status, 500);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM tasks").get()).n, 0);
+  `,
+    ),
+);

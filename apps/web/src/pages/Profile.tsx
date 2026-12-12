@@ -3,7 +3,7 @@ import { Link, useParams } from "wouter";
 import { Comment } from "../components/icons";
 import { MessageDialog } from "../components/MessageDialog";
 import { RichText } from "../components/RichText";
-import { Avatar, Empty, ErrorText, RoleStack } from "../components/ui";
+import { Avatar, Empty, ErrorText, LoadError, RoleStack } from "../components/ui";
 import { StatusIcon } from "../components/WorkflowIcon";
 import { isGone } from "../lib/api";
 import { useProfile } from "../lib/communityQueries";
@@ -16,7 +16,8 @@ export function Profile() {
   const params = useParams<{ id: string }>();
   const id = /^\d{1,10}$/.test(params.id ?? "") ? Number(params.id) : undefined;
   const { data: me } = useMe();
-  const { data: profile, isLoading, error } = useProfile(id);
+  const { data: profile, isLoading, error, isFetching, refetch } = useProfile(id);
+  const failed = !profile && error !== null && !isGone(error);
   const canMessage = useCanMessage();
   const [messaging, setMessaging] = useState(false);
   const own = me?.user?.id === profile?.id;
@@ -24,16 +25,27 @@ export function Profile() {
     isLoading
       ? null
       : [
-          !profile || isGone(error)
-            ? "Profile not found"
-            : profile.hidden && !own
-              ? "Private profile"
-              : profile.name,
+          failed
+            ? "Couldn't load this profile"
+            : !profile || isGone(error)
+              ? "Profile not found"
+              : profile.hidden && !own
+                ? "Private profile"
+                : profile.name,
         ],
   );
   const clearBio = useClearUserBio();
 
   if (isLoading) return null;
+  if (failed) {
+    return (
+      <LoadError
+        title="Couldn't load this profile"
+        retrying={isFetching}
+        onRetry={() => refetch()}
+      />
+    );
+  }
   if (!profile || isGone(error)) return <Empty title="Profile not found" />;
   const message =
     canMessage && !own ? (

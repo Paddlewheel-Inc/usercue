@@ -5,7 +5,7 @@ import { Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { ErrorText } from "../../components/ui";
 import { WorkflowGlyph } from "../../components/WorkflowIcon";
-import { uploadImage } from "../../lib/api";
+import { UPLOAD_FAILED, uploadImage } from "../../lib/api";
 import {
   useAddCustomIcon,
   useCustomIcons,
@@ -37,7 +37,7 @@ function IconLibrary() {
       setName("");
       setFile(null);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }

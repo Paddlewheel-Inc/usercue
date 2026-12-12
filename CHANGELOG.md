@@ -2,6 +2,50 @@
 
 ## [Unreleased]
 
+- Speed: opening a post takes 4 database round trips instead of 7, the settings page reads the workspace once instead of 10 times, and the trending sort uses a new index on votes, which took a test board with 200,000 votes from 125 ms to 1 ms. The server adds the index on startup. Guests and members no longer download changelog markdown, which only the editor uses, and an unchanged changelog feed is answered with 304 and no body.
+
+- Speed in the browser: a vote refetches 2 fewer lists, the suggestion picker waits for a pause in typing and asks for 8 rows instead of 50, the hCaptcha and reCAPTCHA widgets load only where they are shown, which makes the main script 10 kB smaller gzipped, and avatars load as they come into view. The widget's list of recent updates is kept for a minute and cleared when an update is added, changed or deleted, so only a scheduled update can take up to a minute to show there.
+
+- Captchas: removing a provider's saved keys asks first, and says when that turns captchas off. Choosing a provider with Use confirms with a message. If a captcha can't load, its box says so and offers Try again, and the rest of the form stays as it was.
+
+- Email in: a message that can't be imported no longer stops UserCue reading the rest of the mailbox. It stays unread and is tried again on the next check, while later mail still comes in. A message UserCue can't read at all, such as one with an oversized header, is marked as read and skipped. Both show in the inbound activity.
+
+- Email: a held-email summary that fails to send is retried once an hour, up to 5 times, instead of forever. The server adds two columns to `held_emails` on startup for this.
+
+- Backups: restoring a backup keeps which Discord message belongs to each post and changelog update, and which posts already sent their shipped notices. Before, a restore led to duplicate Discord messages and repeat shipped emails.
+
+- Discord: a slow or failed edit of a Discord message no longer posts a second copy. A new message is only posted when the old one was deleted.
+
+- Fixes on the server: a task and its members are now saved together, so a failure can't leave a half-made task, and rate limit, name, comment, sign-in and server errors say what to do next.
+
+- Tasks: clicking out of a task's title or description without changing it no longer saves the old text over a teammate's newer edit.
+
+- Staff fixes: the request assignee filter lists every staff member, not only for people who can manage staff. Creating a task from a request shows the new task, or says why linking it failed. Applying suggested tags shows an error when it fails. The overview no longer says the board is empty while it loads, the reports page shows an error with Try again, and finishing setup keeps you on the setup page with an error if it fails. Deleting a task comment, a team note or a development link asks first. The date picker works from the keyboard and closes when you scroll, and dialogs return focus to the button that opened them.
+
+- Speed: the overview loads only the requests it shows, and searching tasks, merges and request links waits for a pause in typing instead of sending a request for every key.
+
+- Settings fixes: saving one email section no longer clears what you typed in another section on the same page. Pages that fail to load show the error instead of "No tags yet" or "Add a board first". Slack, Discord, Teams, AI assist, email in and sign-in providers confirm a save with a message. A community setting's error shows once, next to that setting. Branding image buttons wrap on phones. The users and roles lists update straight away after you remove someone from staff, and a failed image upload says what to try next.
+
+- Feedback: your search stays in the box when you come back to the board, and it is part of the address, so you can share a search.
+
+- Feedback widget: posting from the widget on your site keeps the widget in place and shows a link to the new post. Before, the whole UserCue site loaded inside the widget.
+
+- Posts, profiles and changelog updates that fail to load now say so and offer Try again. Before, a dropped connection showed "not found".
+
+- Phones: post titles use the full width, with the post's buttons on their own row. Dates in the feedback list stay on one line, and errors under the post and comment forms get their own line.
+
+- Fixes on the public site: the sign-in page has a link back to the board, the email updates dialog can be closed while it loads or after an error, the notifications list shows an error with Try again instead of "Nothing yet" when it can't load, a failed sign-in message clears when you change a filter, All feedback on a post takes you back to that post's board, the post actions and tag menus close with Escape, and the account menu says Sign out like the rest of UserCue.
+
+- Assignees: the assignee picker on a post now lists every teammate who can be assigned. Before, it was empty for staff without permission to manage staff.
+
+- Speed: fewer requests on each page load. Signed-in people no longer download the sign-in pages in the background, guests no longer download the account and recap pages, and staff only download the welcome page while setting up. Only owners, who are the only people who can approve staff invites, now check the approvals count, so other staff make one request fewer on every admin page and once a minute after that.
+
+- Captchas: Settings, Captchas now shows one provider at a time, chosen from a list, instead of all three. Saving reCAPTCHA or hCaptcha keys also switches to that provider, unless CAPTCHA_PROVIDER pins one on the server.
+
+- Email: pick who sends your email from a list in Settings, Notifications, Email delivery. Choosing SendGrid, Mailgun, Amazon SES, Postmark, Brevo, Resend, Mailjet, SMTP2GO, Gmail or Zoho Mail fills in the SMTP host and port, and the username for providers that use a fixed one, with a note on which password to use. Only one provider sends at a time: turning one on turns the other off. A Postbound key used for receiving email stays saved.
+
+- Settings: text that sends you to a settings page, such as "Add a tag under Settings, Tags first.", now has a "here" link straight to that page. Error messages from the server that name a settings page get the link too. People who can't open that page see the text without the link.
+
 - Maintenance: the Message for visitors box in Settings, Workspace, Maintenance now has rounded corners like the other text boxes in Settings. Before, it was shaped like a pill.
 
 - Updates: owners can make the server look for a new release straight away with Check now in Settings, Updates, instead of waiting for the daily check. The page shows what the server found within a minute, or says so if it couldn't reach GitHub.

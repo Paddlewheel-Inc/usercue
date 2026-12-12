@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Plus, Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { ErrorText } from "../../components/ui";
 import {
   useBoards,
@@ -205,7 +206,8 @@ function RuleRow({
 }
 
 export function RuleSettings() {
-  const { data: rules = [], isLoading } = useRules();
+  const { data, isLoading, error } = useRules();
+  const rules = data ?? [];
   const { data: tags = [] } = useTags();
   const { data: boards = [] } = useBoards();
   const { data: settings } = useSettings();
@@ -239,15 +241,14 @@ export function RuleSettings() {
 
       {tagRules && settings && !settings.customerTags && (
         <p className="text-[12px] text-amber-500">
-          Tag rules only apply while people can choose a tag. Turn that on in Settings, Tags.
+          <SettingsText text="Tag rules only apply while people can choose a tag. Turn that on in Settings, Tags." />
         </p>
       )}
 
       <section className="flex flex-col">
         {isLoading && <p className="text-[12px] text-muted">Loading rules…</p>}
-        {!isLoading && rules.length === 0 && (
-          <p className="text-[12px] text-faint">No rules yet.</p>
-        )}
+        {!data && <ErrorText error={error} />}
+        {data?.length === 0 && <p className="text-[12px] text-faint">No rules yet.</p>}
         {rules.length > 0 && (
           <ul>
             {rules.map((rule) => (

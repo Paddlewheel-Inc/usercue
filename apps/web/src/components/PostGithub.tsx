@@ -21,9 +21,9 @@ import {
 } from "../lib/githubQueries";
 import { useUpdatePost } from "../lib/queries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
+import { SectionTitle } from "./details";
 import { CheckSquare, GitHub, Trash } from "./icons";
 import { Avatar, Checkbox, ErrorText, useToast } from "./ui";
-import { SectionTitle } from "./work";
 
 type GithubData = NonNullable<ReturnType<typeof usePostGithub>["data"]>;
 type Link = GithubData["links"][number];
@@ -281,7 +281,11 @@ function LinkRow({ postId, link, canTriage }: { postId: number; link: Link; canT
             className="btn-quiet h-7 px-2 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
             aria-label={`Remove ${link.title}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(link.id, { onError: fail })}
+            onClick={() => {
+              if (confirm(`Remove the link to “${link.title}”? It stays on GitHub.`)) {
+                remove.mutate(link.id, { onError: fail });
+              }
+            }}
           >
             <Trash />
           </button>
@@ -349,7 +353,11 @@ function IssueRow({
             className="btn-quiet h-7 px-2 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
             aria-label={`Remove ${issue.key}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(issue.id, { onError: fail })}
+            onClick={() => {
+              if (confirm(`Remove the link to ${issue.key}? It stays in ${label}.`)) {
+                remove.mutate(issue.id, { onError: fail });
+              }
+            }}
           >
             <Trash />
           </button>

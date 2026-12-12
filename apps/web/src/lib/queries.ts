@@ -22,7 +22,7 @@ import type {
   TagColor,
   WebhookEvent,
 } from "@usercue/shared";
-import { SIMILAR_MIN_LENGTH } from "@usercue/shared";
+import { SIMILAR_MIN_LENGTH, VOTE_LIMIT_CODE } from "@usercue/shared";
 import { useToast } from "../components/ui";
 import { applyAccent } from "./accent";
 import {
@@ -57,6 +57,7 @@ export interface PostFilters {
   archived?: "include" | "only";
   privateStatus?: string;
   visibility?: "public" | "private";
+  limit?: string;
 }
 
 export const useMe = () =>
@@ -127,11 +128,12 @@ export const useBoards = () =>
     staleTime: 5 * 60_000,
   });
 
-export const usePosts = (filters: PostFilters) =>
+export const usePosts = (filters: PostFilters, enabled = true) =>
   useQuery({
     queryKey: ["posts", filters],
     queryFn: () => unwrap(api.posts.$get({ query: filters })),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 export const usePostPages = (filters: PostFilters, enabled = true) =>
@@ -198,7 +200,6 @@ export const voteErrorMessage = (error: unknown) =>
 
 export function useVote() {
   const qc = useQueryClient();
-  const invalidate = useInvalidatePosts();
   const notify = useToast();
 
   const toggle = <T extends Pick<Post, "id" | "voted" | "voteCount">>(id: number, post: T): T =>
@@ -215,19 +216,33 @@ export function useVote() {
       qc.setQueryData<PostDetail>(["post", id], (old) => old && toggle(id, old));
     },
     onError: (error) => notify({ message: voteErrorMessage(error), tone: "error" }),
-    onSettled: () => {
-      invalidate();
+    onSettled: (_data, error) => {
+      qc.invalidateQueries({ queryKey: ["posts"] });
+      qc.invalidateQueries({ queryKey: ["post"] });
       qc.invalidateQueries({ queryKey: ["voters"] });
-      qc.invalidateQueries({ queryKey: ["vote-budget"] });
+      if (voteBudgetMayChange(qc.getQueryData<VoteBudget>(["vote-budget"]), error)) {
+        qc.invalidateQueries({ queryKey: ["vote-budget"] });
+      }
     },
   });
 }
+
+interface VoteBudget {
+  limit: number;
+  used: number;
+}
+
+export const voteBudgetStaleTime = (budget: VoteBudget | undefined) =>
+  budget?.limit === 0 ? 5 * 60_000 : 30_000;
+
+export const voteBudgetMayChange = (budget: VoteBudget | undefined, error: unknown) =>
+  budget?.limit !== 0 || (error instanceof ApiError && error.code === VOTE_LIMIT_CODE);
 
 export const useVoteBudget = () =>
   useQuery({
     queryKey: ["vote-budget"],
     queryFn: () => unwrap(api.posts.budget.$get()),
-    staleTime: 30_000,
+    staleTime: (query) => voteBudgetStaleTime(query.state.data),
   });
 
 export const useSimilarPosts = (text: string) =>
@@ -1129,19 +1144,24 @@ export function useSaveSettings() {
       analyticsEnabled?: boolean;
       analyticsId?: string;
     }) => unwrap(api.settings.$patch({ json })),
-    onSuccess: (data) => {
+    onSuccess: (data, json) => {
       qc.setQueryData(["settings"], data);
-      qc.invalidateQueries({ queryKey: ["me"] });
-      qc.invalidateQueries({ queryKey: ["auth-methods"] });
+      for (const queryKey of settingsSaveRefetches(json)) qc.invalidateQueries({ queryKey });
     },
   });
 }
+
+export const settingsSaveRefetches = (patch: { voteLimit?: number }) => [
+  ["me"],
+  ["auth-methods"],
+  ...(patch.voteLimit === undefined ? [] : [["vote-budget"]]),
+];
 
 export function useTestEmail() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.settings.email.test.$post()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["settings"] }),
   });
 }
 
@@ -1192,7 +1212,13 @@ export function useRemoveStaff() {
   return useMutation({
     mutationFn: (id: number) =>
       withStepUp(() => unwrap(api.settings.staff[":id"].$delete({ param: { id: String(id) } }))),
-    onSuccess: (data) => qc.setQueryData(["settings"], data),
+    onSuccess: (data) => {
+      qc.setQueryData(["settings"], data);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ["settings-users"] }),
+        qc.invalidateQueries({ queryKey: ["settings-roles"] }),
+      ]);
+    },
   });
 }
 

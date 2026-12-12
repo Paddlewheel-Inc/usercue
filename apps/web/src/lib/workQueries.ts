@@ -70,11 +70,12 @@ export const useTask = (id: number | undefined) =>
     enabled: id !== undefined,
   });
 
-export const useTaskStaff = () =>
+export const useTaskStaff = (enabled = true) =>
   useQuery({
     queryKey: ["task-staff"],
     queryFn: () => unwrap(api.tasks.staff.$get()),
     staleTime: 5 * 60_000,
+    enabled,
   });
 
 export function useCreateTask() {

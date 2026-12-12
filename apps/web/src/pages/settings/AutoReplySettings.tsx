@@ -5,6 +5,7 @@ import { Plus, Trash } from "../../components/icons";
 import { RichText } from "../../components/RichText";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { Avatar, Checkbox, ErrorText } from "../../components/ui";
 import {
   type AutoReplyDraft,
@@ -111,8 +112,9 @@ function ReplyForm({
 }
 
 export function AutoReplySettings() {
-  const { data } = useAutoReplies();
-  const { data: tags = [] } = useTags();
+  const { data, error } = useAutoReplies();
+  const { data: tagList, error: tagsError } = useTags();
+  const tags = tagList ?? [];
   const { data: me } = useMe();
   const create = useCreateAutoReply();
   const update = useUpdateAutoReply();
@@ -130,8 +132,12 @@ export function AutoReplySettings() {
           when the tag is added later. Each reply is posted once per suggestion. Imported posts only
           get a reply when you turn that on for it, and their authors are notified like anyone else.
         </SectionHead>
-        {tags.length === 0 ? (
-          <p className="text-[12px] text-muted">Add a tag under Settings, Tags first.</p>
+        {!tagList ? (
+          <ErrorText error={tagsError} />
+        ) : tags.length === 0 ? (
+          <p className="text-[12px] text-muted">
+            <SettingsText text="Add a tag under Settings, Tags first." />
+          </p>
         ) : (
           <ReplyForm
             key={formKey}
@@ -149,6 +155,7 @@ export function AutoReplySettings() {
       </section>
 
       <section className="flex flex-col">
+        {!data && <ErrorText error={error} />}
         {data && replies.length === 0 && (
           <p className="text-[12px] text-faint">No auto-replies yet.</p>
         )}

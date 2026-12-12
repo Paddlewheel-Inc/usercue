@@ -197,7 +197,10 @@ export const previews = new Hono<AppEnv>()
         return c.json({ error: "Add a preview link before inviting people to test." }, 400);
       }
       if (result.kind === "off") {
-        return c.json({ error: "Voter notifications are turned off in Settings." }, 400);
+        return c.json(
+          { error: "Voter notifications are turned off in Settings, Notifications." },
+          400,
+        );
       }
       if (result.kind === "cooldown") {
         c.header("Retry-After", String(result.retryAfter));

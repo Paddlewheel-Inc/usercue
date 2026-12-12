@@ -1,9 +1,43 @@
-import HCaptcha from "@hcaptcha/react-hcaptcha";
+import type HCaptcha from "@hcaptcha/react-hcaptcha";
 import type { CaptchaAction } from "@usercue/shared";
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import ReCAPTCHA from "react-google-recaptcha";
+import {
+  type ComponentPropsWithRef,
+  type ComponentType,
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import type ReCAPTCHA from "react-google-recaptcha";
 import { useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
+
+function CaptchaFailed() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-1 px-3 text-center">
+      <p role="alert" className="text-[12px] text-muted">
+        Couldn't load the captcha. Check your connection, then try again.
+      </p>
+      <button type="button" className="btn-ghost" onClick={() => window.location.reload()}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function lazyWidget<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  return lazy<ComponentType<P>>(() => load().catch(() => ({ default: CaptchaFailed })));
+}
+
+const HCaptchaWidget = lazyWidget<ComponentPropsWithRef<typeof HCaptcha>>(
+  () => import("@hcaptcha/react-hcaptcha"),
+);
+const ReCAPTCHAWidget = lazyWidget<ComponentPropsWithRef<typeof ReCAPTCHA>>(
+  () => import("react-google-recaptcha"),
+);
 
 export interface CaptchaHandle {
   reset: () => void;
@@ -46,6 +80,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
 ) {
   const widget = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [theme] = useTheme();
   const onVerifyRef = useRef(onVerify);
   onVerifyRef.current = onVerify;
@@ -58,7 +93,10 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
 
   useEffect(() => {
     let live = true;
-    import("altcha").then(() => live && setReady(true));
+    import("altcha").then(
+      () => live && setReady(true),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
@@ -91,6 +129,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
       className={`min-h-[60px] w-[304px] max-w-full ${className ?? ""}`}
       style={{ colorScheme: theme }}
     >
+      {failed && <CaptchaFailed />}
       {ready && (
         <altcha-widget
           ref={widget}
@@ -131,24 +170,26 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
     <div
       className={`h-[78px] w-[304px] max-w-full overflow-hidden rounded-lg bg-hover/60 ${className ?? ""}`}
     >
-      {provider === "hcaptcha" ? (
-        <HCaptcha
-          ref={hcaptcha}
-          sitekey={siteKey}
-          theme={theme}
-          onVerify={onVerify}
-          onExpire={() => onVerify(null)}
-          onError={() => onVerify(null)}
-        />
-      ) : (
-        <ReCAPTCHA
-          ref={recaptcha}
-          sitekey={siteKey}
-          onChange={onVerify}
-          onExpired={() => onVerify(null)}
-          onErrored={() => onVerify(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {provider === "hcaptcha" ? (
+          <HCaptchaWidget
+            ref={hcaptcha}
+            sitekey={siteKey}
+            theme={theme}
+            onVerify={onVerify}
+            onExpire={() => onVerify(null)}
+            onError={() => onVerify(null)}
+          />
+        ) : (
+          <ReCAPTCHAWidget
+            ref={recaptcha}
+            sitekey={siteKey}
+            onChange={onVerify}
+            onExpired={() => onVerify(null)}
+            onErrored={() => onVerify(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 });

@@ -2,7 +2,7 @@ import { isEmptyHtml, LIMITS, type Status, tagColorHex } from "@usercue/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
-import type { Comment } from "../lib/api";
+import { type Comment, isGone } from "../lib/api";
 import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, shortDate, timeAgo } from "../lib/format";
@@ -17,15 +17,16 @@ import {
   useEditComment,
   useMe,
   usePost,
-  useSettings,
   useTags,
   useUpdatePost,
   useVote,
 } from "../lib/queries";
 import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
+import { useTaskStaff } from "../lib/workQueries";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
+import { PropertyRow, SectionTitle } from "./details";
 import { EditedLabel } from "./EditHistory";
 import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
@@ -43,11 +44,20 @@ import { PresenceContext, useOnline, usePresence } from "./Presence";
 import { ReportDialog, useCanReport } from "./ReportDialog";
 import { RichText } from "./RichText";
 import { Select } from "./Select";
+import { SettingsText } from "./SettingsText";
 import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
-import { Avatar, Empty, ErrorText, RoleStack, ShareButton, TagChip, VoteButton } from "./ui";
+import {
+  Avatar,
+  Empty,
+  ErrorText,
+  LoadError,
+  RoleStack,
+  ShareButton,
+  TagChip,
+  VoteButton,
+} from "./ui";
 import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
-import { PropertyRow, SectionTitle } from "./work";
 
 interface PostDetailProps {
   id: number;
@@ -55,7 +65,7 @@ interface PostDetailProps {
 }
 
 export function PostDetail({ id, onDeleted }: PostDetailProps) {
-  const { data: post, isLoading } = usePost(id);
+  const { data: post, isLoading, error, isFetching, refetch } = usePost(id);
   const { data: me } = useMe();
   const vote = useVote();
   const update = useUpdatePost(id);
@@ -84,6 +94,11 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   }, [moved, post, id, location, navigate]);
 
   if (isLoading) return null;
+  if (!post && error && !isGone(error)) {
+    return (
+      <LoadError title="Couldn't load this post" retrying={isFetching} onRetry={() => refetch()} />
+    );
+  }
   if (!post) return <Empty title="Post not found" />;
 
   const canEdit = can(me, "manage_posts");
@@ -100,11 +115,11 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
         <div className="grid gap-x-14 gap-y-8 @2xl:grid-cols-[minmax(0,1fr)_14.5rem] @2xl:grid-rows-[auto_1fr]">
           <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
             <header className="flex flex-col gap-3">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:gap-3">
                 <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight wrap-anywhere">
                   {post.title}
                 </h1>
-                <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                <div className="flex shrink-0 items-center gap-1 @md:pt-1.5">
                   {canEditContent && !editing && (
                     <button
                       type="button"
@@ -406,8 +421,12 @@ function Properties({
   const { statuses, privateStatuses } = useWorkflow();
   const { scoring } = useTriageAccess(post);
   const mode = me?.assignmentMode ?? "off";
-  const { data: settings } = useSettings(mode !== "off");
-  const staff = settings?.staff ?? [];
+  const { data: assignable = [] } = useTaskStaff(mode !== "off");
+  const assignee = post.assignee;
+  const staff =
+    assignee && !assignable.some((person) => person.id === assignee.id)
+      ? [...assignable, assignee]
+      : assignable;
 
   return (
     <div className="flex flex-col">
@@ -590,8 +609,15 @@ function PostMenu({
     function onPointer(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
@@ -1049,9 +1075,13 @@ function CommentEditForm({
       {captchaEnabled && (
         <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
       )}
+      {edit.error && (
+        <div className="mt-2">
+          <ErrorText error={edit.error} />
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2">
         <div className="flex-1" />
-        <ErrorText error={edit.error} />
         <button type="button" className="btn-quiet h-7 px-2.5" onClick={onDone}>
           Cancel
         </button>
@@ -1117,8 +1147,15 @@ function PostTags({
     function onPointer(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   if (tags.length === 0 && !canTriage) return null;
@@ -1149,7 +1186,7 @@ function PostTags({
             <div role="menu" className="menu absolute top-full left-0 z-30 mt-1.5 w-52">
               {allTags.length === 0 ? (
                 <p className="px-3 py-2.5 text-[12px] leading-5 text-muted">
-                  No tags yet. Add them in Settings.
+                  <SettingsText text="No tags yet. Add them in Settings, Tags." />
                 </p>
               ) : (
                 allTags.map((tag) => {
@@ -1302,6 +1339,11 @@ function CommentForm({
       {captchaEnabled && (
         <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
       )}
+      {add.error && (
+        <div className="mt-2">
+          <ErrorText error={add.error} />
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2">
         {guest && allowGuest && (
           <input
@@ -1322,7 +1364,6 @@ function CommentForm({
         )}
         <div className="flex-1" />
         {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-        <ErrorText error={add.error} />
         {onCancel && (
           <button type="button" className="btn-quiet h-7 px-2.5" onClick={onCancel}>
             Cancel

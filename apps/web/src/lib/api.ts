@@ -132,6 +132,9 @@ export async function restoreBackup(file: File, replace: boolean) {
   return { rows: body.rows ?? {}, uploads: body.uploads ?? 0 };
 }
 
+export const UPLOAD_FAILED =
+  "The upload failed. Check the file is an image under the size limit, then try again.";
+
 export function uploadImage(file: File): Promise<string> {
   return uploadFile(file);
 }

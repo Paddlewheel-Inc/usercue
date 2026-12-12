@@ -6,7 +6,7 @@ import { ChevronDown, Plus, Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { Avatar, Checkbox, ErrorText } from "../../components/ui";
-import { type StaffPageManage, uploadImage } from "../../lib/api";
+import { type StaffPageManage, UPLOAD_FAILED, uploadImage } from "../../lib/api";
 import {
   useCreateStaffEntry,
   useCreateStaffGroup,
@@ -152,7 +152,7 @@ function EntryForm({
     try {
       setPhotoUrl(await uploadImage(file));
     } catch (err) {
-      setUploadError(err instanceof Error ? err : new Error("Upload failed"));
+      setUploadError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }

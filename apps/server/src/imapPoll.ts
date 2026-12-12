@@ -9,7 +9,7 @@ import {
   openImap,
 } from "./imap";
 import { ingest, noteInbound } from "./inbound";
-import { parseMessage } from "./mailparse";
+import { type ParsedMessage, parseMessage } from "./mailparse";
 import { maintenanceState } from "./maintenance";
 import { decryptSecret, encryptSecret, hashSecret } from "./secret";
 
@@ -200,6 +200,31 @@ function errorText(error: unknown): string {
   return `Could not reach the mail server: ${message}`.slice(0, 300);
 }
 
+type Imported = "created" | "ignored" | "unreadable" | "retry";
+
+function noteFailure(what: string, error: unknown) {
+  const reason = error instanceof Error ? error.message : String(error);
+  noteInbound(false, `IMAP: ${what}: ${reason}`.slice(0, 300));
+}
+
+async function importMessage(raw: Buffer): Promise<Imported> {
+  let message: ParsedMessage;
+  try {
+    message = await parseMessage(raw);
+  } catch (error) {
+    noteFailure("Skipped a message that could not be read", error);
+    return "unreadable";
+  }
+  try {
+    const outcome = await ingest(message);
+    noteInbound(outcome.ok, outcome.message);
+    return outcome.ok ? "created" : "ignored";
+  } catch (error) {
+    noteFailure("Left a message unread to try again on the next check", error);
+    return "retry";
+  }
+}
+
 export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
   let result = { ok: true, message: "No new messages." };
   let client: ImapFlow | null = null;
@@ -209,33 +234,34 @@ export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
     client = opened.client;
     const uids = (await searchUnseen(client)).slice(0, MESSAGES_PER_POLL);
     const scope = `${config.host}:${config.port}:${config.user}:${config.folder}:${opened.uidValidity}`;
-    let created = 0;
-    let ignored = 0;
+    const counts: Record<Imported, number> = { created: 0, ignored: 0, unreadable: 0, retry: 0 };
     for (const uid of uids) {
       const id = `imap:${hashSecret(`${scope}:${uid}`).slice(0, 48)}`;
       if (!(await claimEmail.get(id))) {
         await markSeen(client, uid);
         continue;
       }
+      let raw: Buffer | null;
       try {
-        const raw = await fetchMessage(client, uid);
-        if (raw) {
-          const parsed = await parseMessage(raw);
-          const outcome = await ingest(parsed);
-          noteInbound(outcome.ok, outcome.message);
-          if (outcome.ok) created++;
-          else ignored++;
-        }
+        raw = await fetchMessage(client, uid);
       } catch (error) {
         await releaseEmail.run(id);
         throw error;
       }
+      const imported = raw ? await importMessage(raw) : null;
+      if (imported) counts[imported]++;
+      if (imported === "retry") {
+        await releaseEmail.run(id);
+        continue;
+      }
       await markSeen(client, uid);
     }
     if (uids.length) {
+      const unreadable = counts.unreadable ? `, ${counts.unreadable} unreadable` : "";
+      const retry = counts.retry ? `, ${counts.retry} left unread to try again` : "";
       result = {
         ok: true,
-        message: `Read ${uids.length} new ${uids.length === 1 ? "message" : "messages"}: ${created} created, ${ignored} ignored.`,
+        message: `Read ${uids.length} new ${uids.length === 1 ? "message" : "messages"}: ${counts.created} created, ${counts.ignored} ignored${unreadable}${retry}.`,
       };
     }
   } catch (error) {

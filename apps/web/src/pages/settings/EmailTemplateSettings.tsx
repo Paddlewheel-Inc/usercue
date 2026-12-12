@@ -13,6 +13,7 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { SettingsText } from "../../components/SettingsText";
 import { ErrorText, useToast } from "../../components/ui";
 import { useEmailTemplates, useSaveEmailTemplate } from "../../lib/emailTemplates";
 
@@ -167,8 +168,7 @@ export function EmailTemplateSettings() {
       </div>
       {data.watermark && (
         <p className="px-1 text-[11px] text-faint">
-          Customised emails end with a small “Sent with UserCue” line. To remove it, turn on Hide
-          UserCue branding in Settings, Branding.
+          <SettingsText text="Customised emails end with a small “Sent with UserCue” line. To remove it, turn on Hide UserCue branding in Settings, Branding." />
         </p>
       )}
 

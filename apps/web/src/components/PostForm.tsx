@@ -88,6 +88,7 @@ function BoardPostForm({
   const { data: tags = [] } = useTags(allowTags);
   const { data: rules = [] } = useRules();
   const [open, setOpen] = useState(defaultOpen);
+  const [postedId, setPostedId] = useState<number | null>(null);
   const fields = form?.fields ?? [];
   const formMode = Boolean(form?.form && fields.length);
   const titlePattern = formMode ? (form?.titlePattern.trim() ?? "") : "";
@@ -165,9 +166,10 @@ function BoardPostForm({
     privacyReady &&
     (!captchaEnabled || Boolean(captchaToken));
 
+  const draftValue = useMemo(() => ({ title, body, answers }), [title, body, answers]);
   const draft = useDraft<PostDraft>({
     key: `post:${board}`,
-    value: { title, body, answers },
+    value: draftValue,
     isEmpty: (value) =>
       !value.title.trim() &&
       (isEmptyHtml(value.body) || value.body === startBody) &&
@@ -240,7 +242,8 @@ function BoardPostForm({
           setPrivacy({ visibility: "public", roleIds: [] });
           resetCaptcha();
           setOpen(false);
-          navigate(`/post/${post.id}`);
+          if (isEmbedded()) setPostedId(post.id);
+          else navigate(`/post/${post.id}`);
         },
         onError: resetCaptcha,
       },
@@ -274,6 +277,19 @@ function BoardPostForm({
           onChange={(e) => setTitle(e.target.value)}
           required
         />
+      )}
+      {!open && postedId !== null && (
+        <p role="status" className="flex items-center gap-2 px-4 pb-3 text-[12px] text-muted">
+          Posted.
+          <a
+            href={`/post/${postedId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-accent-text hover:underline"
+          >
+            View your post
+          </a>
+        </p>
       )}
       {open && !formMode && <SimilarPosts text={title} />}
       {open && (
@@ -445,6 +461,7 @@ function BoardPostForm({
               <Captcha ref={captchaRef} action="posts" onVerify={setCaptchaToken} />
             </div>
           )}
+          <ErrorText error={create.error} />
           <div className="flex items-center gap-2 border-t pt-3">
             {guest && allowGuest && (
               <input
@@ -461,7 +478,6 @@ function BoardPostForm({
               <span className="px-1 text-[13px] text-muted">{user?.name ?? identity?.name}</span>
             )}
             {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
-            <ErrorText error={create.error} />
             <div className="flex-1" />
             <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>
               Cancel

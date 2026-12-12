@@ -15,7 +15,15 @@ import {
   type TagColor,
   tagColorHex,
 } from "@usercue/shared";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type FormEvent,
+  type ReactNode,
+  type SVGProps,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, Redirect, useParams } from "wouter";
 import { CustomIconChoices } from "../components/CustomIcons";
 import {
@@ -57,8 +65,9 @@ import { ProviderIcon } from "../components/OAuthButtons";
 import { PostCardTemplate } from "../components/PostCardTemplate";
 import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
+import { SettingsText } from "../components/SettingsText";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
-import { type ApiKey, uploadImage } from "../lib/api";
+import { type ApiKey, UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import {
   confirmChange,
@@ -102,6 +111,7 @@ import {
   useWorkspaceUsers,
 } from "../lib/queries";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
+import { canOpenSettingsPage, SETTINGS_PAGES, type SettingsPageId } from "../lib/settingsPages";
 import { usePageTitle } from "../lib/title";
 import { filterUsers } from "../lib/userSearch";
 import { AdminShell } from "./Admin";
@@ -134,163 +144,38 @@ import { StaffSettings } from "./settings/StaffSettings";
 import { UpdateSettings } from "./settings/UpdateSettings";
 import { WorkflowSettings } from "./WorkflowSettings";
 
-const TABS = [
-  { id: "general", href: "/admin/settings", label: "General", icon: Gear, group: "workspace" },
-  {
-    id: "workflow",
-    href: "/admin/settings/workflow",
-    label: "Workflow",
-    icon: Workflow,
-    group: "workspace",
-  },
-  {
-    id: "branding",
-    href: "/admin/settings/branding",
-    label: "Branding",
-    icon: Palette,
-    group: "workspace",
-  },
-  {
-    id: "icons",
-    href: "/admin/settings/icons",
-    label: "Icons",
-    icon: ImageIcon,
-    group: "workspace",
-  },
-  {
-    id: "links",
-    href: "/admin/settings/links",
-    label: "Links",
-    icon: LinkIcon,
-    group: "workspace",
-  },
-  {
-    id: "maintenance",
-    href: "/admin/settings/maintenance",
-    label: "Maintenance",
-    icon: Alert,
-    group: "workspace",
-  },
-  { id: "tags", href: "/admin/settings/tags", label: "Tags", icon: Tag, group: "boards" },
-  {
-    id: "auto-replies",
-    href: "/admin/settings/auto-replies",
-    label: "Auto-replies",
-    icon: Comment,
-    group: "boards",
-  },
-  {
-    id: "rules",
-    href: "/admin/settings/rules",
-    label: "Rules",
-    icon: ListChecks,
-    group: "boards",
-  },
-  {
-    id: "board-access",
-    href: "/admin/settings/board-access",
-    label: "Board access",
-    icon: Lock,
-    group: "boards",
-  },
-  {
-    id: "post-forms",
-    href: "/admin/settings/post-forms",
-    label: "Post forms",
-    icon: ListView,
-    group: "boards",
-  },
-  {
-    id: "community",
-    href: "/admin/settings/community",
-    label: "Community",
-    icon: Flag,
-    group: "boards",
-  },
+const TAB_ICONS: Record<SettingsPageId, ComponentType<SVGProps<SVGSVGElement>>> = {
+  general: Gear,
+  workflow: Workflow,
+  branding: Palette,
+  icons: ImageIcon,
+  links: LinkIcon,
+  maintenance: Alert,
+  tags: Tag,
+  "auto-replies": Comment,
+  rules: ListChecks,
+  "board-access": Lock,
+  "post-forms": ListView,
+  community: Flag,
+  notifications: Bell,
+  integrations: Plug,
+  analytics: Chart,
+  "api-keys": Key,
+  team: UsersIcon,
+  users: UserIcon,
+  roles: Shield,
+  "staff-page": IdCard,
+  auth: Lock,
+  captchas: CheckSquare,
+  security: Lock,
+  audit: History,
+  backups: Layers,
+  updates: ArrowUp,
+  health: Heart,
+  danger: Alert,
+};
 
-  {
-    id: "notifications",
-    href: "/admin/settings/notifications",
-    label: "Notifications",
-    icon: Bell,
-    group: "connections",
-  },
-  {
-    id: "integrations",
-    href: "/admin/settings/integrations",
-    label: "Integrations",
-    icon: Plug,
-    group: "connections",
-  },
-  {
-    id: "analytics",
-    href: "/admin/settings/analytics",
-    label: "Analytics",
-    icon: Chart,
-    group: "connections",
-  },
-  {
-    id: "api-keys",
-    href: "/admin/settings/api-keys",
-    label: "API keys",
-    icon: Key,
-    group: "connections",
-  },
-  { id: "team", href: "/admin/settings/team", label: "Team", icon: UsersIcon, group: "people" },
-  { id: "users", href: "/admin/settings/users", label: "Users", icon: UserIcon, group: "people" },
-  { id: "roles", href: "/admin/settings/roles", label: "Roles", icon: Shield, group: "people" },
-  {
-    id: "staff-page",
-    href: "/admin/settings/staff-page",
-    label: "Staff page",
-    icon: IdCard,
-    group: "people",
-  },
-  {
-    id: "auth",
-    href: "/admin/settings/auth",
-    label: "Authentication",
-    icon: Lock,
-    group: "security",
-  },
-  {
-    id: "captchas",
-    href: "/admin/settings/captchas",
-    label: "Captchas",
-    icon: CheckSquare,
-    group: "security",
-  },
-  {
-    id: "security",
-    href: "/admin/settings/security",
-    label: "Security",
-    icon: Lock,
-    group: "security",
-  },
-  { id: "audit", href: "/admin/settings/audit", label: "Audit log", icon: History, group: "data" },
-  {
-    id: "backups",
-    href: "/admin/settings/backups",
-    label: "Backups",
-    icon: Layers,
-    group: "data",
-  },
-  {
-    id: "updates",
-    href: "/admin/settings/updates",
-    label: "Updates",
-    icon: ArrowUp,
-    group: "data",
-  },
-  { id: "health", href: "/admin/settings/health", label: "Health", icon: Heart, group: "data" },
-  {
-    id: "danger",
-    href: "/admin/settings/danger",
-    label: "Danger zone",
-    icon: Alert,
-    group: "data",
-  },
-] as const;
+const TABS = SETTINGS_PAGES.map((page) => ({ ...page, icon: TAB_ICONS[page.id] }));
 
 const GROUPS = [
   { id: "workspace", label: "Workspace", icon: Gear },
@@ -301,55 +186,18 @@ const GROUPS = [
   { id: "data", label: "Data", icon: Layers },
 ] as const;
 
-type SettingsTab = (typeof TABS)[number]["id"];
+type SettingsTab = SettingsPageId;
 
 export function Settings() {
   const { data: me } = useMe();
-  const { data: approvalCount } = useApprovalCount(can(me, "dashboard"));
+  const { data: approvalCount } = useApprovalCount(Boolean(me?.user?.owner));
   const pendingApprovals = approvalCount?.pending ?? 0;
   const params = useParams<{ tab?: string }>();
   const requested = TABS.some((tab) => tab.id === params.tab)
     ? (params.tab as SettingsTab)
     : "general";
 
-  const visible = TABS.filter((tab) => {
-    if (tab.id === "team") return can(me, "manage_staff");
-    if (tab.id === "staff-page") return can(me, "manage_staff_page");
-    if (tab.id === "branding") return can(me, "manage_branding");
-    if (tab.id === "maintenance") return can(me, "manage_maintenance");
-    if (tab.id === "icons") {
-      return can(me, "manage_settings") || can(me, "manage_boards") || can(me, "manage_roles");
-    }
-    if (tab.id === "tags") return can(me, "manage_posts") || can(me, "manage_settings");
-    if (tab.id === "community") return can(me, "manage_settings") || can(me, "manage_boards");
-    if (
-      [
-        "general",
-        "workflow",
-        "notifications",
-        "integrations",
-        "health",
-        "audit",
-        "backups",
-        "updates",
-        "auth",
-        "captchas",
-        "rules",
-        "auto-replies",
-        "analytics",
-        "links",
-      ].includes(tab.id)
-    ) {
-      return can(me, "manage_settings");
-    }
-    if (tab.id === "danger" || tab.id === "post-forms" || tab.id === "board-access") {
-      return can(me, "manage_boards");
-    }
-    if (tab.id === "users") return can(me, "manage_users");
-    if (tab.id === "api-keys") return can(me, "dashboard");
-    if (tab.id === "security") return can(me, "dashboard");
-    return can(me, "manage_roles");
-  });
+  const visible = TABS.filter((tab) => canOpenSettingsPage(me, tab.id));
 
   const tab = visible.some((item) => item.id === requested) ? requested : visible[0]?.id;
   const wide = tab === "users" || tab === "roles";
@@ -1154,7 +1002,7 @@ function ImageSlot({
       const url = await uploadImage(file);
       save.mutate({ [field]: url }, { onError: setError });
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }
@@ -1165,7 +1013,7 @@ function ImageSlot({
       {preview(value || fallback)}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[12px] text-muted">{label}</span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={input}
             type="file"
@@ -1201,8 +1049,8 @@ function ImageSlot({
             </a>
           )}
         </div>
+        <ErrorText error={error ?? save.error ?? null} />
       </div>
-      <ErrorText error={error ?? save.error ?? null} />
     </div>
   );
 }
@@ -1458,6 +1306,7 @@ function AuthSettings() {
 function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolean }) {
   const save = useSaveProvider(provider.id);
   const remove = useDeleteProvider(provider.id);
+  const toast = useToast();
   const [clientId, setClientId] = useState(provider.clientId);
   const [secret, setSecret] = useState("");
   const [enabled, setEnabled] = useState(provider.enabled);
@@ -1474,12 +1323,15 @@ function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolea
     e.preventDefault();
     const ask = providerChange(provider.label, provider.enabled, enabled, last);
     if (!(await confirmChange(ask))) return;
-    save.mutate({
-      clientId,
-      secret: secret.trim() || undefined,
-      enabled,
-      allowSignup,
-    });
+    save.mutate(
+      {
+        clientId,
+        secret: secret.trim() || undefined,
+        enabled,
+        allowSignup,
+      },
+      { onSuccess: () => toast({ message: `${provider.label} sign-in saved.` }) },
+    );
   }
 
   return (
@@ -1535,7 +1387,9 @@ function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolea
             onChange={(e) => setSecret(e.target.value)}
             autoComplete="new-password"
             spellCheck={false}
-            placeholder={provider.configured ? "Keep current secret" : "Client secret"}
+            placeholder={
+              provider.configured ? "Leave blank to keep the current secret" : "Client secret"
+            }
             required={!provider.configured}
           />
         </label>
@@ -1913,7 +1767,7 @@ function RolePicker({
             })}
           </div>
           <p className="px-2 pt-2 text-[11px] text-faint">
-            Permissions from every role add up. Roles are ranked in Settings, Roles.
+            <SettingsText text="Permissions from every role add up. Roles are ranked in Settings, Roles." />
           </p>
         </div>
       )}
@@ -2269,7 +2123,7 @@ function RoleIconControl({
       });
       choose(icon.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      setError(err instanceof Error ? err.message : UPLOAD_FAILED);
     } finally {
       setBusy(false);
     }
@@ -2382,7 +2236,8 @@ function TagsSettings() {
   const canSettings = can(me, "manage_settings");
   const { data: settings } = useSettings(canSettings);
   const save = useSaveSettings();
-  const { data: tags = [], isLoading } = useTags();
+  const { data: tags, isLoading, error: tagsError } = useTags();
+  const noTags = tags?.length === 0;
   const create = useCreateTag();
   const update = useUpdateTag();
   const remove = useDeleteTag();
@@ -2420,7 +2275,7 @@ function TagsSettings() {
           </Checkbox>
           <Checkbox
             checked={settings?.customerTagsRequired ?? false}
-            disabled={save.isPending || (!isLoading && tags.length === 0)}
+            disabled={save.isPending || noTags}
             onChange={(checked) =>
               save.mutate(
                 checked
@@ -2431,7 +2286,7 @@ function TagsSettings() {
           >
             Require a tag before a suggestion can be posted
           </Checkbox>
-          {!isLoading && tags.length === 0 && (
+          {noTags && (
             <p className="text-[12px] text-faint">Add a tag before you can require one.</p>
           )}
           <ErrorText error={save.error} />
@@ -2467,8 +2322,9 @@ function TagsSettings() {
 
       <section className="flex flex-col gap-2">
         {isLoading && <p className="text-[12px] text-muted">Loading tags…</p>}
-        {!isLoading && tags.length === 0 && <p className="text-[12px] text-faint">No tags yet.</p>}
-        {tags.map((tag) => (
+        {!tags && <ErrorText error={tagsError} />}
+        {noTags && <p className="text-[12px] text-faint">No tags yet.</p>}
+        {tags?.map((tag) => (
           <TagRow
             key={tag.id}
             tag={tag}

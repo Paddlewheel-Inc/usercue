@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
+import { SectionTitle } from "./details";
 import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
-import { SectionTitle, TaskRow } from "./work";
+import { TaskRow } from "./work";
 
 export function PostTasks({ postId, title }: { postId: number; title: string }) {
   const { data: tasks = [] } = usePostTasks(postId);
@@ -12,12 +13,24 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
   const [open, setOpen] = useState(false);
   const pending = create.isPending || link.isPending;
 
+  const fail = (e: Error) => toast({ message: e.message, tone: "error" });
+
   function add(taskTitle: string, done?: () => void) {
     create.mutate(
       { title: taskTitle },
       {
-        onSuccess: (task) => link.mutate({ id: task.id, postId }, { onSuccess: done }),
-        onError: (e) => toast({ message: e.message, tone: "error" }),
+        onSuccess: (task) =>
+          link.mutate(
+            { id: task.id, postId },
+            {
+              onSuccess: () => {
+                setOpen(true);
+                done?.();
+              },
+              onError: fail,
+            },
+          ),
+        onError: fail,
       },
     );
   }

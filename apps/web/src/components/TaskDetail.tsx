@@ -8,6 +8,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Link } from "wouter";
 import { isGone, type TaskActivity, type TaskDetail as TaskDetailData } from "../lib/api";
+import { useFieldEdit } from "../lib/fieldEdit";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import {
   type TaskInput,
@@ -25,6 +26,7 @@ import {
 import { AutoTextarea } from "./AutoTextarea";
 import { BlockedSection } from "./BlockedSection";
 import { DatePicker } from "./DatePicker";
+import { PropertyRow, SectionTitle } from "./details";
 import { ChevronDown, ChevronLeft, Trash } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
@@ -37,8 +39,6 @@ import {
   HEALTH_CHOICES,
   HealthBadge,
   MemberStack,
-  PropertyRow,
-  SectionTitle,
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
   TaskRow,
@@ -58,8 +58,8 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const { data: staff = [] } = useTaskStaff();
-  const [title, setTitle] = useState(task.title);
-  const [description, setDescription] = useState(task.description);
+  const title = useFieldEdit(task.title, true);
+  const description = useFieldEdit(task.description);
 
   const patch = (changes: Partial<TaskInput>) =>
     update.mutate(
@@ -130,29 +130,30 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
           <div className="flex flex-col gap-1">
             <AutoTextarea
               aria-label="Task title"
-              value={title}
+              value={title.text}
               maxLength={WORK_LIMITS.taskTitle}
               className="-mx-2.5 w-[calc(100%+1.25rem)] rounded-xl bg-transparent px-2.5 py-1 text-[26px] leading-9 font-semibold tracking-tight outline-none transition-colors hover:bg-hover/50 focus:bg-hover/70"
-              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+              onChange={(e) => title.change(e.target.value.replace(/\n/g, " "))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
+              onFocus={title.focus}
               onBlur={() => {
-                const next = title.trim();
-                if (!next) setTitle(task.title);
-                else if (next !== task.title) patch({ title: next });
+                const next = title.blur();
+                if (next !== null) patch({ title: next });
               }}
             />
             <AutoTextarea
               aria-label="Description"
               placeholder="Add a description…"
-              value={description}
+              value={description.text}
               maxLength={WORK_LIMITS.taskDescription}
               className="-mx-2.5 min-h-12 w-[calc(100%+1.25rem)] rounded-xl bg-transparent px-2.5 py-2 text-[14px] leading-6 text-fg/90 outline-none transition-colors placeholder:text-faint hover:bg-hover/50 focus:bg-hover/70"
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => description.change(e.target.value)}
+              onFocus={description.focus}
               onBlur={() => {
-                if (description.trim() !== task.description)
-                  patch({ description: description.trim() });
+                const next = description.blur();
+                if (next !== null) patch({ description: next });
               }}
             />
           </div>
@@ -529,12 +530,13 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
               aria-label="Delete update"
               className="ml-auto text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
               disabled={remove.isPending}
-              onClick={() =>
+              onClick={() => {
+                if (!confirm("Delete this comment?")) return;
                 remove.mutate(
                   { id: taskId, activityId: item.id },
                   { onError: (cause) => toast({ message: cause.message, tone: "error" }) },
-                )
-              }
+                );
+              }}
             >
               <Trash width={13} height={13} />
             </button>
