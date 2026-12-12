@@ -258,6 +258,21 @@ export function emailDeliveryChange(
   };
 }
 
+export function emailProviderSwitch(
+  current: string | null,
+  next: string,
+  replaces: boolean,
+): ConfirmRequest | null {
+  if (!current || current === next) return null;
+  return {
+    title: `Send email with ${next} instead?`,
+    body: replaces
+      ? `These settings replace the ${current} ones, and email goes out through ${next}.`
+      : `${current} stops sending email. Its settings stay saved, so you can switch back.`,
+    action: "Switch",
+  };
+}
+
 export function autoArchiveChange(days: number, currentDays: number): ConfirmRequest | null {
   if (days <= 0 || (currentDays > 0 && days >= currentDays)) return null;
   return {

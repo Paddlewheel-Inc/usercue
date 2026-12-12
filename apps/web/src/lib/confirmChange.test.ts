@@ -6,6 +6,7 @@ import {
   changelogChange,
   confirmChange,
   emailDeliveryChange,
+  emailProviderSwitch,
   guestFeedbackChange,
   isLastSignInMethod,
   listNames,
@@ -216,4 +217,22 @@ test("lists names in plain English", () => {
   expect(listNames(["A"])).toBe("A");
   expect(listNames(["A", "B"])).toBe("A and B");
   expect(listNames(["A", "B", "C"])).toBe("A, B and C");
+});
+
+describe("emailProviderSwitch", () => {
+  test("asks before another provider stops sending", () => {
+    expect(emailProviderSwitch("Postbound", "SendGrid", false)).toEqual({
+      title: "Send email with SendGrid instead?",
+      body: "Postbound stops sending email. Its settings stay saved, so you can switch back.",
+      action: "Switch",
+    });
+    expect(emailProviderSwitch("SendGrid", "Mailgun", true)?.body).toBe(
+      "These settings replace the SendGrid ones, and email goes out through Mailgun.",
+    );
+  });
+
+  test("doesn't ask when nothing sends yet or the provider stays the same", () => {
+    expect(emailProviderSwitch(null, "SendGrid", false)).toBeNull();
+    expect(emailProviderSwitch("SendGrid", "SendGrid", false)).toBeNull();
+  });
 });

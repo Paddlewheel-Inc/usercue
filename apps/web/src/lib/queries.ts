@@ -1141,7 +1141,7 @@ export function useTestEmail() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.settings.email.test.$post()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["settings"] }),
   });
 }
 

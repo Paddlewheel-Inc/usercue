@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Email: pick who sends your email from a list in Settings, Notifications, Email delivery. Choosing SendGrid, Mailgun, Amazon SES, Postmark, Brevo, Resend, Mailjet, SMTP2GO, Gmail or Zoho Mail fills in the SMTP host and port, and the username for providers that use a fixed one, with a note on which password to use. Only one provider sends at a time: turning one on turns the other off. A Postbound key used for receiving email stays saved.
+
 - Settings: text that sends you to a settings page, such as "Add a tag under Settings, Tags first.", now has a "here" link straight to that page. Error messages from the server that name a settings page get the link too. People who can't open that page see the text without the link.
 
 - Maintenance: the Message for visitors box in Settings, Workspace, Maintenance now has rounded corners like the other text boxes in Settings. Before, it was shaped like a pill.
