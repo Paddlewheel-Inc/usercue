@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Tasks: clicking out of a task's title or description without changing it no longer saves the old text over a teammate's newer edit.
+
+- Staff fixes: the request assignee filter lists every staff member, not only for people who can manage staff. Creating a task from a request shows the new task, or says why linking it failed. Applying suggested tags shows an error when it fails. The overview no longer says the board is empty while it loads, the reports page shows an error with Try again, and finishing setup keeps you on the setup page with an error if it fails. Deleting a task comment, a team note or a development link asks first. The date picker works from the keyboard and closes when you scroll, and dialogs return focus to the button that opened them.
+
+- Speed: the overview loads only the requests it shows, and searching tasks, merges and request links waits for a pause in typing instead of sending a request for every key.
+
 - Settings fixes: saving one email section no longer clears what you typed in another section on the same page. Pages that fail to load show the error instead of "No tags yet" or "Add a board first". Slack, Discord, Teams, AI assist, email in and sign-in providers confirm a save with a message. A community setting's error shows once, next to that setting. Branding image buttons wrap on phones. The users and roles lists update straight away after you remove someone from staff, and a failed image upload says what to try next.
 
 - Feedback: your search stays in the box when you come back to the board, and it is part of the address, so you can share a search.
