@@ -66,10 +66,12 @@ function SubscribeDialog({ onClose }: { onClose: () => void }) {
             kinds={subscription.data.kinds}
             onClose={onClose}
           />
-        ) : (
+        ) : subscription.error ? (
           <ErrorText error={subscription.error} />
+        ) : (
+          <p className="text-[12px] text-muted">Loading…</p>
         )}
-        {!me?.user && (
+        {(!me?.user || !subscription.data) && (
           <div className="flex justify-end">
             <button type="button" className="btn-quiet h-8 px-3" onClick={onClose}>
               Cancel
