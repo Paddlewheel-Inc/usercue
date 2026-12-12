@@ -1,9 +1,20 @@
-import HCaptcha from "@hcaptcha/react-hcaptcha";
+import type HCaptcha from "@hcaptcha/react-hcaptcha";
 import type { CaptchaAction } from "@usercue/shared";
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import ReCAPTCHA from "react-google-recaptcha";
+import {
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import type ReCAPTCHA from "react-google-recaptcha";
 import { useMe } from "../lib/queries";
 import { useTheme } from "../lib/theme";
+
+const HCaptchaWidget = lazy(() => import("@hcaptcha/react-hcaptcha"));
+const ReCAPTCHAWidget = lazy(() => import("react-google-recaptcha"));
 
 export interface CaptchaHandle {
   reset: () => void;
@@ -131,24 +142,26 @@ export const Captcha = forwardRef<CaptchaHandle, CaptchaProps>(function Captcha(
     <div
       className={`h-[78px] w-[304px] max-w-full overflow-hidden rounded-lg bg-hover/60 ${className ?? ""}`}
     >
-      {provider === "hcaptcha" ? (
-        <HCaptcha
-          ref={hcaptcha}
-          sitekey={siteKey}
-          theme={theme}
-          onVerify={onVerify}
-          onExpire={() => onVerify(null)}
-          onError={() => onVerify(null)}
-        />
-      ) : (
-        <ReCAPTCHA
-          ref={recaptcha}
-          sitekey={siteKey}
-          onChange={onVerify}
-          onExpired={() => onVerify(null)}
-          onErrored={() => onVerify(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {provider === "hcaptcha" ? (
+          <HCaptchaWidget
+            ref={hcaptcha}
+            sitekey={siteKey}
+            theme={theme}
+            onVerify={onVerify}
+            onExpire={() => onVerify(null)}
+            onError={() => onVerify(null)}
+          />
+        ) : (
+          <ReCAPTCHAWidget
+            ref={recaptcha}
+            sitekey={siteKey}
+            onChange={onVerify}
+            onExpired={() => onVerify(null)}
+            onErrored={() => onVerify(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 });
