@@ -1607,16 +1607,6 @@ export async function initDb() {
   throw last instanceof Error ? last : new Error("Could not connect to postgres");
 }
 
-export interface UserRow {
-  id: number;
-  email: string;
-  name: string;
-  password_hash: string;
-  role_id: number | null;
-  suspended: number;
-  avatar_url: string;
-}
-
 export interface BoardRow {
   id: number;
   slug: string;
