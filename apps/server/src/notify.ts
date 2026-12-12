@@ -6,7 +6,7 @@ import { decryptSecret } from "./secret";
 import { fetchIntegration } from "./transport";
 import { isPublicPost } from "./visibility";
 import { findWorkflowStatus, workflowName } from "./workflow";
-import { getWorkspace, workspaceBranding } from "./workspace";
+import { getWorkspace, type WorkspaceRow, workspaceBranding } from "./workspace";
 
 interface PostInfo {
   id: number;
@@ -115,16 +115,16 @@ export function isSlackWebhook(url: string): boolean {
   return /^https:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[\w/-]+$/.test(url.trim());
 }
 
-export async function slackConfigured(): Promise<boolean> {
-  return Boolean((await getWorkspace()).slack_webhook_cipher);
+export async function slackConfigured(workspace?: WorkspaceRow): Promise<boolean> {
+  return Boolean((workspace ?? (await getWorkspace())).slack_webhook_cipher);
 }
 
-export async function discordConfigured(): Promise<boolean> {
-  return Boolean((await getWorkspace()).discord_webhook_cipher);
+export async function discordConfigured(workspace?: WorkspaceRow): Promise<boolean> {
+  return Boolean((workspace ?? (await getWorkspace())).discord_webhook_cipher);
 }
 
-export async function teamsConfigured(): Promise<boolean> {
-  return Boolean((await getWorkspace()).teams_webhook_cipher);
+export async function teamsConfigured(workspace?: WorkspaceRow): Promise<boolean> {
+  return Boolean((workspace ?? (await getWorkspace())).teams_webhook_cipher);
 }
 
 async function chatUrl(
