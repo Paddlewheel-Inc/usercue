@@ -89,7 +89,7 @@ The newest 3 backups are kept in `backups` in the install folder, readable only 
 
 ### Automatic updates
 
-When automatic updates are on, the server updates at a random moment inside the window, for example between 02:00 and 03:00. It checks for new releases once a day, so Settings shows when one is available even with automatic updates off. Updates stay within the running major version. When a new major version comes out, Settings › Updates links to its release notes, and you move to it by running the installer again.
+When automatic updates are on, the server updates at a random moment inside the window, for example between 02:00 and 03:00. It checks for new releases once a day, so Settings shows when one is available even with automatic updates off. To check straight away, owners can press Check now in Settings › Updates. The page shows the result within a minute, or says so if the server couldn't reach GitHub. Updates stay within the running major version. When a new major version comes out, Settings › Updates links to its release notes, and you move to it by running the installer again.
 
 Automatic updates need systemd. On servers without it, update from the installer.
 

@@ -81,7 +81,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         assert.equal(owner.json.mode, "managed");
         assert.equal(owner.json.canManage, true);
         assert.equal(owner.json.status.latest.version, "v1.4.3");
-        assert.deepEqual(owner.json.pending, { update: null, schedule: false });
+        assert.deepEqual(owner.json.pending, { update: null, schedule: false, check: false });
+        assert.equal(owner.json.status.checkRequest, null);
         assert.match(owner.json.running, /^v\\d+\\.\\d+\\.\\d+/);
 
         const other = await call("GET", "/status", undefined, asAdmin);
@@ -92,7 +93,9 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         const refused = await call("PUT", "/schedule", schedule, asAdmin);
         assert.equal(refused.status, 403);
         assert.equal(refused.json.error, "Only owners can update UserCue or change when it updates.");
+        assert.equal((await call("POST", "/check", {}, asAdmin)).status, 403);
         assert.equal(existsSync(dir + "/requests/update"), false);
+        assert.equal(existsSync(dir + "/requests/check"), false);
 
         assert.equal((await call("GET", "/status", undefined, "")).status, 401);
 
@@ -202,6 +205,53 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           readFileSync(dir + "/requests/schedule", "utf8"),
           "id=" + again.json.id + "\\nenabled=true\\nstart=02:00\\nend=03:00\\ntimezone=UTC\\n",
         );
+      `,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "Check now writes one request for the server and reports its answer",
+  async () => {
+    const dir = controlFolder();
+    try {
+      await withDatabase(
+        setup(dir) +
+          `
+        assert.equal((await call("POST", "/check", undefined, "")).status, 401);
+
+        const first = await call("POST", "/check", {});
+        assert.equal(first.status, 200, JSON.stringify(first.json));
+        assert.match(first.json.id, /^[0-9a-f-]{36}$/);
+        assert.equal(readFileSync(dir + "/requests/check", "utf8"), "id=" + first.json.id + "\\n");
+        assert.equal((await call("GET", "/status")).json.pending.check, true);
+
+        const again = await call("POST", "/check", {});
+        assert.equal(again.status, 409);
+        assert.equal(again.json.error, "The server is already checking for updates.");
+
+        rmSync(dir + "/requests/check");
+        writeStatus({ checkRequest: { id: first.json.id, result: "failed" } });
+        const status = (await call("GET", "/status")).json;
+        assert.deepEqual(status.status.checkRequest, { id: first.json.id, result: "failed" });
+        assert.equal(status.pending.check, false);
+        writeStatus({ checkRequest: { id: first.json.id, result: "$(id)" } });
+        assert.equal((await call("GET", "/status")).json.status.checkRequest, null);
+
+        writeStatus({ schedule: { ...base.schedule, supported: false, reason: "no_systemd" } });
+        const unsupported = await call("POST", "/check", {});
+        assert.equal(unsupported.status, 409);
+        assert.equal(
+          unsupported.json.error,
+          "This server isn't set up to update itself, so it can't check for updates from here.",
+        );
+        assert.equal(existsSync(dir + "/requests/check"), false);
+
+        env.controlDir = "";
+        assert.equal((await call("POST", "/check", {})).status, 409);
       `,
       );
     } finally {

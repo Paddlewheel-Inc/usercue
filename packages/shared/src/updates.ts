@@ -34,6 +34,9 @@ export type ScheduleRequestResult = (typeof SCHEDULE_REQUEST_RESULTS)[number];
 export const UPDATE_REQUEST_RESULTS = ["refused"] as const;
 export type UpdateRequestResult = (typeof UPDATE_REQUEST_RESULTS)[number];
 
+export const CHECK_REQUEST_RESULTS = ["checked", "failed"] as const;
+export type CheckRequestResult = (typeof CHECK_REQUEST_RESULTS)[number];
+
 export const STABLE_VERSION = /^v\d+\.\d+\.\d+$/;
 export const UPDATE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const UPDATE_HOUR = /^([01]\d|2[0-3]):00$/;
@@ -65,6 +68,11 @@ export interface UpdateRequestReport {
   result: UpdateRequestResult;
 }
 
+export interface UpdateCheckRequest {
+  id: string;
+  result: CheckRequestResult;
+}
+
 export interface UpdateLast {
   from: string | null;
   to: string | null;
@@ -84,6 +92,7 @@ export interface UpdateStatus {
   schedule: UpdateSchedule;
   scheduleRequest: UpdateScheduleRequest | null;
   updateRequest: UpdateRequestReport | null;
+  checkRequest: UpdateCheckRequest | null;
   last: UpdateLast | null;
 }
 
@@ -92,7 +101,7 @@ export interface UpdatesResponse {
   canManage: boolean;
   running: string;
   status: UpdateStatus | null;
-  pending: { update: string | null; schedule: boolean };
+  pending: { update: string | null; schedule: boolean; check: boolean };
 }
 
 export type ScheduleChange = Omit<UpdateSchedule, "supported" | "reason">;

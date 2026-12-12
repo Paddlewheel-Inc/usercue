@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Updates: owners can make the server look for a new release straight away with Check now in Settings, Updates, instead of waiting for the daily check. The page shows what the server found within a minute, or says so if it couldn't reach GitHub.
+
 ## [1.5.0]
 
 - Maintenance mode: close the site while you make changes. In Settings, Workspace, Maintenance, add an optional message and confirm. Everyone without the new Maintenance mode permission then sees a maintenance page with your logo, colours and message instead of the boards, roadmap, changelog, posts, profiles and embeds, and the API answers their requests with a 503. The sign-in page stays open, and people with the permission use the site as normal with a banner at the top. Owners get the permission automatically. Emails to your inbound address aren't turned into posts while it's on, and turning it on or off is in the audit log. Backups don't include the setting, so restoring one never turns it on.

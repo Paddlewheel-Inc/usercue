@@ -25,6 +25,7 @@ const lock = join(root, "update.lock");
 const callLog = join(root, "calls.log");
 const official = "https://github.com/Paddlewheel-Inc/usercue.git";
 const registry = "ghcr.io/paddlewheel-inc/usercue";
+const checkId = "6b0d9f2e-8c41-4a7e-b3d5-1f2e3a4b5c6d";
 let installs = 0;
 
 const gitEnv = {
@@ -183,6 +184,9 @@ case "$*" in
     if [ -n "\${STUB_SCHEDULE_DURING_PULL:-}" ]; then
       printf 'enabled=true\\nstart=04:00\\nend=05:00\\ntimezone=UTC\\n' > "$STUB_DIR/control/requests/schedule"
       printf 'x\\n' > "$STUB_DIR/control/requests/junk"
+    fi
+    if [ -n "\${STUB_CHECK_DURING_PULL:-}" ]; then
+      printf 'id=${checkId}\\n' > "$STUB_DIR/control/requests/check"
     fi
     [ -z "\${STUB_PULL_FAIL:-}" ] || exit 1 ;;
   *"psql"*) echo "\${STUB_DB_BYTES:-1000000}" ;;
@@ -1133,4 +1137,54 @@ test("an install that has never reached GitHub says so", () => {
     renameSync(`${upstream}.away`, upstream);
   }
   expect(readStatus(dir)).toMatchObject({ checkedAt: null, running: "v1.4.2", latest: null });
+});
+
+test("a check request looks for new releases now and reports against its id", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  runScript(["check"], {}, dir);
+  expect(readStatus(dir)).toMatchObject({ latest: null, checkRequest: null });
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  writeRequest(dir, "check", `id=${checkId}\n`);
+  expect(runScript(["requests"], {}, dir).code).toBe(0);
+  expect(readStatus(dir)).toMatchObject({
+    latest: { version: "v1.4.3" },
+    checkRequest: { id: checkId, result: "checked" },
+  });
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual([]);
+  expect(calls()).not.toContain("pull");
+});
+
+test("a check request that can't reach GitHub is reported as failed", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "check", `id=${checkId}\n`);
+  renameSync(upstream, `${upstream}.away`);
+  try {
+    runScript(["requests"], {}, dir);
+  } finally {
+    renameSync(`${upstream}.away`, upstream);
+  }
+  expect(readStatus(dir).checkRequest).toEqual({ id: checkId, result: "failed" });
+});
+
+test("a check request that isn't understood still checks but isn't reported", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  const pwned = join(dir, "pwned");
+  writeRequest(dir, "check", `id=$(touch ${pwned})\n`);
+  runScript(["requests"], {}, dir);
+  expect(readStatus(dir).checkRequest).toBeNull();
+  expect(existsSync(pwned)).toBe(false);
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual([]);
+});
+
+test("a check asked for while an update runs waits for the next run", () => {
+  makeUpstream(["v1.4.2", "v1.4.3"]);
+  const dir = makeInstall("v1.4.2");
+  writeRequest(dir, "update", "version=v1.4.3\n");
+  runScript(["requests"], { STUB_CHECK_DURING_PULL: "1" }, dir);
+  expect(readdirSync(join(dir, "control", "requests"))).toEqual(["check"]);
+  runScript(["requests"], {}, dir);
+  expect(readStatus(dir).checkRequest).toEqual({ id: checkId, result: "checked" });
 });
