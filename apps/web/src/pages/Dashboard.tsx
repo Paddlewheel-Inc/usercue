@@ -33,9 +33,13 @@ export function Dashboard() {
 function DashboardHome() {
   const { data: me } = useMe();
   const { data: counts, error: countsError } = useCounts();
-  const { data: recent, error: recentError } = usePosts({ sort: "new" });
+  const { data: recent, error: recentError } = usePosts({ sort: "new", limit: "6" });
   const { data: popular, error: popularError } = usePosts({ sort: "top" });
-  const { data: doing, error: doingError } = usePosts({ category: "in_progress", sort: "new" });
+  const { data: doing, error: doingError } = usePosts({
+    category: "in_progress",
+    sort: "new",
+    limit: "5",
+  });
   const canSeeUsers = can(me, "manage_users");
   const { data: people, error: peopleError } = useWorkspaceUsers(canSeeUsers);
   const { statuses } = useWorkflow();

@@ -57,6 +57,7 @@ export interface PostFilters {
   archived?: "include" | "only";
   privateStatus?: string;
   visibility?: "public" | "private";
+  limit?: string;
 }
 
 export const useMe = () =>
