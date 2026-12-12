@@ -102,7 +102,7 @@ const dateParam = v.pipe(v.string(), v.check(isDateOnly, "Use a valid date"));
 
 const listQuery = v.object({
   category: v.optional(v.picklist(STATUSES)),
-  board: v.optional(v.string()),
+  board: v.optional(v.pipe(v.string(), v.maxLength(80))),
   status: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(80))),
   sort: v.optional(v.picklist(SORTS), "top"),
   q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(100))),
@@ -144,7 +144,7 @@ const fieldAnswer = v.nullable(
 );
 
 const createPost = v.object({
-  board: v.string(),
+  board: v.pipe(v.string(), v.maxLength(80)),
   title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(LIMITS.title))),
   body: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(LIMITS.body)), ""),
   name: v.optional(text(LIMITS.name)),

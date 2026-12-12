@@ -161,7 +161,7 @@ export const boards = new Hono<AppEnv>()
     requirePermission("manage_boards"),
     requirePermission("delete_posts"),
     vValidator("param", v.object({ slug: v.string() })),
-    vValidator("json", v.object({ confirm: v.string() })),
+    vValidator("json", v.object({ confirm: v.pipe(v.string(), v.maxLength(80)) })),
     async (c) => {
       const { slug } = c.req.valid("param");
       const { confirm } = c.req.valid("json");
