@@ -88,6 +88,7 @@ function BoardPostForm({
   const { data: tags = [] } = useTags(allowTags);
   const { data: rules = [] } = useRules();
   const [open, setOpen] = useState(defaultOpen);
+  const [postedId, setPostedId] = useState<number | null>(null);
   const fields = form?.fields ?? [];
   const formMode = Boolean(form?.form && fields.length);
   const titlePattern = formMode ? (form?.titlePattern.trim() ?? "") : "";
@@ -240,7 +241,8 @@ function BoardPostForm({
           setPrivacy({ visibility: "public", roleIds: [] });
           resetCaptcha();
           setOpen(false);
-          navigate(`/post/${post.id}`);
+          if (isEmbedded()) setPostedId(post.id);
+          else navigate(`/post/${post.id}`);
         },
         onError: resetCaptcha,
       },
@@ -274,6 +276,19 @@ function BoardPostForm({
           onChange={(e) => setTitle(e.target.value)}
           required
         />
+      )}
+      {!open && postedId !== null && (
+        <p role="status" className="flex items-center gap-2 px-4 pb-3 text-[12px] text-muted">
+          Posted.
+          <a
+            href={`/post/${postedId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-accent-text hover:underline"
+          >
+            View your post
+          </a>
+        </p>
       )}
       {open && !formMode && <SimilarPosts text={title} />}
       {open && (
