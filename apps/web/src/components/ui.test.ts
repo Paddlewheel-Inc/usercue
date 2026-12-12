@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ErrorText, VoteButton } from "./ui";
+import { Avatar, ErrorText, VoteButton } from "./ui";
 
 function render(element: ReactElement) {
   const client = new QueryClient();
@@ -25,4 +25,10 @@ test("error text is announced as an alert", () => {
     '<p role="alert" class="text-xs text-rose-500">Name is taken</p>',
   );
   expect(render(createElement(ErrorText, { error: null }))).toBe("");
+});
+
+test("avatar pictures load when they come near the screen", () => {
+  const html = render(createElement(Avatar, { name: "Ada", src: "/uploads/ada.png" }));
+  expect(html).toContain('loading="lazy"');
+  expect(html).toContain('decoding="async"');
 });

@@ -252,6 +252,8 @@ function AvatarImage({
         src={src}
         alt=""
         title={name}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={`${className} object-cover`}
