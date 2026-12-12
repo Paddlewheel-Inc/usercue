@@ -6,7 +6,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   () =>
     withDatabase(`
     import { app } from "./apps/server/src/app";
-    import { initRoles } from "./apps/server/src/roles";
+    import { initRoles, setUserRoles, staffRoleId } from "./apps/server/src/roles";
     import { sessionKey } from "./apps/server/src/secret";
     await initRoles();
     const me = async (headers = {}) => {
@@ -85,6 +85,15 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(owner.text, JSON.stringify({
       ...guest, user: owner.json.user, aiEnabled: true, triageBoards: ["feature-requests", "bugs"], onboarding: true,
     }));
+
+    assert.equal(robin.json.user.owner, false);
+    assert.equal(owner.json.user.owner, true);
+    const kit = await db.query("INSERT INTO users (name, email) VALUES ('Kit', 'kit@example.test') RETURNING id").get();
+    await setUserRoles(kit.id, [await staffRoleId()]);
+    const kitToken = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey(kitToken), kit.id, 4102444800);
+    const helper = (await me({ Cookie: "sid=" + kitToken })).json.user;
+    assert.deepEqual([helper.staff, helper.owner], [true, false]);
 
     await db.query("UPDATE workspace SET maintenance_mode = 1, maintenance_reason = 'Back soon' WHERE id = 1").run();
     assert.deepEqual((await me()).json.maintenance, { message: "Back soon", bypass: false });

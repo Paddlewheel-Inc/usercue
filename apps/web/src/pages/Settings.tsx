@@ -190,7 +190,7 @@ type SettingsTab = SettingsPageId;
 
 export function Settings() {
   const { data: me } = useMe();
-  const { data: approvalCount } = useApprovalCount(can(me, "dashboard"));
+  const { data: approvalCount } = useApprovalCount(Boolean(me?.user?.owner));
   const pendingApprovals = approvalCount?.pending ?? 0;
   const params = useParams<{ tab?: string }>();
   const requested = TABS.some((tab) => tab.id === params.tab)

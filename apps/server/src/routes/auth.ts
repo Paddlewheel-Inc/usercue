@@ -23,7 +23,7 @@ import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
 import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
 import { recapEnabled } from "../recap";
-import { hasPermission, ownerRoleId, staffRoleId } from "../roles";
+import { hasOwnerRole, hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
 import { beginSignIn } from "../two-factor";
@@ -130,7 +130,7 @@ export const auth = new Hono<AppEnv>()
     const setupPending = !user && (await needsSetup());
     const maintenance = await maintenanceState();
     return c.json({
-      user: user ? toPublicUser(user) : null,
+      user: user ? { ...toPublicUser(user), owner: await hasOwnerRole(user.roles) } : null,
       identity: c.get("identity"),
       needsSetup: setupPending,
       setupKeyRequired: setupPending && setupKeyRequired(),
