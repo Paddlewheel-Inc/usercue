@@ -212,3 +212,55 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a message that can't be imported is skipped so later mail still arrives",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { startFakeImap } from "./apps/server/test/imapServer";
+    import { pollMailbox } from "./apps/server/src/imapPoll";
+    await db.exec("INSERT INTO boards (slug,name) VALUES ('ideas','Ideas')");
+    await db.exec(\`
+      CREATE FUNCTION refuse_poison() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.title = 'Poison' THEN RAISE EXCEPTION 'cannot store this post'; END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER refuse_poison BEFORE INSERT ON posts FOR EACH ROW EXECUTE FUNCTION refuse_poison();
+    \`);
+    const mail = (subject) => ["From: Ada <ada@example.test>", "To: ideas@example.com", "Subject: " + subject, "", "Hello"].join("\\r\\n");
+    const server = await startFakeImap({
+      user: "inbox", pass: "secret",
+      messages: [{ uid: 1, raw: mail("Poison") }, { uid: 2, raw: mail("Dark mode") }],
+    });
+    try {
+      const saved = await app.request("/api/settings/email-in", {
+        method: "PATCH", headers,
+        body: JSON.stringify({ imap: { enabled: true, host: "127.0.0.1", port: server.port, security: "none", user: "inbox", pass: "secret", folder: "INBOX", interval: 5 } }),
+      });
+      assert.equal(saved.status, 200);
+      const warnings = [];
+      console.warn = (...args) => warnings.push(args.join(" "));
+
+      const first = await pollMailbox();
+      assert.equal(first.ok, true, first.message);
+      assert.match(first.message, /2 new messages: 1 created, 0 ignored, 1 failed/);
+      const titles = async () => (await db.query("SELECT title FROM posts ORDER BY id").all()).map((row) => row.title);
+      assert.deepEqual(await titles(), ["Dark mode"]);
+      assert.deepEqual(server.messages.map((m) => Boolean(m.seen)), [true, true]);
+      const skips = () => warnings.filter((line) => line.includes("could not be imported: cannot store this post")).length;
+      assert.equal(skips(), 1);
+
+      server.messages[0].seen = false;
+      server.messages.push({ uid: 3, raw: mail("Later") });
+      await pollMailbox();
+      assert.deepEqual(await titles(), ["Dark mode", "Later"]);
+      assert.equal(skips(), 1);
+      assert.deepEqual(server.messages.map((m) => Boolean(m.seen)), [true, true, true]);
+    } finally {
+      await server.close();
+    }
+  `),
+  30000,
+);

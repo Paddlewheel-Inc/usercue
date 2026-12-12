@@ -211,31 +211,42 @@ export async function pollMailbox(): Promise<{ ok: boolean; message: string }> {
     const scope = `${config.host}:${config.port}:${config.user}:${config.folder}:${opened.uidValidity}`;
     let created = 0;
     let ignored = 0;
+    let failed = 0;
     for (const uid of uids) {
       const id = `imap:${hashSecret(`${scope}:${uid}`).slice(0, 48)}`;
       if (!(await claimEmail.get(id))) {
         await markSeen(client, uid);
         continue;
       }
+      let raw: Buffer | null;
       try {
-        const raw = await fetchMessage(client, uid);
-        if (raw) {
-          const parsed = await parseMessage(raw);
-          const outcome = await ingest(parsed);
-          noteInbound(outcome.ok, outcome.message);
-          if (outcome.ok) created++;
-          else ignored++;
-        }
+        raw = await fetchMessage(client, uid);
       } catch (error) {
         await releaseEmail.run(id);
         throw error;
       }
+      if (raw) {
+        try {
+          const outcome = await ingest(await parseMessage(raw));
+          noteInbound(outcome.ok, outcome.message);
+          if (outcome.ok) created++;
+          else ignored++;
+        } catch (error) {
+          failed++;
+          const reason = error instanceof Error ? error.message : String(error);
+          noteInbound(
+            false,
+            `IMAP: Skipped a message that could not be imported: ${reason}`.slice(0, 300),
+          );
+        }
+      }
       await markSeen(client, uid);
     }
     if (uids.length) {
+      const skipped = failed ? `, ${failed} failed` : "";
       result = {
         ok: true,
-        message: `Read ${uids.length} new ${uids.length === 1 ? "message" : "messages"}: ${created} created, ${ignored} ignored.`,
+        message: `Read ${uids.length} new ${uids.length === 1 ? "message" : "messages"}: ${created} created, ${ignored} ignored${skipped}.`,
       };
     }
   } catch (error) {
