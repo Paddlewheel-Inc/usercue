@@ -17,7 +17,7 @@
         "@resvg/resvg-js": "^2.6.2",
         "@usercue/shared": "workspace:*",
         "altcha-lib": "^2.10.0",
-        "hono": "^4.13.23",
+        "hono": "^5.0.0",
         "imapflow": "^2.12.2",
         "mailparser": "^3.15.2",
         "nodemailer": "^10.6.4",
@@ -39,7 +39,7 @@
         "altcha": "^3.8.0",
         "gemoji": "^8.1.0",
         "hash-wasm": "^4.13.0",
-        "hono": "^4.13.23",
+        "hono": "^5.0.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "react-google-recaptcha": "^3.1.0",
@@ -733,7 +733,7 @@
 
     "hoist-non-react-statics": ["hoist-non-react-statics@3.3.2", "", { "dependencies": { "react-is": "^16.7.0" } }, "sha512-/gGivxi8JPKWNm/W0jSmzcMPpfpPLc3dY/6GxhX2hQ9iGj3aDfklV4ET7NjKpSinLpJ5vafa9iiGIEZg10SfBw=="],
 
-    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
+    "hono": ["hono@5.0.0", "", {}, "sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw=="],
 
     "html-to-text": ["html-to-text@10.0.1", "", { "dependencies": { "@selderee/plugin-htmlparser2": "~0.12.0", "deepmerge-ts": "^8.0.1", "dom-serializer": "^2.0.0", "htmlparser2": "^10.1.0", "selderee": "~0.12.0" } }, "sha512-GiVhRI1BatGARSCmlXWNCjDT0cWrwBWoeduLoV0WSKAgaV/wa+hUWy5LiQLUs4UwiUrE52ZCMfBGiKD87TDPrg=="],
 
