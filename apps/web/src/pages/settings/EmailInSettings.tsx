@@ -194,7 +194,7 @@ export function ImapSettings() {
             value={pass}
             onChange={(e) => setPass(e.target.value)}
             autoComplete="new-password"
-            placeholder={data.imap.passConfigured ? "Leave blank to keep" : ""}
+            placeholder={data.imap.passConfigured ? "Leave blank to keep the current password" : ""}
           />
         </label>
       </div>

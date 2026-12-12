@@ -1387,7 +1387,9 @@ function ProviderCard({ provider, last }: { provider: AuthProvider; last: boolea
             onChange={(e) => setSecret(e.target.value)}
             autoComplete="new-password"
             spellCheck={false}
-            placeholder={provider.configured ? "Keep current secret" : "Client secret"}
+            placeholder={
+              provider.configured ? "Leave blank to keep the current secret" : "Client secret"
+            }
             required={!provider.configured}
           />
         </label>
