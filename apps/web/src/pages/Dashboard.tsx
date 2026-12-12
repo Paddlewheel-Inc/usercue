@@ -5,7 +5,7 @@ import { ArrowUp, Comment, Heart } from "../components/icons";
 import { ReportsNotice } from "../components/ReportsNotice";
 import { TeamBoard } from "../components/TeamBoard";
 import { UpdateNotice } from "../components/UpdateNotice";
-import { Avatar, TagChip } from "../components/ui";
+import { Avatar, ErrorText, TagChip } from "../components/ui";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import { TaskRow } from "../components/work";
 import type { Post } from "../lib/api";
@@ -32,12 +32,12 @@ export function Dashboard() {
 
 function DashboardHome() {
   const { data: me } = useMe();
-  const { data: counts } = useCounts();
-  const { data: recent } = usePosts({ sort: "new" });
-  const { data: popular } = usePosts({ sort: "top" });
-  const { data: doing } = usePosts({ category: "in_progress", sort: "new" });
+  const { data: counts, error: countsError } = useCounts();
+  const { data: recent, error: recentError } = usePosts({ sort: "new" });
+  const { data: popular, error: popularError } = usePosts({ sort: "top" });
+  const { data: doing, error: doingError } = usePosts({ category: "in_progress", sort: "new" });
   const canSeeUsers = can(me, "manage_users");
-  const { data: people } = useWorkspaceUsers(canSeeUsers);
+  const { data: people, error: peopleError } = useWorkspaceUsers(canSeeUsers);
   const { statuses } = useWorkflow();
   usePageTitle(["Overview"]);
 
@@ -71,9 +71,11 @@ function DashboardHome() {
             <h1 className="mt-2 text-[28px] leading-8 font-semibold tracking-tight">
               Hey, {first}.
             </h1>
-            <p className="mt-2 max-w-md text-[14px] leading-6 text-muted">
-              {headline(total, stages)}
-            </p>
+            {counts && (
+              <p className="mt-2 max-w-md text-[14px] leading-6 text-muted">
+                {headline(total, stages)}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Link href="/changelog" className="btn-ghost">
@@ -88,7 +90,7 @@ function DashboardHome() {
         <ReportsNotice />
         <UpdateNotice />
 
-        <Pipeline counts={tally} total={total} />
+        {counts ? <Pipeline counts={counts} total={total} /> : <ErrorText error={countsError} />}
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="flex min-w-0 flex-col gap-8">
@@ -100,7 +102,9 @@ function DashboardHome() {
               href="/admin/requests"
               action="See all"
             >
-              {wanted.length === 0 ? (
+              {!popular ? (
+                <ErrorText error={popularError} />
+              ) : wanted.length === 0 ? (
                 <Quiet
                   title="Nothing’s being asked for yet."
                   body="Once people start voting, the favourites climb to the top here."
@@ -120,7 +124,9 @@ function DashboardHome() {
               href="/admin/requests"
               action="Open the pile"
             >
-              {latest.length === 0 ? (
+              {!recent ? (
+                <ErrorText error={recentError} />
+              ) : latest.length === 0 ? (
                 <Quiet
                   title="The board is a blank page."
                   body="Soon as someone writes in, it lands here like a little ticket."
@@ -145,7 +151,9 @@ function DashboardHome() {
               href="/admin/requests?status=in_progress"
               action="See all"
             >
-              {active.length === 0 ? (
+              {!doing ? (
+                <ErrorText error={doingError} />
+              ) : active.length === 0 ? (
                 <Quiet
                   title="Quiet on the floor."
                   body="Move something to In Progress and it shows up here."
@@ -166,7 +174,9 @@ function DashboardHome() {
                 href="/admin/settings/users"
                 action="Everyone"
               >
-                {newest.length === 0 ? (
+                {!people ? (
+                  <ErrorText error={peopleError} />
+                ) : newest.length === 0 ? (
                   <Quiet
                     title="Empty house."
                     body="The next person who signs in shows up right here."
