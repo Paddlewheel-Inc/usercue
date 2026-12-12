@@ -2,7 +2,7 @@ import { isEmptyHtml, LIMITS, type Status, tagColorHex } from "@usercue/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
-import type { Comment } from "../lib/api";
+import { type Comment, isGone } from "../lib/api";
 import { useArchivePost, usePinPost } from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, shortDate, timeAgo } from "../lib/format";
@@ -45,7 +45,16 @@ import { RichText } from "./RichText";
 import { Select } from "./Select";
 import { SettingsText } from "./SettingsText";
 import { ScoreRows, TeamNotes, useTriageAccess } from "./TriagePanel";
-import { Avatar, Empty, ErrorText, RoleStack, ShareButton, TagChip, VoteButton } from "./ui";
+import {
+  Avatar,
+  Empty,
+  ErrorText,
+  LoadError,
+  RoleStack,
+  ShareButton,
+  TagChip,
+  VoteButton,
+} from "./ui";
 import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
 import { PropertyRow, SectionTitle } from "./work";
@@ -56,7 +65,7 @@ interface PostDetailProps {
 }
 
 export function PostDetail({ id, onDeleted }: PostDetailProps) {
-  const { data: post, isLoading } = usePost(id);
+  const { data: post, isLoading, error, isFetching, refetch } = usePost(id);
   const { data: me } = useMe();
   const vote = useVote();
   const update = useUpdatePost(id);
@@ -85,6 +94,11 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   }, [moved, post, id, location, navigate]);
 
   if (isLoading) return null;
+  if (!post && error && !isGone(error)) {
+    return (
+      <LoadError title="Couldn't load this post" retrying={isFetching} onRetry={() => refetch()} />
+    );
+  }
   if (!post) return <Empty title="Post not found" />;
 
   const canEdit = can(me, "manage_posts");

@@ -15,7 +15,15 @@ import { OAuthButtons } from "../components/OAuthButtons";
 import { PostLink, RichText } from "../components/RichText";
 import { Select } from "../components/Select";
 import { SubscribeForm } from "../components/SubscribeForm";
-import { Avatar, Empty, ErrorText, PeopleCard, RoleStack, useHoverCard } from "../components/ui";
+import {
+  Avatar,
+  Empty,
+  ErrorText,
+  LoadError,
+  PeopleCard,
+  RoleStack,
+  useHoverCard,
+} from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
 import { type ChangelogComment, type ChangelogEntry, isGone, uploadImage } from "../lib/api";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
@@ -196,10 +204,11 @@ function FeedEntry({
 function EntryPage({ id }: { id: number }) {
   const { data: me } = useMe();
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
-  const { data, isLoading, error } = useChangelogEntry(
+  const { data, isLoading, error, isFetching, refetch } = useChangelogEntry(
     me?.changelogEnabled || staff ? id : undefined,
     staff,
   );
+  const failed = !data && error !== null && !isGone(error);
   const update = useUpdateChangelogEntry(id);
   const remove = useDeleteChangelogEntry(id);
   const [, navigate] = useLocation();
@@ -211,11 +220,26 @@ function EntryPage({ id }: { id: number }) {
       ? ["Changelog isn't available"]
       : isLoading
         ? null
-        : [data && !isGone(error) ? data.title || "Untitled update" : "Update not found"],
+        : [
+            failed
+              ? "Couldn't load this update"
+              : data && !isGone(error)
+                ? data.title || "Untitled update"
+                : "Update not found",
+          ],
   );
 
   if (!available) return <Empty title="Changelog isn't available" />;
   if (isLoading) return null;
+  if (failed) {
+    return (
+      <LoadError
+        title="Couldn't load this update"
+        retrying={isFetching}
+        onRetry={() => refetch()}
+      />
+    );
+  }
   if (!data || isGone(error)) return <Empty title="Update not found" />;
 
   return (

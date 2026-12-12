@@ -25,8 +25,9 @@ const entry = {
 function render(path: string, key: unknown[], data: unknown, error: Error) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   client.setQueryData(["me"], { user: null, changelogEnabled: true });
-  client.setQueryData(key, data);
-  client.getQueryCache().find({ queryKey: key })?.setState({ status: "error", error });
+  const query = client.getQueryCache().build(client, { queryKey: key });
+  if (data !== undefined) client.setQueryData(key, data);
+  query.setState({ status: "error", error });
   const html = renderToStaticMarkup(
     createElement(Router, {
       ssrPath: path,
@@ -61,4 +62,22 @@ test("an update that has been taken down stops showing", () => {
   const html = render("/changelog/5", ["changelog", 5, false], entry, gone);
   expect(html).toContain("Update not found");
   expect(html).not.toContain("Dark mode is here");
+});
+
+test("an update that fails to load offers to try again", () => {
+  const html = render("/changelog/5", ["changelog", 5, false], undefined, offline);
+  expect(html).toContain("Couldn&#x27;t load this update");
+  expect(html).toContain("Try again");
+  expect(html).not.toContain("Update not found");
+});
+
+test("an update that doesn't exist says so", () => {
+  const html = render(
+    "/changelog/5",
+    ["changelog", 5, false],
+    undefined,
+    new ApiError("Not found", 404),
+  );
+  expect(html).toContain("Update not found");
+  expect(html).not.toContain("Try again");
 });

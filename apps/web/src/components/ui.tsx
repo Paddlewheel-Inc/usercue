@@ -409,6 +409,26 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
+export function LoadError({
+  title,
+  retrying,
+  onRetry,
+}: {
+  title: string;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1 px-6 py-20 text-center">
+      <p className="text-[13px] font-medium">{title}</p>
+      <p className="max-w-xs text-muted">Check your connection, then try again.</p>
+      <button type="button" className="btn-ghost mt-2" disabled={retrying} onClick={onRetry}>
+        {retrying ? "Loading…" : "Try again"}
+      </button>
+    </div>
+  );
+}
+
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? (
     <p role="alert" className="text-xs text-rose-500">
