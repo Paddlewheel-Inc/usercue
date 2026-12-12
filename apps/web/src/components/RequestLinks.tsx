@@ -1,6 +1,7 @@
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { usePosts } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { Search } from "./icons";
 import { ErrorText } from "./ui";
 import { StatusIcon } from "./WorkflowIcon";
@@ -29,10 +30,13 @@ export function RequestLinks({
   onUnlink: (postId: number) => void;
 }) {
   const [query, setQuery] = useState("");
-  const search = useDeferredValue(query.trim());
-  const { data: results } = usePosts({ q: search || undefined, sort: "new" });
+  const search = useDebouncedValue(query.trim(), 250);
+  const { data: results } = usePosts({ q: search, sort: "new" }, Boolean(search));
   const linked = new Set(posts.map((post) => post.id));
-  const matches = search ? (results ?? []).filter((post) => !linked.has(post.id)).slice(0, 6) : [];
+  const matches =
+    search && query.trim()
+      ? (results ?? []).filter((post) => !linked.has(post.id)).slice(0, 6)
+      : [];
 
   return (
     <div className="flex flex-col gap-3">

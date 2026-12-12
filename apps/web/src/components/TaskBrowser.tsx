@@ -6,10 +6,11 @@ import {
   type TaskStatus,
   todayDateOnly,
 } from "@usercue/shared";
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Task } from "../lib/api";
 import { useMe } from "../lib/queries";
 import type { TaskGroup, TaskPrefs, TaskScope, TaskView } from "../lib/taskPrefs";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import {
   type TaskFilters,
   type TaskInput,
@@ -177,7 +178,7 @@ export function TaskBrowser({
     person: prefs.scope === "mine" ? "me" : prefs.scope === "unowned" ? "none" : undefined,
     status: allStatuses ? undefined : "open",
     priority: prefs.priority || undefined,
-    q: useDeferredValue(prefs.q.trim()) || undefined,
+    q: useDebouncedValue(prefs.q.trim(), 250) || undefined,
     subtasks: prefs.subtasks ? "true" : "false",
   };
   const page = useTaskPages(filters);

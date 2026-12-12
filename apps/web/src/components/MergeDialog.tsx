@@ -1,5 +1,6 @@
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { useMergePost, usePosts } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { ErrorText } from "./ui";
 import { StatusIcon } from "./WorkflowIcon";
 
@@ -13,7 +14,7 @@ export function MergePanel({
   onMerged: (targetId: number) => void;
 }) {
   const [text, setText] = useState("");
-  const q = useDeferredValue(text.trim());
+  const q = useDebouncedValue(text.trim(), 250);
   const { data: posts = [] } = usePosts({ q: q || undefined, sort: "top" });
   const merge = useMergePost(postId);
   const candidates = posts.filter((post) => post.id !== postId).slice(0, 8);

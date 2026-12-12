@@ -128,11 +128,12 @@ export const useBoards = () =>
     staleTime: 5 * 60_000,
   });
 
-export const usePosts = (filters: PostFilters) =>
+export const usePosts = (filters: PostFilters, enabled = true) =>
   useQuery({
     queryKey: ["posts", filters],
     queryFn: () => unwrap(api.posts.$get({ query: filters })),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 export const usePostPages = (filters: PostFilters, enabled = true) =>
