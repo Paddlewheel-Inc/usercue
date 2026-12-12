@@ -115,11 +115,11 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
         <div className="grid gap-x-14 gap-y-8 @2xl:grid-cols-[minmax(0,1fr)_14.5rem] @2xl:grid-rows-[auto_1fr]">
           <div className="flex min-w-0 flex-col gap-6 @2xl:col-start-1 @2xl:row-start-1">
             <header className="flex flex-col gap-3">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:gap-3">
                 <h1 className="min-w-0 flex-1 text-[26px] leading-9 font-semibold tracking-tight wrap-anywhere">
                   {post.title}
                 </h1>
-                <div className="flex shrink-0 items-center gap-1 pt-1.5">
+                <div className="flex shrink-0 items-center gap-1 @md:pt-1.5">
                   {canEditContent && !editing && (
                     <button
                       type="button"
