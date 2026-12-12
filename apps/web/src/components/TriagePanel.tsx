@@ -185,7 +185,9 @@ function Notes({ postId }: { postId: number }) {
                     type="button"
                     className="text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-500 focus-visible:opacity-100"
                     disabled={remove.isPending}
-                    onClick={() => remove.mutate(note.id)}
+                    onClick={() => {
+                      if (confirm("Delete this note?")) remove.mutate(note.id);
+                    }}
                   >
                     Delete
                   </button>

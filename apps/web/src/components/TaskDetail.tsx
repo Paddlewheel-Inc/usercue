@@ -531,12 +531,13 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
               aria-label="Delete update"
               className="ml-auto text-faint pointer-fine:opacity-0 transition-[opacity,color] group-hover:opacity-100 hover:text-rose-600 focus-visible:opacity-100"
               disabled={remove.isPending}
-              onClick={() =>
+              onClick={() => {
+                if (!confirm("Delete this comment?")) return;
                 remove.mutate(
                   { id: taskId, activityId: item.id },
                   { onError: (cause) => toast({ message: cause.message, tone: "error" }) },
-                )
-              }
+                );
+              }}
             >
               <Trash width={13} height={13} />
             </button>
