@@ -38,3 +38,31 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.ok(mostRows <= 50, "loaded " + mostRows + " rows for a fifty-item feed");
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "feed readers that already have the changelog feed get a 304 without the body",
+  () =>
+    withDatabase(`
+    import { app } from "./apps/server/src/app";
+    await db.exec("INSERT INTO workspace (id) VALUES (1) ON CONFLICT DO NOTHING; UPDATE workspace SET changelog_enabled = 1");
+    await db.query("INSERT INTO changelog_entries (title, body, author_name, published_at) VALUES ('Dark mode', '<p>Here</p>', 'Team', 100)").run();
+
+    const first = await app.request("http://localhost/api/changelog/rss");
+    assert.equal(first.status, 200);
+    const tag = first.headers.get("etag");
+    assert.ok(tag, "the feed has an ETag");
+
+    const again = await app.request("http://localhost/api/changelog/rss", {
+      headers: { "If-None-Match": tag },
+    });
+    assert.equal(again.status, 304);
+    assert.equal(await again.text(), "");
+
+    await db.query("INSERT INTO changelog_entries (title, body, author_name, published_at) VALUES ('Light mode', '<p>Also</p>', 'Team', 200)").run();
+    const changed = await app.request("http://localhost/api/changelog/rss", {
+      headers: { "If-None-Match": tag },
+    });
+    assert.equal(changed.status, 200);
+    assert.notEqual(changed.headers.get("etag"), tag);
+  `),
+);

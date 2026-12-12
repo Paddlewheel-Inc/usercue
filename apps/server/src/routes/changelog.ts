@@ -14,6 +14,7 @@ import {
   sanitizeHtml,
 } from "@usercue/shared";
 import { Hono } from "hono";
+import { etag } from "hono/etag";
 import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
 import { claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
@@ -572,7 +573,7 @@ export const changelog = new Hono<AppEnv>()
     c.header("Cache-Control", "private, no-store");
     await next();
   })
-  .get("/rss", async (c) => {
+  .get("/rss", etag(), async (c) => {
     const flags = await changelogFlags();
     if (!flags.enabled) return c.text("Not found", 404);
     const origin = publicOrigin(c);
