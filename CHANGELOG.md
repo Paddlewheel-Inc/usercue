@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Email in: a message that can't be imported no longer stops UserCue reading the rest of the mailbox. It is marked as read, and the failure shows in the inbound activity.
+
+- Email: a held-email summary that fails to send is retried once an hour, up to 5 times, instead of forever. The server adds two columns to `held_emails` on startup for this.
+
+- Backups: restoring a backup keeps which Discord message belongs to each post and changelog update, and which posts already sent their shipped notices. Before, a restore led to duplicate Discord messages and repeat shipped emails.
+
+- Discord: a slow or failed edit of a Discord message no longer posts a second copy. A new message is only posted when the old one was deleted.
+
+- Fixes on the server: a task and its members are now saved together, so a failure can't leave a half-made task, and rate limit, name, comment, sign-in and server errors say what to do next.
+
 - Tasks: clicking out of a task's title or description without changing it no longer saves the old text over a teammate's newer edit.
 
 - Staff fixes: the request assignee filter lists every staff member, not only for people who can manage staff. Creating a task from a request shows the new task, or says why linking it failed. Applying suggested tags shows an error when it fails. The overview no longer says the board is empty while it loads, the reports page shows an error with Try again, and finishing setup keeps you on the setup page with an error if it fails. Deleting a task comment, a team note or a development link asks first. The date picker works from the keyboard and closes when you scroll, and dialogs return focus to the button that opened them.
