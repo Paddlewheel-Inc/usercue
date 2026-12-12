@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Maintenance: the Message for visitors box in Settings, Workspace, Maintenance now has rounded corners like the other text boxes in Settings. Before, it was shaped like a pill.
+
 - Updates: owners can make the server look for a new release straight away with Check now in Settings, Updates, instead of waiting for the daily check. The page shows what the server found within a minute, or says so if it couldn't reach GitHub.
 
 ## [1.5.0]
