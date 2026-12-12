@@ -6,7 +6,7 @@
 
 - Speed in the browser: a vote refetches 2 fewer lists, the suggestion picker waits for a pause in typing and asks for 8 rows instead of 50, the hCaptcha and reCAPTCHA widgets load only where they are shown, which makes the main script 10 kB smaller gzipped, and avatars load as they come into view. The widget's list of recent updates is kept for a minute and cleared when an update is added, changed or deleted, so only a scheduled update can take up to a minute to show there.
 
-- Captchas: removing a provider's saved keys asks first, and says when that turns captchas off. Choosing a provider with Use confirms with a message.
+- Captchas: removing a provider's saved keys asks first, and says when that turns captchas off. Choosing a provider with Use confirms with a message. If a captcha can't load, its box says so and offers Try again, and the rest of the form stays as it was.
 
 - Email in: a message that can't be imported no longer stops UserCue reading the rest of the mailbox. It stays unread and is tried again on the next check, while later mail still comes in. A message UserCue can't read at all, such as one with an oversized header, is marked as read and skipped. Both show in the inbound activity.
 
