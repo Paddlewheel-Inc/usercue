@@ -44,6 +44,7 @@ const status = (overrides: Partial<UpdateStatus>): UpdateStatus => ({
   schedule,
   scheduleRequest: null,
   updateRequest: null,
+  checkRequest: null,
   last: null,
   ...overrides,
 });

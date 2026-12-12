@@ -11,6 +11,7 @@ import {
   readUpdateStatus,
   runningVersion,
   updateMode,
+  writeCheckRequest,
   writeScheduleRequest,
   writeUpdateRequest,
 } from "./updates";
@@ -120,7 +121,10 @@ test("the mode is manual without a control folder, managed with a status file, h
 });
 
 test("requests are written whole, in the script's format, and show as pending", () => {
-  expect(pendingRequests()).toEqual({ update: null, schedule: false });
+  expect(pendingRequests()).toEqual({ update: null, schedule: false, check: false });
+  const checkId = writeCheckRequest();
+  expect(checkId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(writeCheckRequest()).toBeNull();
   const updateId = writeUpdateRequest("v1.4.3");
   expect(updateId).toMatch(/^[0-9a-f-]{36}$/);
   const id = writeScheduleRequest({
@@ -136,8 +140,9 @@ test("requests are written whole, in the script's format, and show as pending", 
   expect(readFileSync(join(dir, "requests", "schedule"), "utf8")).toBe(
     `id=${id}\nenabled=true\nstart=23:00\nend=01:00\ntimezone=Europe/London\n`,
   );
-  expect(readdirSync(join(dir, "requests")).sort()).toEqual(["schedule", "update"]);
-  expect(pendingRequests()).toEqual({ update: "v1.4.3", schedule: true });
+  expect(readFileSync(join(dir, "requests", "check"), "utf8")).toBe(`id=${checkId}\n`);
+  expect(readdirSync(join(dir, "requests")).sort()).toEqual(["check", "schedule", "update"]);
+  expect(pendingRequests()).toEqual({ update: "v1.4.3", schedule: true, check: true });
 });
 
 test("the running version comes from the package", async () => {
@@ -179,6 +184,7 @@ test("values a newer update script might write don't hide the status", () => {
       last: { ...good.last, result: "<b>" },
       scheduleRequest: { id, result: "applied" },
       updateRequest: { id, result: "refused" },
+      checkRequest: { id, result: "checked" },
       later: true,
     }),
   );
@@ -190,8 +196,10 @@ test("values a newer update script might write don't hide the status", () => {
     last: { result: "unknown" },
     scheduleRequest: { id, result: "applied" },
     updateRequest: { id, result: "refused" },
+    checkRequest: { id, result: "checked" },
   });
   expect(parseUpdateStatus(SCRIPT_OUTPUT)?.scheduleRequest).toBeNull();
+  expect(parseUpdateStatus(SCRIPT_OUTPUT)?.checkRequest).toBeNull();
   expect(parseUpdateStatus(SCRIPT_OUTPUT)?.updateRequest).toBeNull();
   expect(
     parseUpdateStatus(JSON.stringify({ ...good, updateRequest: { id: "x", result: "maybe" } }))

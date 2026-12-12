@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, linkSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CHECK_REQUEST_RESULTS,
   SCHEDULE_REQUEST_RESULTS,
   type ScheduleChange,
   STABLE_VERSION,
@@ -71,6 +72,13 @@ const StatusSchema = v.object({
     ),
     null,
   ),
+  checkRequest: v.optional(
+    v.fallback(
+      v.nullable(v.object({ id: requestId, result: v.picklist(CHECK_REQUEST_RESULTS) })),
+      null,
+    ),
+    null,
+  ),
   last: v.nullable(
     v.object({
       from: v.nullable(stableVersion),
@@ -110,7 +118,7 @@ export function runningVersion(): string {
 }
 
 export function pendingRequests(): UpdatesResponse["pending"] {
-  if (!env.controlDir) return { update: null, schedule: false };
+  if (!env.controlDir) return { update: null, schedule: false, check: false };
   const requests = join(env.controlDir, "requests");
   let update: string | null = null;
   try {
@@ -121,7 +129,11 @@ export function pendingRequests(): UpdatesResponse["pending"] {
   } catch {
     update = null;
   }
-  return { update, schedule: existsSync(join(requests, "schedule")) };
+  return {
+    update,
+    schedule: existsSync(join(requests, "schedule")),
+    check: existsSync(join(requests, "check")),
+  };
 }
 
 function temporaryRequest(content: string): string {
@@ -130,18 +142,27 @@ function temporaryRequest(content: string): string {
   return temporary;
 }
 
-export function writeUpdateRequest(target: string): string | null {
-  const id = randomUUID();
-  const temporary = temporaryRequest(`id=${id}\nversion=${target}\n`);
+function placeRequest(name: string, content: string): boolean {
+  const temporary = temporaryRequest(content);
   try {
-    linkSync(temporary, join(env.controlDir, "requests", "update"));
-    return id;
+    linkSync(temporary, join(env.controlDir, "requests", name));
+    return true;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST") return null;
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
     throw error;
   } finally {
     rmSync(temporary, { force: true });
   }
+}
+
+export function writeUpdateRequest(target: string): string | null {
+  const id = randomUUID();
+  return placeRequest("update", `id=${id}\nversion=${target}\n`) ? id : null;
+}
+
+export function writeCheckRequest(): string | null {
+  const id = randomUUID();
+  return placeRequest("check", `id=${id}\n`) ? id : null;
 }
 
 export function writeScheduleRequest(schedule: ScheduleChange): string {

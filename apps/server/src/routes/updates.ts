@@ -15,6 +15,7 @@ import {
   readUpdateStatus,
   runningVersion,
   updateMode,
+  writeCheckRequest,
   writeScheduleRequest,
   writeUpdateRequest,
 } from "../updates";
@@ -68,6 +69,23 @@ export const updates = new Hono<AppEnv>()
       return c.json({ ok: true, id });
     },
   )
+
+  .post("/check", ownersOnly, async (c) => {
+    const status = updateMode() === "managed" ? readUpdateStatus() : null;
+    if (!status) return c.json({ error: notManaged }, 409);
+    if (!status.schedule.supported) {
+      return c.json(
+        {
+          error:
+            "This server isn't set up to update itself, so it can't check for updates from here.",
+        },
+        409,
+      );
+    }
+    const id = writeCheckRequest();
+    if (!id) return c.json({ error: "The server is already checking for updates." }, 409);
+    return c.json({ ok: true, id });
+  })
 
   .put(
     "/schedule",
