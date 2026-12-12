@@ -436,7 +436,7 @@ function AccountMenu() {
                 });
               }}
             >
-              Log out
+              Sign out
             </button>
           </div>
         </div>
