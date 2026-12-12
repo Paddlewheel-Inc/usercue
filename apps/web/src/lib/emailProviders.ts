@@ -89,7 +89,7 @@ export const SMTP_PRESETS = [
     host: "smtp.zoho.com",
     port: 587,
     hosts: /^smtp(pro)?\.zoho\.[a-z.]+$/,
-    hint: "Paid Zoho organisations use smtppro.zoho.com. Use your full email address as the username, and an app-specific password if two-factor sign-in is on. Send from that address or one of its aliases.",
+    hint: "Paid Zoho organisations use smtppro.zoho.com. Accounts outside the US use their region's host, such as smtp.zoho.eu, and Zoho shows yours under Settings, Mail Accounts. Use your full email address as the username, and an app-specific password if two-factor sign-in is on. Send from that address or one of its aliases.",
   },
 ] as const satisfies readonly SmtpPreset[];
 

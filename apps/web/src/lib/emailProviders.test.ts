@@ -27,6 +27,7 @@ describe("smtpPresetForHost", () => {
     expect(smtpPresetForHost("email-smtp.eu-west-2.amazonaws.com")).toBe("ses");
     expect(smtpPresetForHost("smtp.eu.mailgun.org")).toBe("mailgun");
     expect(smtpPresetForHost("smtppro.zoho.com")).toBe("zoho");
+    expect(smtpPresetForHost("smtp.zoho.eu")).toBe("zoho");
     expect(smtpPresetForHost("mail-eu.smtp2go.com")).toBe("smtp2go");
     expect(smtpPresetForHost("SMTP.SendGrid.net")).toBe("sendgrid");
   });
