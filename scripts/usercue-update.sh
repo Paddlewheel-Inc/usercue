@@ -34,6 +34,8 @@ configure() {
   STEP=""
   TAGS=""
   CHECKED_AT="$(read_kv "$STATE_FILE" CHECKED_AT)"
+  REACHED=0
+  CHECK_REQUEST=""
   RUNNING=""
   LATEST=""
   LATEST_DATE=""
@@ -125,9 +127,11 @@ load_tags() {
     printf '%s\n' "$TAGS" > "$TAGS_FILE"
     chmod 600 "$TAGS_FILE"
     CHECKED_AT="$(date -u +%FT%TZ)"
+    REACHED=1
     write_kv "$STATE_FILE" CHECKED_AT "$CHECKED_AT"
     chmod 600 "$STATE_FILE"
   else
+    REACHED=0
     log "Couldn't reach the UserCue repository to check for releases."
     TAGS="$(grep -E "$STABLE_TAG" "$TAGS_FILE" 2>/dev/null || true)"
     CHECKED_AT="$(read_kv "$STATE_FILE" CHECKED_AT)"
@@ -245,6 +249,17 @@ update_request_json() {
   fi
 }
 
+check_request_json() {
+  local id result
+  id="$(read_kv "$STATE_FILE" CHECK_ID)"
+  result="$(read_kv "$STATE_FILE" CHECK_RESULT)"
+  if [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ && "$result" =~ ^(checked|failed)$ ]]; then
+    printf '{"id": "%s", "result": "%s"}' "$id" "$result"
+  else
+    printf null
+  fi
+}
+
 last_json() {
   local result
   result="$(read_kv "$STATE_FILE" LAST_RESULT)"
@@ -274,6 +289,7 @@ write_status() {
     printf '  "schedule": %s,\n' "$(schedule_json)"
     printf '  "scheduleRequest": %s,\n' "$(schedule_request_json)"
     printf '  "updateRequest": %s,\n' "$(update_request_json)"
+    printf '  "checkRequest": %s,\n' "$(check_request_json)"
     printf '  "last": %s\n}\n' "$(last_json)"
   } > "$tmp"
   chmod 644 "$tmp"
@@ -883,14 +899,35 @@ handle_schedule_request() {
   refresh_units
 }
 
+handle_check_request() {
+  if parse_request && [[ "$R_id" =~ ^[A-Za-z0-9-]{8,64}$ ]]; then
+    CHECK_REQUEST="$R_id"
+  else
+    log "Ignored a check request that wasn't understood."
+  fi
+}
+
+check_outcome() {
+  [ -n "$CHECK_REQUEST" ] || return 0
+  write_kv "$STATE_FILE" CHECK_ID "$CHECK_REQUEST"
+  if [ "$REACHED" -eq 1 ]; then
+    write_kv "$STATE_FILE" CHECK_RESULT checked
+  else
+    write_kv "$STATE_FILE" CHECK_RESULT failed
+  fi
+  chmod 600 "$STATE_FILE"
+}
+
 cmd_requests() {
   local code=0
   mkdir -p "$REQUESTS_DIR"
   find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 -name '.*' -mmin +60 -exec rm -rf {} +
+  if take_request check; then handle_check_request; fi
   if take_request schedule; then handle_schedule_request; fi
   if take_request update; then handle_update_request || code=$?; fi
-  find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 ! -name '.*' ! -name schedule ! -name update -exec rm -rf {} +
+  find "$REQUESTS_DIR" -mindepth 1 -maxdepth 1 ! -name '.*' ! -name check ! -name schedule ! -name update -exec rm -rf {} +
   refresh_releases
+  check_outcome
   write_status
   return "$code"
 }
