@@ -233,7 +233,7 @@ interface VoteBudget {
 }
 
 export const voteBudgetStaleTime = (budget: VoteBudget | undefined) =>
-  budget?.limit === 0 ? Number.POSITIVE_INFINITY : 30_000;
+  budget?.limit === 0 ? 5 * 60_000 : 30_000;
 
 export const voteBudgetMayChange = (budget: VoteBudget | undefined, error: unknown) =>
   budget?.limit !== 0 || (error instanceof ApiError && error.code === VOTE_LIMIT_CODE);
@@ -1144,13 +1144,18 @@ export function useSaveSettings() {
       analyticsEnabled?: boolean;
       analyticsId?: string;
     }) => unwrap(api.settings.$patch({ json })),
-    onSuccess: (data) => {
+    onSuccess: (data, json) => {
       qc.setQueryData(["settings"], data);
-      qc.invalidateQueries({ queryKey: ["me"] });
-      qc.invalidateQueries({ queryKey: ["auth-methods"] });
+      for (const queryKey of settingsSaveRefetches(json)) qc.invalidateQueries({ queryKey });
     },
   });
 }
+
+export const settingsSaveRefetches = (patch: { voteLimit?: number }) => [
+  ["me"],
+  ["auth-methods"],
+  ...(patch.voteLimit === undefined ? [] : [["vote-budget"]]),
+];
 
 export function useTestEmail() {
   const qc = useQueryClient();
