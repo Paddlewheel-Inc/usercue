@@ -122,6 +122,8 @@ function ModerationSection() {
   const archiving = data.autoArchiveDays > 0;
   const parsed = Number(days);
   const validDays = Number.isInteger(parsed) && parsed >= 1 && parsed <= AUTO_ARCHIVE_MAX_DAYS;
+  const errorFor = (...fields: (keyof NonNullable<typeof save.variables>)[]) =>
+    fields.some((field) => save.variables?.[field] !== undefined) ? save.error : null;
 
   return (
     <>
@@ -140,6 +142,7 @@ function ModerationSection() {
         >
           Notify people who manage posts when something is reported
         </Checkbox>
+        <ErrorText error={errorFor("reportNotify")} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -172,7 +175,7 @@ function ModerationSection() {
             />
           </div>
         </div>
-        <ErrorText error={save.error} />
+        <ErrorText error={errorFor("postCooldownSeconds", "commentCooldownSeconds")} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -190,6 +193,7 @@ function ModerationSection() {
         >
           Show first-time visitors how it works
         </Checkbox>
+        <ErrorText error={errorFor("visitorGuide")} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -207,6 +211,7 @@ function ModerationSection() {
         >
           Let people show when they're online
         </Checkbox>
+        <ErrorText error={errorFor("onlineIndicators")} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -224,6 +229,7 @@ function ModerationSection() {
         >
           Offer a yearly recap
         </Checkbox>
+        <ErrorText error={errorFor("recapEnabled")} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -278,7 +284,7 @@ function ModerationSection() {
             </button>
           )}
         </form>
-        <ErrorText error={save.error} />
+        <ErrorText error={errorFor("autoArchiveDays")} />
       </section>
     </>
   );
