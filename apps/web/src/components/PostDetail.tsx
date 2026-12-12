@@ -26,6 +26,7 @@ import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { useTaskStaff } from "../lib/workQueries";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
+import { PropertyRow, SectionTitle } from "./details";
 import { EditedLabel } from "./EditHistory";
 import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
@@ -57,7 +58,6 @@ import {
 } from "./ui";
 import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
-import { PropertyRow, SectionTitle } from "./work";
 
 interface PostDetailProps {
   id: number;

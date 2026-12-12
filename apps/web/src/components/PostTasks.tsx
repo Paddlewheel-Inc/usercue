@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
+import { SectionTitle } from "./details";
 import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
-import { SectionTitle, TaskRow } from "./work";
+import { TaskRow } from "./work";
 
 export function PostTasks({ postId, title }: { postId: number; title: string }) {
   const { data: tasks = [] } = usePostTasks(postId);

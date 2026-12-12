@@ -26,6 +26,7 @@ import {
 import { AutoTextarea } from "./AutoTextarea";
 import { BlockedSection } from "./BlockedSection";
 import { DatePicker } from "./DatePicker";
+import { PropertyRow, SectionTitle } from "./details";
 import { ChevronDown, ChevronLeft, Trash } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
@@ -38,8 +39,6 @@ import {
   HEALTH_CHOICES,
   HealthBadge,
   MemberStack,
-  PropertyRow,
-  SectionTitle,
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
   TaskRow,

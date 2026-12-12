@@ -4,9 +4,10 @@ import { Link } from "wouter";
 import type { TaskDetail } from "../lib/api";
 import { useAddBlocker, useCreateTask, useRemoveBlocker, useTasks } from "../lib/workQueries";
 import { AutoTextarea } from "./AutoTextarea";
+import { SectionTitle } from "./details";
 import { Close, Plus, Search } from "./icons";
 import { ErrorText, useToast } from "./ui";
-import { SectionTitle, TaskStatusIcon } from "./work";
+import { TaskStatusIcon } from "./work";
 
 const isResolved = (status: string) => status === "done" || status === "cancelled";
 

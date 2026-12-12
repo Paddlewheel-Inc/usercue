@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { dateTimeLabel, timeAgo } from "../lib/format";
 import { usePostProgress } from "../lib/previewQueries";
-import { SectionTitle } from "./work";
+import { SectionTitle } from "./details";
 
 type Item = NonNullable<ReturnType<typeof usePostProgress>["data"]>["items"][number];
 

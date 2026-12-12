@@ -13,9 +13,9 @@ import {
   useTags,
   useUpdatePost,
 } from "../lib/queries";
+import { PropertyRow, SectionTitle } from "./details";
 import { Select } from "./Select";
 import { ErrorText } from "./ui";
-import { PropertyRow, SectionTitle } from "./work";
 
 const LEVEL_NAMES: Record<PriorityLevel, string> = {
   1: "Very low",

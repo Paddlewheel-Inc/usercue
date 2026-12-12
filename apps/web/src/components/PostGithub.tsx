@@ -21,9 +21,9 @@ import {
 } from "../lib/githubQueries";
 import { useUpdatePost } from "../lib/queries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
+import { SectionTitle } from "./details";
 import { CheckSquare, GitHub, Trash } from "./icons";
 import { Avatar, Checkbox, ErrorText, useToast } from "./ui";
-import { SectionTitle } from "./work";
 
 type GithubData = NonNullable<ReturnType<typeof usePostGithub>["data"]>;
 type Link = GithubData["links"][number];
