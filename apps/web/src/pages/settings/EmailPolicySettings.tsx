@@ -45,7 +45,7 @@ export function EmailLimitSettings() {
     if (!data) return;
     setHourly(String(data.limits.hourly));
     setDaily(String(data.limits.daily));
-  }, [data]);
+  }, [data?.limits]);
 
   if (!data) return null;
 

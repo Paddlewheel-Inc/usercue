@@ -13,7 +13,7 @@ export function EmailInFilter() {
 
   useEffect(() => {
     if (data) setText(data.allowedAddresses.join("\n"));
-  }, [data]);
+  }, [data?.allowedAddresses]);
 
   if (!data) return null;
 
@@ -87,7 +87,15 @@ export function ImapSettings() {
     setPass("");
     setFolder(data.imap.folder);
     setMinutes(String(data.imap.interval));
-  }, [data]);
+  }, [
+    data?.imap.enabled,
+    data?.imap.host,
+    data?.imap.port,
+    data?.imap.security,
+    data?.imap.user,
+    data?.imap.folder,
+    data?.imap.interval,
+  ]);
 
   if (!data) return null;
 
@@ -105,7 +113,12 @@ export function ImapSettings() {
     e.preventDefault();
     save.mutate(
       { imap: { ...fields(), enabled } },
-      { onSuccess: () => toast({ message: "IMAP settings saved." }) },
+      {
+        onSuccess: () => {
+          setPass("");
+          toast({ message: "IMAP settings saved." });
+        },
+      },
     );
   }
 
