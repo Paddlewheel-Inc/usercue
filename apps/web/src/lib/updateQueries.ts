@@ -28,6 +28,14 @@ export const useRequestUpdate = () => {
   });
 };
 
+export const useCheckForUpdates = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.updates.check.$post()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+};
+
 export const useSaveSchedule = () => {
   const qc = useQueryClient();
   return useMutation({

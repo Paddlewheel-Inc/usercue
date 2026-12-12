@@ -8,10 +8,10 @@ import {
   progressPercent,
   progressPhase,
   progressSteps,
+  requestState,
   resultText,
   scheduleFormChanged,
   scheduleFormStart,
-  scheduleSaveState,
   unsupportedText,
 } from "./updates";
 
@@ -312,26 +312,36 @@ describe("schedule form", () => {
   });
 });
 
-describe("scheduleSaveState", () => {
+describe("requestState", () => {
   const id = "3f1c2b9e-1d4a-4c55-9a8e-2b7d6c5e4f30";
 
   test("waits while the request is on its way, then follows the server's answer", () => {
-    expect(scheduleSaveState({ pending: false, savedId: null, report: null })).toBe("none");
-    expect(scheduleSaveState({ pending: true, savedId: null, report: null })).toBe("waiting");
-    expect(scheduleSaveState({ pending: false, savedId: id, report: null })).toBe("waiting");
+    expect(requestState({ pending: false, savedId: null, report: null })).toBe("none");
+    expect(requestState({ pending: true, savedId: null, report: null })).toBe("waiting");
+    expect(requestState({ pending: false, savedId: id, report: null })).toBe("waiting");
     expect(
-      scheduleSaveState({
+      requestState({
         pending: false,
         savedId: id,
         report: { id: "older-request", result: "refused" },
       }),
     ).toBe("waiting");
-    expect(
-      scheduleSaveState({ pending: false, savedId: id, report: { id, result: "applied" } }),
-    ).toBe("applied");
-    expect(
-      scheduleSaveState({ pending: false, savedId: id, report: { id, result: "refused" } }),
-    ).toBe("refused");
+    expect(requestState({ pending: false, savedId: id, report: { id, result: "applied" } })).toBe(
+      "applied",
+    );
+    expect(requestState({ pending: false, savedId: id, report: { id, result: "refused" } })).toBe(
+      "refused",
+    );
+  });
+
+  test("follows a check request the same way", () => {
+    expect(requestState({ pending: true, savedId: null, report: null })).toBe("waiting");
+    expect(requestState({ pending: false, savedId: id, report: { id, result: "checked" } })).toBe(
+      "checked",
+    );
+    expect(requestState({ pending: false, savedId: id, report: { id, result: "failed" } })).toBe(
+      "failed",
+    );
   });
 });
 

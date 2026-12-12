@@ -6,7 +6,12 @@ import { Select } from "../../components/Select";
 import { Checkbox, ErrorText } from "../../components/ui";
 import { timeAgo } from "../../lib/format";
 import { timeZoneOptions } from "../../lib/timeZones";
-import { useRequestUpdate, useSaveSchedule, useUpdateStatus } from "../../lib/updateQueries";
+import {
+  useCheckForUpdates,
+  useRequestUpdate,
+  useSaveSchedule,
+  useUpdateStatus,
+} from "../../lib/updateQueries";
 import {
   browserTimeZone,
   checkNotice,
@@ -18,10 +23,10 @@ import {
   progressPercent,
   progressPhase,
   progressSteps,
+  requestState,
   resultText,
   scheduleFormChanged,
   scheduleFormStart,
-  scheduleSaveState,
   unsupportedText,
 } from "../../lib/updates";
 
@@ -52,10 +57,12 @@ export function UpdateSettings() {
     before: UpdateStatus["last"];
   } | null>(null);
   const [savedScheduleId, setSavedScheduleId] = useState<string | null>(null);
+  const [checkId, setCheckId] = useState<string | null>(null);
   const query = useUpdateStatus({
     polling: tracking !== null,
     pollWhile: (latest) =>
-      savedScheduleId !== null && latest?.status?.scheduleRequest?.id !== savedScheduleId,
+      (savedScheduleId !== null && latest?.status?.scheduleRequest?.id !== savedScheduleId) ||
+      (checkId !== null && latest?.status?.checkRequest?.id !== checkId),
   });
   const { data, isLoading, error } = query;
 
@@ -91,6 +98,8 @@ export function UpdateSettings() {
       <VersionSection
         data={data}
         status={data.status}
+        checkId={checkId}
+        onChecked={setCheckId}
         onStarted={(target, requestId) =>
           setTracking({
             target,
@@ -130,26 +139,55 @@ function ManualUpdates({ running }: { running: string }) {
   );
 }
 
+const CHECK_FAILED = new Error(
+  "The server couldn't reach GitHub to check for new releases. Check that it can reach github.com, then try again.",
+);
+
 function VersionSection({
   data,
   status,
+  checkId,
+  onChecked,
   onStarted,
 }: {
   data: UpdatesResponse;
   status: UpdateStatus;
+  checkId: string | null;
+  onChecked: (id: string) => void;
   onStarted: (target: string, requestId: string) => void;
 }) {
   const request = useRequestUpdate();
+  const check = useCheckForUpdates();
   const latest = status.latest;
   const busy = status.state !== "idle" || data.pending.update !== null;
   const staleCheck = checkNotice(status.checkedAt, Date.now());
+  const checkState = requestState({
+    pending: data.pending.check,
+    savedId: checkId,
+    report: status.checkRequest,
+  });
+  const checking = check.isPending || checkState === "waiting";
 
   return (
     <section className="flex flex-col gap-3">
-      <SectionHead title="Version">
-        Updates install stable releases only. A backup is taken first, and if the new version
-        doesn't start, the server goes back to it.
-      </SectionHead>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <SectionHead title="Version">
+            Updates install stable releases only. A backup is taken first, and if the new version
+            doesn't start, the server goes back to it.
+          </SectionHead>
+        </div>
+        {data.canManage && status.schedule.supported && (
+          <button
+            type="button"
+            className="btn-quiet h-7 shrink-0 px-2.5"
+            disabled={busy || checking}
+            onClick={() => check.mutate(undefined, { onSuccess: (result) => onChecked(result.id) })}
+          >
+            {checking ? "Checking…" : "Check now"}
+          </button>
+        )}
+      </div>
       <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-[13px]">
         <dt className="text-muted">Running</dt>
         <dd>{data.running}</dd>
@@ -182,7 +220,8 @@ function VersionSection({
           )}
         </dd>
       </dl>
-      {staleCheck && <Notice>{staleCheck}</Notice>}
+      <ErrorText error={checkState === "failed" ? CHECK_FAILED : check.error} />
+      {staleCheck && checkState !== "failed" && <Notice>{staleCheck}</Notice>}
       {latest && data.canManage && !status.schedule.supported && (
         <Notice>To update this server, run the install command again on it.</Notice>
       )}
@@ -257,7 +296,7 @@ function ScheduleSection({
     setEnd(schedule.end);
     setTimeZone(initialZone);
   }, [schedule.enabled, schedule.start, schedule.end, initialZone]);
-  const saveState = scheduleSaveState({
+  const saveState = requestState({
     pending: data.pending.schedule,
     savedId,
     report: status.scheduleRequest,
