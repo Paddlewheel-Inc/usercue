@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Settings fixes: saving one email section no longer clears what you typed in another section on the same page. Pages that fail to load show the error instead of "No tags yet" or "Add a board first". Slack, Discord, Teams, AI assist, email in and sign-in providers confirm a save with a message. A community setting's error shows once, next to that setting. Branding image buttons wrap on phones. The users and roles lists update straight away after you remove someone from staff, and a failed image upload says what to try next.
+
 - Feedback: your search stays in the box when you come back to the board, and it is part of the address, so you can share a search.
 
 - Feedback widget: posting from the widget on your site keeps the widget in place and shows a link to the new post. Before, the whole UserCue site loaded inside the widget.
