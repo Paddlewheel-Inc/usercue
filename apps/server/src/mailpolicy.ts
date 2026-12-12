@@ -184,10 +184,12 @@ const HELD_SECTIONS: { kind: EmailKind; heading: string }[] = [
   { kind: "approval", heading: "Approval requests" },
 ];
 const ITEMS_PER_SUMMARY = 25;
+const HELD_MAX_ATTEMPTS = 5;
 
 const dueHolders = db.query<{ user_id: number }>(
   `SELECT user_id FROM held_emails GROUP BY user_id
-   HAVING MIN(created_at) <= NOW() - INTERVAL '1 hour' OR $flushAll::int = 1
+   HAVING (MIN(created_at) <= NOW() - INTERVAL '1 hour' OR $flushAll::int = 1)
+     AND MAX(available_at) <= NOW()
    ORDER BY MIN(created_at), user_id LIMIT 50`,
 );
 const claimHeld = db.query<{
@@ -197,14 +199,16 @@ const claimHeld = db.query<{
   note: string;
   url: string;
   created_at: Date;
+  attempts: number;
 }>(
   `DELETE FROM held_emails WHERE user_id = ?
-   RETURNING id, kind, title, note, url, created_at`,
+   RETURNING id, kind, title, note, url, created_at, attempts`,
 );
 const restoreHeld = db.query(
-  `INSERT INTO held_emails (user_id, kind, title, note, url, created_at)
+  `INSERT INTO held_emails (user_id, kind, title, note, url, created_at, attempts, available_at)
    SELECT $user::int, item->>'kind', item->>'title', item->>'note', item->>'url',
-          (item->>'created_at')::timestamptz
+          (item->>'created_at')::timestamptz, (item->>'attempts')::int + 1,
+          NOW() + INTERVAL '1 hour'
    FROM jsonb_array_elements($items::text::jsonb) AS item`,
 );
 const dropHeld = db.query("DELETE FROM held_emails WHERE user_id = ?");
@@ -271,12 +275,15 @@ export async function flushHeldEmails(): Promise<void> {
     }));
     if (!result.sent) {
       await deleteSend.run(slot);
-      const retryAt = new Date().toISOString();
-      await restoreHeld.run({
-        user: holder.user_id,
-        items: JSON.stringify(claimed.map((item) => ({ ...item, created_at: retryAt }))),
-      });
-      console.error("Held email summary failed", result.error);
+      const retry = claimed.filter((item) => item.attempts + 1 < HELD_MAX_ATTEMPTS);
+      await restoreHeld.run({ user: holder.user_id, items: JSON.stringify(retry) });
+      const dropped = claimed.length - retry.length;
+      console.error(
+        dropped
+          ? `Held email summary failed, gave up on ${dropped} after ${HELD_MAX_ATTEMPTS} attempts`
+          : "Held email summary failed, retrying in an hour",
+        result.error,
+      );
       continue;
     }
   }

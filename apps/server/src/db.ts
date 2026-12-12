@@ -1166,6 +1166,8 @@ const MIGRATE = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   CREATE INDEX IF NOT EXISTS held_emails_user ON held_emails(user_id, created_at);
+  ALTER TABLE held_emails ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE held_emails ADD COLUMN IF NOT EXISTS available_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
   CREATE TABLE IF NOT EXISTS inbound_settings (
     id                INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),

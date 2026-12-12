@@ -122,3 +122,47 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a held summary that keeps failing is retried hourly and dropped after five tries",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { env } from "./apps/server/src/env";
+    import { flushHeldEmails } from "./apps/server/src/mailpolicy";
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      return new Response("down", { status: 500 });
+    };
+    console.error = () => {};
+    env.postboundApiKey = "fixture"; env.postboundFrom = "staff@example.test";
+    await db.exec("UPDATE workspace SET postbound_enabled = 1");
+    await app.request("/api/settings/email-policy", { method: "PATCH", headers, body: JSON.stringify({ limits: { hourly: 5 } }) });
+    const user = await db.query("INSERT INTO users (name,email) VALUES ('Ada','ada@example.test') RETURNING id").get();
+    await db.query(
+      "INSERT INTO held_emails (user_id, kind, title, url, created_at) VALUES (?, 'shipped', 'Dark mode', 'https://example.test/post/1', NOW() - INTERVAL '3 hours')",
+    ).run(user.id);
+    const held = () => db.query("SELECT created_at, attempts FROM held_emails").all();
+    const original = (await held())[0].created_at.getTime();
+
+    await flushHeldEmails();
+    assert.equal(calls, 1);
+    let rows = await held();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].created_at.getTime(), original);
+    assert.equal(rows[0].attempts, 1);
+
+    await flushHeldEmails();
+    assert.equal(calls, 1);
+
+    for (let attempt = 2; attempt <= 5; attempt++) {
+      await db.exec("UPDATE held_emails SET available_at = NOW() - INTERVAL '1 second'");
+      await flushHeldEmails();
+      assert.equal(calls, attempt);
+    }
+    assert.deepEqual(await held(), []);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM email_sends").get()).n, 0);
+  `),
+  30000,
+);
