@@ -17,13 +17,13 @@ import {
   useEditComment,
   useMe,
   usePost,
-  useSettings,
   useTags,
   useUpdatePost,
   useVote,
 } from "../lib/queries";
 import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
+import { useTaskStaff } from "../lib/workQueries";
 import { FieldValues } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { EditedLabel } from "./EditHistory";
@@ -421,8 +421,12 @@ function Properties({
   const { statuses, privateStatuses } = useWorkflow();
   const { scoring } = useTriageAccess(post);
   const mode = me?.assignmentMode ?? "off";
-  const { data: settings } = useSettings(mode !== "off");
-  const staff = settings?.staff ?? [];
+  const { data: assignable = [] } = useTaskStaff(mode !== "off");
+  const assignee = post.assignee;
+  const staff =
+    assignee && !assignable.some((person) => person.id === assignee.id)
+      ? [...assignable, assignee]
+      : assignable;
 
   return (
     <div className="flex flex-col">
