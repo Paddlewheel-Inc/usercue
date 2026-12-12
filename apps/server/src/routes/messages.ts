@@ -31,21 +31,21 @@ const text = (max: number) =>
 export const messages = new Hono<AppEnv>()
   .get("/", requireUser, async (c) => {
     const user = c.get("user");
-    if (!user) return c.json({ error: "Sign in first" }, 401);
+    if (!user) return c.json({ error: "Sign in, then try again." }, 401);
     const [list, unread] = await Promise.all([userMessages(user.id), unreadMessages(user.id)]);
     return c.json({ messages: list, unread, canSend: canMessage(user) });
   })
 
   .post("/read", requireUser, async (c) => {
     const user = c.get("user");
-    if (!user) return c.json({ error: "Sign in first" }, 401);
+    if (!user) return c.json({ error: "Sign in, then try again." }, 401);
     await readMessages(user.id);
     return c.json({ ok: true });
   })
 
   .delete("/:id", requireUser, vValidator("param", idParam), async (c) => {
     const user = c.get("user");
-    if (!user) return c.json({ error: "Sign in first" }, 401);
+    if (!user) return c.json({ error: "Sign in, then try again." }, 401);
     if (!(await deleteMessage(c.req.valid("param").id, user.id))) {
       return c.json({ error: "Message not found" }, 404);
     }

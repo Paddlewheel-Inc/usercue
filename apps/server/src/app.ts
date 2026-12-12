@@ -232,7 +232,7 @@ export const app = new Hono()
       );
     }
     console.error(`${request} failed:`, err);
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({ error: "Something went wrong on the server. Try again in a moment." }, 500);
   });
 
 app.get("/post/:file{[0-9]+\\.json}", (c) =>

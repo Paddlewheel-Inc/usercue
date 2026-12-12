@@ -1001,10 +1001,16 @@ export const settings = new Hono<AppEnv>()
       if (body.inboundEnabled) {
         const postbound = await postboundStatus();
         if (!postbound.key) {
-          return c.json({ error: "Add a Postbound API key under Notifications first." }, 400);
+          return c.json(
+            { error: "Add a Postbound API key in Settings, Notifications first." },
+            400,
+          );
         }
         if (!postbound.from) {
-          return c.json({ error: "Add a Postbound from address under Notifications first." }, 400);
+          return c.json(
+            { error: "Add a Postbound from address in Settings, Notifications first." },
+            400,
+          );
         }
         const hasSecret = Boolean(body.inboundSecret?.trim() || current.inbound_secret_cipher);
         if (!hasSecret) {

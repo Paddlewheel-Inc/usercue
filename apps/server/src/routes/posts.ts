@@ -822,7 +822,7 @@ export const posts = new Hono<AppEnv>()
       return c.json({ error: "Sign in to share feedback" }, 403);
     }
     const author = team?.name ?? identity?.name ?? name;
-    if (!author) return c.json({ error: "Name is required" }, 400);
+    if (!author) return c.json({ error: "Enter your name." }, 400);
 
     const tags = await customerTagMode();
     const tagIds = tags.allowed ? [...new Set(rawTagIds ?? [])] : [];
@@ -1009,9 +1009,11 @@ export const posts = new Hono<AppEnv>()
         return c.json({ error: "Sign in to comment" }, 403);
       }
       const author = team?.name ?? identity?.name ?? name;
-      if (!author) return c.json({ error: "Name is required" }, 400);
+      if (!author) return c.json({ error: "Enter your name." }, 400);
       const clean = sanitizeHtml(body);
-      if (isEmptyHtml(clean)) return c.json({ error: "Comment cannot be empty" }, 400);
+      if (isEmptyHtml(clean)) {
+        return c.json({ error: "Write something in the comment first." }, 400);
+      }
 
       const added = await addComment(
         id,
@@ -1117,7 +1119,9 @@ export const posts = new Hono<AppEnv>()
         if (captchaFailure) return captchaFailure;
       }
       const clean = sanitizeHtml(body);
-      if (isEmptyHtml(clean)) return c.json({ error: "Comment cannot be empty" }, 400);
+      if (isEmptyHtml(clean)) {
+        return c.json({ error: "Write something in the comment first." }, 400);
+      }
 
       const edit = await editComment(commentId, clean, { id: user.id, name: user.name });
       const updated = await getComment.get(commentId);
