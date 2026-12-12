@@ -27,6 +27,7 @@ import { uploadFile } from "../lib/api";
 import { type EmojiMatch, emojiFor, loadEmoji, searchEmoji } from "../lib/emoji";
 import { bareUrl, hintAtCaret, hintBeforeCaret, hintValid, type LinkHint } from "../lib/linkPrompt";
 import { useMe, usePeople, usePosts } from "../lib/queries";
+import { useDebouncedValue } from "../lib/useDebouncedValue";
 import {
   At,
   Bold,
@@ -1569,7 +1570,13 @@ export function SuggestionPicker({
 }) {
   const [q, setQ] = useState(query);
   useEffect(() => setQ(query), [query]);
-  const { data: posts } = usePosts({ q: q.trim() || undefined, sort: "top" });
+  const search = useDebouncedValue(q.trim(), 250);
+  const excluded = (excludeId === undefined ? 0 : 1) + (excludeIds?.length ?? 0);
+  const { data: posts } = usePosts({
+    q: search || undefined,
+    sort: "top",
+    limit: String(Math.min(100, 7 + excluded)),
+  });
   const list = (posts ?? [])
     .filter((post) => post.id !== excludeId && !excludeIds?.includes(post.id))
     .slice(0, 7);
