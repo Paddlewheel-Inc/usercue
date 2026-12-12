@@ -166,9 +166,10 @@ function BoardPostForm({
     privacyReady &&
     (!captchaEnabled || Boolean(captchaToken));
 
+  const draftValue = useMemo(() => ({ title, body, answers }), [title, body, answers]);
   const draft = useDraft<PostDraft>({
     key: `post:${board}`,
-    value: { title, body, answers },
+    value: draftValue,
     isEmpty: (value) =>
       !value.title.trim() &&
       (isEmptyHtml(value.body) || value.body === startBody) &&
