@@ -11,6 +11,7 @@ import { StepUpDialog } from "./components/StepUpDialog";
 import { applyAccent } from "./lib/accent";
 import { lazyPage } from "./lib/lazyPage";
 import { useLiveUpdates } from "./lib/live";
+import { type PreloadPage, pagesToPreload } from "./lib/preloadPages";
 import { useMe } from "./lib/queries";
 import { applyFavicon } from "./lib/site";
 import { PageTitle } from "./lib/title";
@@ -48,18 +49,29 @@ const SubscriptionPage = lazyPage(() =>
 const UnsubscribePage = lazyPage(() =>
   import("./pages/Unsubscribe").then((module) => module.UnsubscribePage),
 );
-const STAFF_PAGES = [Dashboard, Admin, Settings, Tasks, Reports, Welcome];
-const LINKED_PAGES = [AuthPage, ForgotPasswordPage, Account, Messages, Profile, Recap, Staff];
+const PRELOADS: Record<PreloadPage, { preload: () => Promise<unknown> }> = {
+  auth: AuthPage,
+  "forgot-password": ForgotPasswordPage,
+  account: Account,
+  messages: Messages,
+  profile: Profile,
+  recap: Recap,
+  staff: Staff,
+  changelog: Changelog,
+  dashboard: Dashboard,
+  admin: Admin,
+  settings: Settings,
+  tasks: Tasks,
+  reports: Reports,
+  welcome: Welcome,
+};
 
-function usePreloadPages(staff: boolean, changelog: boolean) {
+function usePreloadPages(viewer: Parameters<typeof pagesToPreload>[0]) {
+  const { signedIn, staff, changelog, onboarding } = viewer;
   useEffect(() => {
-    const pages = [
-      ...LINKED_PAGES,
-      ...(changelog ? [Changelog] : []),
-      ...(staff ? STAFF_PAGES : []),
-    ];
+    const pages = pagesToPreload({ signedIn, staff, changelog, onboarding });
     const run = () => {
-      for (const page of pages) page.preload().catch(() => {});
+      for (const page of pages) PRELOADS[page].preload().catch(() => {});
     };
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(run, { timeout: 3000 });
@@ -67,7 +79,7 @@ function usePreloadPages(staff: boolean, changelog: boolean) {
     }
     const id = window.setTimeout(run, 1000);
     return () => window.clearTimeout(id);
-  }, [staff, changelog]);
+  }, [signedIn, staff, changelog, onboarding]);
 }
 
 const loadingPage = <div className="min-h-dvh bg-bg" aria-label="Loading page" aria-busy="true" />;
@@ -138,7 +150,12 @@ export function App() {
     if (me?.faviconUrl) applyFavicon(me.faviconUrl);
   }, [me?.faviconUrl]);
   const staff = Boolean(me?.user?.staff);
-  usePreloadPages(staff, Boolean(me?.changelogEnabled) || staff);
+  usePreloadPages({
+    signedIn: Boolean(me?.user),
+    staff,
+    changelog: Boolean(me?.changelogEnabled) || staff,
+    onboarding: Boolean(me?.onboarding),
+  });
   if (isLoading) {
     return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   }

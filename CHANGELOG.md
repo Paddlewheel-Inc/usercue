@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Speed: fewer requests on each page load. Signed-in people no longer download the sign-in pages in the background, guests no longer download the account and recap pages, and staff only download the welcome page while setting up. Only owners, who are the only people who can approve staff invites, now check the approvals count, so other staff make one request fewer on every admin page and once a minute after that.
+
 - Captchas: Settings, Captchas now shows one provider at a time, chosen from a list, instead of all three. Saving reCAPTCHA or hCaptcha keys also switches to that provider, unless CAPTCHA_PROVIDER pins one on the server.
 
 - Email: pick who sends your email from a list in Settings, Notifications, Email delivery. Choosing SendGrid, Mailgun, Amazon SES, Postmark, Brevo, Resend, Mailjet, SMTP2GO, Gmail or Zoho Mail fills in the SMTP host and port, and the username for providers that use a fixed one, with a note on which password to use. Only one provider sends at a time: turning one on turns the other off. A Postbound key used for receiving email stays saved.
