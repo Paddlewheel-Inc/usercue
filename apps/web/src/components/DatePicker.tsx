@@ -70,15 +70,25 @@ export function DatePicker({
         trigger.current?.focus();
       }
     }
+    function onScroll(event: Event) {
+      if (!panel.current?.contains(event.target as Node)) setSpot(null);
+    }
     const dismiss = () => setSpot(null);
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", dismiss);
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", dismiss);
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (open)
+      panel.current?.querySelector<HTMLElement>("[data-start]")?.focus({ preventScroll: true });
   }, [open]);
 
   const first = new Date(view.getFullYear(), view.getMonth(), 1);
@@ -124,6 +134,18 @@ export function DatePicker({
             aria-label={label}
             style={{ left: spot.left, top: spot.top, width: PANEL_WIDTH }}
             className="menu fixed z-50 animate-rise p-3"
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              const buttons = event.currentTarget.querySelectorAll("button");
+              const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+              if (event.target === edge) close(true);
+            }}
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (next && !panel.current?.contains(next) && !trigger.current?.contains(next)) {
+                setSpot(null);
+              }
+            }}
           >
             <div className="flex items-center justify-between pb-2">
               <span className="pl-1 text-[13px] font-semibold tracking-tight">
@@ -170,6 +192,7 @@ export function DatePicker({
                     type="button"
                     aria-label={FULL.format(date)}
                     aria-pressed={selected}
+                    data-start={key === (value || today) || undefined}
                     onClick={() => pick(key)}
                     className={`mx-auto grid size-8 place-items-center rounded-full text-[12px] tabular-nums transition-colors ${
                       selected
