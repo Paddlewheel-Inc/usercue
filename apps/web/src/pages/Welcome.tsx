@@ -4,7 +4,7 @@ import {
   CAPTCHA_PROVIDER_LABELS,
   SITE_LIMITS,
 } from "@usercue/shared";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Select } from "../components/Select";
 import { Checkbox, CopyField, ErrorText } from "../components/ui";
@@ -137,7 +137,11 @@ export function Welcome() {
   const resetAccent = () => {
     if (settings) applyAccent(settings.accent);
   };
-  const done = () => finish.mutate(undefined, { onSuccess: () => navigate("/admin") });
+  const done = (href = "/admin") => finish.mutate(undefined, { onSuccess: () => navigate(href) });
+  const finishTo = (href: string) => (event: MouseEvent) => {
+    event.preventDefault();
+    if (!finish.isPending) done(href);
+  };
   const skip = (
     <button
       type="button"
@@ -398,7 +402,7 @@ export function Welcome() {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      onClick={() => finish.mutate()}
+                      onClick={finishTo(item.href)}
                       className="flex flex-col rounded-2xl px-3 py-2.5 transition-colors hover:bg-hover"
                     >
                       <span className="text-[13px] font-medium">{item.title}</span>
@@ -409,14 +413,14 @@ export function Welcome() {
               </ul>
               <ErrorText error={finish.error} />
               <div className="flex justify-end gap-2">
-                <Link href="/" className="btn-quiet" onClick={() => finish.mutate()}>
+                <Link href="/" className="btn-quiet" onClick={finishTo("/")}>
                   View the board
                 </Link>
                 <button
                   type="button"
                   className="btn-primary"
                   disabled={finish.isPending}
-                  onClick={done}
+                  onClick={() => done()}
                 >
                   Go to the dashboard
                 </button>
