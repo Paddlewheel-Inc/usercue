@@ -67,7 +67,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { SettingsText } from "../components/SettingsText";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
-import { type ApiKey, uploadImage } from "../lib/api";
+import { type ApiKey, UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import {
   confirmChange,
@@ -1002,7 +1002,7 @@ function ImageSlot({
       const url = await uploadImage(file);
       save.mutate({ [field]: url }, { onError: setError });
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Upload failed"));
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
     } finally {
       setBusy(false);
     }
@@ -2121,7 +2121,7 @@ function RoleIconControl({
       });
       choose(icon.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      setError(err instanceof Error ? err.message : UPLOAD_FAILED);
     } finally {
       setBusy(false);
     }
