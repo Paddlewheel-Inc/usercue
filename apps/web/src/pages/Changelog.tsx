@@ -421,8 +421,8 @@ function BannerField({ value, onChange }: { value: string; onChange: (url: strin
       <div>
         <p className="text-[12px] font-medium text-muted">Link preview image</p>
         <p className="mt-0.5 text-[12px] text-faint">
-          Thumbnail for Discord, Slack, and other link embeds — not shown on the page. 1200×630
-          works best. Leave empty to use the automatic card.
+          Thumbnail for Discord, Slack, and other link embeds. Not shown on the page. 1200×630 works
+          best. Leave empty to use the automatic card.
         </p>
       </div>
       <div className="flex items-center gap-3">
