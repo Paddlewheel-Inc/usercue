@@ -188,7 +188,7 @@ function BioField({
 
 function YearInReview() {
   const { data: me } = useMe();
-  if (!me?.recapEnabled || me.recapYear === null) return null;
+  if (!me?.recapEnabled || !me.hasRecap || me.recapYear === null) return null;
   return (
     <section className="flex flex-col gap-3">
       <div>

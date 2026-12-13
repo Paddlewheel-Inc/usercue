@@ -341,7 +341,7 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const user = me?.user;
-  const recapYear = me?.recapYear ?? null;
+  const recapYear = me?.hasRecap ? me.recapYear : null;
 
   useEffect(() => {
     if (!open) return;

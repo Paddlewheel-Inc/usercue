@@ -219,8 +219,8 @@ function ModerationSection() {
           <h2 className="text-[13px] font-medium">Year in review</h2>
           <p className="mt-1 text-[12px] text-muted">
             Signed-in people can see a private recap of each year: what they suggested, the votes
-            they got, and what shipped. It opens from 1 November to 31 December, with a link in the
-            account menu.
+            they got, and what shipped. It opens from 1 November to 31 December for people who took
+            part before 1 November, with a link in the account menu.
           </p>
         </div>
         <Checkbox

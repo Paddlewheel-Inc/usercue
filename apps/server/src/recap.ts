@@ -87,6 +87,12 @@ const firstYearQuery = db.query<{ first: number | null }>(
      UNION ALL SELECT MIN(created_at) FROM votes WHERE user_id = $user
    ) activity`,
 );
+const activeBeforeQuery = db.query<{ active: boolean }>(
+  `SELECT EXISTS (SELECT 1 FROM posts WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff)
+     OR EXISTS (SELECT 1 FROM comments WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff)
+     OR EXISTS (SELECT 1 FROM votes WHERE user_id = $user AND created_at >= $start AND created_at < $cutoff)
+     AS active`,
+);
 
 const readEnabled = db.query<{ recap_enabled: number }>(
   "SELECT recap_enabled FROM workspace WHERE id = 1",
@@ -109,6 +115,15 @@ export function yearRange(year: number) {
 
 export function openRecapYear(now = new Date()): number | null {
   return now.getUTCMonth() >= 10 ? now.getUTCFullYear() : null;
+}
+
+export async function hasRecap(userId: number, year: number): Promise<boolean> {
+  const params = {
+    user: userId,
+    start: Date.UTC(year, 0, 1) / 1000,
+    cutoff: Date.UTC(year, 10, 1) / 1000,
+  };
+  return (await activeBeforeQuery.get(params))?.active === true;
 }
 
 export async function recapYears(userId: number, now = new Date()): Promise<number[]> {

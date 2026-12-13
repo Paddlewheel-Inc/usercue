@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
-import { buildRecap, openRecapYear, recapEnabled, recapYears } from "../recap";
+import { buildRecap, hasRecap, openRecapYear, recapEnabled, recapYears } from "../recap";
 import { vValidator } from "../validator";
 
 export const recap = new Hono<AppEnv>()
@@ -19,6 +19,15 @@ export const recap = new Hono<AppEnv>()
       if (open === null) {
         return c.json(
           { error: "Year in review opens on 1 November. Come back then to see your year." },
+          404,
+        );
+      }
+      if (!(await hasRecap(user.id, open))) {
+        return c.json(
+          {
+            error:
+              "There's no recap for you this year. Recaps are for people who shared, voted or commented before 1 November. Take part next year to get one.",
+          },
           404,
         );
       }
