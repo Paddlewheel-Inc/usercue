@@ -175,7 +175,7 @@ test.skipIf(!databaseUrl)("board fields, templates, forms, and requirements", as
     expect(out.requiredSaved).toBe(true);
     expect(out.requiredEmpty).toEqual({
       status: 400,
-      body: { error: "Add a description before you post." },
+      body: { error: "The description needs some text or an image." },
     });
     expect(out.requiredTemplateOnly).toBe(400);
     expect(out.requiredImage).toBe(201);

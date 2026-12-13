@@ -241,7 +241,7 @@ export function requirementProblem(
   }
   if (body === null) return null;
   if (requirements.bodyRequired && !hasDescription(body, template)) {
-    return "Add a description before you post.";
+    return "The description needs some text or an image.";
   }
   const b = bodyLength(body, template);
   if (requirements.bodyMin && b < requirements.bodyMin) {
