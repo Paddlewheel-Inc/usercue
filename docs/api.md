@@ -63,7 +63,7 @@ Each board can ask for extra fields, start new posts from a template, show as a 
 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/v1/boards/:slug/form` | none | The board's `fields`, `template` (Markdown), `form` (on or off), `titlePattern`, and `requirements` (`titleMin`, `titleMax`, `bodyMin`, `bodyMax`, where `0` means no limit). |
+| `GET /api/v1/boards/:slug/form` | none | The board's `fields`, `template` (Markdown), `form` (on or off), `titlePattern`, and `requirements` (`titleMin`, `titleMax`, `bodyMin`, `bodyMax`, where `0` means no limit, and `bodyRequired`, which refuses posts without a description). |
 | `PUT /api/v1/boards/:slug/form` | `manage_boards` | Replace the whole setup. Each field has `kind` (`short_text`, `long_text`, `number`, `select`, `checkbox`, `url`), `label`, `help`, `required`, `staffOnly`, and `options` for `select`. Keep a field's `id` to update it. Fields left out are removed with their answers. |
 
 Answers come back typed: numbers as numbers, checkboxes as `true`, and everything else as text. When a board shows as a form, `{Field name}` in `titlePattern` and `template` is replaced with the answer, and the result becomes the post's title and body. Required fields and length limits apply to people posting from the board. Team members and API keys skip them, but answers still have to match their field type.

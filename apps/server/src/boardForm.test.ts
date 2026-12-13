@@ -94,6 +94,19 @@ out.ruleBoard = listed[0].boardId === boardIds.ideas;
 out.ruleOtherBoard = (await post({ fields: { [ids.Version]: "2.1", [ids.Area]: "Web" } })).status;
 out.ruleOwnBoard = (await post({ board: "ideas", title: "Another idea", body: "" })).status;
 out.ruleAccepted = (await post({ board: "ideas", title: "Another idea", body: "", acceptedRuleIds: [rule.body.id] })).status;
+
+await send("uc_boards", "PUT", "/api/v1/boards/ideas/form", {
+  template: "### What happens?", form: false, titlePattern: "",
+  requirements: { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0, bodyRequired: true },
+  fields: [],
+});
+out.requiredSaved = (await json(await send(null, "GET", "/api/boards/ideas/form"))).body.requirements.bodyRequired;
+const idea = (body) => post({ board: "ideas", title: "Needs a description", acceptedRuleIds: [rule.body.id], body });
+out.requiredEmpty = await json(await idea(""));
+out.requiredTemplateOnly = (await idea("<h3>What happens?</h3>")).status;
+out.requiredImage = (await idea('<p><img src="/api/uploads/shot.png"></p>')).status;
+out.requiredWritten = (await idea("<p>It happens on every launch</p>")).status;
+out.requiredStaffSkips = (await send("uc_boards", "POST", "/api/v1/posts", { board: "ideas", title: "Staff idea", body: "" })).status;
 console.log(JSON.stringify(out));
 process.exit(0);
 `;
@@ -122,7 +135,7 @@ test.skipIf(!databaseUrl)("board fields, templates, forms, and requirements", as
         form: false,
         titlePattern: "",
         fields: [],
-        requirements: { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0 },
+        requirements: { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0, bodyRequired: false },
       },
     });
     expect(out.refused).toBe(403);
@@ -159,6 +172,15 @@ test.skipIf(!databaseUrl)("board fields, templates, forms, and requirements", as
     expect(out.ruleOtherBoard).toBe(201);
     expect(out.ruleOwnBoard).toBe(400);
     expect(out.ruleAccepted).toBe(201);
+    expect(out.requiredSaved).toBe(true);
+    expect(out.requiredEmpty).toEqual({
+      status: 400,
+      body: { error: "Add a description before you post." },
+    });
+    expect(out.requiredTemplateOnly).toBe(400);
+    expect(out.requiredImage).toBe(201);
+    expect(out.requiredWritten).toBe(201);
+    expect(out.requiredStaffSkips).toBe(201);
   } finally {
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
     await admin.end();

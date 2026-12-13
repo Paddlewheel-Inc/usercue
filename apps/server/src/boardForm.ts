@@ -23,6 +23,7 @@ interface BoardFormRow {
   title_max: number;
   body_min: number;
   body_max: number;
+  body_required: number;
 }
 
 interface FieldRow {
@@ -47,7 +48,7 @@ export interface BoardForm {
 }
 
 const BOARD_COLUMNS =
-  "id, slug, name, post_template, form_mode, form_title, title_min, title_max, body_min, body_max";
+  "id, slug, name, post_template, form_mode, form_title, title_min, title_max, body_min, body_max, body_required";
 
 const findBoard = db.query<BoardFormRow>(`SELECT ${BOARD_COLUMNS} FROM boards WHERE slug = ?`);
 const listFields = db.query<FieldRow>(
@@ -97,6 +98,7 @@ export async function loadBoardForm(slug: string): Promise<BoardForm | null> {
       titleMax: row.title_max,
       bodyMin: row.body_min,
       bodyMax: row.body_max,
+      bodyRequired: row.body_required === 1,
     },
     fields: await boardFields(row.id),
   };
