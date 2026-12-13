@@ -71,6 +71,18 @@ function authorIconUrl(
   return `${origin}/api/og/avatar.png?name=${name}`;
 }
 
+function embedImage(origin: string, html: string): { url: string } | undefined {
+  if (!isPublicHttpOrigin(origin)) return undefined;
+  for (const match of html.matchAll(/<img\b[^>]*?\ssrc="([^"]*)"/gi)) {
+    const src = match[1] ?? "";
+    const path = src.startsWith(`${origin}/`) ? src.slice(origin.length) : src;
+    if (/^\/api\/uploads\/[A-Za-z0-9_-]+\.(?:png|jpg|gif)$/i.test(path)) {
+      return { url: `${origin}${path}` };
+    }
+  }
+  return undefined;
+}
+
 const readMessageId = db.query<{ message_id: string }>(
   "SELECT message_id FROM post_discord WHERE post_id = ?",
 );
@@ -252,6 +264,7 @@ async function postEmbed(origin: string, post: PostInfo) {
           ],
         }
       : {}),
+    image: template.image ? embedImage(origin, post.body) : undefined,
     ...(footer ? { footer: { text: footer } } : {}),
     timestamp: new Date().toISOString(),
   });
@@ -476,6 +489,7 @@ async function syncChangelogMessage(origin: string, entry: ChangelogNotice): Pro
             ? [{ name: "👥 Contributors", value: clip(entry.contributors, DISCORD_FIELD_LIMIT) }]
             : undefined,
         ...(author ? { author: { name: author, ...(icon ? { icon_url: icon } : {}) } } : {}),
+        image: template.image ? embedImage(origin, entry.body) : undefined,
         ...(footer ? { footer: { text: footer } } : {}),
         timestamp: new Date(entry.published_at * 1000).toISOString(),
       }),

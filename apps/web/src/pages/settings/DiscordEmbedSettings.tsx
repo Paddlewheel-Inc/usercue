@@ -70,6 +70,11 @@ function EmbedPreview({
           ))}
         </div>
       )}
+      {template.image && (
+        <div className="mt-1 flex h-24 items-center justify-center rounded-md bg-hover text-[11px] text-faint">
+          First image
+        </div>
+      )}
       {footer && <p className="mt-1 text-[11px] text-faint">{footer}</p>}
     </div>
   );
@@ -185,6 +190,9 @@ export function DiscordEmbedSettings() {
         )}
         <Checkbox checked={fields.fields} onChange={(shown) => set({ fields: shown })}>
           {info.fieldsLabel}
+        </Checkbox>
+        <Checkbox checked={fields.image} onChange={(shown) => set({ image: shown })}>
+          {info.imageLabel}
         </Checkbox>
       </div>
       {unknown.length > 0 && (

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Discord: suggestion and changelog messages now show the first image uploaded to the post or update. Settings, Notifications, Discord messages has a Show the first image option for each message, on by default. Only PNG, JPEG and GIF uploads on your own site are used, and only when the site has a public address Discord can reach. The server adds a column to `discord_embeds` on startup, and it is included in backups.
+
 - Post forms: each board in Settings, Post forms now has a Require a description option. People posting there have to write something or add an image in the description before they can post. Team members and API keys skip it, the same as the length limits. The server adds a column to `boards` on startup, and it is included in backups.
 
 - Bots: Settings, Bots lets owners, and roles with the new Manage bots permission, create bot accounts for tools like a Discord bot. A bot has its own name, picture, description and roles, and keys made for it on the same page. Its posts and comments show a Bot label, and Discord, Slack and Teams messages add "(bot)" after its name. Bots can't sign in and don't take a staff seat. On usercue.app the Free plan includes 1 bot and Pro has unlimited bots. Self-hosted instances have no limit. The server adds two columns to `users` on startup, and they are included in backups.

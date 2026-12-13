@@ -1509,6 +1509,7 @@ const MIGRATE = `
   SET permissions = (permissions::jsonb || '["manage_bots"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_bots"]'::jsonb;
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS body_required INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE discord_embeds ADD COLUMN IF NOT EXISTS show_image INTEGER NOT NULL DEFAULT 1;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 
