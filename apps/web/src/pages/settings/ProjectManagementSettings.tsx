@@ -163,7 +163,8 @@ export function ProjectManagementSettings() {
       </SectionHead>
 
       <div className="flex flex-wrap gap-2">
-        <div className="w-40">
+        <div className="flex w-40 flex-col gap-1.5">
+          <span className="px-1 text-[11px] text-muted">Tool</span>
           <Select
             label="Tool"
             value={provider}
