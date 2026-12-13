@@ -356,6 +356,33 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at DESC, id DESC);
 `;
 
+export const USER_NAME_COPIES = [
+  { table: "posts", id: "author_id", name: "author_name" },
+  { table: "posts", id: "edited_by", name: "edited_by_name" },
+  { table: "comments", id: "author_id", name: "author_name" },
+  { table: "comments", id: "edited_by", name: "edited_by_name" },
+  { table: "post_revisions", id: "author_id", name: "author_name" },
+  { table: "comment_revisions", id: "author_id", name: "author_name" },
+  { table: "status_changes", id: "actor_id", name: "actor_name" },
+  { table: "changelog_entries", id: "author_id", name: "author_name" },
+  { table: "changelog_comments", id: "author_id", name: "author_name" },
+  { table: "post_notes", id: "author_id", name: "author_name" },
+  { table: "post_validations", id: "user_id", name: "author_name" },
+  { table: "post_test_invites", id: "actor_id", name: "actor_name" },
+  { table: "tasks", id: "creator_id", name: "creator_name" },
+  { table: "task_activity", id: "author_id", name: "author_name" },
+  { table: "approval_requests", id: "requested_by", name: "requested_by_name" },
+  { table: "reports", id: "reporter_id", name: "reporter_name" },
+  { table: "messages", id: "sender_id", name: "sender_name" },
+  { table: "team_board", id: "author_id", name: "author_name" },
+  { table: "notifications", id: "actor_id", name: "actor_name" },
+] as const;
+
+export const SYNC_USER_NAMES = USER_NAME_COPIES.map(
+  ({ table, id, name }) =>
+    `UPDATE ${table} AS t SET ${name} = u.name FROM users u WHERE t.${id} = u.id AND t.${name} <> u.name;`,
+).join("\n");
+
 export const REMOVE_DUPLICATE_VOTES = `
   WITH ranked AS (
     SELECT post_id, voter_id,
@@ -1510,6 +1537,15 @@ const MIGRATE = `
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_bots"]'::jsonb;
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS body_required INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE discord_embeds ADD COLUMN IF NOT EXISTS show_image INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE notifications ADD COLUMN IF NOT EXISTS actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  CREATE INDEX IF NOT EXISTS notifications_actor ON notifications(actor_id) WHERE actor_id IS NOT NULL;
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'user_name_copies') THEN
+      ${SYNC_USER_NAMES}
+      INSERT INTO schema_marks (key) VALUES ('user_name_copies');
+    END IF;
+  END $$;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 

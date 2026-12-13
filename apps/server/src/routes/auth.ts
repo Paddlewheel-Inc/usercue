@@ -27,6 +27,7 @@ import { hasOwnerRole, hasPermission, ownerRoleId, staffRoleId } from "../roles"
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
 import { beginSignIn } from "../two-factor";
+import { copyUserName } from "../userNames";
 import { vValidator } from "../validator";
 import {
   analyticsMeasurementId,
@@ -221,6 +222,7 @@ export const auth = new Hono<AppEnv>()
           expectedHash,
         );
         if (!result.changes) return false;
+        await copyUserName(user.id, user.name, name);
         if (hash) {
           const token = getCookie(c, "sid") ?? "";
           await db

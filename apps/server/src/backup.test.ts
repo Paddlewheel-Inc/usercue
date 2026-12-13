@@ -148,6 +148,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       const keys = await (await app.request("/api/settings/api-keys", { headers })).json();
       assert.deepEqual(keys.map((key) => key.name), ["Mine"]);
       assert.equal((await app.request("/api/v1/me", { headers: { Authorization: "Bearer " + made.key } })).status, 200);
+
+      const stale = structuredClone(original);
+      for (const row of stale.tables.posts) if (row.author_name === "Member") row.author_name = "Old name";
+      assert.equal((await restore(JSON.stringify(stale), "?replace=true")).status, 200);
+      const names = await db.query("SELECT author_name FROM posts WHERE title = 'Dark mode'").get();
+      assert.equal(names.author_name, "Member");
     `,
       );
     } finally {

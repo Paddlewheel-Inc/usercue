@@ -5,6 +5,7 @@ export const KEEP_PER_USER = 100;
 export interface NewNotification {
   userId: number;
   kind: "mention" | "role" | "shipped" | "task" | "report" | "approval" | "message";
+  actorId?: number | null;
   actorName?: string;
   actorAvatar?: string;
   roleName?: string;
@@ -14,8 +15,8 @@ export interface NewNotification {
 }
 
 const insertNotification = db.query(
-  `INSERT INTO notifications (user_id, kind, actor_name, actor_avatar, role_name, title, excerpt, path)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO notifications (user_id, kind, actor_id, actor_name, actor_avatar, role_name, title, excerpt, path)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const pruneNotifications = db.query(
   `DELETE FROM notifications
@@ -37,6 +38,7 @@ export async function addNotification(notification: NewNotification) {
   await insertNotification.run(
     notification.userId,
     notification.kind,
+    notification.actorId ?? null,
     notification.actorName ?? "",
     notification.actorAvatar ?? "",
     notification.roleName ?? "",

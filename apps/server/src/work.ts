@@ -149,6 +149,7 @@ export async function notifyUsers(
     await addNotification({
       userId,
       kind: notice.kind,
+      actorId: actor.id,
       actorName: actor.name,
       actorAvatar: actor.avatarUrl ?? "",
       title: clip(notice.title, 140),
