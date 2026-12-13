@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { useReducedMotion } from "../lib/motion";
 import type { RecapData } from "../lib/recap";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Close, Pause, Play } from "./icons";
+import { Logo } from "./PublicLayout";
 
 type Tone = "vivid" | "deep" | "ink";
 
@@ -186,6 +187,9 @@ function Intro({ year, siteName }: { year: number; siteName: string }) {
         className="absolute top-[86cqw] right-[10cqw] size-[22cqw] animate-recap-grow rounded-full border-[2.2cqw] border-white"
         style={at(500)}
       />
+      <span className="absolute top-[22cqw] left-[8cqw] animate-recap-fade" style={at(150)}>
+        <Logo wordmark={false} large theme="dark" />
+      </span>
       <Bottom>
         <p
           className="animate-recap-fade text-[6.6cqw] leading-[1.15] font-semibold tracking-[-0.02em]"
