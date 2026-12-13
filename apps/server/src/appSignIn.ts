@@ -19,7 +19,7 @@ import { memberRoleId } from "./roles";
 import { decryptSecret, encryptSecret, hashSecret, SecretKeyError, sessionKey } from "./secret";
 import { startEmbedSession } from "./session";
 import { beginSignIn } from "./two-factor";
-import { copyUserName } from "./userNames";
+import { applySignInProfile, type SignInProfile } from "./userNames";
 
 export const SECRET_PREFIX = "ucapp_";
 const NAME_LIMIT = 60;
@@ -46,9 +46,6 @@ const insertMember = db.query<{ id: number }>(
      INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM created
    )
    SELECT id FROM created`,
-);
-const applyProfile = db.query(
-  "UPDATE users SET name = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?",
 );
 const deleteSession = db.query("DELETE FROM sessions WHERE id = ?");
 
@@ -231,17 +228,15 @@ export async function signInFromApp(
     );
   }
 
-  await db.transaction(async () => {
-    await applyProfile.run(name, claims.avatarUrl, account.id);
-    await copyUserName(account.id, account.name, name);
-  });
+  const profile: SignInProfile = { name, avatarUrl: claims.avatarUrl, source: "app" };
 
   if (mode === "cookie") {
     if (signedInAs) {
+      await applySignInProfile(account.id, profile);
       await auditSignIn(account, mode);
       return { kind: "kept", userId: account.id };
     }
-    const outcome = await beginSignIn(c, account.id, undefined, "app");
+    const outcome = await beginSignIn(c, account.id, undefined, "app", profile);
     if (outcome === "blocked") return refuse("blocked", 403, "Sign-in unavailable.");
     const sid = getCookie(c, "sid");
     if (sid && current && current.id !== account.id) await deleteSession.run(sessionKey(sid));
@@ -262,6 +257,7 @@ export async function signInFromApp(
   }
   const embedSession = await startEmbedSession(c, account.id);
   if (!embedSession) return refuse("blocked", 403, "Sign-in unavailable.");
+  await applySignInProfile(account.id, profile);
   const previous = embedSessionToken(c);
   if (previous) await deleteSession.run(sessionKey(previous));
   await auditSignIn(account, mode);

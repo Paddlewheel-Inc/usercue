@@ -1560,6 +1560,10 @@ const MIGRATE = `
   END $$;
   ${USER_NAME_INDEXES}
   ALTER TABLE boards ADD COLUMN IF NOT EXISTS body_required INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS name_chosen INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_name TEXT;
+  ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_avatar TEXT;
+  ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_source TEXT;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 

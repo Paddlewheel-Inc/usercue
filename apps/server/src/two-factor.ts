@@ -5,6 +5,7 @@ import { type AppEnv, randomToken, setCookieSafe } from "./middleware";
 import { decryptSecret, encryptSecret, hashSecret, sessionKey } from "./secret";
 import { startSession } from "./session";
 import { generateTotpSecret, matchTotp, otpauthUri } from "./totp";
+import { applySignInProfile, type SignInProfile } from "./userNames";
 
 export const CHALLENGE_TTL = 5 * 60;
 export const CONFIRM_WINDOW = 10 * 60;
@@ -71,12 +72,21 @@ const countRecovery = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL",
 );
 const insertChallenge = db.query(
-  "INSERT INTO two_factor_challenges (id, user_id, expected_hash, expires_at) VALUES (?, ?, ?, ?)",
+  `INSERT INTO two_factor_challenges
+     (id, user_id, expected_hash, expires_at, profile_name, profile_avatar, profile_source)
+   VALUES (?, ?, ?, ?, ?, ?, ?)`,
 );
-const bumpChallenge = db.query<{ user_id: number; expected_hash: string | null; attempts: number }>(
+const bumpChallenge = db.query<{
+  user_id: number;
+  expected_hash: string | null;
+  attempts: number;
+  profile_name: string | null;
+  profile_avatar: string | null;
+  profile_source: string | null;
+}>(
   `UPDATE two_factor_challenges SET attempts = attempts + 1
    WHERE id = ? AND expires_at > ?
-   RETURNING user_id, expected_hash, attempts`,
+   RETURNING user_id, expected_hash, attempts, profile_name, profile_avatar, profile_source`,
 );
 const dropChallenge = db.query("DELETE FROM two_factor_challenges WHERE id = ?");
 const pruneChallenges = db.query("DELETE FROM two_factor_challenges WHERE expires_at < ?");
@@ -177,6 +187,7 @@ export async function beginSignIn(
   userId: number,
   expectedHash?: string,
   source: "" | "app" = "",
+  profile?: SignInProfile,
 ): Promise<"session" | "challenge" | "blocked"> {
   if (await hasTwoFactor(userId)) {
     const token = randomToken();
@@ -186,11 +197,16 @@ export async function beginSignIn(
       userId,
       expectedHash ?? null,
       now() + CHALLENGE_TTL,
+      profile?.name ?? null,
+      profile?.avatarUrl ?? null,
+      profile?.source ?? null,
     );
     setCookieSafe(c, "tfa", token, CHALLENGE_TTL);
     return "challenge";
   }
-  return (await startSession(c, userId, expectedHash, source)) ? "session" : "blocked";
+  if (!(await startSession(c, userId, expectedHash, source))) return "blocked";
+  if (profile) await applySignInProfile(userId, profile);
+  return "session";
 }
 
 export async function finishChallenge(
@@ -210,7 +226,15 @@ export async function finishChallenge(
   await dropChallenge.run(id);
   deleteCookie(c, "tfa", { path: "/" });
   const started = await startSession(c, challenge.user_id, challenge.expected_hash ?? undefined);
-  return started ? "session" : "expired";
+  if (!started) return "expired";
+  if (challenge.profile_name !== null) {
+    await applySignInProfile(challenge.user_id, {
+      name: challenge.profile_name,
+      avatarUrl: challenge.profile_avatar,
+      source: challenge.profile_source === "app" ? "app" : "provider",
+    });
+  }
+  return "session";
 }
 
 export async function markConfirmed(c: Context<AppEnv>) {

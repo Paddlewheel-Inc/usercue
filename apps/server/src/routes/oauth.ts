@@ -36,7 +36,6 @@ import {
   verifyPayload,
 } from "../secret";
 import { beginSignIn } from "../two-factor";
-import { copyUserName } from "../userNames";
 import { vValidator } from "../validator";
 import { oauthOnly } from "../workspace";
 
@@ -82,12 +81,6 @@ const insertUser = db.query<{ id: number }>(
      INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM created WHERE role_id IS NOT NULL
    )
    SELECT id FROM created`,
-);
-const applyProfile = db.query(
-  "UPDATE users SET name = ?, avatar_url = CASE WHEN avatar_url = '' AND ? <> '' THEN ? ELSE avatar_url END WHERE id = ?",
-);
-const findName = db.query<{ name: string; suspended: number }>(
-  "SELECT name, suspended FROM users WHERE id = ?",
 );
 const insertOAuthAccount = db.query(
   "INSERT INTO oauth_accounts (provider, subject, user_id) VALUES (?, ?, ?) ON CONFLICT (provider, subject) DO NOTHING",
@@ -463,16 +456,12 @@ export const oauth = new Hono<AppEnv>()
       await insertOAuthAccount.run(provider, profile.subject, userId);
       const confirmed = await findUserByOAuth.get(provider, profile.subject);
       if (confirmed?.user_id !== userId) return fail(c, next, "Sign-in changed. Try again.");
-      const avatar = profile.avatarUrl ?? "";
-      const before = await findName.get(userId);
-      if (before && before.suspended === 0) {
-        await db.transaction(async () => {
-          await applyProfile.run(profile.name, avatar, avatar, userId);
-          await copyUserName(userId, before.name, profile.name);
-        });
-      }
       if (provider === "discord") void syncDiscordQuietly(userId);
-      const outcome = await beginSignIn(c, userId);
+      const outcome = await beginSignIn(c, userId, undefined, "", {
+        name: profile.name,
+        avatarUrl: profile.avatarUrl,
+        source: "provider",
+      });
       if (outcome === "blocked") return fail(c, next, "Sign-in unavailable.");
       if (outcome === "challenge") return c.redirect("/login?twoFactor=1");
       await saveIdentity(

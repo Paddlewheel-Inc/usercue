@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Sign-in: a name set on the account page now stays when you sign in with GitHub, Google, Discord or an app. With two-factor turned on, the provider's name and picture are only applied once the code is accepted.
 - Names: a new display name now shows on everything the person wrote before, not only on what they write next. This covers renames from the account page, sign-in providers, app sign-in and bot edits.
 - Comments: people who can change a post's status can move it while commenting. Pick a status next to Comment and select Comment and move. Followers get one notification for both, which opens the comment, including a move to Complete. Slack and Teams get one message, such as "Ava moved this to Planned and commented", and the suggestion's Discord message shows the new status. The API takes an optional `status` on `POST /api/v1/posts/:id/comments`, which needs the Change post status permission.
 - Post forms: Settings, Post forms has a new Require a description option for each board. Posts there need some text or an image in the description. Team members and API keys skip it.

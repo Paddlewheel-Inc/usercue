@@ -82,6 +82,7 @@ const insertUser = db.query<{ id: number }>(
 const updateProfile = db.query(
   `UPDATE users SET
      name = ?,
+     name_chosen = CASE WHEN name <> ? THEN 1 ELSE name_chosen END,
      password_hash = CASE WHEN ? <> '' THEN ? ELSE password_hash END,
      avatar_url = CASE WHEN ? = 1 THEN ? ELSE avatar_url END,
      bio = COALESCE(?::text, bio)
@@ -211,6 +212,7 @@ export const auth = new Hono<AppEnv>()
       }
       const saved = await db.transaction(async () => {
         const result = await updateProfile.run(
+          name,
           name,
           hash,
           hash,
