@@ -72,7 +72,7 @@ test("reports the first unmet requirement", () => {
 test("asks for a description when one is required", () => {
   const rules = { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0, bodyRequired: true };
   const template = "### Steps to reproduce";
-  const asked = "Add a description before you post.";
+  const asked = "The description needs some text or an image.";
   expect(requirementProblem(rules, "Hello", "")).toBe(asked);
   expect(requirementProblem(rules, "Hello", "<p> </p>")).toBe(asked);
   expect(requirementProblem(rules, "Hello", "<h3>Steps to reproduce</h3>", template)).toBe(asked);
