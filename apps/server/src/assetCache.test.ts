@@ -2,8 +2,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { serveStatic } from "@hono/bun";
 import { Hono } from "hono";
-import { serveStatic } from "hono/bun";
 import { cacheHashedAssets } from "./assetCache";
 
 const dist = mkdtempSync(join(tmpdir(), "usercue-dist-"));

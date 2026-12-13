@@ -1,7 +1,7 @@
 import { relative } from "node:path";
+import { serveStatic } from "@hono/bun";
 import { MAX_REQUEST_BYTES } from "@usercue/shared";
 import type { Context } from "hono";
-import { serveStatic } from "hono/bun";
 import { app } from "./app";
 import { cacheHashedAssets } from "./assetCache";
 import { limitBodies } from "./bodyLimit";
