@@ -41,6 +41,17 @@ export const Menu = (p: P) => (
     <path d="M3 4.5h10M3 8h10M3 11.5h10" />
   </Icon>
 );
+export const Play = (p: P) => (
+  <Icon {...p} fill="currentColor" stroke="none">
+    <path d="M5 3.5v9a.6.6 0 0 0 .92.5l7.1-4.5a.6.6 0 0 0 0-1L5.92 3a.6.6 0 0 0-.92.5z" />
+  </Icon>
+);
+export const Pause = (p: P) => (
+  <Icon {...p} fill="currentColor" stroke="none">
+    <rect x="4" y="3" width="2.8" height="10" rx="0.8" />
+    <rect x="9.2" y="3" width="2.8" height="10" rx="0.8" />
+  </Icon>
+);
 export const Close = (p: P) => (
   <Icon {...p}>
     <path d="m4 4 8 8M12 4l-8 8" />
