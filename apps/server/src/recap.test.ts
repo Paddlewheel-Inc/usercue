@@ -22,6 +22,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const dark = await post("Dark mode", member.id, "2025-03-02T10:00:00Z", "complete");
     const secret = await post("Secret plan", member.id, "2025-07-09T10:00:00Z", "complete", "roles");
     await post("Old idea", member.id, "2024-05-01T10:00:00Z");
+    await post("This year", member.id, "2026-02-01T10:00:00Z");
     const others = await post("Export", other.id, "2025-03-20T10:00:00Z");
     const vote = (postId, userId, created) =>
       db.query("INSERT INTO votes (post_id, voter_id, user_id, created_at) VALUES (?, ?, ?, ?)").run(postId, "u" + userId + "-" + postId, userId, at(created));
@@ -78,11 +79,13 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
     await db.query("INSERT INTO posts (board_id, title, author_name, author_id, created_at) VALUES (?, 'Dark mode', 'Ada', ?, ?)").run(board.id, member.id, Date.parse("2026-03-02T10:00:00Z") / 1000);
     const ada = { Cookie: "sid=ada-token" };
-    const on = async (iso, path = "/api/recap") => {
+    const dark = await db.query("INSERT INTO posts (board_id, title, author_name) VALUES (?, 'Dark', 'Staff') RETURNING id").get(board.id);
+    await db.query("INSERT INTO votes (post_id, voter_id, user_id, created_at) VALUES (?, 'ada-2027', ?, ?)").run(dark.id, member.id, Date.parse("2027-06-01T10:00:00Z") / 1000);
+    const on = async (iso, path = "/api/recap", headers = ada) => {
       setSystemTime(new Date(iso));
-      const me = await (await app.request("/api/auth/me", { headers: ada })).json();
-      const res = await app.request(path, { headers: ada });
-      return { open: me.recapYear, status: res.status, body: await res.json() };
+      const me = await (await app.request("/api/auth/me", { headers })).json();
+      const res = await app.request(path, { headers });
+      return { open: me.recapYear, has: me.hasRecap, status: res.status, body: await res.json() };
     };
 
     const october = await on("2026-10-31T23:59:59Z");
@@ -92,6 +95,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const november = await on("2026-11-01T00:00:00Z");
     assert.equal(november.open, 2026);
+    assert.equal(november.has, true);
     assert.equal(november.status, 200);
     assert.equal(november.body.year, 2026);
     assert.equal(november.body.posts, 1);
@@ -102,9 +106,28 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const nextDecember = await on("2027-12-31T23:59:59Z");
     assert.equal(nextDecember.open, 2027);
+    assert.equal(nextDecember.has, true);
     assert.equal(nextDecember.body.year, 2027);
     assert.deepEqual(nextDecember.body.years, [2027, 2026]);
     assert.equal((await on("2027-12-31T23:59:59Z", "/api/recap?year=2026")).body.posts, 1);
+
+    const person = async (name, token) => {
+      const user = await db.query("INSERT INTO users (name, email) VALUES (?, ?) RETURNING id").get(name, token + "@example.test");
+      await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey(token), user.id, 4070908800);
+      return { id: user.id, headers: { Cookie: "sid=" + token } };
+    };
+    const late = await person("Neo", "neo-token");
+    await db.query("INSERT INTO comments (post_id, author_name, author_id, body, created_at) VALUES (?, 'Neo', ?, 'Hi', ?)").run(dark.id, late.id, Date.parse("2026-11-05T10:00:00Z") / 1000);
+    const quiet = await person("Quinn", "quinn-token");
+    for (const someone of [late, quiet]) {
+      const result = await on("2026-11-20T12:00:00Z", "/api/recap", someone.headers);
+      assert.equal(result.open, 2026);
+      assert.equal(result.has, false);
+      assert.equal(result.status, 404);
+      assert.equal(result.body.error, "There's no recap for you this year. Recaps are for people who shared, voted or commented before 1 November. Take part next year to get one.");
+      assert.equal((await on("2026-11-20T12:00:00Z", "/api/recap?year=2025", someone.headers)).status, 404);
+    }
+    assert.equal((await on("2027-11-20T12:00:00Z", "/api/recap", late.headers)).has, false);
   `),
   30000,
 );

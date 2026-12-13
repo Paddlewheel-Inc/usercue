@@ -22,7 +22,7 @@ import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onbo
 import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
 import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
-import { openRecapYear, recapEnabled } from "../recap";
+import { hasRecap, openRecapYear, recapEnabled } from "../recap";
 import { hasOwnerRole, hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -131,6 +131,8 @@ export const auth = new Hono<AppEnv>()
     const branding = await workspaceBranding(workspace);
     const setupPending = !user && (await needsSetup());
     const maintenance = await maintenanceState();
+    const recapOn = await recapEnabled(workspace);
+    const recapYear = openRecapYear();
     return c.json({
       user: user ? { ...toPublicUser(user), owner: await hasOwnerRole(user.roles) } : null,
       identity: c.get("identity"),
@@ -157,8 +159,11 @@ export const auth = new Hono<AppEnv>()
       errorPages: await errorPages(workspace),
       customCss: (await customCssState(workspace)).version,
       season: await seasonalTheme(workspace),
-      recapEnabled: await recapEnabled(workspace),
-      recapYear: openRecapYear(),
+      recapEnabled: recapOn,
+      recapYear,
+      hasRecap: Boolean(
+        user && recapOn && recapYear !== null && (await hasRecap(user.id, recapYear)),
+      ),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
         user &&

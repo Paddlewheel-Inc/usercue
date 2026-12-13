@@ -35,18 +35,21 @@ export function Recap() {
   const asked = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
   const signedIn = Boolean(me?.user);
   const open = me?.recapYear ?? null;
+  const ready = Boolean(me?.hasRecap);
   const { data, isLoading, error } = useRecap(
     asked,
-    signedIn && Boolean(me?.recapEnabled) && open !== null,
+    signedIn && Boolean(me?.recapEnabled) && open !== null && ready,
   );
   usePageTitle(
     !me?.recapEnabled
       ? ["Recaps are turned off"]
       : open === null
         ? ["Year in review opens on 1 November"]
-        : isLoading
-          ? null
-          : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
+        : !ready
+          ? ["No recap for you this year"]
+          : isLoading
+            ? null
+            : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
   );
 
   if (!signedIn) return <Redirect to="/signin" />;
@@ -54,6 +57,14 @@ export function Recap() {
   if (open === null) {
     return (
       <Empty title="Year in review opens on 1 November">Come back then to see your year.</Empty>
+    );
+  }
+  if (!ready) {
+    return (
+      <Empty title="No recap for you this year">
+        Recaps are for people who shared, voted or commented before 1 November. Take part next year
+        to get one.
+      </Empty>
     );
   }
   if (isLoading) return null;
