@@ -107,13 +107,16 @@ export function yearRange(year: number) {
   return { start: Date.UTC(year, 0, 1) / 1000, end: Date.UTC(year + 1, 0, 1) / 1000 };
 }
 
+export function openRecapYear(now = new Date()): number | null {
+  return now.getUTCMonth() >= 10 ? now.getUTCFullYear() : null;
+}
+
 export async function recapYears(userId: number, now = new Date()): Promise<number[]> {
   const current = now.getUTCFullYear();
   const first = (await firstYearQuery.get({ user: userId }))?.first;
   const started = first ? new Date(Number(first) * 1000).getUTCFullYear() : current;
-  const from = now.getUTCMonth() === 0 ? Math.min(started, current - 1) : started;
   const years: number[] = [];
-  for (let year = current; year >= Math.max(from, current - 9); year--) years.push(year);
+  for (let year = current; year >= Math.max(started, current - 9); year--) years.push(year);
   return years;
 }
 

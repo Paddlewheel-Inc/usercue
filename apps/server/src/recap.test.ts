@@ -5,8 +5,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   "a recap counts one person's year and hides posts they can no longer see",
   () =>
     withDatabase(
-      staffSession +
-        `
+      `
+    import { setSystemTime } from "bun:test";
+    setSystemTime(new Date("2026-11-15T12:00:00Z"));
+    ${staffSession}
     import { sessionKey } from "./apps/server/src/secret";
     const at = (iso) => Math.floor(Date.parse(iso) / 1000);
     const member = await db.query("INSERT INTO users (name, email) VALUES ('Ada', 'ada@example.test') RETURNING id").get();
@@ -53,8 +55,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await app.request("/api/recap?year=1999", { headers: ada })).status, 404);
     const { recapYears } = await import("./apps/server/src/recap");
     const newcomer = await db.query("INSERT INTO users (name, email) VALUES ('New', 'new@example.test') RETURNING id").get();
-    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-01-10T12:00:00Z")), [2027, 2026]);
-    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-02-10T12:00:00Z")), [2027]);
+    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-11-10T12:00:00Z")), [2027]);
     assert.equal((await app.request("/api/recap?year=2025")).status, 401);
 
     await app.request("/api/community/settings", { method: "PATCH", headers, body: JSON.stringify({ recapEnabled: false }) });
@@ -62,5 +63,48 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await (await app.request("/api/auth/me", { headers: ada })).json()).recapEnabled, false);
   `,
     ),
+  30000,
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "the recap opens on 1 November for the current year and closes when the year ends",
+  () =>
+    withDatabase(`
+    import { setSystemTime } from "bun:test";
+    ${staffSession}
+    import { sessionKey } from "./apps/server/src/secret";
+    const member = await db.query("INSERT INTO users (name, email) VALUES ('Ada', 'ada@example.test') RETURNING id").get();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(sessionKey("ada-token"), member.id, 4070908800);
+    const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+    await db.query("INSERT INTO posts (board_id, title, author_name, author_id, created_at) VALUES (?, 'Dark mode', 'Ada', ?, ?)").run(board.id, member.id, Date.parse("2026-03-02T10:00:00Z") / 1000);
+    const ada = { Cookie: "sid=ada-token" };
+    const on = async (iso, path = "/api/recap") => {
+      setSystemTime(new Date(iso));
+      const me = await (await app.request("/api/auth/me", { headers: ada })).json();
+      const res = await app.request(path, { headers: ada });
+      return { open: me.recapYear, status: res.status, body: await res.json() };
+    };
+
+    const october = await on("2026-10-31T23:59:59Z");
+    assert.equal(october.open, null);
+    assert.equal(october.status, 404);
+    assert.equal(october.body.error, "Year in review opens on 1 November. Come back then to see your year.");
+
+    const november = await on("2026-11-01T00:00:00Z");
+    assert.equal(november.open, 2026);
+    assert.equal(november.status, 200);
+    assert.equal(november.body.year, 2026);
+    assert.equal(november.body.posts, 1);
+
+    const newYear = await on("2027-01-01T00:00:00Z", "/api/recap?year=2026");
+    assert.equal(newYear.open, null);
+    assert.equal(newYear.status, 404);
+
+    const nextDecember = await on("2027-12-31T23:59:59Z");
+    assert.equal(nextDecember.open, 2027);
+    assert.equal(nextDecember.body.year, 2027);
+    assert.deepEqual(nextDecember.body.years, [2027, 2026]);
+    assert.equal((await on("2027-12-31T23:59:59Z", "/api/recap?year=2026")).body.posts, 1);
+  `),
   30000,
 );

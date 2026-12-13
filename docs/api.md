@@ -137,7 +137,7 @@ UserCue recognises a returning account by the provider and its account ID. A fir
 
 ## Year in review
 
-`GET /api/recap?year=2026` returns the signed-in person's recap for a calendar year (UTC). It needs a session, not an API key. It includes `years`, every year from the person's first activity to this one (at most 10, and last year too during January), counts (`posts`, `votesCast`, `votesReceived`, `comments`, `shipped`), `shippedPosts`, `topPost`, `topBoard`, `busiestMonth` (1 to 12), and `community` totals. Posts the person can no longer see are counted but never named. It returns `404` for a year not in `years`, or when recaps are turned off in Settings → Community.
+`GET /api/recap?year=2026` returns the signed-in person's recap for a calendar year (UTC). Recaps are open from 1 November to 31 December (UTC), and without `year` it returns the current year. It needs a session, not an API key. It includes `years`, every year from the person's first activity to this one (at most 10), counts (`posts`, `votesCast`, `votesReceived`, `comments`, `shipped`), `shippedPosts`, `topPost`, `topBoard`, `busiestMonth` (1 to 12), and `community` totals. Posts the person can no longer see are counted but never named. It returns `404` from 1 January to 31 October, for a year not in `years`, or when recaps are turned off in Settings → Community. `GET /api/auth/me` includes `recapYear`, the year whose recap is open, or `null` while recaps are closed.
 
 ## Live updates
 
