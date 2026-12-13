@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Year in review: opening the recap now plays it as a story, one highlight at a time, with large animated numbers in your accent colour. It covers the suggestions you shared, the votes they got, what shipped, your votes and comments, your busiest month, your most popular suggestion, the board you posted on most and the community's year. Tap the sides or use the arrow keys to move, hold or press Space to pause, and press Escape or Close to see the summary. A large Replay your 2026 card at the top of the summary, and a button with the same name at the end of the story, play it again. With reduced motion turned on in your system settings, each part shows without movement.
+
 - Names: when someone changes their display name, or a sign-in provider or bot edit changes it, their posts, comments, edit history, status changes, changelog updates, notes, tasks, messages and reports show the new name, and so do notifications sent from now on. Before, everything written earlier kept the old one, and the author filter could list the same person twice. The audit log keeps the name used at the time. On first start after updating, the server brings older copies of names up to date once, and restoring a backup does the same. Guest posts keep the name the guest typed. The server adds a column and an index to `notifications` on startup.
 
 - Discord: suggestion and changelog messages now show the first image uploaded to the post or update. Settings, Notifications, Discord messages has a Show the first image option for each message, on by default. Only PNG, JPEG and GIF uploads on your own site are used, and only when the site has a public address Discord can reach. The server adds a column to `discord_embeds` on startup, and it is included in backups.
