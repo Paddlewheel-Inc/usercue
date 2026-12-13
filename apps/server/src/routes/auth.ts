@@ -22,7 +22,7 @@ import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onbo
 import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
 import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
-import { recapEnabled } from "../recap";
+import { openRecapYear, recapEnabled } from "../recap";
 import { hasOwnerRole, hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -158,6 +158,7 @@ export const auth = new Hono<AppEnv>()
       customCss: (await customCssState(workspace)).version,
       season: await seasonalTheme(workspace),
       recapEnabled: await recapEnabled(workspace),
+      recapYear: openRecapYear(),
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
         user &&

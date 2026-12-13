@@ -188,7 +188,7 @@ function BioField({
 
 function YearInReview() {
   const { data: me } = useMe();
-  if (!me?.recapEnabled) return null;
+  if (!me?.recapEnabled || me.recapYear === null) return null;
   return (
     <section className="flex flex-col gap-3">
       <div>
@@ -198,7 +198,7 @@ function YearInReview() {
         </p>
       </div>
       <Link href="/recap" className="btn-ghost self-start">
-        Open your recap
+        Open your {me.recapYear} recap
       </Link>
     </section>
   );
