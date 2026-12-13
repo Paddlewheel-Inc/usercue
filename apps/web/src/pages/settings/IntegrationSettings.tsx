@@ -27,7 +27,6 @@ import { EmailInFilter, ImapSettings } from "./EmailInSettings";
 import { GithubSettings } from "./GithubSettings";
 import { ImportSettings } from "./ImportSettings";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
-import { ProjectManagementSettings } from "./ProjectManagementSettings";
 
 export function IntegrationSettings() {
   return (
@@ -35,7 +34,6 @@ export function IntegrationSettings() {
       <WebhookSettings />
       <GithubSettings />
       <IssueTrackerSettings />
-      <ProjectManagementSettings />
       <DiscordRoleSettings />
       <InboundSettings />
       <ImapSettings />

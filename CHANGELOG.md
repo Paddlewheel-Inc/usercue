@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Settings: project management has its own tab, Settings, Project management, next to Integrations. It was a section inside Integrations before. Who can open it and how it works are unchanged.
 - Speed: opening a post takes 4 database round trips instead of 7, the settings page reads the workspace once instead of 10 times, and the trending sort uses a new index on votes, which took a test board with 200,000 votes from 125 ms to 1 ms. The server adds the index on startup. Guests and members no longer download changelog markdown, which only the editor uses, and an unchanged changelog feed is answered with 304 and no body.
 
 - Speed in the browser: a vote refetches 2 fewer lists, the suggestion picker waits for a pause in typing and asks for 8 rows instead of 50, the hCaptcha and reCAPTCHA widgets load only where they are shown, which makes the main script 10 kB smaller gzipped, and avatars load as they come into view. The widget's list of recent updates is kept for a minute and cleared when an update is added, changed or deleted, so only a scheduled update can take up to a minute to show there.

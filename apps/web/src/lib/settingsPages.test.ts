@@ -32,6 +32,16 @@ describe("settingsTextParts", () => {
   });
 
   test("matches whole page names, including names of more than one word", () => {
+    expect(
+      settingsTextParts(
+        "Using the API key from Settings, Project management. Add a key.",
+        everything,
+      ),
+    ).toEqual([
+      "Using the API key from Settings, Project management ",
+      { href: "/admin/settings/project-management" },
+      ". Add a key.",
+    ]);
     expect(settingsTextParts("See Settings, Audit log.", everything)).toEqual([
       "See Settings, Audit log ",
       { href: "/admin/settings/audit" },
@@ -76,9 +86,11 @@ describe("canOpenSettingsPage", () => {
     const triage = viewer(["dashboard", "manage_posts"]);
     expect(canOpenSettingsPage(triage, "tags")).toBe(true);
     expect(canOpenSettingsPage(triage, "integrations")).toBe(false);
+    expect(canOpenSettingsPage(triage, "project-management")).toBe(false);
     expect(canOpenSettingsPage(triage, "security")).toBe(true);
     const admin = viewer(["dashboard", "manage_settings"]);
     expect(canOpenSettingsPage(admin, "integrations")).toBe(true);
+    expect(canOpenSettingsPage(admin, "project-management")).toBe(true);
     expect(canOpenSettingsPage(admin, "users")).toBe(false);
     expect(canOpenSettingsPage(admin, "branding")).toBe(false);
     expect(canOpenSettingsPage(viewer(["manage_users"]), "users")).toBe(true);

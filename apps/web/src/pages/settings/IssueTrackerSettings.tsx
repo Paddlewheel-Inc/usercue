@@ -1,6 +1,7 @@
 import type { IssueTracker } from "@usercue/shared";
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
+import { SettingsText } from "../../components/SettingsText";
 import { CopyField, ErrorText, useToast } from "../../components/ui";
 import {
   useCreateJiraWebhookSecret,
@@ -92,7 +93,7 @@ function LinearSettings({ data }: { data: Settings["linear"] }) {
         </SectionHead>
         {data.usesProjectManagementKey && (
           <p className="px-1 text-[12px] text-muted">
-            Using the API key from Project management. Add one here to use a different key.
+            <SettingsText text="Using the API key from Settings, Project management. Add a key below to use a different one." />
           </p>
         )}
         <label className="flex flex-col gap-1.5">
@@ -231,8 +232,7 @@ function JiraSettings({ data }: { data: Settings["jira"] }) {
         </SectionHead>
         {data.usesProjectManagementToken && (
           <p className="px-1 text-[12px] text-muted">
-            Using the Jira connection from Project management. Fill these in to use a different
-            account.
+            <SettingsText text="Using the Jira connection from Settings, Project management. Fill these in to use a different account." />
           </p>
         )}
         <label className="flex flex-col gap-1.5">

@@ -31,6 +31,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   Bell,
+  BoardView,
   Chart,
   Check,
   CheckSquare,
@@ -136,6 +137,7 @@ import { IntegrationSettings } from "./settings/IntegrationSettings";
 import { LinkSettings } from "./settings/LinkSettings";
 import { MaintenanceSettings } from "./settings/MaintenanceSettings";
 import { NotificationSettings } from "./settings/NotificationSettings";
+import { ProjectManagementSettings } from "./settings/ProjectManagementSettings";
 import { RuleSettings } from "./settings/RuleSettings";
 import { SeasonalThemeSettings } from "./settings/SeasonalThemeSettings";
 import { SecuritySettings } from "./settings/SecuritySettings";
@@ -159,6 +161,7 @@ const TAB_ICONS: Record<SettingsPageId, ComponentType<SVGProps<SVGSVGElement>>> 
   community: Flag,
   notifications: Bell,
   integrations: Plug,
+  "project-management": BoardView,
   analytics: Chart,
   "api-keys": Key,
   team: UsersIcon,
@@ -310,6 +313,8 @@ export function Settings() {
               <NotificationSettings />
             ) : tab === "integrations" ? (
               <IntegrationSettings />
+            ) : tab === "project-management" ? (
+              <ProjectManagementSettings />
             ) : tab === "team" ? (
               <StaffSettings />
             ) : tab === "security" ? (
