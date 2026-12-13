@@ -1,6 +1,7 @@
 import {
   bodyLength,
   buildFormTitle,
+  hasDescription,
   isEmptyHtml,
   LIMITS,
   type PostRequirements,
@@ -68,7 +69,13 @@ export function PostForm({ board, defaultOpen = false }: { board: string; defaul
   return <BoardPostForm key={board} board={board} form={form ?? null} defaultOpen={defaultOpen} />;
 }
 
-const NO_REQUIREMENTS: PostRequirements = { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0 };
+const NO_REQUIREMENTS: PostRequirements = {
+  titleMin: 0,
+  titleMax: 0,
+  bodyMin: 0,
+  bodyMax: 0,
+  bodyRequired: false,
+};
 
 function BoardPostForm({
   board,
@@ -149,14 +156,20 @@ function BoardPostForm({
     requirements.titleMin,
     requirements.titleMax,
   );
+  const onlyRequired = requirements.bodyRequired && !requirements.bodyMin && !requirements.bodyMax;
+  const described = hasDescription(body, form?.template ?? "");
   const bodyHint = formMode
     ? null
-    : lengthHint(
-        "Description",
-        bodyLength(body, form?.template ?? ""),
-        requirements.bodyMin,
-        requirements.bodyMax,
-      );
+    : onlyRequired
+      ? { text: "Description is required", unmet: !described }
+      : lengthHint(
+          "Description",
+          bodyLength(body, form?.template ?? ""),
+          requirements.bodyRequired && !described
+            ? Math.max(requirements.bodyMin, 1)
+            : requirements.bodyMin,
+          requirements.bodyMax,
+        );
   const canPost =
     !mustSignIn &&
     !suspended &&
@@ -350,6 +363,7 @@ function BoardPostForm({
                 value={body}
                 onChange={setBody}
                 maxLength={LIMITS.body}
+                placeholder={requirements.bodyRequired ? "Add more detail" : undefined}
                 mentions
               />
               <Hint hint={bodyHint} show={body !== startBody && !isEmptyHtml(body)} />
