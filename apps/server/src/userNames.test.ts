@@ -204,3 +204,23 @@ test.skipIf(database)("a provider name waits until the two-factor code is accept
     assert.deepEqual(await names(id), ["Provider name", "Provider name"]);
   `),
 );
+
+test.skipIf(database)("a chosen name is still marked as chosen after a backup is restored", () =>
+  withDatabase(`
+    ${provider}
+    import { exportBackup, restoreBackup } from "./apps/server/src/backup";
+    const id = await person("811", "Picked");
+    await db.query("UPDATE users SET name_chosen = 1 WHERE id = ?").run(id);
+    const { document } = await exportBackup(false);
+    assert.equal(document.tables.users.find((u) => u.id === id).name_chosen, 1);
+
+    const staff = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    await restoreBackup(JSON.parse(JSON.stringify(document)), { userId: staff.id, replace: true });
+    const restored = await db.query("SELECT id, name_chosen FROM users WHERE name = 'Picked'").get();
+    assert.equal(restored.name_chosen, 1);
+
+    assert.equal((await signIn("811")).headers.get("Location"), "/");
+    assert.equal((await db.query("SELECT name FROM users WHERE id = ?").get(restored.id)).name, "Picked");
+    assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM users WHERE name = 'Provider name'").get()).n, 0);
+  `),
+);
