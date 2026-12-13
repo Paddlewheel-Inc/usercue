@@ -22,7 +22,7 @@ import { onboardingPending, startOnboarding, visitorGuideEnabled } from "../onbo
 import { noteStaffOrigin } from "../origin";
 import { onlineIndicatorsEnabled } from "../presence";
 import { isPrimaryOwner, setPrimaryOwner } from "../primary-owner";
-import { hasRecap, openRecapYear, recapEnabled } from "../recap";
+import { hasRecap, openRecapYear, pastRecapYear, recapEnabled } from "../recap";
 import { hasOwnerRole, hasPermission, ownerRoleId, staffRoleId } from "../roles";
 import { sessionKey } from "../secret";
 import { startSession } from "../session";
@@ -164,6 +164,7 @@ export const auth = new Hono<AppEnv>()
       hasRecap: Boolean(
         user && recapOn && recapYear !== null && (await hasRecap(user.id, recapYear)),
       ),
+      recapPastYear: user && recapOn ? await pastRecapYear(user.id) : null,
       unreadMessages: user ? await unreadMessages(user.id) : 0,
       onboarding: Boolean(
         user &&

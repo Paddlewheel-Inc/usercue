@@ -56,7 +56,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await app.request("/api/recap?year=1999", { headers: ada })).status, 404);
     const { recapYears } = await import("./apps/server/src/recap");
     const newcomer = await db.query("INSERT INTO users (name, email) VALUES ('New', 'new@example.test') RETURNING id").get();
-    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-11-10T12:00:00Z")), [2027]);
+    assert.deepEqual(await recapYears(newcomer.id, new Date("2027-11-10T12:00:00Z")), []);
+    assert.deepEqual(await recapYears(member.id, new Date("2027-03-01T12:00:00Z")), [2026, 2025, 2024]);
     assert.equal((await app.request("/api/recap?year=2025")).status, 401);
 
     await app.request("/api/community/settings", { method: "PATCH", headers, body: JSON.stringify({ recapEnabled: false }) });
@@ -68,7 +69,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 );
 
 test.skipIf(!process.env.TEST_DATABASE_URL)(
-  "the recap opens on 1 November for the current year and closes when the year ends",
+  "this year's recap opens on 1 November and closes when the year ends, while earlier years stay open",
   () =>
     withDatabase(`
     import { setSystemTime } from "bun:test";
@@ -85,11 +86,12 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       setSystemTime(new Date(iso));
       const me = await (await app.request("/api/auth/me", { headers })).json();
       const res = await app.request(path, { headers });
-      return { open: me.recapYear, has: me.hasRecap, status: res.status, body: await res.json() };
+      return { open: me.recapYear, has: me.hasRecap, past: me.recapPastYear, status: res.status, body: await res.json() };
     };
 
     const october = await on("2026-10-31T23:59:59Z");
     assert.equal(october.open, null);
+    assert.equal(october.past, null);
     assert.equal(october.status, 404);
     assert.equal(october.body.error, "Year in review opens on 1 November. Come back then to see your year.");
 
@@ -102,7 +104,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const newYear = await on("2027-01-01T00:00:00Z", "/api/recap?year=2026");
     assert.equal(newYear.open, null);
-    assert.equal(newYear.status, 404);
+    assert.equal(newYear.past, 2026);
+    assert.equal(newYear.status, 200);
+    assert.equal(newYear.body.posts, 1);
+    const march = await on("2027-03-01T12:00:00Z");
+    assert.equal(march.status, 200);
+    assert.equal(march.body.year, 2026);
+    assert.deepEqual(march.body.years, [2026]);
+    assert.equal((await on("2027-03-01T12:00:00Z", "/api/recap?year=2027")).status, 404);
 
     const nextDecember = await on("2027-12-31T23:59:59Z");
     assert.equal(nextDecember.open, 2027);
@@ -127,7 +136,27 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal(result.body.error, "There's no recap for you this year. Recaps are for people who shared, voted or commented before 1 November. Take part next year to get one.");
       assert.equal((await on("2026-11-20T12:00:00Z", "/api/recap?year=2025", someone.headers)).status, 404);
     }
-    assert.equal((await on("2027-11-20T12:00:00Z", "/api/recap", late.headers)).has, false);
+    const lateNextYear = await on("2027-11-20T12:00:00Z", "/api/recap", late.headers);
+    assert.equal(lateNextYear.has, false);
+    assert.equal(lateNextYear.past, 2026);
+    assert.equal(lateNextYear.body.year, 2026);
+
+    const lastYearOnly = await person("Rae", "rae-token");
+    await db.query("INSERT INTO posts (board_id, title, author_name, author_id, created_at) VALUES (?, 'Old', 'Rae', ?, ?)").run(board.id, lastYearOnly.id, Date.parse("2025-06-01T10:00:00Z") / 1000);
+    const december = await on("2026-12-10T12:00:00Z", "/api/recap", lastYearOnly.headers);
+    assert.equal(december.open, 2026);
+    assert.equal(december.has, false);
+    assert.equal(december.past, 2025);
+    assert.equal(december.status, 200);
+    assert.equal(december.body.year, 2025);
+    assert.deepEqual(december.body.years, [2025]);
+    assert.equal(december.body.posts, 1);
+    assert.equal((await on("2026-12-10T12:00:00Z", "/api/recap?year=2026", lastYearOnly.headers)).status, 404);
+    assert.equal((await on("2026-06-10T12:00:00Z", "/api/recap?year=2025", lastYearOnly.headers)).status, 200);
+    const twoYearsOn = await on("2027-03-01T12:00:00Z", "/api/recap", lastYearOnly.headers);
+    assert.equal(twoYearsOn.past, 2025);
+    assert.equal(twoYearsOn.body.year, 2025);
+    assert.deepEqual(twoYearsOn.body.years, [2025]);
   `),
   30000,
 );

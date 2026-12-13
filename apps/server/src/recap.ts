@@ -80,11 +80,19 @@ const communityQuery = db.query<{ posts: number; shipped: number; people: number
      ) people WHERE author_id IS NOT NULL) AS people`,
 );
 
-const firstYearQuery = db.query<{ first: number | null }>(
-  `SELECT MIN(at)::bigint AS first FROM (
-     SELECT MIN(created_at) AS at FROM posts WHERE author_id = $user
-     UNION ALL SELECT MIN(created_at) FROM comments WHERE author_id = $user
-     UNION ALL SELECT MIN(created_at) FROM votes WHERE user_id = $user
+const activeYearsQuery = db.query<{ year: number }>(
+  `SELECT DISTINCT EXTRACT(YEAR FROM to_timestamp(at) AT TIME ZONE 'UTC')::int AS year FROM (
+     SELECT created_at AS at FROM posts WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff
+     UNION ALL SELECT created_at FROM comments WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff
+     UNION ALL SELECT created_at FROM votes WHERE user_id = $user AND created_at >= $start AND created_at < $cutoff
+   ) activity
+   ORDER BY year DESC`,
+);
+const lastActiveQuery = db.query<{ last: number | null }>(
+  `SELECT MAX(at)::bigint AS last FROM (
+     SELECT MAX(created_at) AS at FROM posts WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff
+     UNION ALL SELECT MAX(created_at) FROM comments WHERE author_id = $user AND created_at >= $start AND created_at < $cutoff
+     UNION ALL SELECT MAX(created_at) FROM votes WHERE user_id = $user AND created_at >= $start AND created_at < $cutoff
    ) activity`,
 );
 const activeBeforeQuery = db.query<{ active: boolean }>(
@@ -126,12 +134,24 @@ export async function hasRecap(userId: number, year: number): Promise<boolean> {
   return (await activeBeforeQuery.get(params))?.active === true;
 }
 
-export async function recapYears(userId: number, now = new Date()): Promise<number[]> {
+const earlierYears = (userId: number, now: Date) => {
   const current = now.getUTCFullYear();
-  const first = (await firstYearQuery.get({ user: userId }))?.first;
-  const started = first ? new Date(Number(first) * 1000).getUTCFullYear() : current;
-  const years: number[] = [];
-  for (let year = current; year >= Math.max(started, current - 9); year--) years.push(year);
+  return {
+    user: userId,
+    start: Date.UTC(current - 9, 0, 1) / 1000,
+    cutoff: Date.UTC(current, 0, 1) / 1000,
+  };
+};
+
+export async function pastRecapYear(userId: number, now = new Date()): Promise<number | null> {
+  const last = (await lastActiveQuery.get(earlierYears(userId, now)))?.last;
+  return last ? new Date(Number(last) * 1000).getUTCFullYear() : null;
+}
+
+export async function recapYears(userId: number, now = new Date()): Promise<number[]> {
+  const open = openRecapYear(now);
+  const years = open !== null && (await hasRecap(userId, open)) ? [open] : [];
+  for (const row of await activeYearsQuery.all(earlierYears(userId, now))) years.push(row.year);
   return years;
 }
 

@@ -188,7 +188,9 @@ function BioField({
 
 function YearInReview() {
   const { data: me } = useMe();
-  if (!me?.recapEnabled || !me.hasRecap || me.recapYear === null) return null;
+  if (!me?.recapEnabled) return null;
+  const year = me.hasRecap && me.recapYear !== null ? me.recapYear : me.recapPastYear;
+  if (year === null) return null;
   return (
     <section className="flex flex-col gap-3">
       <div>
@@ -197,8 +199,8 @@ function YearInReview() {
           A look back at what you shared, voted on, and saw shipped each year. Only you can see it.
         </p>
       </div>
-      <Link href="/recap" className="btn-ghost self-start">
-        Open your {me.recapYear} recap
+      <Link href={`/recap/${year}`} className="btn-ghost self-start">
+        Open your {year} recap
       </Link>
     </section>
   );

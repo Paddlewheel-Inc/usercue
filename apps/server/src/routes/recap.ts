@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import * as v from "valibot";
 import { type AppEnv, rateLimit, requireUser } from "../middleware";
-import { buildRecap, hasRecap, openRecapYear, recapEnabled, recapYears } from "../recap";
+import { buildRecap, openRecapYear, recapEnabled, recapYears } from "../recap";
 import { vValidator } from "../validator";
 
 export const recap = new Hono<AppEnv>()
@@ -15,14 +15,15 @@ export const recap = new Hono<AppEnv>()
       if (!user) return c.json({ error: "Unauthorized" }, 401);
       if (!(await recapEnabled())) return c.json({ error: "Recaps are turned off." }, 404);
       const now = new Date();
-      const open = openRecapYear(now);
-      if (open === null) {
+      const years = await recapYears(user.id, now);
+      const asked = c.req.valid("query").year;
+      if (!asked && years.length === 0 && openRecapYear(now) === null) {
         return c.json(
           { error: "Year in review opens on 1 November. Come back then to see your year." },
           404,
         );
       }
-      if (!(await hasRecap(user.id, open))) {
+      if (!asked && years.length === 0) {
         return c.json(
           {
             error:
@@ -31,10 +32,9 @@ export const recap = new Hono<AppEnv>()
           404,
         );
       }
-      const years = await recapYears(user.id, now);
-      const asked = c.req.valid("query").year;
-      const year = asked ? Number(asked) : open;
-      if (!years.includes(year)) return c.json({ error: "No recap for that year." }, 404);
+      const year = asked ? Number(asked) : years[0];
+      if (year === undefined || !years.includes(year))
+        return c.json({ error: "No recap for that year." }, 404);
       const viewer = { id: user.id, staff: !user.suspended && user.staff };
       return c.json({ years, ...(await buildRecap(viewer, year)) });
     },
