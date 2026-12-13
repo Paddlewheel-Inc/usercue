@@ -120,6 +120,7 @@ async function deliver(options: MentionOptions): Promise<void> {
     await addNotification({
       userId,
       kind: recipient.roleName ? "role" : "mention",
+      actorId: options.authorId,
       actorName: options.authorName,
       actorAvatar: avatar,
       roleName: recipient.roleName,

@@ -86,8 +86,8 @@ const findPost = db.query<{ title: string; category: string }>(
 );
 
 const insertNotices = db.query<{ user_id: number }>(
-  `INSERT INTO notifications (user_id, kind, actor_name, actor_avatar, title, excerpt, path)
-   SELECT u.id, $kind, $actor, $avatar, $title, $excerpt, $path FROM users u
+  `INSERT INTO notifications (user_id, kind, actor_id, actor_name, actor_avatar, title, excerpt, path)
+   SELECT u.id, $kind, $skip::int, $actor, $avatar, $title, $excerpt, $path FROM users u
    WHERE ${followAudienceSql("$post::int")}
      AND ($skip::int IS NULL OR u.id <> $skip::int)
      AND ($dedupe::int = 0

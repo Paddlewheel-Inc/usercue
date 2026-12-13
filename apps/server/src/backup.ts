@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { version } from "../../../package.json";
-import { db, REMOVE_DUPLICATE_VOTES } from "./db";
+import { db, REMOVE_DUPLICATE_VOTES, SYNC_USER_NAMES } from "./db";
 import { forgetPublishedUpdates } from "./embed";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
@@ -328,6 +328,7 @@ export async function restoreBackup(
     }
     if (!doc.tables.workflow_statuses?.length) await defaultStatuses.run();
     await db.exec(REMOVE_DUPLICATE_VOTES);
+    await db.exec(SYNC_USER_NAMES);
 
     const workspaceColumns = (await columns("workspace")).map((col) => col.name);
     const settingColumns = Object.keys(doc.settings).filter(

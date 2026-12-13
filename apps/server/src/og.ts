@@ -350,7 +350,7 @@ function cached(key: string, make: () => Promise<Uint8Array>): Promise<Uint8Arra
 }
 
 function renderDefaultCard(post: OgPost, accent: string, site: string): Promise<Uint8Array> {
-  const key = `post:${post.id}:${post.status}:${hash(post.og_title || post.title)}:${hash(post.body)}:${accent}:${hash(site)}`;
+  const key = `post:${post.id}:${post.status}:${hash(post.og_title || post.title)}:${hash(post.body)}:${hash(post.author_name)}:${accent}:${hash(site)}`;
   return cached(key, () =>
     rasterize(
       card({
