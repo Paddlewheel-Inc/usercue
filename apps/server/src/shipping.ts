@@ -30,19 +30,23 @@ const queueEmails = db.query(
    SELECT u.id, $post::int, $body ${audience} AND u.email_updates = 1 AND u.email <> ''`,
 );
 
-export async function queueShipped(postId: number, requestOrigin: string) {
+export async function queueShipped(
+  postId: number,
+  requestOrigin: string,
+  path = `/post/${postId}`,
+): Promise<boolean> {
   const post = await findShipped.get(postId);
-  if (!post || !(await notifyVotersEnabled()) || !(await claimNotice.get(postId))) return;
-  const path = `/post/${postId}`;
+  if (!post || !(await notifyVotersEnabled()) || !(await claimNotice.get(postId))) return false;
   await notifyAudience.run({ post: postId, title: post.title, status: post.status_name, path });
   await pruneAudience.run({ post: postId, keep: KEEP_PER_USER });
   const origin = emailOrigin(requestOrigin);
   if (origin && (await emailEnabled())) {
     await queueEmails.run({
       post: postId,
-      body: JSON.stringify({ title: post.title, statusName: post.status_name, origin }),
+      body: JSON.stringify({ title: post.title, statusName: post.status_name, origin, path }),
     });
   }
+  return true;
 }
 
 const recipient = db.query<{ email: string }>(
@@ -52,8 +56,8 @@ const recipient = db.query<{ email: string }>(
 export async function deliverShippedEmail(userId: number, postId: number, body: string) {
   const voter = await recipient.get(userId);
   if (!voter || !(await notifyVotersEnabled()) || !(await emailEnabled())) return;
-  const { origin, title, statusName } = JSON.parse(body);
-  const url = `${origin}/post/${postId}`;
+  const { origin, title, statusName, path } = JSON.parse(body);
+  const url = `${origin}${typeof path === "string" && path.startsWith("/post/") ? path : `/post/${postId}`}`;
   const result = await sendNotice({
     kind: "shipped",
     userId,

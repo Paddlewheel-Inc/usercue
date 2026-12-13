@@ -474,10 +474,12 @@ const addComment = (
   roles: RoleRef[],
   cooldown: Cooldown | null,
   bot = false,
+  lockPost = false,
 ) =>
   db.transaction(async () => {
     const wait = await claimCooldown(cooldown);
-    if (wait > 0) return { wait, row: undefined };
+    if (wait > 0) return { wait, row: undefined, status: undefined };
+    const locked = lockPost ? await findPostStatus.get(postId) : undefined;
     const comment = await insertComment.get(
       postId,
       parentId,
@@ -489,6 +491,7 @@ const addComment = (
     await bumpComments.run(postId);
     return {
       wait,
+      status: locked?.status,
       row: comment
         ? {
             ...comment,
@@ -726,8 +729,8 @@ async function moveStatus(
   const origin = publicOrigin(c);
   await insertStatusChange.run(id, status, actor?.id ?? null, actor?.name ?? "Team");
   await clearArchive.run(id);
-  await queueShipped(id, origin);
-  await queueStatusNotice(
+  const shipped = await queueShipped(id, origin, options.path);
+  const noticed = await queueStatusNotice(
     id,
     status,
     { id: actor?.id ?? null, name: actor?.name ?? "Team", avatar: actor?.avatarUrl },
@@ -742,6 +745,7 @@ async function moveStatus(
     const next = await pickNextAssignee();
     if (next) await setAssignee.run(next.id, id);
   }
+  return shipped || noticed;
 }
 
 function announceStatusMove(
@@ -1110,19 +1114,22 @@ export const posts = new Hono<AppEnv>()
           team?.staff ? team.roles : [],
           cooldown,
           Boolean(team?.bot),
+          status !== undefined,
         );
-        if (!added.row || status === undefined) return { added, previous: null };
-        const current = await findPostStatus.get(id);
-        if (!current || current.status === status) return { added, previous: null };
+        if (!added.row || status === undefined) return { added, previous: null, notified: false };
+        const current = added.status;
+        if (current === undefined || current === status) {
+          return { added, previous: null, notified: false };
+        }
         await applyUpdate(id, { status });
-        await moveStatus(c, id, status, {
+        const notified = await moveStatus(c, id, status, {
           mode,
           assigning: false,
           path: `/post/${id}#comment-${added.row.id}`,
         });
-        return { added, previous: current.status };
+        return { added, previous: current, notified };
       });
-      const { added, previous } = result;
+      const { added, previous, notified } = result;
       if (added.wait > 0) return cooldownRefusal(c, "comment", added.wait);
       const row = added.row;
       if (!row) return c.json({ error: "Could not create comment" }, 500);
@@ -1174,7 +1181,7 @@ export const posts = new Hono<AppEnv>()
           authorId: team?.id ?? null,
           authorStaff: Boolean(team?.staff),
         }).then(() =>
-          team?.staff && previous === null
+          team?.staff && !notified
             ? notifyStaffComment({
                 postId: id,
                 commentId: row.id,

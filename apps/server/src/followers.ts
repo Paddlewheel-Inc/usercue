@@ -139,10 +139,10 @@ export async function queueStatusNotice(
   actor: { id: number | null; name: string; avatar?: string | null },
   requestOrigin: string,
   path = `/post/${postId}`,
-) {
-  if (!(await notifyVotersEnabled())) return;
+): Promise<boolean> {
+  if (!(await notifyVotersEnabled())) return false;
   const post = await findPost.get(postId);
-  if (!post || post.category === "complete") return;
+  if (!post || post.category === "complete") return false;
   await fanOut(
     postId,
     {
@@ -156,6 +156,7 @@ export async function queueStatusNotice(
     },
     requestOrigin,
   );
+  return true;
 }
 
 export async function notifyStaffComment(options: {

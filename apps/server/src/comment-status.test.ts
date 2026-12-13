@@ -94,3 +94,40 @@ run("only people who can change the status can move a post while commenting", ()
   `,
   ),
 );
+
+run("comments and moves on the same post at the same time all go through", () =>
+  withDatabase(
+    staffSession +
+      setup +
+      `
+    const statuses = ["planned", "in_progress", "planned", "in_progress", "planned", "in_progress"];
+    const results = await Promise.all(statuses.flatMap((status, i) => [
+      comment({ body: "<p>Move " + i + "</p>", status }),
+      comment({ body: "<p>Plain " + i + "</p>" }, follower.headers),
+    ]));
+    const codes = await Promise.all(results.map(async (res) => res.status + " " + (res.status === 201 ? "" : await res.text())));
+    assert.deepEqual(codes.filter((code) => !code.startsWith("201")), []);
+    assert.equal(await commentCount(), 12);
+  `,
+  ),
+);
+
+run("moving to Complete while commenting sends one notice that opens the comment, every time", () =>
+  withDatabase(
+    staffSession +
+      setup +
+      `
+    const first = await (await comment({ body: "<p>Shipped in 2.1</p>", status: "complete" })).json();
+    assert.deepEqual(await notices(), [
+      { kind: "shipped", path: "/post/" + postId + "#comment-" + first.id, excerpt: "Complete" },
+    ]);
+
+    const back = await (await comment({ body: "<p>Reopened, found a bug</p>", status: "planned" })).json();
+    const again = await (await comment({ body: "<p>Fixed in 2.2</p>", status: "complete" })).json();
+    const all = await notices();
+    assert.equal(all.length, 3);
+    assert.deepEqual(all[1], { kind: "status", path: "/post/" + postId + "#comment-" + back.id, excerpt: "Planned" });
+    assert.deepEqual(all[2], { kind: "comment", path: "/post/" + postId + "#comment-" + again.id, excerpt: "Fixed in 2.2" });
+  `,
+  ),
+);
