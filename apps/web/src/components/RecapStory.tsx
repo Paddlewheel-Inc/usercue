@@ -3,7 +3,6 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
-  type Ref,
   useCallback,
   useEffect,
   useRef,
@@ -14,14 +13,8 @@ import { useReducedMotion } from "../lib/motion";
 import type { RecapData } from "../lib/recap";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Close, Pause, Play } from "./icons";
 import { Logo } from "./PublicLayout";
+import { TONES, type Tone } from "./RecapCover";
 
-type Tone = "vivid" | "deep" | "ink";
-
-const TONES: Record<Tone, string> = {
-  vivid: "color-mix(in oklab, var(--accent) 55%, black)",
-  deep: "color-mix(in oklab, var(--accent) 38%, black)",
-  ink: "color-mix(in oklab, var(--accent) 16%, black)",
-};
 const TONE_ORDER: Tone[] = ["vivid", "deep", "ink"];
 
 interface Scene {
@@ -602,50 +595,6 @@ function scenesFor(
     },
   );
   return scenes;
-}
-
-export function RecapCover({
-  year,
-  onPlay,
-  ref,
-}: {
-  year: number;
-  onPlay: () => void;
-  ref?: Ref<HTMLButtonElement>;
-}) {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onPlay}
-      className="group relative isolate flex h-32 w-full items-center gap-4 overflow-hidden rounded-[22px] px-5 text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:h-44 sm:gap-5 sm:px-8"
-      style={{ backgroundColor: TONES.vivid }}
-    >
-      <span
-        aria-hidden="true"
-        className="absolute -top-20 -right-12 -z-10 size-40 rounded-full bg-accent transition-transform duration-500 group-hover:scale-110 sm:-top-24 sm:-right-16 sm:size-80"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute -right-1 -bottom-4 -z-10 text-[64px] leading-none font-extrabold tracking-[-0.07em] sm:-right-2 sm:-bottom-8 sm:text-[150px]"
-        style={{ color: TONES.ink }}
-      >
-        {year}
-      </span>
-      <span
-        className="grid size-14 shrink-0 place-items-center rounded-full bg-white shadow-lg transition-transform duration-200 group-hover:scale-105 group-active:scale-95 sm:size-16"
-        style={{ color: TONES.ink }}
-      >
-        <Play width={24} height={24} className="translate-x-px" />
-      </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-[19px] leading-tight font-semibold tracking-tight sm:text-[22px]">
-          Replay your {year}
-        </span>
-        <span className="hidden text-[13px] text-white/90 sm:block">One highlight at a time</span>
-      </span>
-    </button>
-  );
 }
 
 const ROUND =

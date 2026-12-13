@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
-import { RecapCover, RecapStory } from "../components/RecapStory";
+import { RecapCover } from "../components/RecapCover";
+import { RecapStory } from "../components/RecapStory";
 import { Select } from "../components/Select";
 import { Empty } from "../components/ui";
 import { isGone } from "../lib/api";
 import { useMe } from "../lib/queries";
-import { useRecap } from "../lib/recap";
+import { markRecapNotice, useRecap } from "../lib/recap";
 import { usePageTitle } from "../lib/title";
 import { useWorkflow } from "../lib/workflow";
 
@@ -36,6 +37,10 @@ export function Recap() {
   const signedIn = Boolean(me?.user);
   const open = me?.recapYear ?? null;
   const ready = Boolean(me?.hasRecap);
+  const userId = me?.user?.id;
+  useEffect(() => {
+    if (userId !== undefined && open !== null && ready) markRecapNotice(userId, open, "dismissed");
+  }, [userId, open, ready]);
   const { data, isLoading, error } = useRecap(
     asked,
     signedIn && Boolean(me?.recapEnabled) && open !== null && ready,
