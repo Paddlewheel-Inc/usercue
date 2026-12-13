@@ -21,7 +21,7 @@ const writeShow = db.query(
 const findOnline = db.query<{ id: number }>(
   `SELECT u.id FROM users u
    WHERE u.id IN (SELECT value::int FROM jsonb_array_elements_text($ids::text::jsonb))
-     AND u.show_online = 1 AND u.profile_hidden = 0 AND u.suspended = 0
+     AND u.show_online = 1 AND u.profile_hidden = 0 AND u.suspended = 0 AND u.kind = 'person'
      AND u.last_seen_at >= EXTRACT(EPOCH FROM NOW())::BIGINT - $window::int
    ORDER BY u.id`,
 );

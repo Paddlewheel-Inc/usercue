@@ -130,6 +130,7 @@ interface CommentRow {
   is_team: number;
   created_at: number;
   author_avatar: string | null;
+  author_kind: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
 }
@@ -221,7 +222,7 @@ const deleteEntry = db.query("DELETE FROM changelog_entries WHERE id = ?");
 
 const listComments = db.query<CommentRow>(
   `SELECT c.id, c.entry_id, c.author_id, c.author_name, c.body, c.is_team, c.created_at,
-          u.avatar_url AS author_avatar,
+          u.avatar_url AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
    FROM changelog_comments c
@@ -231,7 +232,7 @@ const listComments = db.query<CommentRow>(
 );
 const findComment = db.query<CommentRow>(
   `SELECT c.id, c.entry_id, c.author_id, c.author_name, c.body, c.is_team, c.created_at,
-          u.avatar_url AS author_avatar,
+          u.avatar_url AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
    FROM changelog_comments c
@@ -319,7 +320,7 @@ const insertContributor = db.query(
 );
 const findUser = db.query<{ id: number }>("SELECT id FROM users WHERE id = ?");
 const listPeople = db.query<PersonRow>(
-  "SELECT id, name, avatar_url FROM users WHERE suspended = 0 ORDER BY lower(name), id",
+  "SELECT id, name, avatar_url FROM users WHERE suspended = 0 AND kind = 'person' ORDER BY lower(name), id",
 );
 
 function roleBadges(roles: unknown, permissions: string | null) {
@@ -492,6 +493,7 @@ function serializeComment(row: CommentRow, viewer: { id: number; staff: boolean 
     id: row.id,
     authorName: row.author_name,
     authorAvatar: row.author_avatar || null,
+    bot: row.author_kind === "bot",
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     body: row.body,
     isTeam: row.is_team === 1,

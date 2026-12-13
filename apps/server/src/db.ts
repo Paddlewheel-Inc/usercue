@@ -1502,6 +1502,12 @@ const MIGRATE = `
   SET permissions = (permissions::jsonb || '["manage_maintenance"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_maintenance"]'::jsonb;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS co_owner INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'person';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  CREATE INDEX IF NOT EXISTS users_kind ON users(kind) WHERE kind <> 'person';
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["manage_bots"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["manage_bots"]'::jsonb;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 

@@ -37,7 +37,12 @@ const countPendingInvites = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM invites WHERE accepted_at IS NULL AND expires_at > ?",
 );
 
+const countBots = db.query<{ n: number }>(
+  "SELECT COUNT(*)::int AS n FROM users WHERE kind = 'bot'",
+);
+
 const usage: Record<PlanLimitKey, () => Promise<number>> = {
+  bots: async () => (await countBots.get())?.n ?? 0,
   staffSeats: async () => {
     const now = Math.floor(Date.now() / 1000);
     const staff = await countWithPermission("dashboard");

@@ -20,7 +20,7 @@ import { notifyVotersEnabled, workspaceBranding } from "./workspace";
 
 export type FollowSource = "author" | "vote" | "comment" | "manual";
 
-export const followAudienceSql = (post: string) => `u.suspended = 0 AND (
+export const followAudienceSql = (post: string) => `u.suspended = 0 AND u.kind = 'person' AND (
   EXISTS (SELECT 1 FROM post_followers f WHERE f.post_id = ${post} AND f.user_id = u.id AND f.following = 1)
   OR (EXISTS (SELECT 1 FROM votes v WHERE v.post_id = ${post} AND v.user_id = u.id)
     AND NOT EXISTS (SELECT 1 FROM post_followers f WHERE f.post_id = ${post} AND f.user_id = u.id)))

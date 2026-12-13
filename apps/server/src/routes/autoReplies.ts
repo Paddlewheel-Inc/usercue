@@ -38,7 +38,7 @@ const listStaff = db.query<{
   permissions: string | null;
 }>(
   `SELECT u.id, u.name, u.avatar_url, ${userPermissionsSql("u.id")} AS permissions
-   FROM users u WHERE u.suspended = 0 ORDER BY lower(u.name), u.id`,
+   FROM users u WHERE u.suspended = 0 AND u.kind = 'person' ORDER BY lower(u.name), u.id`,
 );
 const findTag = db.query<{ id: number; name: string }>("SELECT id, name FROM tags WHERE id = ?");
 const findReply = db.query<{

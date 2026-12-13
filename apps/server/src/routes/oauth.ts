@@ -68,7 +68,9 @@ const upsertProvider = db.query(
 );
 const deleteProvider = db.query("DELETE FROM oauth_providers WHERE provider = ?");
 
-const findUserByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
+const findUserByEmail = db.query<{ id: number }>(
+  "SELECT id FROM users WHERE email = ? AND kind = 'person'",
+);
 const findUserByOAuth = db.query<{ user_id: number }>(
   "SELECT user_id FROM oauth_accounts WHERE provider = ? AND subject = ?",
 );

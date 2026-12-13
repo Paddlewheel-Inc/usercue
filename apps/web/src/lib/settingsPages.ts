@@ -51,6 +51,7 @@ export const SETTINGS_PAGES = [
   { id: "team", href: "/admin/settings/team", label: "Team", group: "people" },
   { id: "users", href: "/admin/settings/users", label: "Users", group: "people" },
   { id: "roles", href: "/admin/settings/roles", label: "Roles", group: "people" },
+  { id: "bots", href: "/admin/settings/bots", label: "Bots", group: "people" },
   { id: "staff-page", href: "/admin/settings/staff-page", label: "Staff page", group: "people" },
   { id: "auth", href: "/admin/settings/auth", label: "Authentication", group: "security" },
   { id: "captchas", href: "/admin/settings/captchas", label: "Captchas", group: "security" },
@@ -99,6 +100,7 @@ export function canOpenSettingsPage(me: Viewer, id: SettingsPageId): boolean {
     return can(me, "manage_boards");
   }
   if (id === "users") return can(me, "manage_users");
+  if (id === "bots") return can(me, "manage_bots");
   if (id === "api-keys" || id === "security") return can(me, "dashboard");
   return can(me, "manage_roles");
 }

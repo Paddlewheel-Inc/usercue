@@ -85,7 +85,7 @@ const findEntryByUser = db.query<{ id: number }>(
 );
 const listMembers = db.query<MemberRow>(
   `SELECT u.id, u.name, u.avatar_url FROM users u
-   WHERE u.suspended = 0 AND ${isTeamSql}
+   WHERE u.suspended = 0 AND u.kind = 'person' AND ${isTeamSql}
    ORDER BY LOWER(u.name), u.id`,
 );
 const nextPosition = db.query<{ n: number }>(

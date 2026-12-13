@@ -210,7 +210,7 @@ const setCursor = db.query("UPDATE workspace SET assignment_cursor = ? WHERE id 
 const listStaff = db.query<{ id: number; name: string; avatar_url: string | null }>(
   `SELECT u.id, u.name, u.avatar_url
    FROM users u
-   WHERE u.suspended = 0 AND ${userStaffSql("u.id")}
+   WHERE u.suspended = 0 AND u.kind = 'person' AND ${userStaffSql("u.id")}
    ORDER BY u.id`,
 );
 

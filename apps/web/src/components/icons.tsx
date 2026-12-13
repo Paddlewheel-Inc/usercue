@@ -336,6 +336,12 @@ export const Key = (p: P) => (
     <path d="m7.4 8.6 6-6M11 5l1.8 1.8M9.3 6.7l1.4 1.4" />
   </Icon>
 );
+export const BotIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.5" y="5" width="11" height="8" rx="2.2" />
+    <path d="M8 5V2.6M6 9h.01M10 9h.01M1 8.5v1.5M15 8.5v1.5" />
+  </Icon>
+);
 export const Lock = (p: P) => (
   <Icon {...p}>
     <rect x="3" y="7" width="10" height="6.5" rx="1.6" />

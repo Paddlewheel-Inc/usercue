@@ -94,6 +94,9 @@ describe("canOpenSettingsPage", () => {
     expect(canOpenSettingsPage(admin, "users")).toBe(false);
     expect(canOpenSettingsPage(admin, "branding")).toBe(false);
     expect(canOpenSettingsPage(viewer(["manage_users"]), "users")).toBe(true);
+    expect(canOpenSettingsPage(admin, "bots")).toBe(false);
+    expect(canOpenSettingsPage(viewer(["manage_users"]), "bots")).toBe(false);
+    expect(canOpenSettingsPage(viewer(["dashboard", "manage_bots"]), "bots")).toBe(true);
     expect(canOpenSettingsPage(viewer(["manage_roles"]), "roles")).toBe(true);
   });
 });

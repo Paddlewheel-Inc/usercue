@@ -89,11 +89,15 @@ const listUserRoleIds = db.query<{ role_id: number }>(
 );
 const countWithPerm = db.query<{ n: number }>(
   `SELECT COUNT(DISTINCT ur.user_id)::int AS n
-   FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-   WHERE r.permissions::jsonb @> ?::text::jsonb`,
+   FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id
+   WHERE r.permissions::jsonb @> ?::text::jsonb AND u.kind = 'person'`,
 );
 const countRoleHolders = db.query<{ n: number }>(
   "SELECT COUNT(DISTINCT user_id)::int AS n FROM user_roles WHERE role_id = ?",
+);
+const countRolePeople = db.query<{ n: number }>(
+  `SELECT COUNT(DISTINCT ur.user_id)::int AS n FROM user_roles ur JOIN users u ON u.id = ur.user_id
+   WHERE ur.role_id = ? AND u.kind = 'person'`,
 );
 
 export function parsePermissions(raw: string | null | undefined): Permission[] {
@@ -154,6 +158,10 @@ export async function countWithPermission(permission: Permission): Promise<numbe
 
 export async function countOwners(): Promise<number> {
   return (await countRoleHolders.get(await ownerRoleId()))?.n ?? 0;
+}
+
+export async function countRolePeopleOnly(roleId: number): Promise<number> {
+  return (await countRolePeople.get(roleId))?.n ?? 0;
 }
 
 export async function countRoleUsers(roleId: number): Promise<number> {

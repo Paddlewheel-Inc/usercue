@@ -5,7 +5,14 @@ import { secureHeaders } from "hono/secure-headers";
 import { EMBED_SCRIPT, publishedUpdates } from "./embed";
 import { announceChanges } from "./live";
 import { maintenanceGate, maintenanceGateForCookies } from "./maintenance";
-import { type AppEnv, identify, requireApiKey, sameOriginWrites, toPublicUser } from "./middleware";
+import {
+  type AppEnv,
+  identify,
+  refuseBotAccountChanges,
+  requireApiKey,
+  sameOriginWrites,
+  toPublicUser,
+} from "./middleware";
 import { ai } from "./routes/ai";
 import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
 import { auth } from "./routes/auth";
@@ -13,6 +20,7 @@ import { autoReplies } from "./routes/autoReplies";
 import { backup } from "./routes/backup";
 import { boardForms } from "./routes/boardForms";
 import { boards } from "./routes/boards";
+import { bots } from "./routes/bots";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { changelogSubscribers } from "./routes/changelogSubscribers";
@@ -71,6 +79,7 @@ import { guardPostPaths } from "./visibility";
 
 const publicApi = new Hono<AppEnv>()
   .use("*", requireApiKey)
+  .use("/auth/*", refuseBotAccountChanges)
   .use("*", maintenanceGate)
   .use("/posts/*", guardPostPaths)
   .route("/workflow", workflow)
@@ -88,6 +97,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/tags", tags)
   .route("/settings", health)
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
+  .route("/settings/bots", bots)
   .route("/settings", settings)
   .route("/integrations", integrations)
   .route("/changelog", changelog)
@@ -150,6 +160,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", emailIn)
   .route("/settings", health)
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
+  .route("/settings/bots", bots)
   .route("/settings", settings)
   .route("/security", security)
   .route("/maintenance", maintenance)

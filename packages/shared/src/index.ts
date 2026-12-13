@@ -218,6 +218,7 @@ export const PERMISSIONS = [
   "manage_roles",
   "manage_staff",
   "manage_staff_page",
+  "manage_bots",
   "manage_maintenance",
   "view_development",
   "view_previews",
@@ -294,6 +295,12 @@ export const PERMISSION_META: Record<
     description: "Edit the public staff page. Also needs Dashboard.",
     group: "Workspace",
   },
+  manage_bots: {
+    label: "Manage bots",
+    description:
+      "Create bots, choose their roles, and make API keys for them. Bots can only get permissions you have.",
+    group: "People",
+  },
   manage_maintenance: {
     label: "Maintenance mode",
     description:
@@ -369,6 +376,12 @@ export const MAINTENANCE_LIMITS = { reason: 500 } as const;
 
 export const MAINTENANCE_DEFAULT_REASON =
   "This site is down for maintenance. Please check back soon.";
+
+export const USER_KINDS = ["person", "bot"] as const;
+export type UserKind = (typeof USER_KINDS)[number];
+export type AuthorKind = UserKind | "guest";
+
+export const BOT_LIMITS = { name: 60, keys: 20 } as const;
 
 export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
 

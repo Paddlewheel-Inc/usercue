@@ -96,7 +96,7 @@ const insertBoard = db.query(
   "INSERT INTO boards (slug, name) VALUES (?, ?) ON CONFLICT (slug) DO NOTHING",
 );
 const findUser = db.query<{ id: number; password_hash: string }>(
-  "SELECT id, password_hash FROM users WHERE email = ?",
+  "SELECT id, password_hash FROM users WHERE email = ? AND kind = 'person'",
 );
 const findPassword = db.query<{ password_hash: string }>(
   "SELECT password_hash FROM users WHERE id = ?",

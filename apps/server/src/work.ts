@@ -125,7 +125,7 @@ export function serializeTask(row: TaskRow, today: string) {
 const findStaff = db.query<{ id: number }>(
   `SELECT u.id
    FROM users u
-   WHERE u.id = ? AND u.suspended = 0 AND ${userPermissionsSql("u.id")} LIKE '%"dashboard"%'`,
+   WHERE u.id = ? AND u.suspended = 0 AND u.kind = 'person' AND ${userPermissionsSql("u.id")} LIKE '%"dashboard"%'`,
 );
 const findPost = db.query<{ id: number; title: string }>(
   "SELECT id, title FROM posts WHERE id = ?",

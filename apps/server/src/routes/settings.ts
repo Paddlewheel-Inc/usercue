@@ -59,6 +59,7 @@ import { publicOrigin } from "../oauth";
 import { emailOrigin, jobOrigin } from "../origin";
 import { isPrimaryOwner, primaryOwnerId } from "../primary-owner";
 import {
+  countRolePeopleOnly,
   countRoleUsers,
   countWithPermission,
   encodePermissions,
@@ -89,11 +90,12 @@ import {
 } from "../workspace";
 
 const INVITE_TTL = 60 * 60 * 24 * 7;
-const allowedIpsInput = v.pipe(
+const BOT_ELSEWHERE = "This is a bot. Change it in Settings, Bots.";
+export const allowedIpsInput = v.pipe(
   v.array(v.pipe(v.string(), v.maxLength(64))),
   v.maxLength(IP_RULE_LIMIT, `Add up to ${IP_RULE_LIMIT} addresses or ranges.`),
 );
-const ipRuleError = (value: string) =>
+export const ipRuleError = (value: string) =>
   `“${value}” is not an IP address or CIDR range, like 203.0.113.7 or 2001:db8::/32.`;
 const countEnabledProviders = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_providers WHERE enabled = 1",
@@ -204,6 +206,7 @@ export interface UserListRow {
   created_at: number;
   suspended: number;
   co_owner: number;
+  kind: string;
   role_id: number | null;
   role_name: string | null;
   permissions: string | null;
@@ -223,21 +226,22 @@ const listStaff = db.query<StaffRow>(
           ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
-   WHERE ${userStaffSql("u.id")}
+   WHERE u.kind = 'person' AND ${userStaffSql("u.id")}
    ORDER BY u.created_at, u.id`,
 );
 const listUsers = db.query<UserListRow>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.co_owner,
-          u.role_id,
+          u.kind, u.role_id,
           r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
    LEFT JOIN roles r ON r.id = u.role_id
+   WHERE u.kind = 'person'
    ORDER BY u.created_at DESC, u.id DESC`,
 );
 export const findPerson = db.query<UserListRow>(
   `SELECT u.id, u.email, u.name, u.avatar_url, u.bio, u.created_at, u.suspended, u.co_owner,
-          u.role_id,
+          u.kind, u.role_id,
           r.name AS role_name,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles
    FROM users u
@@ -1148,6 +1152,7 @@ export const settings = new Hono<AppEnv>()
       if (!Number.isInteger(id)) return c.json({ error: "Invalid user" }, 400);
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "User not found" }, 404);
+      if (person.kind === "bot") return c.json({ error: BOT_ELSEWHERE }, 400);
       const actor = c.get("user");
       if (actor?.id === id)
         return c.json({ error: "You cannot change your own account here." }, 400);
@@ -1226,6 +1231,7 @@ export const settings = new Hono<AppEnv>()
       if (!Number.isInteger(id)) return c.json({ error: "Invalid user" }, 400);
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "User not found" }, 404);
+      if (person.kind === "bot") return c.json({ error: BOT_ELSEWHERE }, 400);
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
       const denied = await protectOwner(c, person, true);
       if (denied) return denied;
@@ -1247,6 +1253,7 @@ export const settings = new Hono<AppEnv>()
       if (!Number.isInteger(id)) return c.json({ error: "Invalid user" }, 400);
       const person = await findPerson.get(id);
       if (!person) return c.json({ error: "User not found" }, 404);
+      if (person.kind === "bot") return c.json({ error: BOT_ELSEWHERE }, 400);
       const denied = await protectOwner(c, person, false);
       if (denied) return denied;
       await clearBio.run(id);
@@ -1372,7 +1379,7 @@ export const settings = new Hono<AppEnv>()
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
-      const adding = grantsStaff ? await countRoleUsers(id) : 0;
+      const adding = grantsStaff ? await countRolePeopleOnly(id) : 0;
       const outcome = await withinPlanLimit("staffSeats", adding, () =>
         updateRole.run(name, encodePermissions(permissions), iconUrl, id),
       );
@@ -1457,7 +1464,7 @@ export const settings = new Hono<AppEnv>()
       if (!Number.isInteger(id)) return c.json({ error: "Invalid staff member" }, 400);
       if (c.get("user")?.id === id) return c.json({ error: "You cannot remove yourself." }, 400);
       const person = await findPerson.get(id);
-      if (!person) return c.json({ error: "Staff member not found" }, 404);
+      if (!person || person.kind === "bot") return c.json({ error: "Staff member not found" }, 404);
       const denied = await protectOwner(c, person, true);
       if (denied) return denied;
       if ((await countWithPermission("dashboard")) <= 1) {

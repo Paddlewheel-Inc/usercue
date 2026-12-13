@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "wouter";
+import { BotBadge } from "../components/BotBadge";
 import { Comment } from "../components/icons";
 import { MessageDialog } from "../components/MessageDialog";
 import { RichText } from "../components/RichText";
@@ -90,6 +91,7 @@ export function Profile() {
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight">
             {profile.name}
+            {profile.bot && <BotBadge />}
             <RoleStack roles={profile.roles} />
           </h1>
           {profile.title && <p className="text-[13px] text-muted">{profile.title}</p>}

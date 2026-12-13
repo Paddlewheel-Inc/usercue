@@ -54,7 +54,7 @@ const listModerators = db.query<{ id: number }>(
    FROM users u
    JOIN user_roles ur ON ur.user_id = u.id
    JOIN roles r ON r.id = ur.role_id
-   WHERE u.suspended = 0 AND r.permissions::jsonb @> '["manage_posts"]'::jsonb
+   WHERE u.suspended = 0 AND u.kind = 'person' AND r.permissions::jsonb @> '["manage_posts"]'::jsonb
      AND ${userStaffSql("u.id")}
    ORDER BY u.id
    LIMIT 50`,

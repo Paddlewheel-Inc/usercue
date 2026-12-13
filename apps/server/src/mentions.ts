@@ -8,11 +8,11 @@ import { unsubscribeLinks } from "./unsubscribe";
 import { userCanViewPost } from "./visibility";
 
 const findUser = db.query<{ id: number; email: string | null }>(
-  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id = ? AND suspended = 0",
+  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id = ? AND suspended = 0 AND kind = 'person'",
 );
 const findRole = db.query<{ id: number; name: string }>("SELECT id, name FROM roles WHERE id = ?");
 const listRoleMembers = db.query<{ id: number; email: string | null }>(
-  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id IN (SELECT user_id FROM user_roles WHERE role_id = ?) AND suspended = 0 ORDER BY id LIMIT 200",
+  "SELECT id, CASE WHEN email_updates = 1 THEN email END AS email FROM users WHERE id IN (SELECT user_id FROM user_roles WHERE role_id = ?) AND suspended = 0 AND kind = 'person' ORDER BY id LIMIT 200",
 );
 const findAvatar = db.query<{ avatar_url: string | null }>(
   "SELECT avatar_url FROM users WHERE id = ?",

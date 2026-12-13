@@ -25,6 +25,7 @@ import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { useTaskStaff } from "../lib/workQueries";
 import { FieldValues } from "./BoardFields";
+import { BotBadge } from "./BotBadge";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { PropertyRow, SectionTitle } from "./details";
 import { EditedLabel } from "./EditHistory";
@@ -184,6 +185,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                   online={post.authorId != null && presence.has(post.authorId)}
                 />
                 <AuthorName id={post.authorId} name={post.authorName} className="text-fg" />
+                {post.authorKind === "bot" && <BotBadge />}
                 <RoleStack roles={post.authorRoles} />
                 <span className="text-faint">·</span>
                 <span>{timeAgo(post.createdAt)}</span>
@@ -967,6 +969,7 @@ function CommentItem({
             name={comment.authorName}
             className="text-[13px] font-medium"
           />
+          {comment.authorKind === "bot" && <BotBadge />}
           <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
           {comment.editedAt != null && (

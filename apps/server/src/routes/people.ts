@@ -18,7 +18,7 @@ interface RoleRow {
 const listPeople = db.query<PersonRow>(
   `SELECT id, name, avatar_url
    FROM users
-   WHERE suspended = 0
+   WHERE suspended = 0 AND kind = 'person'
      AND ($q::text IS NULL OR lower(name) LIKE $q ESCAPE '\\')
    ORDER BY lower(name), id
    LIMIT 20`,

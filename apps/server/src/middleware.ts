@@ -38,6 +38,7 @@ export interface SessionUser {
   emailDigest: boolean;
   twoFactor: boolean;
   twoFactorRequired: boolean;
+  bot: boolean;
 }
 
 export interface VisitorIdentity {
@@ -91,6 +92,7 @@ interface SessionRow {
   totp_enabled?: number;
   require_two_factor?: number;
   source?: string;
+  kind?: string;
 }
 
 const sessionSql = (where: string) =>
@@ -103,7 +105,7 @@ const sessionSql = (where: string) =>
    FROM sessions s
    JOIN users u ON u.id = s.user_id
    LEFT JOIN roles r ON r.id = u.role_id
-   WHERE s.id = ? AND s.expires_at > ? ${where}`;
+   WHERE s.id = ? AND s.expires_at > ? AND u.kind = 'person' ${where}`;
 
 const findSession = db.query<SessionRow, [string, number]>(sessionSql("AND s.source <> 'embed'"));
 const findEmbedSession = db.query<SessionRow, [string, number]>(
@@ -133,7 +135,7 @@ interface ApiKeySessionRow extends SessionRow {
 
 const findApiKeySession = db.query<ApiKeySessionRow>(
   `SELECT k.id AS api_key_id, u.id, u.email, u.name, u.avatar_url, u.role_id, u.suspended,
-          u.email_updates, u.email_digest,
+          u.email_updates, u.email_digest, u.kind,
           CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
           ${userPermissionsSql("u.id")} AS permissions, ${userRolesSql("u.id")} AS roles,
           r.name AS role_name, r.icon_url AS role_icon,
@@ -168,6 +170,7 @@ export function toPublicUser(user: SessionUser) {
     emailDigest: user.emailDigest,
     twoFactor: user.twoFactor,
     twoFactorRequired: user.twoFactorRequired,
+    bot: user.bot,
   };
 }
 
@@ -190,6 +193,7 @@ function toSessionUser(row: SessionRow): SessionUser {
     emailDigest: row.email_digest === 1,
     twoFactor: row.totp_enabled === 1,
     twoFactorRequired: false,
+    bot: row.kind === "bot",
   };
 }
 
@@ -346,7 +350,21 @@ export function requireOwner(message: string): MiddlewareHandler<AppEnv> {
   });
 }
 
+const BOT_REFUSED =
+  "Bots can't change accounts or keys. A person with Manage bots can do it in Settings, Bots.";
+
+export const refuseBots = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.get("user")?.bot) return c.json({ error: BOT_REFUSED }, 403);
+  await next();
+});
+
+export const refuseBotAccountChanges = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.req.method !== "GET" && c.get("user")?.bot) return c.json({ error: BOT_REFUSED }, 403);
+  await next();
+});
+
 export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.get("user")?.bot) return c.json({ error: BOT_REFUSED }, 403);
   if (c.get("restrictedKey"))
     return c.json({ error: "Sign in to manage API keys with this account." }, 403);
   await next();

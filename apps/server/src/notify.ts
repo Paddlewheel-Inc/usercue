@@ -1,4 +1,4 @@
-import { type Status, stripHtml } from "@usercue/shared";
+import { type AuthorKind, type Status, stripHtml } from "@usercue/shared";
 import { db } from "./db";
 import { embedColor, embedTemplate, fillEmbed } from "./discordEmbeds";
 import { accentHex } from "./og";
@@ -14,9 +14,14 @@ interface PostInfo {
   body: string;
   authorName: string;
   authorAvatar?: string | null;
+  authorKind?: AuthorKind;
   boardName: string;
   status: Status;
   voteCount?: number;
+}
+
+export function authorLabel(author: { authorName: string; authorKind?: AuthorKind }) {
+  return author.authorKind === "bot" ? `${author.authorName} (bot)` : author.authorName;
 }
 
 function isPublicHttpOrigin(origin: string): boolean {
@@ -221,7 +226,7 @@ async function postEmbed(origin: string, post: PostInfo) {
   const values = {
     title: post.title,
     body: stripHtml(post.body).slice(0, 300),
-    author: post.authorName,
+    author: authorLabel(post),
     board: post.boardName,
     status: status?.name ?? post.status,
     votes: `${votes} ${votes === 1 ? "vote" : "votes"}`,
@@ -319,7 +324,7 @@ async function teamsCard(origin: string, post: PostInfo, activity: string) {
         title: "Votes",
         value: `${post.voteCount ?? 0} ${(post.voteCount ?? 0) === 1 ? "vote" : "votes"}`,
       },
-      { title: "Author", value: post.authorName },
+      { title: "Author", value: authorLabel(post) },
     ],
   });
   return adaptiveCard(body, [{ type: "Action.OpenUrl", title: "Open suggestion", url: link }]);
@@ -580,10 +585,10 @@ export async function notifyStatusChange(
 export async function notifyComment(
   origin: string,
   post: PostInfo,
-  comment: { authorName: string },
+  comment: { authorName: string; authorKind?: AuthorKind },
 ): Promise<void> {
   if (!(await isPublicPost(post.id))) return;
-  const activity = `${comment.authorName} commented`;
+  const activity = `${authorLabel(comment)} commented`;
   await Promise.all([
     syncPostMessage(origin, post),
     postTeams(origin, post, activity),

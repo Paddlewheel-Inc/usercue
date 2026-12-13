@@ -47,9 +47,11 @@ const insertLink = db.query(
 const findAccount = db.query<AccountRow>(
   `SELECT u.id, u.email, u.name, u.suspended, u.totp_enabled,
           (${permissionsSql("u.id")}) AS permissions, (${rolesSql("u.id")}) AS roles
-   FROM users u WHERE u.id = ?`,
+   FROM users u WHERE u.id = ? AND u.kind = 'person'`,
 );
-const findAccountByEmail = db.query<{ id: number }>("SELECT id FROM users WHERE email = ?");
+const findAccountByEmail = db.query<{ id: number }>(
+  "SELECT id FROM users WHERE email = ? AND kind = 'person'",
+);
 
 function permissionsSql(id: string) {
   return `SELECT COALESCE(jsonb_agg(DISTINCT perm), '[]'::jsonb)::text

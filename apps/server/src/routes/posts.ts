@@ -1,4 +1,5 @@
 import {
+  type AuthorKind,
   FIELD_LIMITS,
   isDateOnly,
   isEmptyHtml,
@@ -246,6 +247,7 @@ const POST_COLUMNS = `
   b.slug AS board, b.name AS board_name,
   b.form_mode AS board_form_mode, b.post_template AS board_template, b.form_title AS board_title_pattern,
   author.avatar_url AS author_avatar,
+  author.kind AS author_kind,
   ${userRolesSql("author.id")} AS author_roles,
   ${userPermissionsSql("author.id")} AS author_role_perms,
   assignee.name AS assignee_name,
@@ -273,6 +275,7 @@ type PostListRow = PostRow & {
   board_template: string;
   board_title_pattern: string;
   author_avatar: string | null;
+  author_kind: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
   assignee_name: string | null;
@@ -361,12 +364,13 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
 type CommentListRow = CommentRow & {
   edited_at: number | null;
   author_avatar: string | null;
+  author_kind: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
 };
 
 const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
-          u.avatar_url AS author_avatar,
+          u.avatar_url AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
    FROM comments c
@@ -447,6 +451,7 @@ const insertComment = db.query<CommentListRow>(
    VALUES (?, ?, ?, ?, ?, ?)
    RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at,
      CAST(NULL AS TEXT) AS author_avatar,
+     CAST(NULL AS TEXT) AS author_kind,
      CAST(NULL AS TEXT) AS author_roles,
      CAST(NULL AS TEXT) AS author_role_perms`,
 );
@@ -467,6 +472,7 @@ const addComment = (
   avatarUrl: string | null,
   roles: RoleRef[],
   cooldown: Cooldown | null,
+  bot = false,
 ) =>
   db.transaction(async () => {
     const wait = await claimCooldown(cooldown);
@@ -486,6 +492,7 @@ const addComment = (
         ? {
             ...comment,
             author_avatar: avatarUrl,
+            author_kind: authorId === null ? null : bot ? "bot" : "person",
             author_roles: roles,
             author_role_perms: isTeam ? '["dashboard"]' : null,
           }
@@ -498,6 +505,11 @@ const removeComment = (postId: number, commentId: number) =>
     await deleteComment.run(commentId, postId);
     await recountComments.run(postId, postId);
   });
+
+function authorKind(row: { author_id: number | null; author_kind: string | null }): AuthorKind {
+  if (row.author_id === null || row.author_kind === null) return "guest";
+  return row.author_kind === "bot" ? "bot" : "person";
+}
 
 function roleBadges(roles: unknown, permissions: string | null) {
   if (!hasPermission(parsePermissions(permissions), "dashboard")) return [];
@@ -536,6 +548,7 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
     authorName: row.author_name,
     authorId: row.author_id,
     authorAvatar: row.author_avatar || null,
+    authorKind: authorKind(row),
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     pinned: row.pinned_at !== null,
     archived: row.archived_at !== null,
@@ -576,6 +589,7 @@ const serializeComment = (row: CommentListRow) => ({
   authorName: row.author_name,
   authorId: row.author_id,
   authorAvatar: row.author_avatar || null,
+  authorKind: authorKind(row),
   authorRoles: roleBadges(row.author_roles, row.author_role_perms),
   body: row.body,
   isTeam: row.is_team === 1,
@@ -641,12 +655,13 @@ const findPostMeta = db.query<{
   body: string;
   author_name: string;
   author_avatar: string | null;
+  author_kind: string | null;
   status: Status;
   board_name: string;
   vote_count: number;
 }>(
   `SELECT p.id, p.title, p.body, p.author_name, p.status, p.vote_count, b.name AS board_name,
-          COALESCE(u.avatar_url, '') AS author_avatar
+          COALESCE(u.avatar_url, '') AS author_avatar, u.kind AS author_kind
    FROM posts p
    JOIN boards b ON b.id = p.board_id
    LEFT JOIN users u ON u.id = p.author_id
@@ -1035,6 +1050,7 @@ export const posts = new Hono<AppEnv>()
         team?.avatarUrl ?? null,
         team?.staff ? team.roles : [],
         await cooldownFor(c, "comment"),
+        Boolean(team?.bot),
       );
       if (added.wait > 0) return cooldownRefusal(c, "comment", added.wait);
       const row = added.row;
@@ -1051,6 +1067,7 @@ export const posts = new Hono<AppEnv>()
             body: meta.body,
             authorName: meta.author_name,
             authorAvatar: meta.author_avatar || null,
+            authorKind: meta.author_kind === "bot" ? "bot" : undefined,
             boardName: meta.board_name,
             status: meta.status,
             voteCount: meta.vote_count,

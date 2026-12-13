@@ -59,7 +59,7 @@ const shippedPosts = db.query<PostLine>(
 const listRecipients = db.query<Recipient>(
   `SELECT u.id, u.email, ${userPermissionsSql("u.id")} AS permissions
    FROM users u
-   WHERE u.suspended = 0 AND u.email_digest = 1 AND u.email IS NOT NULL AND u.email <> ''
+   WHERE u.suspended = 0 AND u.kind = 'person' AND u.email_digest = 1 AND u.email IS NOT NULL AND u.email <> ''
    ORDER BY u.id`,
 );
 

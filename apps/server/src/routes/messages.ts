@@ -15,7 +15,9 @@ import { type AppEnv, rateLimit, requireUser } from "../middleware";
 import { vValidator } from "../validator";
 import { canViewPost, userCanViewPost, viewerOf } from "../visibility";
 
-const recipient = db.query<{ id: number; name: string }>("SELECT id, name FROM users WHERE id = ?");
+const recipient = db.query<{ id: number; name: string }>(
+  "SELECT id, name FROM users WHERE id = ? AND kind = 'person'",
+);
 const findPost = db.query<{ id: number; title: string }>(
   "SELECT id, title FROM posts WHERE id = ?",
 );

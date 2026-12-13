@@ -21,6 +21,7 @@ interface ProfileRow {
   suspended: number;
   profile_hidden: number;
   created_at: number;
+  kind: string;
   roles: unknown;
   permissions: string | null;
 }
@@ -51,7 +52,7 @@ interface CommentRow {
 }
 
 const findProfile = db.query<ProfileRow>(
-  `SELECT u.id, u.name, u.avatar_url, u.bio, u.suspended, u.profile_hidden, u.created_at,
+  `SELECT u.id, u.name, u.avatar_url, u.bio, u.suspended, u.profile_hidden, u.created_at, u.kind,
           ${userRolesSql("u.id")} AS roles, ${userPermissionsSql("u.id")} AS permissions
    FROM users u
    WHERE u.id = ?`,
@@ -107,6 +108,7 @@ export async function loadProfile(id: number, viewer: Viewer) {
     id: row.id,
     name,
     hidden: false as const,
+    bot: row.kind === "bot",
     avatarUrl: row.avatar_url || null,
     bio: row.bio,
     staffBio: entry?.bio ?? "",

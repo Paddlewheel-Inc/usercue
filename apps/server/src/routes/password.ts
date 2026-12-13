@@ -29,7 +29,7 @@ const findAccount = db.query<{
             CROSS JOIN LATERAL jsonb_array_elements_text(r.permissions::jsonb) AS perm
             WHERE ur.user_id = u.id
           ), '[]'::jsonb)::text AS permissions
-   FROM users u WHERE u.email = ?`,
+   FROM users u WHERE u.email = ? AND u.kind = 'person'`,
 );
 
 const escapeHtml = (value: string) =>

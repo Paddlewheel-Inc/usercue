@@ -96,6 +96,25 @@ Answers to a field with `staffOnly` set are only returned to staff, to API keys 
 
 Send `board` with a board slug to put rows with an empty `board` on that board. Each row can carry `fields`, keyed by field id like posts do, with the answers as text. Answers are saved only for fields of the board the row lands on. Each one is checked against its field type: checkboxes take values like `yes`, `true`, `1`, or `no`, and single selects match their options without regard to case. Required fields are not enforced. An answer that does not fit is left empty and counted in `invalidAnswers` in the reply.
 
+## Bots
+
+A bot is an account for a tool, such as a Discord bot, so its posts don't come from a person's account. Create one in **Settings → Bots** with a name, a picture and roles, then make a key for it on the same page. Owners and roles with the **Manage bots** permission can do this. A bot can only get roles whose permissions the person creating it has, and never the Owner role.
+
+A bot key is a normal API key: it works under `/api/v1`, and expiry, allowed IP addresses and revoking work the same way. It can do whatever the bot's roles allow, so change the roles to change what every key of that bot can do. Bots can't sign in, change their own account, or manage keys or other bots. Suspending a bot stops its keys until you unsuspend it, and deleting it deletes its keys.
+
+Bots don't take a staff seat. On usercue.app the Free plan has 1 bot and Pro has unlimited bots. Self-hosted instances have no limit. Bots are left out of staff lists, assignee and mention pickers, notifications, email and online indicators.
+
+Posts and comments have `authorKind`: `person`, `bot`, or `guest`. `GET /api/v1/me` has `bot: true` for a bot key, and profiles have `bot`. Discord, Slack and Teams messages add "(bot)" after a bot's name.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `GET /api/settings/bots` | `manage_bots` | Every bot with its roles, keys and whether you can manage it, the roles you can give, and `limit` (`used`, and `max` or `null` for no limit). |
+| `POST /api/settings/bots` | `manage_bots` | Create a bot with `name`, and optional `avatarUrl` (an upload), `description` and `roleIds`. A name can't match a staff member or another bot. Over the plan limit it returns `403` with `code: "plan_limit"` and `limit: "bots"`. |
+| `PATCH /api/settings/bots/:id` | `manage_bots` | Change `name`, `avatarUrl`, `description`, `roleIds` or `suspended`. |
+| `DELETE /api/settings/bots/:id` | `manage_bots` | Delete the bot and its keys. Its posts and comments stay. |
+| `POST /api/settings/bots/:id/keys` | `manage_bots` | Make a key with `name`, `expiry` and `allowedIps`. The key is returned once. A bot can have up to 20 keys. |
+| `DELETE /api/settings/bots/:id/keys/:keyId` | `manage_bots` | Revoke one of the bot's keys. |
+
 ## Connected sign-in
 
 Production callbacks and staff invitations use the configured workspace address. The installer supplies it. If you run UserCue directly, set `PUBLIC_URL` or provide an HTTPS hostname in `USERCUE_DOMAIN`. Use `PUBLIC_URL` for an HTTP origin or a nonstandard port.

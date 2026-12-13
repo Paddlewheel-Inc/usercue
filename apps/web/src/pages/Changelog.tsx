@@ -9,6 +9,7 @@ import {
 } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
+import { BotBadge } from "../components/BotBadge";
 import { Editor, SuggestionPicker } from "../components/Editor";
 import { ChevronLeft, Close, Comment, Hash, Pencil, Plus, Trash } from "../components/icons";
 import { OAuthButtons } from "../components/OAuthButtons";
@@ -1070,6 +1071,7 @@ function CommentItem({ entryId, comment }: { entryId: number; comment: Changelog
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[13px] font-medium">{comment.authorName}</span>
+          {comment.bot && <BotBadge />}
           <RoleStack roles={comment.authorRoles} />
           <span className="text-[12px] text-faint">{timeAgo(comment.createdAt)}</span>
           {comment.canDelete && (
