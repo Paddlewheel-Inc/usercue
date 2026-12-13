@@ -51,7 +51,7 @@ export function BotSettings() {
       <section className="flex flex-col gap-4">
         <SectionHead title="Bots">
           A bot is an account for a tool, like a Discord bot or a script. It posts under its own
-          name and picture with a Bot label, does what its roles allow through the API, and can't
+          name and picture with a robot icon, does what its roles allow through the API, and can't
           sign in. Bots don't take a staff seat.
         </SectionHead>
         {max !== null && (
