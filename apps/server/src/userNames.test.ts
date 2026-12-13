@@ -19,6 +19,10 @@ test.skipIf(database)("every copied person's name in the schema is kept in step"
         "SELECT 1 AS found FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?"
       ).get(copy.table, copy.id);
       assert.ok(id, copy.table + "." + copy.id + " is missing");
+      const index = await db.query(
+        "SELECT 1 AS found FROM pg_index ix JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ix.indkey[0] WHERE n.nspname = current_schema() AND t.relname = ? AND a.attname = ?"
+      ).get(copy.table, copy.id);
+      assert.ok(index, copy.table + "." + copy.id + " has no index");
     }
   `),
 );

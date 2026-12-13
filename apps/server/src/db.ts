@@ -383,6 +383,20 @@ export const SYNC_USER_NAMES = USER_NAME_COPIES.map(
     `UPDATE ${table} AS t SET ${name} = u.name FROM users u WHERE t.${id} = u.id AND t.${name} <> u.name;`,
 ).join("\n");
 
+const INDEXED_ELSEWHERE = new Set([
+  "posts.author_id",
+  "comments.author_id",
+  "notifications.actor_id",
+]);
+const USER_NAME_INDEXES = USER_NAME_COPIES.filter(
+  ({ table, id }) => !INDEXED_ELSEWHERE.has(`${table}.${id}`),
+)
+  .map(
+    ({ table, id }) =>
+      `CREATE INDEX IF NOT EXISTS ${table}_${id} ON ${table}(${id}) WHERE ${id} IS NOT NULL;`,
+  )
+  .join("\n");
+
 export const REMOVE_DUPLICATE_VOTES = `
   WITH ranked AS (
     SELECT post_id, voter_id,
@@ -1546,6 +1560,7 @@ const MIGRATE = `
       INSERT INTO schema_marks (key) VALUES ('user_name_copies');
     END IF;
   END $$;
+  ${USER_NAME_INDEXES}
 ${REMOVE_DUPLICATE_VOTES}
 `;
 
