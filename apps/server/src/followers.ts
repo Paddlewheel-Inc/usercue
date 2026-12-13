@@ -138,6 +138,7 @@ export async function queueStatusNotice(
   status: string,
   actor: { id: number | null; name: string; avatar?: string | null },
   requestOrigin: string,
+  path = `/post/${postId}`,
 ) {
   if (!(await notifyVotersEnabled())) return;
   const post = await findPost.get(postId);
@@ -150,7 +151,7 @@ export async function queueStatusNotice(
       statusName: await workflowName(status),
       actorName: actor.name,
       avatar: actor.avatar ?? "",
-      path: `/post/${postId}`,
+      path,
       skip: actor.id,
     },
     requestOrigin,

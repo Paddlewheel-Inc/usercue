@@ -216,6 +216,7 @@ const createComment = v.object({
   body: text(LIMITS.comment),
   name: v.optional(text(LIMITS.name)),
   parentId: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  status: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(80))),
   captchaToken: v.optional(v.pipe(v.string(), v.maxLength(2000))),
 });
 
@@ -715,6 +716,52 @@ async function applyUpdate(
   if (sets.length) await db.query(`UPDATE posts SET ${sets.join(", ")} WHERE id = $id`).run(values);
 }
 
+async function moveStatus(
+  c: Context<AppEnv>,
+  id: number,
+  status: string,
+  options: { mode: Awaited<ReturnType<typeof assignmentMode>>; assigning: boolean; path?: string },
+) {
+  const actor = c.get("user");
+  const origin = publicOrigin(c);
+  await insertStatusChange.run(id, status, actor?.id ?? null, actor?.name ?? "Team");
+  await clearArchive.run(id);
+  await queueShipped(id, origin);
+  await queueStatusNotice(
+    id,
+    status,
+    { id: actor?.id ?? null, name: actor?.name ?? "Team", avatar: actor?.avatarUrl },
+    origin,
+    options.path,
+  );
+  if (
+    options.mode === "auto" &&
+    !options.assigning &&
+    (await findWorkflowStatus.get(status))?.category === "planned"
+  ) {
+    const next = await pickNextAssignee();
+    if (next) await setAssignee.run(next.id, id);
+  }
+}
+
+function announceStatusMove(
+  c: Context<AppEnv>,
+  post: PostListRow,
+  previousStatus: string,
+  commented = false,
+) {
+  const origin = publicOrigin(c);
+  const actorName = c.get("user")?.name ?? "Team";
+  const summary = serialize(post, "all");
+  void notifyStatusChange(origin, summary, actorName, commented);
+  void pmStatusChanged(post.id, summary.status, origin);
+  void emitWebhook("post.status_changed", {
+    ...webhookPost(origin, summary),
+    previousStatus,
+    changedBy: actorName,
+  });
+}
+
 const allowOwnPostEdit = fixedWindow(10, 60);
 
 async function announcePostEdit(
@@ -1013,7 +1060,16 @@ export const posts = new Hono<AppEnv>()
     vValidator("json", createComment),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { body, name, parentId, captchaToken } = c.req.valid("json");
+      const { body, name, parentId, status, captchaToken } = c.req.valid("json");
+      if (status !== undefined) {
+        const mover = c.get("user");
+        if (!mover || mover.suspended || !hasPermission(mover.permissions, "change_post_status")) {
+          return c.json({ error: "You need the Change post status permission." }, 403);
+        }
+        if (!(await findPublicStatus(status))) {
+          return c.json({ error: "Unknown workflow status" }, 400);
+        }
+      }
       const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
       if (captchaFailure) return captchaFailure;
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
@@ -1040,40 +1096,65 @@ export const posts = new Hono<AppEnv>()
         return c.json({ error: "Write something in the comment first." }, 400);
       }
 
-      const added = await addComment(
-        id,
-        replyTo,
-        author,
-        clean,
-        Boolean(team?.staff),
-        team?.id ?? null,
-        team?.avatarUrl ?? null,
-        team?.staff ? team.roles : [],
-        await cooldownFor(c, "comment"),
-        Boolean(team?.bot),
-      );
+      const cooldown = await cooldownFor(c, "comment");
+      const mode = status === undefined ? "off" : await assignmentMode();
+      const result = await db.transaction(async () => {
+        const added = await addComment(
+          id,
+          replyTo,
+          author,
+          clean,
+          Boolean(team?.staff),
+          team?.id ?? null,
+          team?.avatarUrl ?? null,
+          team?.staff ? team.roles : [],
+          cooldown,
+          Boolean(team?.bot),
+        );
+        if (!added.row || status === undefined) return { added, previous: null };
+        const current = await findPostStatus.get(id);
+        if (!current || current.status === status) return { added, previous: null };
+        await applyUpdate(id, { status });
+        await moveStatus(c, id, status, {
+          mode,
+          assigning: false,
+          path: `/post/${id}#comment-${added.row.id}`,
+        });
+        return { added, previous: current.status };
+      });
+      const { added, previous } = result;
       if (added.wait > 0) return cooldownRefusal(c, "comment", added.wait);
       const row = added.row;
       if (!row) return c.json({ error: "Could not create comment" }, 500);
       await autoFollow(id, team?.id ?? null, "comment");
       const origin = publicOrigin(c);
+      if (previous !== null) {
+        const moved = await getPost.get({
+          ...viewerParams({ ...viewerOf(c), staff: true }),
+          id,
+          voter: c.get("visitorId"),
+          user: team?.id ?? null,
+        });
+        if (moved) announceStatusMove(c, moved, previous, true);
+      }
       const meta = await findPostMeta.get(id);
       if (meta) {
-        void notifyComment(
-          origin,
-          {
-            id,
-            title: meta.title,
-            body: meta.body,
-            authorName: meta.author_name,
-            authorAvatar: meta.author_avatar || null,
-            authorKind: meta.author_kind === "bot" ? "bot" : undefined,
-            boardName: meta.board_name,
-            status: meta.status,
-            voteCount: meta.vote_count,
-          },
-          serializeComment(row),
-        );
+        if (previous === null)
+          void notifyComment(
+            origin,
+            {
+              id,
+              title: meta.title,
+              body: meta.body,
+              authorName: meta.author_name,
+              authorAvatar: meta.author_avatar || null,
+              authorKind: meta.author_kind === "bot" ? "bot" : undefined,
+              boardName: meta.board_name,
+              status: meta.status,
+              voteCount: meta.vote_count,
+            },
+            serializeComment(row),
+          );
         void emitWebhook("comment.created", {
           id: row.id,
           postId: id,
@@ -1093,7 +1174,7 @@ export const posts = new Hono<AppEnv>()
           authorId: team?.id ?? null,
           authorStaff: Boolean(team?.staff),
         }).then(() =>
-          team?.staff
+          team?.staff && previous === null
             ? notifyStaffComment({
                 postId: id,
                 commentId: row.id,
@@ -1368,23 +1449,10 @@ export const posts = new Hono<AppEnv>()
         });
         if (patch.privateStatus !== undefined) await setPrivateStatus.run(patch.privateStatus, id);
         if (patch.status && patch.status !== status.status) {
-          await insertStatusChange.run(id, patch.status, actor?.id ?? null, actor?.name ?? "Team");
-          await clearArchive.run(id);
-          await queueShipped(id, publicOrigin(c));
-          await queueStatusNotice(
-            id,
-            patch.status,
-            { id: actor?.id ?? null, name: actor?.name ?? "Team", avatar: actor?.avatarUrl },
-            publicOrigin(c),
-          );
-          if (
-            mode === "auto" &&
-            (await findWorkflowStatus.get(patch.status))?.category === "planned" &&
-            patch.assigneeId === undefined
-          ) {
-            const next = await pickNextAssignee();
-            if (next) await setAssignee.run(next.id, id);
-          }
+          await moveStatus(c, id, patch.status, {
+            mode,
+            assigning: patch.assigneeId !== undefined,
+          });
         }
         if (mode !== "off" && patch.assigneeId !== undefined) {
           await setAssignee.run(patch.assigneeId, id);
@@ -1407,15 +1475,7 @@ export const posts = new Hono<AppEnv>()
       if (!post) return c.json({ error: "Not found" }, 404);
       if (previous.edited) await announcePostEdit(c, post, previous.edited);
       if (patch.status && patch.status !== previous.status) {
-        const origin = publicOrigin(c);
-        const summary = serialize(post, "all");
-        void notifyStatusChange(origin, summary, actor?.name ?? "Team");
-        void pmStatusChanged(id, patch.status, origin);
-        void emitWebhook("post.status_changed", {
-          ...webhookPost(origin, summary),
-          previousStatus: previous.status,
-          changedBy: actor?.name ?? "Team",
-        });
+        announceStatusMove(c, post, previous.status);
       }
       return c.json(serialize(post, viewerOf(c)));
     },

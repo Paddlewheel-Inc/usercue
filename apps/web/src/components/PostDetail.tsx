@@ -320,7 +320,12 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               )}
               {can(me, "dashboard") && can(me, "view_team_notes") && <TeamNotes post={post} />}
             </div>
-            <Discussion postId={id} comments={post.comments} history={post.history ?? []} />
+            <Discussion
+              postId={id}
+              status={post.status}
+              comments={post.comments}
+              history={post.history ?? []}
+            />
           </div>
         </div>
       </article>
@@ -793,10 +798,12 @@ type FeedItem =
 
 function Discussion({
   postId,
+  status,
   comments,
   history,
 }: {
   postId: number;
+  status: string;
   comments: Comment[];
   history: StatusStop[];
 }) {
@@ -848,7 +855,7 @@ function Discussion({
         )}
       </ul>
 
-      <CommentForm postId={postId} />
+      <CommentForm postId={postId} status={status} />
     </section>
   );
 }
@@ -1226,6 +1233,7 @@ function PostTags({
 function CommentForm({
   postId,
   parentId,
+  status,
   placeholder = "Write a comment…  @ someone, or # a suggestion",
   submitLabel = "Comment",
   autoFocus = false,
@@ -1233,6 +1241,7 @@ function CommentForm({
 }: {
   postId: number;
   parentId?: number;
+  status?: string;
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
@@ -1241,6 +1250,8 @@ function CommentForm({
   const { data: me } = useMe();
   const { data: methods } = useAuthMethods();
   const add = useAddComment(postId);
+  const { statuses } = useWorkflow();
+  const [moveTo, setMoveTo] = useState(status ?? "");
   const formRef = useRef<HTMLFormElement>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
   const [body, setBody] = useState("");
@@ -1268,6 +1279,12 @@ function CommentForm({
   const allowGuest = me?.allowGuestFeedback !== false;
   const mustSignIn = guest && !allowGuest;
   const suspended = Boolean(user?.suspended);
+  const canMove = status !== undefined && !suspended && can(me, "change_post_status");
+  const moving = canMove && moveTo !== "" && moveTo !== status;
+
+  useEffect(() => {
+    setMoveTo(status ?? "");
+  }, [status]);
 
   useEffect(() => {
     if (autoFocus) formRef.current?.scrollIntoView({ block: "nearest" });
@@ -1287,6 +1304,7 @@ function CommentForm({
         body,
         name: author,
         parentId,
+        status: moving ? moveTo : undefined,
         captchaToken: captchaEnabled ? (captchaToken ?? undefined) : undefined,
       },
       {
@@ -1360,12 +1378,28 @@ function CommentForm({
           />
         )}
         {(user || identity) && (
-          <span className="inline-flex items-center gap-1.5 px-1 text-[13px] text-muted">
+          <span className="inline-flex min-w-0 items-center gap-1.5 px-1 text-[13px] text-muted">
             <Avatar name={user?.name ?? identity?.name ?? ""} src={user?.avatarUrl} size="xs" />
-            {user?.name ?? identity?.name}
+            <span className="truncate">{user?.name ?? identity?.name}</span>
           </span>
         )}
         <div className="flex-1" />
+        {canMove && statuses.length > 0 && (
+          <div className="min-w-0 shrink">
+            <Select
+              quiet
+              label="Status after commenting"
+              value={moveTo}
+              disabled={add.isPending}
+              options={statuses.map((item) => ({
+                value: item.id,
+                label: item.name,
+                icon: <StatusIcon status={item.id} />,
+              }))}
+              onChange={setMoveTo}
+            />
+          </div>
+        )}
         {suspended && <p className="text-xs text-rose-500">Your account has been suspended.</p>}
         {onCancel && (
           <button type="button" className="btn-quiet h-7 px-2.5" onClick={onCancel}>
@@ -1379,7 +1413,7 @@ function CommentForm({
             add.isPending || !body || mustSignIn || suspended || (captchaEnabled && !captchaToken)
           }
         >
-          {submitLabel}
+          {moving ? "Comment and move" : submitLabel}
         </button>
       </div>
     </form>
