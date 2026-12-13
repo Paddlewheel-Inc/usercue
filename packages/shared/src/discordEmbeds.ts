@@ -12,6 +12,7 @@ export interface DiscordEmbedTemplate {
   footer: string;
   color: string;
   fields: boolean;
+  image: boolean;
 }
 
 export const DISCORD_EMBED_LIMITS: Record<DiscordEmbedTextField, number> = {
@@ -40,6 +41,7 @@ export const DISCORD_EMBED_INFO: Record<
     placeholders: readonly string[];
     colorLabel: string;
     fieldsLabel: string;
+    imageLabel: string;
     defaults: DiscordEmbedTemplate;
     sample: Record<string, string>;
   }
@@ -50,6 +52,7 @@ export const DISCORD_EMBED_INFO: Record<
     placeholders: ["title", "body", "author", "board", "status", "votes", "site"],
     colorLabel: "Use the status colour",
     fieldsLabel: "Show the board, status, and votes",
+    imageLabel: "Show the first image from the post",
     defaults: {
       title: "{title}",
       description: "{body}",
@@ -57,6 +60,7 @@ export const DISCORD_EMBED_INFO: Record<
       footer: "",
       color: "",
       fields: true,
+      image: true,
     },
     sample: {
       title: "Dark mode",
@@ -74,6 +78,7 @@ export const DISCORD_EMBED_INFO: Record<
     placeholders: ["title", "body", "author", "contributors", "site"],
     colorLabel: "Use the accent colour",
     fieldsLabel: "Show contributors",
+    imageLabel: "Show the first image from the update",
     defaults: {
       title: "{title}",
       description: "{body}",
@@ -81,6 +86,7 @@ export const DISCORD_EMBED_INFO: Record<
       footer: "",
       color: "",
       fields: true,
+      image: true,
     },
     sample: {
       title: "December update",

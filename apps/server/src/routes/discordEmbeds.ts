@@ -25,6 +25,7 @@ const embedBody = v.object({
   footer: text(DISCORD_EMBED_LIMITS.footer),
   color: v.union([v.literal(""), v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/))]),
   fields: v.boolean(),
+  image: v.optional(v.boolean(), true),
 });
 const kindParam = v.object({ kind: v.picklist(DISCORD_EMBED_KINDS) });
 

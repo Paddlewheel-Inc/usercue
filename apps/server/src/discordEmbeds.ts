@@ -15,16 +15,17 @@ interface EmbedRow {
   footer: string;
   color: string;
   show_fields: number;
+  show_image: number;
 }
 
 const readOne = db.query<EmbedRow>("SELECT * FROM discord_embeds WHERE kind = ?");
 const readAll = db.query<EmbedRow>("SELECT * FROM discord_embeds");
 const upsert = db.query(
-  `INSERT INTO discord_embeds (kind, title, description, author, footer, color, show_fields)
-   VALUES (?, ?, ?, ?, ?, ?, ?)
+  `INSERT INTO discord_embeds (kind, title, description, author, footer, color, show_fields, show_image)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
    ON CONFLICT (kind) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
      author = EXCLUDED.author, footer = EXCLUDED.footer, color = EXCLUDED.color,
-     show_fields = EXCLUDED.show_fields`,
+     show_fields = EXCLUDED.show_fields, show_image = EXCLUDED.show_image`,
 );
 const remove = db.query("DELETE FROM discord_embeds WHERE kind = ?");
 
@@ -38,6 +39,7 @@ function fromRow(kind: DiscordEmbedKind, row: EmbedRow | null | undefined) {
       footer: row.footer,
       color: /^#[0-9a-f]{6}$/i.test(row.color) ? row.color : "",
       fields: row.show_fields === 1,
+      image: row.show_image === 1,
     },
     custom: true,
   };
@@ -69,6 +71,7 @@ export async function saveEmbedTemplate(kind: DiscordEmbedKind, template: Discor
     template.footer,
     template.color.toLowerCase(),
     template.fields ? 1 : 0,
+    template.image ? 1 : 0,
   );
 }
 

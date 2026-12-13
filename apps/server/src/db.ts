@@ -1564,6 +1564,7 @@ const MIGRATE = `
   ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_name TEXT;
   ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_avatar TEXT;
   ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS profile_source TEXT;
+  ALTER TABLE discord_embeds ADD COLUMN IF NOT EXISTS show_image INTEGER NOT NULL DEFAULT 1;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 
