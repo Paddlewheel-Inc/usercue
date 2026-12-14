@@ -27,7 +27,7 @@ Anything you couldn't check, and why:
 
 ## Screenshots
 
-Before and after, for any visible change.
+One screenshot of what changed, or a short recording if it moves. Skip this for changes you can't see.
 
 ## Docs
 
