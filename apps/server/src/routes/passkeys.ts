@@ -68,9 +68,11 @@ export const passkeys = new Hono<AppEnv>()
   .post("/login/passkey", rateLimit(10, 60), vValidator("json", assertionBody), async (c) => {
     if (await oauthOnly()) return c.json({ error: CONNECTED_ONLY }, 403);
     const { response } = c.req.valid("json");
-    const userId = await checkPasskey(c, "sign_in", { ...response, clientExtensionResults: {} });
-    if (userId === null) return c.json({ error: PASSKEY_FAILED }, 401);
-    if (!(await startSession(c, userId))) return c.json({ error: "Sign-in unavailable" }, 403);
+    const checked = await checkPasskey(c, "sign_in", { ...response, clientExtensionResults: {} });
+    if (checked === null) return c.json({ error: PASSKEY_FAILED }, 401);
+    if (!(await startSession(c, checked.userId, checked.passwordHash))) {
+      return c.json({ error: PASSKEY_FAILED }, 401);
+    }
     return c.json({ ok: true as const });
   })
 

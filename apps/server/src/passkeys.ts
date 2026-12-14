@@ -14,7 +14,7 @@ import { emailEnabled, escapeHtml, plainSubject, sendEmail } from "./mail";
 import { type AppEnv, randomToken, setCookieSafe } from "./middleware";
 import { publicOrigin } from "./oauth";
 import { emailOrigin } from "./origin";
-import { hashSecret } from "./secret";
+import { hashSecret, sessionKey } from "./secret";
 import { workspaceBranding } from "./workspace";
 
 export const PASSKEY_LIMIT = 20;
@@ -31,6 +31,7 @@ interface PasskeyRow {
   public_key: string;
   counter: number;
   transports: string;
+  password_hash: string;
 }
 
 export interface PasskeySummary {
@@ -62,13 +63,16 @@ const deletePasskey = db.query<{ name: string }>(
   "DELETE FROM passkeys WHERE id = ? AND user_id = ? RETURNING name",
 );
 const findCredential = db.query<PasskeyRow>(
-  `SELECT p.id, p.user_id, p.credential_id, p.public_key, p.counter, p.transports
+  `SELECT p.id, p.user_id, p.credential_id, p.public_key, p.counter, p.transports,
+          u.password_hash
    FROM passkeys p JOIN users u ON u.id = p.user_id
    WHERE p.credential_id = ? AND u.kind = 'person' AND u.suspended = 0`,
 );
-const markUsed = db.query(
-  "UPDATE passkeys SET counter = ?, last_used_at = EXTRACT(EPOCH FROM NOW())::BIGINT WHERE id = ?",
+const markUsed = db.query<{ id: number }>(
+  `UPDATE passkeys SET counter = ?, last_used_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE id = ? RETURNING id`,
 );
+const holdSession = db.query<{ id: string }>("SELECT id FROM sessions WHERE id = ? FOR SHARE");
 const insertChallenge = db.query(
   `INSERT INTO passkey_challenges (id, user_id, purpose, challenge, expires_at)
    VALUES (?, ?, ?, ?, ?)`,
@@ -172,15 +176,21 @@ export async function registerPasskey(
   }
   if (!result.verified) return "invalid";
   const { credential } = result.registrationInfo;
-  const saved = await insertPasskey.get({
-    user: userId,
-    credential: credential.id,
-    key: Buffer.from(credential.publicKey).toString("base64url"),
-    counter: credential.counter,
-    transports: transportList((credential.transports ?? []).join(",")).join(","),
-    name,
-    limit: PASSKEY_LIMIT,
+  const sid = getCookie(c, "sid");
+  if (!sid) return "invalid";
+  const saved = await db.transaction(async () => {
+    if (!(await holdSession.get(sessionKey(sid)))) return "signed_out" as const;
+    return insertPasskey.get({
+      user: userId,
+      credential: credential.id,
+      key: Buffer.from(credential.publicKey).toString("base64url"),
+      counter: credential.counter,
+      transports: transportList((credential.transports ?? []).join(",")).join(","),
+      name,
+      limit: PASSKEY_LIMIT,
+    });
   });
+  if (saved === "signed_out") return "invalid";
   if (saved) return "saved";
   return (await passkeyCount(userId)) >= PASSKEY_LIMIT ? "full" : "duplicate";
 }
@@ -214,7 +224,7 @@ export async function checkPasskey(
   purpose: "sign_in" | "two_factor",
   response: AuthenticationResponseJSON,
   userId?: number,
-): Promise<number | null> {
+): Promise<{ userId: number; passwordHash: string } | null> {
   const challenge = await claimChallenge(c, purpose);
   if (!challenge) return null;
   if (userId !== undefined && challenge.user_id !== userId) return null;
@@ -236,11 +246,11 @@ export async function checkPasskey(
       requireUserVerification: purpose === "sign_in",
     });
     if (!result.verified) return null;
-    await markUsed.run(result.authenticationInfo.newCounter, row.id);
+    if (!(await markUsed.get(result.authenticationInfo.newCounter, row.id))) return null;
   } catch {
     return null;
   }
-  return row.user_id;
+  return { userId: row.user_id, passwordHash: row.password_hash };
 }
 
 function addedAt(date: Date) {
