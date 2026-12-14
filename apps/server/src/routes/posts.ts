@@ -1181,7 +1181,7 @@ export const posts = new Hono<AppEnv>()
           authorId: team?.id ?? null,
           authorStaff: Boolean(team?.staff),
         }).then(() =>
-          team?.staff && !notified
+          team && (team.staff || previous !== null) && !notified
             ? notifyStaffComment({
                 postId: id,
                 commentId: row.id,
