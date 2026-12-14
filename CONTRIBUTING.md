@@ -21,6 +21,6 @@ The app opens at [localhost:5173](http://localhost:5173). The [development guide
 
 ## Open a pull request
 
-- Keep one fix or feature per pull request, rebased on `main`.
+- Keep one feature per pull request, rebased on `main`. Bug fixes and small tidy-ups can share one.
 - Run the checks in [Check your work](AGENTS.md#check-your-work-before-you-say-it-works), and say in the pull request what you couldn't check.
 - Follow the [commit](AGENTS.md#commits) and [pull request](AGENTS.md#pull-requests) rules, and add a `CHANGELOG.md` line for anything users would notice.

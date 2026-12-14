@@ -164,7 +164,7 @@ bun run build
 - Run the whole test suite, not only the file you changed. Use a disposable test database: the tests create and drop schemas. Without `TEST_DATABASE_URL`, the database tests skip and you've tested much less than you think.
 - Tests sit next to the code as `*.test.ts` and use `bun:test`. Database tests wrap themselves in `withDatabase()` from `apps/server/test/database.ts` and call `app.request(...)`.
 - **Fixing a bug.** First write a test or a short script that fails because of it. Then fix the bug, run it again, and run the tests around it.
-- **Changing the UI.** Open it in a browser. Check it as a guest, a member and staff, in light and dark themes, at desktop and phone width. Attach screenshots to the PR.
+- **Changing the UI.** Open it in a browser. Check it as a guest, a member and staff, in light and dark themes, at desktop and phone width. You don't need a screenshot of each: see Screenshots under Pull requests.
 - **Your machine.** Some installer tests only pass on Linux. If a test fails on macOS or Windows and you think that's why, say so in the PR. CI on Linux is the reference.
 - **Windows.** Git checks files out with CRLF line endings, which breaks `scripts/version.ts` and makes Biome flag every file. Run `git config --global core.autocrlf input` before you clone.
 - **Anything you couldn't run.** Say what you couldn't check and why.
@@ -197,7 +197,9 @@ fix(web): skip the embed sign-in token when rendering without a browser
 
 **Scope.**
 
-- One feature or one fix per PR. A 100-file PR that mixes features takes weeks to review, and parts get cut anyway.
+- Everyone opens a PR for changes to `main`, maintainers included. Nobody pushes straight to `main`.
+- One feature per PR. A 100-file PR that mixes features takes weeks to review, and parts get cut anyway.
+- Bug fixes and small tidy-ups can share one PR. Split them out only when one of them needs its own discussion.
 - If one part of your work is still undecided, send it as its own PR.
 - Rebase on `main` before you open the PR. Keep only your change: no drive-by reformatting, no unrelated renames.
 - Don't bump the version, edit the version in `package.json`, or move changelog entries into a release. Maintainers do that with `bun run version:prepare` when they cut a release.
@@ -221,11 +223,18 @@ New tables or columns, and whether they are in backups.
 - Checked in the browser as guest and staff, light and dark, desktop and phone
 
 ## Screenshots
-Before and after, for any visible change.
+One screenshot of what changed, or a short recording if it moves. Skip this for changes you can't see.
 
 ## Docs
 Link to the matching PR in usercue-docs, if users need to know about this.
 ```
+
+**Screenshots.**
+
+- For a visible change, attach one screenshot of what changed, before and after if it changes something that exists. If it moves or animates, a short recording works better.
+- Add a phone or dark theme shot only when the change looks different there.
+- Not needed for copy-only changes, server changes or fixes you can't see.
+- A missing screenshot gets asked for in a comment. It isn't a reason on its own to block a PR.
 
 **Changelog.**
 
