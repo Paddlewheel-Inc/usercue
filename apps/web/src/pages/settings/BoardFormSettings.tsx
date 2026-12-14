@@ -106,6 +106,7 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
     bodyMin: form.requirements.bodyMin ? String(form.requirements.bodyMin) : "",
     bodyMax: form.requirements.bodyMax ? String(form.requirements.bodyMax) : "",
   });
+  const [bodyRequired, setBodyRequired] = useState(form.requirements.bodyRequired);
 
   const preview = fields.map((field, index) => ({
     id: field.id ?? -1 - index,
@@ -161,6 +162,7 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
           titleMax: count(limits.titleMax, LIMITS.title),
           bodyMin: count(limits.bodyMin, LIMITS.body),
           bodyMax: count(limits.bodyMax, LIMITS.body),
+          bodyRequired,
         },
         fields: fields.map((field) => ({
           id: field.id,
@@ -358,10 +360,12 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
 
       <section className="flex flex-col gap-3">
         <SectionHead title="Requirements">
-          Length limits checked before a post is sent. Leave a box empty for no limit. Mark fields
-          as required above, and add posting rules under Rules. Team members and API keys skip
-          these.
+          Checked before a post is sent. Leave a length box empty for no limit. Mark fields as
+          required above, and add posting rules under Rules. Team members and API keys skip these.
         </SectionHead>
+        <Checkbox checked={bodyRequired} onChange={setBodyRequired}>
+          Require a description
+        </Checkbox>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(
             [
@@ -387,7 +391,7 @@ function BoardFormEditor({ form }: { form: BoardForm }) {
         </div>
         {formMode && (
           <p className="text-[12px] text-faint">
-            Forms have no description box, so description limits do not apply.
+            Forms have no description box, so the description settings do not apply.
           </p>
         )}
       </section>

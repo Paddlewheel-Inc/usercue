@@ -46,7 +46,7 @@ test("fills patterns by field label", () => {
 });
 
 test("reports the first unmet requirement", () => {
-  const rules = { titleMin: 5, titleMax: 10, bodyMin: 3, bodyMax: 6 };
+  const rules = { titleMin: 5, titleMax: 10, bodyMin: 3, bodyMax: 6, bodyRequired: false };
   expect(requirementProblem(rules, "Hi", "<p>Hello</p>")).toBe(
     "The title needs at least 5 characters.",
   );
@@ -61,8 +61,25 @@ test("reports the first unmet requirement", () => {
   );
   expect(requirementProblem(rules, "Hello", null)).toBeNull();
   expect(
-    requirementProblem({ titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0 }, "", ""),
+    requirementProblem(
+      { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0, bodyRequired: false },
+      "",
+      "",
+    ),
   ).toBeNull();
+});
+
+test("asks for a description when one is required", () => {
+  const rules = { titleMin: 0, titleMax: 0, bodyMin: 0, bodyMax: 0, bodyRequired: true };
+  const template = "### Steps to reproduce";
+  const asked = "The description needs some text or an image.";
+  expect(requirementProblem(rules, "Hello", "")).toBe(asked);
+  expect(requirementProblem(rules, "Hello", "<p> </p>")).toBe(asked);
+  expect(requirementProblem(rules, "Hello", "<h3>Steps to reproduce</h3>", template)).toBe(asked);
+  expect(requirementProblem(rules, "Hello", "<p>It crashes</p>")).toBeNull();
+  expect(requirementProblem(rules, "Hello", '<p><img src="/api/uploads/a.png"></p>')).toBeNull();
+  expect(requirementProblem(rules, "Hello", null)).toBeNull();
+  expect(requirementProblem({ ...rules, bodyRequired: false }, "Hello", "")).toBeNull();
 });
 
 test("leaves template text out of the description length", () => {

@@ -35,6 +35,7 @@ const formInput = v.object({
     titleMax: limit(LIMITS.title),
     bodyMin: limit(LIMITS.body),
     bodyMax: limit(LIMITS.body),
+    bodyRequired: v.optional(v.boolean(), false),
   }),
   fields: v.pipe(v.array(fieldInput), v.maxLength(FIELD_LIMITS.count)),
 });
@@ -45,7 +46,8 @@ const slugParam = v.object({ slug: v.pipe(v.string(), v.maxLength(80)) });
 
 const updateBoard = db.query(
   `UPDATE boards SET post_template = $template, form_mode = $form, form_title = $title,
-     title_min = $titleMin, title_max = $titleMax, body_min = $bodyMin, body_max = $bodyMax
+     title_min = $titleMin, title_max = $titleMax, body_min = $bodyMin, body_max = $bodyMax,
+     body_required = $bodyRequired
    WHERE id = $id`,
 );
 const listFieldIds = db.query<{ id: number }>("SELECT id FROM board_fields WHERE board_id = ?");
@@ -111,6 +113,7 @@ export const boardForms = new Hono<AppEnv>()
           form: input.form ? 1 : 0,
           title: input.titlePattern,
           ...input.requirements,
+          bodyRequired: input.requirements.bodyRequired ? 1 : 0,
         });
         const kept = new Set(input.fields.flatMap((field) => (field.id ? [field.id] : [])));
         for (const id of existing) {
