@@ -131,3 +131,24 @@ run("moving to Complete while commenting sends one notice that opens the comment
   `,
   ),
 );
+
+run(
+  "someone who can change the status without the dashboard still notifies followers on a repeat Complete",
+  () =>
+    withDatabase(
+      staffSession +
+        setup +
+        `
+    const role = await db.query("INSERT INTO roles (name, permissions) VALUES ('Triage', ?) RETURNING id")
+      .get(JSON.stringify(["change_post_status"]));
+    const mover = await createAccount("Tia Triage", role.id);
+    const first = await comment({ body: "<p>Shipped</p>", status: "complete" }, mover.headers);
+    assert.equal(first.status, 201, await first.clone().text());
+    await comment({ body: "<p>Reopened</p>", status: "planned" }, mover.headers);
+    const again = await (await comment({ body: "<p>Shipped again</p>", status: "complete" }, mover.headers)).json();
+    const all = await notices();
+    assert.equal(all.length, 3);
+    assert.deepEqual(all[2], { kind: "comment", path: "/post/" + postId + "#comment-" + again.id, excerpt: "Shipped again" });
+  `,
+    ),
+);
