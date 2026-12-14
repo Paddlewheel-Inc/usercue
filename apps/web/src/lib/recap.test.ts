@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { markRecapNotice, recapNotice } from "./recap";
+import { dismissShownRecap, markRecapNotice, recapNotice } from "./recap";
 
 const store = new Map<string, string>();
 
@@ -33,4 +33,13 @@ test("the recap notice is new until it is seen, and stays dismissed for that per
 test("without storage the notice shows without confetti", () => {
   expect(recapNotice(7, 2026)).toBe("seen");
   expect(() => markRecapNotice(7, 2026, "dismissed")).not.toThrow();
+});
+
+test("opening an earlier year's recap leaves this year's card alone", () => {
+  withStorage();
+  dismissShownRecap(7, 2025, 2026);
+  expect(recapNotice(7, 2026)).toBe("new");
+  expect(recapNotice(7, 2025)).toBe("new");
+  dismissShownRecap(7, 2026, 2026);
+  expect(recapNotice(7, 2026)).toBe("dismissed");
 });

@@ -33,3 +33,7 @@ export function markRecapNotice(userId: number, year: number, state: "seen" | "d
     localStorage.setItem(noticeKey(userId, year), state);
   } catch {}
 }
+
+export function dismissShownRecap(userId: number, shownYear: number, openYear: number | null) {
+  if (shownYear === openYear) markRecapNotice(userId, shownYear, "dismissed");
+}
