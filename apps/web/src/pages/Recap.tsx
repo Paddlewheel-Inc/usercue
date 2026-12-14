@@ -34,17 +34,40 @@ export function Recap() {
   const replay = useRef<HTMLButtonElement>(null);
   const asked = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
   const signedIn = Boolean(me?.user);
-  const { data, isLoading, error } = useRecap(asked, signedIn && Boolean(me?.recapEnabled));
+  const open = me?.recapYear ?? null;
+  const past = me?.recapPastYear ?? null;
+  const available = (open !== null && Boolean(me?.hasRecap)) || past !== null;
+  const { data, isLoading, error } = useRecap(
+    asked,
+    signedIn && Boolean(me?.recapEnabled) && available,
+  );
   usePageTitle(
     !me?.recapEnabled
       ? ["Recaps are turned off"]
-      : isLoading
-        ? null
-        : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
+      : !available && open === null
+        ? ["Year in review opens on 1 November"]
+        : !available
+          ? ["No recap for you this year"]
+          : isLoading
+            ? null
+            : [!data || isGone(error) ? "No recap here" : `Year in review ${data.year}`],
   );
 
   if (!signedIn) return <Redirect to="/signin" />;
   if (!me?.recapEnabled) return <Empty title="Recaps are turned off" />;
+  if (!available && open === null) {
+    return (
+      <Empty title="Year in review opens on 1 November">Come back then to see your year.</Empty>
+    );
+  }
+  if (!available) {
+    return (
+      <Empty title="No recap for you this year">
+        Recaps are for people who shared, voted or commented before 1 November. Take part next year
+        to get one.
+      </Empty>
+    );
+  }
   if (isLoading) return null;
   if (!data || isGone(error)) {
     return <Empty title="No recap here">{error?.message}</Empty>;
@@ -52,7 +75,7 @@ export function Recap() {
 
   const quiet =
     data.posts + data.votesCast + data.comments + data.votesReceived + data.shipped === 0;
-  const thisYear = data.year === new Date().getFullYear();
+  const thisYear = data.year === open;
   const statusName = (id: string) => statuses.find((status) => status.id === id)?.name ?? id;
   const closeStory = () => {
     setWatched(data.year);

@@ -4,7 +4,6 @@ import { Link, useLocation, useSearch } from "wouter";
 import { resetConsent } from "../lib/consent";
 import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
-import { recapYearNow } from "../lib/recap";
 import { SeasonContext, setSeasonalHidden, useSeasonState } from "../lib/season";
 import { type Theme, useTheme } from "../lib/theme";
 import { CustomCss } from "./CustomCss";
@@ -342,7 +341,7 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const user = me?.user;
-  const recapYear = recapYearNow();
+  const recapYear = me?.hasRecap ? me.recapYear : null;
 
   useEffect(() => {
     if (!open) return;

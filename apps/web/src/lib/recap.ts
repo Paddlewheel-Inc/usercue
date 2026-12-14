@@ -13,10 +13,3 @@ export function useRecap(year: number | undefined, enabled: boolean) {
 }
 
 export type RecapData = NonNullable<ReturnType<typeof useRecap>["data"]>;
-
-export function recapYearNow(now = new Date()): number | null {
-  const month = now.getMonth();
-  if (month === 11) return now.getFullYear();
-  if (month === 0) return now.getFullYear() - 1;
-  return null;
-}

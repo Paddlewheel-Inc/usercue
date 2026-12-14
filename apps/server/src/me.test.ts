@@ -5,6 +5,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   "GET /api/auth/me reports the workspace to guests, members and staff",
   () =>
     withDatabase(`
+    import { setSystemTime } from "bun:test";
+    setSystemTime(new Date("2026-11-15T12:00:00Z"));
     import { app } from "./apps/server/src/app";
     import { initRoles, setUserRoles, staffRoleId } from "./apps/server/src/roles";
     import { sessionKey } from "./apps/server/src/secret";
@@ -30,7 +32,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       hideBranding: false,
       errorPages: { notFound: { enabled: false, title: "", message: "" }, error: { title: "", message: "" } },
       customCss: null, season: { theme: "off", hats: true, effects: true }, recapEnabled: true,
-      unreadMessages: 0, onboarding: false, visitorGuide: false, onlineIndicators: true, maintenance: null,
+      recapYear: 2026, hasRecap: false, recapPastYear: null, unreadMessages: 0, onboarding: false, visitorGuide: false, onlineIndicators: true, maintenance: null,
     }));
 
     const setup = await app.request("/api/auth/setup", {
@@ -71,7 +73,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         error: { title: "Oops", message: "Try again" },
       },
       customCss: "bcf84e81dab4c631", season: { theme: "halloween", hats: false, effects: true },
-      recapEnabled: false, unreadMessages: 0, onboarding: false, visitorGuide: true, onlineIndicators: false,
+      recapEnabled: false, recapYear: 2026, hasRecap: false, recapPastYear: null, unreadMessages: 0, onboarding: false, visitorGuide: true, onlineIndicators: false,
       maintenance: null,
     };
     assert.equal((await me()).text, JSON.stringify(guest));
