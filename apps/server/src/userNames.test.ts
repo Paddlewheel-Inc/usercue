@@ -3,6 +3,43 @@ import { staffSession, withDatabase } from "../test/database";
 
 const database = !process.env.TEST_DATABASE_URL;
 
+const provider = `
+  ${staffSession}
+  const { env } = await import("./apps/server/src/env");
+  env.production = true;
+  env.publicUrl = "";
+  env.publicDomain = "feedback.example.test";
+  const configured = await app.request("/api/auth/providers/github", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ clientId: "fixture", secret: crypto.randomUUID(), enabled: true }),
+  });
+  assert.equal(configured.status, 200);
+  const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+  const person = async (subject, name, suspended = 0) => {
+    const user = await db.query("INSERT INTO users (email, name, suspended) VALUES (?, ?, ?) RETURNING id").get(subject + "@example.test", name, suspended);
+    await db.query("INSERT INTO oauth_accounts (provider, subject, user_id) VALUES ('github', ?, ?)").run(subject, user.id);
+    await db.query("INSERT INTO posts (board_id, title, author_id, author_name) VALUES (?, 'Post', ?, ?)").run(board.id, user.id, name);
+    return user.id;
+  };
+  const signIn = async (subject, name = "Provider name") => {
+    globalThis.fetch = async (url) => Response.json(
+      String(url).includes("token") ? { access_token: "x" }
+        : String(url).endsWith("/emails") ? []
+        : { id: Number(subject), name, login: "someone" });
+    const start = await app.request("/api/auth/oauth/github");
+    const cookie = start.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const state = new URL(start.headers.get("Location")).searchParams.get("state");
+    return app.request("/api/auth/oauth/github/callback?code=abc&state=" + state, { headers: { Cookie: cookie } });
+  };
+  const cookiesOf = (response) => response.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+  const names = async (id) => {
+    const user = await db.query("SELECT name FROM users WHERE id = ?").get(id);
+    const post = await db.query("SELECT author_name FROM posts WHERE author_id = ?").get(id);
+    return [user.name, post.author_name];
+  };
+`;
+
 test.skipIf(database)("every copied person's name in the schema is kept in step", () =>
   withDatabase(`
     import { USER_NAME_COPIES } from "./apps/server/src/db";
@@ -109,47 +146,81 @@ test.skipIf(database)("names copied before an upgrade are brought up to date onc
 
 test.skipIf(database)("a provider sign-in renames active accounts but not suspended ones", () =>
   withDatabase(`
-    ${staffSession}
-    const { env } = await import("./apps/server/src/env");
-    env.production = true;
-    env.publicUrl = "";
-    env.publicDomain = "feedback.example.test";
-    const provider = await app.request("/api/auth/providers/github", {
-      method: "PUT",
-      headers,
-      body: JSON.stringify({ clientId: "fixture", secret: crypto.randomUUID(), enabled: true }),
-    });
-    assert.equal(provider.status, 200);
-    const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
-    const people = {};
-    for (const [subject, name, suspended] of [["701", "Active", 0], ["702", "Suspended", 1]]) {
-      const user = await db.query("INSERT INTO users (email, name, suspended) VALUES (?, ?, ?) RETURNING id").get(subject + "@example.test", name, suspended);
-      await db.query("INSERT INTO oauth_accounts (provider, subject, user_id) VALUES ('github', ?, ?)").run(subject, user.id);
-      await db.query("INSERT INTO posts (board_id, title, author_id, author_name) VALUES (?, 'Post', ?, ?)").run(board.id, user.id, name);
-      people[subject] = user.id;
-    }
-    const signIn = async (subject) => {
-      globalThis.fetch = async (url) => Response.json(
-        String(url).includes("token") ? { access_token: "x" }
-          : String(url).endsWith("/emails") ? []
-          : { id: Number(subject), name: "Provider name", login: "someone" });
-      const start = await app.request("/api/auth/oauth/github");
-      const cookie = start.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
-      const state = new URL(start.headers.get("Location")).searchParams.get("state");
-      return app.request("/api/auth/oauth/github/callback?code=abc&state=" + state, { headers: { Cookie: cookie } });
-    };
-    const names = async (id) => {
-      const user = await db.query("SELECT name FROM users WHERE id = ?").get(id);
-      const post = await db.query("SELECT author_name FROM posts WHERE author_id = ?").get(id);
-      return [user.name, post.author_name];
-    };
+    ${provider}
+    const active = await person("701", "Active");
+    const suspended = await person("702", "Suspended", 1);
 
-    const active = await signIn("701");
-    assert.equal(active.headers.get("Location"), "/");
-    assert.deepEqual(await names(people["701"]), ["Provider name", "Provider name"]);
+    assert.equal((await signIn("701")).headers.get("Location"), "/");
+    assert.deepEqual(await names(active), ["Provider name", "Provider name"]);
 
     const refused = await signIn("702");
     assert.equal(refused.headers.get("Location"), "/?error=Sign-in%20unavailable.");
-    assert.deepEqual(await names(people["702"]), ["Suspended", "Suspended"]);
+    assert.deepEqual(await names(suspended), ["Suspended", "Suspended"]);
+  `),
+);
+
+test.skipIf(database)("a name chosen on the account page outlasts provider sign-ins", () =>
+  withDatabase(`
+    ${provider}
+    const id = await person("801", "First");
+    const first = await signIn("801");
+    assert.deepEqual(await names(id), ["Provider name", "Provider name"]);
+
+    const saved = await app.request("/api/auth/me", {
+      method: "PATCH",
+      headers: { Cookie: cookiesOf(first), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Chosen name" }),
+    });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(await names(id), ["Chosen name", "Chosen name"]);
+
+    assert.equal((await signIn("801", "Another provider name")).headers.get("Location"), "/");
+    assert.deepEqual(await names(id), ["Chosen name", "Chosen name"]);
+  `),
+);
+
+test.skipIf(database)("a provider name waits until the two-factor code is accepted", () =>
+  withDatabase(`
+    ${provider}
+    const { encryptSecret } = await import("./apps/server/src/secret");
+    const { generateTotpSecret, totpCode } = await import("./apps/server/src/totp");
+    const id = await person("901", "Before");
+    const secret = generateTotpSecret();
+    await db.query("UPDATE users SET totp_enabled = 1, totp_secret_cipher = ? WHERE id = ?").run(encryptSecret(secret), id);
+
+    const challenged = await signIn("901");
+    assert.equal(challenged.headers.get("Location"), "/login?twoFactor=1");
+    assert.deepEqual(await names(id), ["Before", "Before"]);
+
+    const finish = (code) => app.request("/api/auth/login/two-factor", {
+      method: "POST",
+      headers: { Cookie: cookiesOf(challenged), "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    assert.equal((await finish("000000")).status, 401);
+    assert.deepEqual(await names(id), ["Before", "Before"]);
+
+    assert.equal((await finish(await totpCode(secret))).status, 200);
+    assert.deepEqual(await names(id), ["Provider name", "Provider name"]);
+  `),
+);
+
+test.skipIf(database)("a chosen name is still marked as chosen after a backup is restored", () =>
+  withDatabase(`
+    ${provider}
+    import { exportBackup, restoreBackup } from "./apps/server/src/backup";
+    const id = await person("811", "Picked");
+    await db.query("UPDATE users SET name_chosen = 1 WHERE id = ?").run(id);
+    const { document } = await exportBackup(false);
+    assert.equal(document.tables.users.find((u) => u.id === id).name_chosen, 1);
+
+    const staff = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    await restoreBackup(JSON.parse(JSON.stringify(document)), { userId: staff.id, replace: true });
+    const restored = await db.query("SELECT id, name_chosen FROM users WHERE name = 'Picked'").get();
+    assert.equal(restored.name_chosen, 1);
+
+    assert.equal((await signIn("811")).headers.get("Location"), "/");
+    assert.equal((await db.query("SELECT name FROM users WHERE id = ?").get(restored.id)).name, "Picked");
+    assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM users WHERE name = 'Provider name'").get()).n, 0);
   `),
 );
