@@ -572,9 +572,11 @@ export async function notifyStatusChange(
   origin: string,
   post: PostInfo,
   actorName: string,
+  commented = false,
 ): Promise<void> {
   if (!(await isPublicPost(post.id))) return;
-  const activity = `${actorName} moved this to ${await workflowName(post.status)}`;
+  const moved = `${actorName} moved this to ${await workflowName(post.status)}`;
+  const activity = commented ? `${moved} and commented` : moved;
   await Promise.all([
     syncPostMessage(origin, post),
     postTeams(origin, post, activity),

@@ -138,10 +138,11 @@ export async function queueStatusNotice(
   status: string,
   actor: { id: number | null; name: string; avatar?: string | null },
   requestOrigin: string,
-) {
-  if (!(await notifyVotersEnabled())) return;
+  path = `/post/${postId}`,
+): Promise<boolean> {
+  if (!(await notifyVotersEnabled())) return false;
   const post = await findPost.get(postId);
-  if (!post || post.category === "complete") return;
+  if (!post || post.category === "complete") return false;
   await fanOut(
     postId,
     {
@@ -150,11 +151,12 @@ export async function queueStatusNotice(
       statusName: await workflowName(status),
       actorName: actor.name,
       avatar: actor.avatar ?? "",
-      path: `/post/${postId}`,
+      path,
       skip: actor.id,
     },
     requestOrigin,
   );
+  return true;
 }
 
 export async function notifyStaffComment(options: {

@@ -436,8 +436,13 @@ export const useAudit = (kind?: "content" | "people" | "settings" | "developer")
 export function useAddComment(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: (body: { body: string; name?: string; parentId?: number; captchaToken?: string }) =>
-      unwrap(api.posts[":id"].comments.$post({ param: { id: String(postId) }, json: body })),
+    mutationFn: (body: {
+      body: string;
+      name?: string;
+      parentId?: number;
+      status?: string;
+      captchaToken?: string;
+    }) => unwrap(api.posts[":id"].comments.$post({ param: { id: String(postId) }, json: body })),
     onSuccess: invalidate,
   });
 }
