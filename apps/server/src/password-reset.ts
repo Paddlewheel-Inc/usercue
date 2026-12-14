@@ -36,6 +36,7 @@ const claimReset = db.query<{ user_id: number }>(
 );
 const setPassword = db.query("UPDATE users SET password_hash = ? WHERE id = ?");
 const endSessions = db.query("DELETE FROM sessions WHERE user_id = ?");
+const removePasskeys = db.query("DELETE FROM passkeys WHERE user_id = ?");
 const pruneExpired = db.query("DELETE FROM password_resets WHERE expires_at < ?");
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -73,6 +74,7 @@ export async function completeReset(resetId: number, passwordHash: string) {
     if (!claimed) return false;
     await setPassword.run(passwordHash, claimed.user_id);
     await endSessions.run(claimed.user_id);
+    await removePasskeys.run(claimed.user_id);
     await clearPending.run(claimed.user_id);
     return true;
   });

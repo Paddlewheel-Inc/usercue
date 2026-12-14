@@ -17,8 +17,9 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { ErrorText } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useAuth, useAuthMethods, useMe } from "../lib/queries";
-import { useTwoFactorLogin } from "../lib/securityQueries";
+import { usePasskeySignIn, usePasskeyTwoFactor, useTwoFactorLogin } from "../lib/securityQueries";
 import { usePageTitle } from "../lib/title";
+import { passkeysSupported, shownError } from "../lib/webauthn";
 
 function Field({
   icon,
@@ -67,6 +68,8 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const showOAuth = !isSetup && Boolean(methods?.providers.length);
   const forceOAuth = isFetched && methods?.passwordLogin === false;
   const showPassword = isSetup || (!isSignin && isFetched && !forceOAuth);
+  const passkey = usePasskeySignIn();
+  const showPasskey = !isSetup && isFetched && !forceOAuth && passkeysSupported();
   const siteName = me?.siteName?.trim() || "your workspace";
   usePageTitle([twoFactor ? "Two-factor check" : isSetup ? "Create your workspace" : "Sign in"]);
 
@@ -160,13 +163,33 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
             />
           )}
 
-          {showOAuth && (
+          {(showOAuth || showPasskey) && (
             <>
-              <OAuthButtons
-                next={isSignin ? "board" : "admin"}
-                className="btn-quiet h-9 w-full gap-2.5"
-                captchaToken={captchaEnabled ? captchaToken : undefined}
-              />
+              {showOAuth && (
+                <OAuthButtons
+                  next={isSignin ? "board" : "admin"}
+                  className="btn-quiet h-9 w-full gap-2.5"
+                  captchaToken={captchaEnabled ? captchaToken : undefined}
+                />
+              )}
+              {showPasskey && (
+                <>
+                  <button
+                    type="button"
+                    className="btn-quiet h-9 w-full gap-2.5"
+                    disabled={passkey.isPending}
+                    onClick={() =>
+                      passkey.mutate(undefined, {
+                        onSuccess: () => navigate(isSignin ? "/" : "/admin"),
+                      })
+                    }
+                  >
+                    <Key width={15} height={15} />
+                    {passkey.isPending ? "Waiting for your passkey…" : "Sign in with a passkey"}
+                  </button>
+                  <ErrorText error={shownError(passkey.error)} />
+                </>
+              )}
               {showPassword && (
                 <p className="my-1 text-center text-[11px] tracking-[0.14em] text-faint uppercase">
                   or
@@ -331,6 +354,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
 
 function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const verify = useTwoFactorLogin();
+  const passkey = usePasskeyTwoFactor();
   const [code, setCode] = useState("");
 
   function submit(e: FormEvent) {
@@ -354,7 +378,8 @@ function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () 
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Two-factor check</h1>
             <p className="mt-1.5 text-[13px] leading-5 text-balance text-muted">
-              Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+              Enter the 6-digit code from your authenticator app or one of your recovery codes, or
+              use a passkey.
             </p>
           </div>
         </div>
@@ -381,6 +406,27 @@ function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () 
           {verify.isPending ? "Checking…" : "Verify"}
           {!verify.isPending && <ChevronRight width={14} height={14} />}
         </button>
+        {passkeysSupported() && (
+          <>
+            <button
+              type="button"
+              className="btn-quiet h-9 w-full gap-2.5"
+              disabled={passkey.isPending}
+              onClick={() =>
+                passkey.mutate(undefined, {
+                  onSuccess: onDone,
+                  onError: (error) => {
+                    if (error instanceof ApiError && error.status === 410) onCancel();
+                  },
+                })
+              }
+            >
+              <Key width={15} height={15} />
+              {passkey.isPending ? "Waiting for your passkey…" : "Use a passkey instead"}
+            </button>
+            <ErrorText error={shownError(passkey.error)} />
+          </>
+        )}
         <button
           type="button"
           className="inline-flex items-center justify-center gap-1 text-[12px] text-muted transition-colors hover:text-fg"

@@ -237,6 +237,7 @@ export const auth = new Hono<AppEnv>()
           await db
             .query("DELETE FROM sessions WHERE user_id = ? AND id <> ?")
             .run(user.id, sessionKey(token));
+          await db.query("DELETE FROM passkeys WHERE user_id = ?").run(user.id);
         }
         return true;
       });

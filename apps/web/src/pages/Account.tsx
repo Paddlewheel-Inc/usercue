@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Check } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
+import { PasskeySettings } from "../components/PasskeySettings";
 import { ProfileVisibility } from "../components/ProfileVisibility";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { Avatar, Checkbox, ErrorText } from "../components/ui";
@@ -144,6 +145,7 @@ export function Account() {
         </div>
       </form>
       <TwoFactorSettings />
+      <PasskeySettings />
       <ProfileVisibility />
       <EmailPreferences />
       <ConnectedAccounts />

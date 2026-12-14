@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 import { withStepUp } from "./stepUp";
+import { createPasskey, getPasskey } from "./webauthn";
 
 export const useSecurity = (enabled = true) =>
   useQuery({
@@ -163,5 +164,57 @@ export function useDecideApproval() {
         qc.invalidateQueries({ queryKey: ["settings-users"] }),
         qc.invalidateQueries({ queryKey: ["settings-roles"] }),
       ]),
+  });
+}
+
+export const usePasskeys = (enabled = true) =>
+  useQuery({
+    queryKey: ["passkeys"],
+    queryFn: () => unwrap(api.auth.passkeys.$get()),
+    enabled,
+  });
+
+export function useAddPasskey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const options = await withStepUp(() => unwrap(api.auth.passkeys.options.$post()));
+      const response = await createPasskey(options);
+      return unwrap(api.auth.passkeys.$post({ json: { name, response } }));
+    },
+    onSuccess: (data) => qc.setQueryData(["passkeys"], data),
+  });
+}
+
+export function useRemovePasskey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      withStepUp(() => unwrap(api.auth.passkeys[":id"].$delete({ param: { id: String(id) } }))),
+    onSuccess: (data) => qc.setQueryData(["passkeys"], data),
+  });
+}
+
+export function usePasskeySignIn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const options = await unwrap(api.auth.login.passkey.options.$post());
+      const response = await getPasskey(options);
+      return unwrap(api.auth.login.passkey.$post({ json: { response } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
+  });
+}
+
+export function usePasskeyTwoFactor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const options = await unwrap(api.auth.login["two-factor"].passkey.options.$post());
+      const response = await getPasskey(options);
+      return unwrap(api.auth.login["two-factor"].passkey.$post({ json: { response } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
 }
