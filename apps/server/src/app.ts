@@ -45,6 +45,7 @@ import { notifications } from "./routes/notifications";
 import { oauth, oauthProviders } from "./routes/oauth";
 import { og } from "./routes/og";
 import { onboarding } from "./routes/onboarding";
+import { passkeys } from "./routes/passkeys";
 import { password } from "./routes/password";
 import { people } from "./routes/people";
 import { postArchive } from "./routes/postArchive";
@@ -121,6 +122,7 @@ const api = new Hono<AppEnv>()
   .route("/auth", oauth)
   .route("/auth", password)
   .route("/auth", twoFactor)
+  .route("/auth", passkeys)
   .route("/auth", appAuth)
   .route("/captcha", captcha)
   .route("/workflow", workflow)

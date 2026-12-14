@@ -26,6 +26,7 @@ import {
   redirectUrl,
 } from "../oauth";
 import { emailOrigin } from "../origin";
+import { passkeyOrigin } from "../passkeys";
 import { hasPermission, memberRoleId, parsePermissions, staffRoleId } from "../roles";
 import {
   decryptSecret,
@@ -231,6 +232,7 @@ export const oauth = new Hono<AppEnv>()
         label: AUTH_PROVIDER_META[id].label,
       })),
       passwordLogin: !(await oauthOnly()),
+      passkeys: passkeyOrigin(c) !== null,
       redirects: Object.fromEntries(
         AUTH_PROVIDERS.map((id) => [id, redirectUrl(origin, id)]),
       ) as Record<string, string>,

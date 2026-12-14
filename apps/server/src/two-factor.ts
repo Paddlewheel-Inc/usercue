@@ -73,8 +73,8 @@ const countRecovery = db.query<{ n: number }>(
 );
 const insertChallenge = db.query(
   `INSERT INTO two_factor_challenges
-     (id, user_id, expected_hash, expires_at, profile_name, profile_avatar, profile_source)
-   VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     (id, user_id, expected_hash, expires_at, profile_name, profile_avatar, profile_source, source)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const bumpChallenge = db.query<{
   user_id: number;
@@ -83,15 +83,23 @@ const bumpChallenge = db.query<{
   profile_name: string | null;
   profile_avatar: string | null;
   profile_source: string | null;
+  source: string;
 }>(
   `UPDATE two_factor_challenges SET attempts = attempts + 1
    WHERE id = ? AND expires_at > ?
-   RETURNING user_id, expected_hash, attempts, profile_name, profile_avatar, profile_source`,
+   RETURNING user_id, expected_hash, attempts, profile_name, profile_avatar, profile_source,
+     source`,
 );
 const dropChallenge = db.query("DELETE FROM two_factor_challenges WHERE id = ?");
 const pruneChallenges = db.query("DELETE FROM two_factor_challenges WHERE expires_at < ?");
 const dropUserChallenges = db.query("DELETE FROM two_factor_challenges WHERE user_id = ?");
 const confirmSession = db.query("UPDATE sessions SET confirmed_at = ? WHERE id = ?");
+const checkSession = db.query(
+  "UPDATE sessions SET confirmed_at = ?, identity_checked_at = ? WHERE id = ?",
+);
+const sessionCheckedAt = db.query<{ identity_checked_at: number }>(
+  "SELECT identity_checked_at FROM sessions WHERE id = ?",
+);
 const sessionConfirmedAt = db.query<{ confirmed_at: number }>(
   "SELECT confirmed_at FROM sessions WHERE id = ?",
 );
@@ -200,6 +208,7 @@ export async function beginSignIn(
       profile?.name ?? null,
       profile?.avatarUrl ?? null,
       profile?.source ?? null,
+      source,
     );
     setCookieSafe(c, "tfa", token, CHALLENGE_TTL);
     return "challenge";
@@ -209,9 +218,23 @@ export async function beginSignIn(
   return "session";
 }
 
-export async function finishChallenge(
+const challengeOwner = db.query<{ user_id: number }>(
+  "SELECT user_id FROM two_factor_challenges WHERE id = ? AND expires_at > ?",
+);
+
+export async function challengeUserId(c: Context<AppEnv>): Promise<number | null> {
+  const token = getCookie(c, "tfa");
+  if (!token) return null;
+  return (await challengeOwner.get(hashSecret(token), now()))?.user_id ?? null;
+}
+
+export function finishChallenge(c: Context<AppEnv>, code: string) {
+  return finishChallengeWith(c, (userId) => verifySecondFactor(userId, code));
+}
+
+export async function finishChallengeWith(
   c: Context<AppEnv>,
-  code: string,
+  check: (userId: number) => Promise<boolean>,
 ): Promise<"session" | "invalid" | "expired"> {
   const token = getCookie(c, "tfa");
   if (!token) return "expired";
@@ -222,10 +245,15 @@ export async function finishChallenge(
     deleteCookie(c, "tfa", { path: "/" });
     return "expired";
   }
-  if (!(await verifySecondFactor(challenge.user_id, code))) return "invalid";
+  if (!(await check(challenge.user_id))) return "invalid";
   await dropChallenge.run(id);
   deleteCookie(c, "tfa", { path: "/" });
-  const started = await startSession(c, challenge.user_id, challenge.expected_hash ?? undefined);
+  const started = await startSession(
+    c,
+    challenge.user_id,
+    challenge.expected_hash ?? undefined,
+    challenge.source === "app" ? "app" : "",
+  );
   if (!started) return "expired";
   if (challenge.profile_name !== null) {
     await applySignInProfile(challenge.user_id, {
@@ -262,7 +290,10 @@ export async function confirmIdentity(
           (await Bun.password.verify(input.password ?? "", row.password_hash)),
       );
   }
-  if (ok) await markConfirmed(c);
+  if (ok) {
+    const sid = getCookie(c, "sid");
+    if (sid) await checkSession.run(now(), now(), sessionKey(sid));
+  }
   return ok;
 }
 
@@ -276,5 +307,21 @@ export async function stepUpError(c: Context<AppEnv>) {
   const sid = getCookie(c, "sid");
   const confirmed = sid ? ((await sessionConfirmedAt.get(sessionKey(sid)))?.confirmed_at ?? 0) : 0;
   if (now() - Number(confirmed) <= CONFIRM_WINDOW) return null;
+  return c.json({ error: "Confirm it's you to continue.", code: "confirm_required", method }, 403);
+}
+
+export async function identityCheckError(c: Context<AppEnv>) {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const row = await findTotp.get(user.id);
+  const method = row?.totp_enabled === 1 ? "code" : row?.password_hash ? "password" : null;
+  if (!method) {
+    return c.json({ error: "Set a password on this page before you add a passkey." }, 400);
+  }
+  const sid = getCookie(c, "sid");
+  const checked = sid
+    ? ((await sessionCheckedAt.get(sessionKey(sid)))?.identity_checked_at ?? 0)
+    : 0;
+  if (now() - Number(checked) <= CONFIRM_WINDOW) return null;
   return c.json({ error: "Confirm it's you to continue.", code: "confirm_required", method }, 403);
 }

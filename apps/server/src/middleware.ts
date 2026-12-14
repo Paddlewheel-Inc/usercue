@@ -370,6 +370,19 @@ export const requireKeyAdmin = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+const directSession = db.query<{ source: string }, [string]>(
+  "SELECT source FROM sessions WHERE id = ?",
+);
+
+export const requireDirectSession = createMiddleware<AppEnv>(async (c, next) => {
+  const sid = getCookie(c, "sid");
+  const row = sid && !embedSessionToken(c) ? await directSession.get(sessionKey(sid)) : undefined;
+  if (!row || row.source) {
+    return c.json({ error: "Sign in to this site directly to manage passkeys." }, 403);
+  }
+  await next();
+});
+
 export const requireTeam = requirePermission("dashboard");
 
 export async function sessionIsStaff(token: string): Promise<boolean> {

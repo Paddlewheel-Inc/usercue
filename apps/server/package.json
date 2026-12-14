@@ -15,6 +15,7 @@
     "@hono/bun": "^1.0.1",
     "@hono/valibot-validator": "^0.6.2",
     "@resvg/resvg-js": "^2.6.2",
+    "@simplewebauthn/server": "^14.2.0",
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
     "hono": "^5.0.0",
