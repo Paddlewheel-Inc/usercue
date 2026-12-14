@@ -145,3 +145,38 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a suspended co-owner stays on the owner list so the primary owner can remove them",
+  () =>
+    withDatabase(
+      staffSession +
+        accounts +
+        `
+    import { listOwners } from "./apps/server/src/primary-owner";
+    const second = await createAccount("Second owner", await ownerRoleId());
+    const third = await createAccount("Third owner", await ownerRoleId());
+    assert.equal((await setCoOwner(second.id, headers, true)).status, 200);
+    assert.equal((await patch(second.id, headers, { suspended: true })).status, 200);
+    assert.equal((await patch(third.id, headers, { suspended: true })).status, 200);
+
+    const owners = async () => (await (await app.request("/api/security", { headers })).json()).owners;
+    assert.deepEqual(
+      (await owners()).map((o) => [o.id, o.coOwner, o.suspended]),
+      [[primary.id, false, false], [second.id, true, true], [third.id, false, true]],
+    );
+    assert.deepEqual((await listOwners()).map((o) => o.id), [primary.id]);
+    assert.equal((await setCoOwner(third.id, headers, true)).status, 400);
+    const handover = await app.request("/api/security/primary-owner", {
+      method: "POST", headers, body: JSON.stringify({ userId: second.id })
+    });
+    assert.equal(handover.status, 400);
+
+    assert.equal((await setCoOwner(second.id, headers, false)).status, 200);
+    assert.deepEqual(
+      (await owners()).map((o) => [o.id, o.coOwner]),
+      [[primary.id, false], [second.id, false], [third.id, false]],
+    );
+  `,
+    ),
+);

@@ -29,11 +29,12 @@ const listOwnerRows = db.query<{
   name: string;
   email: string | null;
   co_owner: number;
+  suspended: number;
 }>(
-  `SELECT u.id, u.name, u.email, u.co_owner FROM users u
+  `SELECT u.id, u.name, u.email, u.co_owner, u.suspended FROM users u
    JOIN user_roles ur ON ur.user_id = u.id
    JOIN roles r ON r.id = ur.role_id
-   WHERE r.key = 'owner' AND u.suspended = 0
+   WHERE r.key = 'owner'
    ORDER BY u.created_at, u.id`,
 );
 
@@ -66,11 +67,14 @@ export async function setCoOwner(userId: number, coOwner: boolean): Promise<bool
   return (await (coOwner ? markCoOwner : unmarkCoOwner).run(userId)).changes > 0;
 }
 
-export async function listOwners() {
-  return (await listOwnerRows.all()).map((row) => ({
-    id: row.id,
-    name: row.name,
-    email: row.email ?? "",
-    coOwner: row.co_owner === 1,
-  }));
+export async function listOwners({ includeSuspended = false } = {}) {
+  return (await listOwnerRows.all())
+    .filter((row) => includeSuspended || row.suspended === 0)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email ?? "",
+      coOwner: row.co_owner === 1,
+      suspended: row.suspended === 1,
+    }));
 }

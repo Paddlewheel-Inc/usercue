@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Co-owners: a suspended co-owner now stays on the list in Settings, Security, marked Suspended, so the primary owner can still untick them.
 - Sign-in: a name changed on the account page now stays when you sign in with GitHub, Google or Discord. App sign-in still uses the name the app sends. Names changed before this release are not marked as chosen, so they are replaced at the next provider sign-in unless the person changes them again. With two-factor turned on, the provider's name and picture are only applied once the code is accepted.
 - Names: a new display name now shows on everything the person wrote before, not only on what they write next. This covers renames from the account page, sign-in providers, app sign-in and bot edits.
 - Comments: people who can change a post's status can move it while commenting. Pick a status next to Comment and select Comment and move. Followers get one notification for both, which opens the comment, including a move to Complete. Slack and Teams get one message, such as "Ava moved this to Planned and commented", and the suggestion's Discord message shows the new status. The API takes an optional `status` on `POST /api/v1/posts/:id/comments`, which needs the Change post status permission.
