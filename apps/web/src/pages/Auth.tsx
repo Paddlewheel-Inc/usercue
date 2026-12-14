@@ -69,7 +69,8 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
   const forceOAuth = isFetched && methods?.passwordLogin === false;
   const showPassword = isSetup || (!isSignin && isFetched && !forceOAuth);
   const passkey = usePasskeySignIn();
-  const showPasskey = !isSetup && isFetched && !forceOAuth && passkeysSupported();
+  const showPasskey =
+    !isSetup && isFetched && !forceOAuth && Boolean(methods?.passkeys) && passkeysSupported();
   const siteName = me?.siteName?.trim() || "your workspace";
   usePageTitle([twoFactor ? "Two-factor check" : isSetup ? "Create your workspace" : "Sign in"]);
 
@@ -355,6 +356,7 @@ export function AuthPage({ mode }: { mode: "login" | "setup" | "signin" }) {
 function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const verify = useTwoFactorLogin();
   const passkey = usePasskeyTwoFactor();
+  const { data: methods } = useAuthMethods();
   const [code, setCode] = useState("");
 
   function submit(e: FormEvent) {
@@ -406,7 +408,7 @@ function TwoFactorStep({ onDone, onCancel }: { onDone: () => void; onCancel: () 
           {verify.isPending ? "Checking…" : "Verify"}
           {!verify.isPending && <ChevronRight width={14} height={14} />}
         </button>
-        {passkeysSupported() && (
+        {methods?.passkeys && passkeysSupported() && (
           <>
             <button
               type="button"

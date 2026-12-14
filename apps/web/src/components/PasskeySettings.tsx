@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
+import { confirmChange } from "../lib/confirmChange";
 import { timeAgo } from "../lib/format";
-import { useMe } from "../lib/queries";
+import { useAuthMethods, useMe } from "../lib/queries";
 import { useAddPasskey, usePasskeys, useRemovePasskey } from "../lib/securityQueries";
 import { passkeysSupported, shownError } from "../lib/webauthn";
 import { Key, Trash } from "./icons";
@@ -8,15 +9,37 @@ import { ErrorText, useToast } from "./ui";
 
 export function PasskeySettings() {
   const { data: me } = useMe();
-  const { data } = usePasskeys(Boolean(me?.user));
+  const { data: methods } = useAuthMethods();
+  const passkeys = usePasskeys(Boolean(me?.user));
+  const { data } = passkeys;
   const add = useAddPasskey();
   const remove = useRemovePasskey();
   const toast = useToast();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  if (!me?.user || !data) return null;
+  if (!me?.user) return null;
+  if (!data) {
+    if (!passkeys.isError) return null;
+    return (
+      <section id="passkeys" className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium">Passkeys</h2>
+        <p className="text-[12px] text-muted">
+          Your passkeys couldn&apos;t load. Check your connection, then try again.
+        </p>
+        <button
+          type="button"
+          className="btn-ghost w-fit"
+          disabled={passkeys.isFetching}
+          onClick={() => void passkeys.refetch()}
+        >
+          {passkeys.isFetching ? "Loading…" : "Try again"}
+        </button>
+      </section>
+    );
+  }
   const supported = passkeysSupported();
+  const available = methods?.passkeys !== false;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -59,7 +82,15 @@ export function PasskeySettings() {
                 className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                 aria-label={`Remove ${passkey.name}`}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(passkey.id)}
+                onClick={async () => {
+                  const ok = await confirmChange({
+                    title: `Remove ${passkey.name}?`,
+                    body: "You won't be able to sign in with this passkey any more. You can add it again later.",
+                    action: "Remove passkey",
+                    danger: true,
+                  });
+                  if (ok) remove.mutate(passkey.id);
+                }}
               >
                 <Trash width={14} height={14} />
               </button>
@@ -71,6 +102,11 @@ export function PasskeySettings() {
 
       {!me.user.hasPassword ? (
         <p className="text-[12px] text-muted">Set a password above to add a passkey.</p>
+      ) : !available ? (
+        <p className="text-[12px] text-muted">
+          Passkeys aren&apos;t available on this site yet. Its owner needs to set PUBLIC_URL on the
+          server.
+        </p>
       ) : !supported ? (
         <p className="text-[12px] text-muted">
           This browser can&apos;t use passkeys. Try a recent browser over HTTPS.

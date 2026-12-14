@@ -241,7 +241,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       return Response.json({ id: "ok" });
     };
     env.postboundApiKey = "fixture"; env.postboundFrom = "team@example.test";
-    await db.exec("UPDATE workspace SET postbound_enabled = 1, site_name = 'Acme'");
+    await db.exec("UPDATE workspace SET postbound_enabled = 1, site_name = 'Acme & <b>Co</b>'");
     await db.exec("UPDATE users SET email_updates = 0");
 
     assert.equal((await confirm(headers, { password })).status, 200);
@@ -251,7 +251,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(sent.length, 1);
     const mail = sent[0];
     assert.equal(mail.to, "staff@example.test");
-    assert.equal(mail.subject, "A passkey was added to your Acme account");
+    assert.equal(mail.subject, "A passkey was added to your Acme & <b>Co</b> account");
+    assert.ok(mail.html.includes("Acme &amp; &lt;b&gt;Co&lt;/b&gt;"), "the workspace name is escaped");
     assert.ok(!mail.html.includes("<img"), "the passkey name is escaped");
     assert.ok(mail.html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
     assert.ok(mail.html.includes("http://localhost/account#passkeys"));
@@ -264,6 +265,105 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     for (let i = 0; i < 20 && sent.length < 1; i++) await Bun.sleep(25);
     await Bun.sleep(100);
     assert.equal(sent.length, 1, "only a saved passkey sends an email");
+    `,
+    ),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "adding a passkey can't race a password change or the passkey limit",
+  () =>
+    withDatabase(
+      staffSession +
+        authenticator +
+        `
+    const owner = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    assert.equal((await confirm(headers, { password })).status, 200);
+
+    const options = await post("/api/auth/passkeys/options", headers);
+    const finishHeaders = { ...headers, Cookie: merge(headers.Cookie, cookieOf(options)) };
+    const body = { name: "Racer", response: device().register(await options.json()) };
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let locked;
+    const lockTaken = new Promise((resolve) => { locked = resolve; });
+    const change = db.transaction(async () => {
+      await db.query("SELECT id FROM users WHERE id = ? FOR UPDATE").get(owner.id);
+      await db.query("UPDATE users SET password_hash = ? WHERE id = ?").run(await Bun.password.hash("changed-password"), owner.id);
+      locked();
+      await gate;
+    });
+    await lockTaken;
+    const saving = post("/api/auth/passkeys", finishHeaders, body);
+    await Bun.sleep(300);
+    release();
+    await change;
+    assert.equal((await saving).status, 400, "a save that waited on a password change is refused");
+    assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM passkeys").get()).n, 0);
+
+    await db.query("UPDATE users SET password_hash = ? WHERE id = ?").run(await Bun.password.hash(password), owner.id);
+    assert.equal((await confirm(headers, { password })).status, 200);
+    for (let i = 0; i < 19; i++) {
+      await db.query("INSERT INTO passkeys (user_id, credential_id, public_key, name) VALUES (?, ?, 'x', 'Old')").run(owner.id, "filler-" + i);
+    }
+    const first = await post("/api/auth/passkeys/options", headers);
+    const second = await post("/api/auth/passkeys/options", headers);
+    const [a, b] = await Promise.all([
+      post("/api/auth/passkeys", { ...headers, Cookie: merge(headers.Cookie, cookieOf(first)) }, { name: "A", response: device().register(await first.json()) }),
+      post("/api/auth/passkeys", { ...headers, Cookie: merge(headers.Cookie, cookieOf(second)) }, { name: "B", response: device().register(await second.json()) }),
+    ]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 400], "only one of two simultaneous adds fits under the limit");
+    assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM passkeys WHERE user_id = ?").get(owner.id)).n, 20);
+    `,
+    ),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "passkey challenges stay with their purpose and person, and need a known address",
+  () =>
+    withDatabase(
+      staffSession +
+        authenticator +
+        `
+    import { env } from "./apps/server/src/env";
+    import { totpCode } from "./apps/server/src/totp";
+    assert.equal((await confirm(headers, { password })).status, 200);
+    const laptop = device();
+    assert.equal((await addPasskey(headers, laptop, "Laptop")).status, 200);
+
+    const memberPassword = crypto.randomUUID();
+    await db.query("INSERT INTO users (name,email,password_hash) VALUES ('M','m@example.test',?)").run(await Bun.password.hash(memberPassword));
+    const memberHeaders = { ...json, Cookie: cookieOf(await post("/api/auth/login", json, { email: "m@example.test", password: memberPassword })) };
+    assert.equal((await confirm(memberHeaders, { password: memberPassword })).status, 200);
+    const memberOptions = await post("/api/auth/passkeys/options", memberHeaders);
+    const borrowed = await post("/api/auth/passkeys", { ...headers, Cookie: merge(headers.Cookie, cookieOf(memberOptions)) }, { response: device().register(await memberOptions.json()) });
+    assert.equal(borrowed.status, 400, "someone else's add challenge can't be used");
+
+    const totp = await (await post("/api/auth/two-factor/setup", headers)).json();
+    assert.equal((await post("/api/auth/two-factor/enable", headers, { code: await totpCode(totp.secret) })).status, 200);
+    const login = await post("/api/auth/login", json, { email: "staff@example.test", password });
+    const signInOptions = await post("/api/auth/login/passkey/options", json);
+    const crossed = await post("/api/auth/login/two-factor/passkey", { ...json, Cookie: merge(cookieOf(login), cookieOf(signInOptions)) }, { response: laptop.assert(await signInOptions.json()) });
+    assert.equal(crossed.status, 401, "a sign-in challenge can't pass the two-factor check");
+
+    const options = await post("/api/auth/login/passkey/options", json);
+    const body = { response: laptop.assert(await options.json()) };
+    await db.query("UPDATE workspace SET oauth_only = 1 WHERE id = 1").run();
+    assert.equal((await post("/api/auth/login/passkey", { ...json, Cookie: cookieOf(options) }, body)).status, 403, "connected accounts only refuses the sign-in call too");
+    await db.query("UPDATE workspace SET oauth_only = 0 WHERE id = 1").run();
+
+    assert.equal((await (await app.request("/api/auth/methods")).json()).passkeys, true);
+    env.production = true; env.publicUrl = ""; env.publicDomain = "";
+    const methods = await (await app.request("/api/auth/methods")).json();
+    assert.equal(methods.passkeys, false, "the sign-in page hides passkeys without a known address");
+    const refused = await post("/api/auth/login/passkey/options", json);
+    assert.equal(refused.status, 400);
+    assert.match((await refused.json()).error, /PUBLIC_URL/);
+    assert.equal((await post("/api/auth/passkeys/options", headers)).status, 400);
+    assert.equal((await app.request("/api/auth/passkeys", { headers })).status, 200, "existing passkeys can still be listed");
+    env.publicUrl = "https://feedback.example.test";
+    assert.equal((await (await app.request("/api/auth/methods")).json()).passkeys, true);
+    const configured = await (await post("/api/auth/login/passkey/options", json)).json();
+    assert.equal(configured.rpId, "feedback.example.test", "PUBLIC_URL sets the passkey address");
     `,
     ),
 );

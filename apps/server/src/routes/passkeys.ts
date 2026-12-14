@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type AppEnv, rateLimit, requireDirectSession, requireUser } from "../middleware";
@@ -7,6 +8,7 @@ import {
   listPasskeys,
   PASSKEY_LIMIT,
   passkeyCount,
+  passkeyOrigin,
   registerPasskey,
   registrationOptions,
   removePasskey,
@@ -57,26 +59,39 @@ const idParam = v.object({
   id: v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1)),
 });
 const CONNECTED_ONLY = "Sign in with a connected account.";
+const NO_ADDRESS =
+  "Passkeys aren't available on this site yet. Its owner needs to set PUBLIC_URL on the server.";
+
+const requirePasskeyOrigin = createMiddleware<AppEnv>(async (c, next) => {
+  if (!passkeyOrigin(c)) return c.json({ error: NO_ADDRESS }, 400);
+  await next();
+});
 const PASSKEY_FAILED = "That passkey didn't work. Try again or sign in another way.";
 
 export const passkeys = new Hono<AppEnv>()
-  .post("/login/passkey/options", rateLimit(20, 60), async (c) => {
+  .post("/login/passkey/options", requirePasskeyOrigin, rateLimit(20, 60), async (c) => {
     if (await oauthOnly()) return c.json({ error: CONNECTED_ONLY }, 403);
     return c.json(await signInOptions(c));
   })
 
-  .post("/login/passkey", rateLimit(10, 60), vValidator("json", assertionBody), async (c) => {
-    if (await oauthOnly()) return c.json({ error: CONNECTED_ONLY }, 403);
-    const { response } = c.req.valid("json");
-    const checked = await checkPasskey(c, "sign_in", { ...response, clientExtensionResults: {} });
-    if (checked === null) return c.json({ error: PASSKEY_FAILED }, 401);
-    if (!(await startSession(c, checked.userId, checked.passwordHash))) {
-      return c.json({ error: PASSKEY_FAILED }, 401);
-    }
-    return c.json({ ok: true as const });
-  })
+  .post(
+    "/login/passkey",
+    requirePasskeyOrigin,
+    rateLimit(10, 60),
+    vValidator("json", assertionBody),
+    async (c) => {
+      if (await oauthOnly()) return c.json({ error: CONNECTED_ONLY }, 403);
+      const { response } = c.req.valid("json");
+      const checked = await checkPasskey(c, "sign_in", { ...response, clientExtensionResults: {} });
+      if (checked === null) return c.json({ error: PASSKEY_FAILED }, 401);
+      if (!(await startSession(c, checked.userId, checked.passwordHash))) {
+        return c.json({ error: PASSKEY_FAILED }, 401);
+      }
+      return c.json({ ok: true as const });
+    },
+  )
 
-  .post("/login/two-factor/passkey/options", rateLimit(20, 60), async (c) => {
+  .post("/login/two-factor/passkey/options", requirePasskeyOrigin, rateLimit(20, 60), async (c) => {
     const userId = await challengeUserId(c);
     if (userId === null) {
       return c.json({ error: "Your sign-in expired. Enter your password again." }, 410);
@@ -88,6 +103,7 @@ export const passkeys = new Hono<AppEnv>()
 
   .post(
     "/login/two-factor/passkey",
+    requirePasskeyOrigin,
     rateLimit(10, 60),
     vValidator("json", assertionBody),
     async (c) => {
@@ -110,25 +126,33 @@ export const passkeys = new Hono<AppEnv>()
     return c.json({ passkeys: await listPasskeys(user.id) });
   })
 
-  .post("/passkeys/options", requireUser, requireDirectSession, rateLimit(10, 60), async (c) => {
-    const user = c.get("user");
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    if ((await passkeyCount(user.id)) >= PASSKEY_LIMIT) {
-      return c.json(
-        { error: `You can save up to ${PASSKEY_LIMIT} passkeys. Remove one to add another.` },
-        400,
-      );
-    }
-    const unchecked = await identityCheckError(c);
-    if (unchecked) return unchecked;
-    const siteName = (await workspaceBranding()).name || "UserCue";
-    return c.json(await registrationOptions(c, user, siteName));
-  })
+  .post(
+    "/passkeys/options",
+    requireUser,
+    requireDirectSession,
+    requirePasskeyOrigin,
+    rateLimit(10, 60),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      if ((await passkeyCount(user.id)) >= PASSKEY_LIMIT) {
+        return c.json(
+          { error: `You can save up to ${PASSKEY_LIMIT} passkeys. Remove one to add another.` },
+          400,
+        );
+      }
+      const unchecked = await identityCheckError(c);
+      if (unchecked) return unchecked;
+      const siteName = (await workspaceBranding()).name || "UserCue";
+      return c.json(await registrationOptions(c, user, siteName));
+    },
+  )
 
   .post(
     "/passkeys",
     requireUser,
     requireDirectSession,
+    requirePasskeyOrigin,
     rateLimit(10, 60),
     vValidator(
       "json",
