@@ -6,7 +6,7 @@ import { useSiteLinks } from "../lib/customize";
 import { useAuth, useMe } from "../lib/queries";
 import { recapYearNow } from "../lib/recap";
 import { SeasonContext, setSeasonalHidden, useSeasonState } from "../lib/season";
-import { useTheme } from "../lib/theme";
+import { type Theme, useTheme } from "../lib/theme";
 import { CustomCss } from "./CustomCss";
 import { IconPreview } from "./CustomIcons";
 import { ArrowUpRight, Close, Menu } from "./icons";
@@ -81,15 +81,20 @@ export function Logo({
   wordmark = true,
   brand = false,
   large = false,
+  theme,
 }: {
   compact?: boolean;
   wordmark?: boolean;
   brand?: boolean;
   large?: boolean;
+  theme?: Theme;
 }) {
   const { data: me } = useMe();
-  const [theme] = useTheme();
-  const custom = theme === "dark" ? me?.logoDarkUrl || me?.logoUrl : me?.logoUrl || me?.logoDarkUrl;
+  const [siteTheme] = useTheme();
+  const custom =
+    (theme ?? siteTheme) === "dark"
+      ? me?.logoDarkUrl || me?.logoUrl
+      : me?.logoUrl || me?.logoDarkUrl;
   const unbranded = Boolean(me?.hideBranding) && !brand;
   const name = unbranded ? me?.siteName || "" : "UserCue";
   if (unbranded && !custom) {

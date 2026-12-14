@@ -1,4 +1,6 @@
+import { useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
+import { RecapCover, RecapStory } from "../components/RecapStory";
 import { Select } from "../components/Select";
 import { Empty } from "../components/ui";
 import { isGone } from "../lib/api";
@@ -28,6 +30,8 @@ export function Recap() {
   const [, navigate] = useLocation();
   const { data: me } = useMe();
   const { statuses } = useWorkflow();
+  const [watched, setWatched] = useState<number | null>(null);
+  const replay = useRef<HTMLButtonElement>(null);
   const asked = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
   const signedIn = Boolean(me?.user);
   const { data, isLoading, error } = useRecap(asked, signedIn && Boolean(me?.recapEnabled));
@@ -50,6 +54,10 @@ export function Recap() {
     data.posts + data.votesCast + data.comments + data.votesReceived + data.shipped === 0;
   const thisYear = data.year === new Date().getFullYear();
   const statusName = (id: string) => statuses.find((status) => status.id === id)?.name ?? id;
+  const closeStory = () => {
+    setWatched(data.year);
+    requestAnimationFrame(() => replay.current?.focus());
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -73,6 +81,17 @@ export function Recap() {
           </div>
         )}
       </div>
+
+      {!quiet && <RecapCover ref={replay} year={data.year} onPlay={() => setWatched(null)} />}
+
+      {!quiet && watched !== data.year && (
+        <RecapStory
+          data={data}
+          siteName={me.siteName}
+          statusName={statusName}
+          onClose={closeStory}
+        />
+      )}
 
       {quiet ? (
         <Empty title={`Nothing to look back on for ${data.year}`}>

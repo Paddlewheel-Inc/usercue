@@ -165,6 +165,14 @@
   --animate-rise: rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-stop: stop-beat 1.8s ease-in-out infinite;
   --animate-land: land 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both, land-ring 1.6s ease-out both;
+  --animate-recap-rise: recap-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-recap-fade: recap-fade 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-recap-grow: recap-grow 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-recap-slide: recap-slide 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-recap-lift: recap-lift 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+  --animate-recap-drift: recap-drift 3.4s cubic-bezier(0.33, 0, 0.67, 1) both;
+  --animate-recap-tall: recap-tall 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-recap-pop: recap-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 
   @keyframes pop {
     0% {
@@ -214,6 +222,81 @@
         0 0 0 2px transparent,
         0 0 0 0 transparent,
         0 0 0 0 transparent;
+    }
+  }
+  @keyframes recap-rise {
+    0% {
+      transform: translateY(110%);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  @keyframes recap-fade {
+    0% {
+      opacity: 0;
+      transform: translateY(0.5em);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes recap-grow {
+    0% {
+      transform: scale(0);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes recap-slide {
+    0% {
+      opacity: 0;
+      transform: translateX(30%);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes recap-lift {
+    0% {
+      transform: translateY(100%);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  @keyframes recap-drift {
+    0% {
+      opacity: 0;
+      transform: translateY(10cqh);
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-105cqh);
+    }
+  }
+  @keyframes recap-tall {
+    0% {
+      transform: scaleY(0.2);
+    }
+    100% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes recap-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.5) rotate(-10deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
     }
   }
   @keyframes stop-beat {
