@@ -19,6 +19,7 @@ import { memberRoleId } from "./roles";
 import { decryptSecret, encryptSecret, hashSecret, SecretKeyError, sessionKey } from "./secret";
 import { startEmbedSession } from "./session";
 import { beginSignIn } from "./two-factor";
+import { copyUserName } from "./userNames";
 
 export const SECRET_PREFIX = "ucapp_";
 const NAME_LIMIT = 60;
@@ -230,7 +231,10 @@ export async function signInFromApp(
     );
   }
 
-  await applyProfile.run(name, claims.avatarUrl, account.id);
+  await db.transaction(async () => {
+    await applyProfile.run(name, claims.avatarUrl, account.id);
+    await copyUserName(account.id, account.name, name);
+  });
 
   if (mode === "cookie") {
     if (signedInAs) {

@@ -89,6 +89,7 @@ export async function sendMessage(message: {
   await addNotification({
     userId: message.userId,
     kind: "message",
+    actorId: message.sender.id,
     actorName: message.sender.name,
     actorAvatar: message.sender.avatar ?? "",
     title: message.subject,

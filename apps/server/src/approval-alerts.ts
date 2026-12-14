@@ -67,6 +67,7 @@ export async function alertOwners(alert: ApprovalAlert, requestOrigin: string) {
     await addNotification({
       userId: owner.id,
       kind: "approval",
+      actorId: alert.requestedBy,
       actorName: alert.requestedByName,
       title: alert.summary,
       excerpt: "Waiting for an owner to approve",

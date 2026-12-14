@@ -82,8 +82,8 @@ const recordInvite = db.query(
 );
 const audience = `FROM users u WHERE ${followAudienceSql("$post::int")}`;
 const insertNotices = db.query<{ user_id: number }>(
-  `INSERT INTO notifications (user_id, kind, actor_name, actor_avatar, title, excerpt, path)
-   SELECT u.id, 'testing', $actor, $avatar, $title, $excerpt, $path ${audience}
+  `INSERT INTO notifications (user_id, kind, actor_id, actor_name, actor_avatar, title, excerpt, path)
+   SELECT u.id, 'testing', $skip::int, $actor, $avatar, $title, $excerpt, $path ${audience}
      AND ($skip::int IS NULL OR u.id <> $skip::int)
    RETURNING user_id`,
 );

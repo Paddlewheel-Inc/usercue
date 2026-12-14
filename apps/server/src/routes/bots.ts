@@ -35,6 +35,7 @@ import {
 } from "../roles";
 import { hashSecret } from "../secret";
 import { stepUpError } from "../two-factor";
+import { copyUserName } from "../userNames";
 import { vValidator } from "../validator";
 import { userStaffSql } from "../visibility";
 import { allowedIpsInput, ipRuleError, manageAccounts } from "./settings";
@@ -366,6 +367,7 @@ export const bots = new Hono<AppEnv>()
           body.suspended === undefined ? null : Number(body.suspended),
           bot.id,
         );
+        if (body.name !== undefined) await copyUserName(bot.id, bot.name, body.name);
         if (roles) {
           await setUserRoles(
             bot.id,
