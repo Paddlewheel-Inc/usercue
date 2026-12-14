@@ -7,6 +7,7 @@ import { LoadMore } from "../components/LoadMore";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
 import { PostForm } from "../components/PostForm";
 import { PostRow } from "../components/PostRow";
+import { RecapReady } from "../components/RecapCover";
 import { Empty } from "../components/ui";
 import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
@@ -130,6 +131,7 @@ export function Feedback() {
   const { data: posts, isLoading } = page;
   return (
     <div className="flex flex-col gap-6">
+      <RecapReady />
       <VisitorGuide />
       {current?.guidelines && <BoardGuidelines markdown={current.guidelines} />}
       {board && <PostForm board={board} defaultOpen={compose} />}

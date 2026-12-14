@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
-import { RecapCover, RecapStory } from "../components/RecapStory";
+import { RecapCover } from "../components/RecapCover";
+import { RecapStory } from "../components/RecapStory";
 import { Select } from "../components/Select";
 import { Empty } from "../components/ui";
 import { isGone } from "../lib/api";
 import { useMe } from "../lib/queries";
-import { useRecap } from "../lib/recap";
+import { dismissShownRecap, useRecap } from "../lib/recap";
 import { usePageTitle } from "../lib/title";
 import { useWorkflow } from "../lib/workflow";
 
@@ -36,11 +37,19 @@ export function Recap() {
   const signedIn = Boolean(me?.user);
   const open = me?.recapYear ?? null;
   const past = me?.recapPastYear ?? null;
-  const available = (open !== null && Boolean(me?.hasRecap)) || past !== null;
+  const ready = open !== null && Boolean(me?.hasRecap);
+  const available = ready || past !== null;
+  const userId = me?.user?.id;
   const { data, isLoading, error } = useRecap(
     asked,
     signedIn && Boolean(me?.recapEnabled) && available,
   );
+  const shownYear = data?.year;
+  useEffect(() => {
+    if (userId !== undefined && shownYear !== undefined && ready) {
+      dismissShownRecap(userId, shownYear, open);
+    }
+  }, [userId, shownYear, open, ready]);
   usePageTitle(
     !me?.recapEnabled
       ? ["Recaps are turned off"]

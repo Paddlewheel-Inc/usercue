@@ -13,3 +13,27 @@ export function useRecap(year: number | undefined, enabled: boolean) {
 }
 
 export type RecapData = NonNullable<ReturnType<typeof useRecap>["data"]>;
+
+type RecapNotice = "new" | "seen" | "dismissed";
+
+const noticeKey = (userId: number, year: number) => `usercue-recap-${userId}-${year}`;
+
+export function recapNotice(userId: number, year: number): RecapNotice {
+  try {
+    const value = localStorage.getItem(noticeKey(userId, year));
+    return value === "seen" || value === "dismissed" ? value : "new";
+  } catch {
+    return "seen";
+  }
+}
+
+export function markRecapNotice(userId: number, year: number, state: "seen" | "dismissed") {
+  try {
+    if (state === "seen" && recapNotice(userId, year) === "dismissed") return;
+    localStorage.setItem(noticeKey(userId, year), state);
+  } catch {}
+}
+
+export function dismissShownRecap(userId: number, shownYear: number, openYear: number | null) {
+  if (shownYear === openYear) markRecapNotice(userId, shownYear, "dismissed");
+}

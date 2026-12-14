@@ -173,6 +173,7 @@
   --animate-recap-drift: recap-drift 3.4s cubic-bezier(0.33, 0, 0.67, 1) both;
   --animate-recap-tall: recap-tall 1s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-recap-pop: recap-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-recap-confetti: recap-confetti 1.8s linear both;
 
   @keyframes pop {
     0% {
@@ -287,6 +288,22 @@
     }
     100% {
       transform: scaleY(1);
+    }
+  }
+  @keyframes recap-confetti {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0deg);
+      animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+    }
+    35% {
+      opacity: 1;
+      transform: translate(calc(var(--dx) * 0.6), var(--up)) rotate(calc(var(--spin) * 0.4));
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--down)) rotate(var(--spin));
     }
   }
   @keyframes recap-pop {
