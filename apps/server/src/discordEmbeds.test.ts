@@ -105,3 +105,61 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "Discord embeds show the first uploaded image unless staff turn it off",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    import { encryptSecret } from "./apps/server/src/secret";
+    import { notifyChangelog, notifyNewPost } from "./apps/server/src/notify";
+    const sent = [];
+    globalThis.fetch = async (url, options) => {
+      sent.push({ url: String(url), body: JSON.parse(options.body) });
+      return Response.json({ id: "m" + sent.length });
+    };
+    const hook = "https://discord.com/api/webhooks/1/abc";
+    await db.query("UPDATE workspace SET discord_enabled = 1, discord_changelog = 1, discord_webhook_cipher = ?").run(encryptSecret(hook));
+    const call = async (method, path, body) => {
+      const res = await app.request("/api/settings" + path, { method, headers, body: body && JSON.stringify(body) });
+      return { status: res.status, json: await res.json() };
+    };
+    const board = await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') RETURNING id").get();
+    const origin = "https://feedback.example.test";
+    const image = async (body, from = origin) => {
+      const post = await db.query("INSERT INTO posts (board_id, title, author_name, body) VALUES (?, 'Dark mode', 'Sam', ?) RETURNING id").get(board.id, body);
+      sent.length = 0;
+      await notifyNewPost(from, { id: post.id, title: "Dark mode", body, authorName: "Sam", boardName: "Ideas", status: "open" });
+      return sent.at(-1).body.embeds[0].image;
+    };
+
+    const defaults = await call("GET", "/discord-embeds");
+    assert.equal(defaults.json.suggestion.template.image, true);
+    assert.equal(defaults.json.changelog.template.image, true);
+
+    const both = '<p>Look</p><p><img src="/api/uploads/first.png"></p><img src="/api/uploads/second.jpg">';
+    assert.deepEqual(await image(both), { url: origin + "/api/uploads/first.png" });
+    assert.deepEqual(await image('<img src="' + origin + '/api/uploads/anim.gif">'), { url: origin + "/api/uploads/anim.gif" });
+    assert.deepEqual(await image('<img src="/api/uploads/logo.svg"><img src="/api/uploads/shot.jpg">'), { url: origin + "/api/uploads/shot.jpg" });
+    assert.equal(await image('<img src="https://elsewhere.example/x.png">'), undefined);
+    assert.equal(await image('<img src="/api/uploads/../secret.png">'), undefined);
+    assert.equal(await image("<p>No pictures</p>"), undefined);
+    assert.equal(await image(both, "http://localhost:3000"), undefined);
+
+    const off = { ...defaults.json.suggestion.template, image: false };
+    assert.equal((await call("PUT", "/discord-embeds/suggestion", off)).json.suggestion.template.image, false);
+    assert.equal(await image(both), undefined);
+
+    const entry = await db.query("INSERT INTO changelog_entries (title, author_name) VALUES ('December', 'Jo') RETURNING id").get();
+    const notice = { id: entry.id, title: "December", body: '<p>New</p><img src="/api/uploads/new.png">', published_at: 1765000000, author_name: "Jo", author_avatar: null, contributors: "" };
+    sent.length = 0;
+    await notifyChangelog(origin, notice);
+    assert.deepEqual(sent.find((item) => item.url.startsWith(hook)).body.embeds[0].image, { url: origin + "/api/uploads/new.png" });
+
+    await call("PUT", "/discord-embeds/changelog", { ...defaults.json.changelog.template, image: false });
+    sent.length = 0;
+    await notifyChangelog(origin, notice);
+    assert.equal(sent.find((item) => item.url.startsWith(hook)).body.embeds[0].image, undefined);
+  `),
+  30000,
+);
