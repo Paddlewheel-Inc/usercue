@@ -20,7 +20,7 @@
     "altcha-lib": "^2.10.0",
     "hono": "^5.0.0",
     "imapflow": "^2.12.2",
-    "mailparser": "^3.15.2",
+    "mailparser": "^3.15.4",
     "nodemailer": "^10.6.5",
     "satori": "^0.64.3",
     "valibot": "^1.6.0"
