@@ -76,7 +76,7 @@ import {
 } from "../roles";
 import { hashSecret } from "../secret";
 import { smtpConfigured, smtpPasswordSource } from "../smtp";
-import { stepUpError } from "../two-factor";
+import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { userStaffSql } from "../visibility";
 import { parseWebhookUrl } from "../webhooks";
@@ -1162,6 +1162,10 @@ export const settings = new Hono<AppEnv>()
         const stale = await stepUpError(c);
         if (stale) return stale;
       }
+      if (body.suspended !== undefined) {
+        const stale = await optionalStepUpError(c, "suspend_user");
+        if (stale) return stale;
+      }
       let targetRoles: RoleRow[] | undefined;
       if (body.roleIds !== undefined) {
         if (!actor || !hasPermission(actor.permissions, "manage_roles")) {
@@ -1235,6 +1239,8 @@ export const settings = new Hono<AppEnv>()
       if (c.get("user")?.id === id) return c.json({ error: "You cannot delete yourself." }, 400);
       const denied = await protectOwner(c, person, true);
       if (denied) return denied;
+      const stale = await optionalStepUpError(c, "delete_user");
+      if (stale) return stale;
       await db.transaction(async () => {
         await unsubscribeUser(id);
         await deleteUser.run(id);

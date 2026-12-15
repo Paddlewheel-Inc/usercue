@@ -3,6 +3,7 @@ export type BuiltinStatus = (typeof STATUSES)[number];
 export type Status = string;
 export * from "./changelog";
 export * from "./community";
+export * from "./confirmations";
 export * from "./discordEmbeds";
 export * from "./emailTemplates";
 export * from "./entitlements";

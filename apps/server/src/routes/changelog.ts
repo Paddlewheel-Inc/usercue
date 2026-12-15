@@ -32,6 +32,7 @@ import {
   userPermissionsSql,
   userRolesSql,
 } from "../roles";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { postVisibleSql, type Viewer, viewerOf, viewerParams } from "../visibility";
 import { changelogFlags } from "../workspace";
@@ -882,6 +883,10 @@ export const changelog = new Hono<AppEnv>()
     const row = await findComment.get(commentId, id);
     if (!row) return c.json({ error: "Not found" }, 404);
     if (!moderates(user) && row.author_id !== user.id) return c.json({ error: "Forbidden" }, 403);
+    if (row.author_id !== user.id) {
+      const stale = await optionalStepUpError(c, "delete_comment");
+      if (stale) return stale;
+    }
     await deleteComment.run(commentId, id);
     return c.json({ ok: true });
   })

@@ -287,7 +287,9 @@ export function useMergePost(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
     mutationFn: (targetId: number) =>
-      unwrap(api.posts[":id"].merge.$post({ param: { id: String(postId) }, json: { targetId } })),
+      withStepUp(() =>
+        unwrap(api.posts[":id"].merge.$post({ param: { id: String(postId) }, json: { targetId } })),
+      ),
     onSuccess: invalidate,
   });
 }
@@ -451,10 +453,12 @@ export function useDeleteComment(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
     mutationFn: (commentId: number) =>
-      unwrap(
-        api.posts[":id"].comments[":commentId"].$delete({
-          param: { id: String(postId), commentId: String(commentId) },
-        }),
+      withStepUp(() =>
+        unwrap(
+          api.posts[":id"].comments[":commentId"].$delete({
+            param: { id: String(postId), commentId: String(commentId) },
+          }),
+        ),
       ),
     onSuccess: invalidate,
   });
@@ -610,8 +614,10 @@ export function useDeletePost(id: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
     mutationFn: (reason?: string) =>
-      unwrap(
-        api.posts[":id"].$delete({ param: { id: String(id) }, query: reason ? { reason } : {} }),
+      withStepUp(() =>
+        unwrap(
+          api.posts[":id"].$delete({ param: { id: String(id) }, query: reason ? { reason } : {} }),
+        ),
       ),
     onSuccess: invalidate,
   });
@@ -731,10 +737,12 @@ export function useDeleteChangelogComment(id: number) {
   const invalidate = useInvalidateChangelog();
   return useMutation({
     mutationFn: (commentId: number) =>
-      unwrap(
-        api.changelog[":id"].comments[":commentId"].$delete({
-          param: { id: String(id), commentId: String(commentId) },
-        }),
+      withStepUp(() =>
+        unwrap(
+          api.changelog[":id"].comments[":commentId"].$delete({
+            param: { id: String(id), commentId: String(commentId) },
+          }),
+        ),
       ),
     onSuccess: invalidate,
   });
@@ -808,7 +816,9 @@ export function useWipeBoard() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ slug, confirm }: { slug: string; confirm: string }) =>
-      unwrap(api.boards[":slug"].wipe.$post({ param: { slug }, json: { confirm } })),
+      withStepUp(() =>
+        unwrap(api.boards[":slug"].wipe.$post({ param: { slug }, json: { confirm } })),
+      ),
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["posts"] }),
@@ -1358,7 +1368,7 @@ export function useDeleteWorkspaceUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) =>
-      unwrap(api.settings.users[":id"].$delete({ param: { id: String(id) } })),
+      withStepUp(() => unwrap(api.settings.users[":id"].$delete({ param: { id: String(id) } }))),
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ["settings-users"] }),

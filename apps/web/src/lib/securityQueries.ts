@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ExtraConfirmation } from "@usercue/shared";
 import { api, unwrap } from "./api";
 import { clearAllDrafts } from "./drafts";
 import { withStepUp } from "./stepUp";
@@ -54,7 +55,8 @@ export function useSaveSecurity() {
       staffResetNeedsOwner?: boolean;
       requireTwoFactorStaff?: boolean;
       ownerApproval?: boolean;
-    }) => unwrap(api.security.$patch({ json })),
+      extraConfirmations?: ExtraConfirmation[];
+    }) => withStepUp(() => unwrap(api.security.$patch({ json }))),
     onSuccess: (data) => qc.setQueryData(["security"], data),
   });
 }

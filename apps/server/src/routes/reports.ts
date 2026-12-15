@@ -14,6 +14,7 @@ import {
   resolveReports,
 } from "../reports";
 import { hasPermission } from "../roles";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { canViewPost, viewerOf } from "../visibility";
 import { guestsAllowed } from "../workspace";
@@ -128,6 +129,11 @@ export const reports = new Hono<AppEnv>()
       if (action === "delete") {
         if (!actor || !hasPermission(actor.permissions, "delete_posts"))
           return c.json({ error: "Forbidden" }, 403);
+        const stale = await optionalStepUpError(
+          c,
+          target.commentId ? "delete_comment" : "delete_post",
+        );
+        if (stale) return stale;
         await resolveReports(target, "actioned", actor?.id ?? null);
         if (target.commentId) {
           await db.transaction(async () => {
@@ -146,6 +152,8 @@ export const reports = new Hono<AppEnv>()
         return c.json({ ok: true });
       }
       if (action === "suspend") {
+        const stale = await optionalStepUpError(c, "suspend_user");
+        if (stale) return stale;
         return suspendAuthor(c, found.author_id, async () => {
           await resolveReports(target, "actioned", actor?.id ?? null);
         });
