@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Trash } from "../components/icons";
+import { Alert, Trash } from "../components/icons";
 import { Avatar, Empty, ErrorText } from "../components/ui";
 import { useCommentAnchor } from "../lib/anchor";
 import { isGone } from "../lib/api";
@@ -59,12 +59,18 @@ export function Messages() {
             <li
               key={message.id}
               id={`message-${message.id}`}
-              className={`card flex scroll-mt-24 gap-3 px-4 py-4 ${message.read && !arrived?.has(message.id) ? "" : "ring-1 ring-accent/40"}`}
+              className={`card flex scroll-mt-24 gap-3 px-4 py-4 ${message.kind === "warning" ? "ring-1 ring-amber-500/50" : message.read && !arrived?.has(message.id) ? "" : "ring-1 ring-accent/40"}`}
             >
               <Avatar name={message.senderName} src={message.senderAvatar} size="md" />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[13px] font-medium">{message.senderName}</span>
+                  {message.kind === "warning" && (
+                    <span className="inline-flex h-5 items-center gap-1 self-center rounded-full bg-amber-500/15 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                      <Alert width={11} height={11} />
+                      Warning
+                    </span>
+                  )}
                   <time
                     className="text-[11px] text-faint"
                     dateTime={new Date(message.createdAt * 1000).toISOString()}

@@ -4,7 +4,7 @@ import { addNotification } from "./inbox";
 import { hasPermission } from "./roles";
 import { userSeesPostSql } from "./visibility";
 
-export type MessageKind = "message" | "removal";
+export type MessageKind = "message" | "removal" | "warning";
 
 interface MessageRow {
   id: number;

@@ -74,6 +74,7 @@ import { unsubscribe } from "./routes/unsubscribe";
 import { updates } from "./routes/updates";
 import { uploadedFiles, uploads } from "./routes/uploads";
 import { views } from "./routes/views";
+import { warnings } from "./routes/warnings";
 import { workflow } from "./routes/workflow";
 import { SecretKeyError } from "./secret";
 import { versionRoutes } from "./version";
@@ -100,6 +101,7 @@ const publicApi = new Hono<AppEnv>()
   .route("/settings", health)
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings/bots", bots)
+  .route("/settings", warnings)
   .route("/settings", settings)
   .route("/integrations", integrations)
   .route("/changelog", changelog)
@@ -165,6 +167,7 @@ const api = new Hono<AppEnv>()
   .route("/settings", health)
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings/bots", bots)
+  .route("/settings", warnings)
   .route("/settings", settings)
   .route("/security", security)
   .route("/maintenance", maintenance)

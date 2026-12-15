@@ -116,6 +116,20 @@ Posts and comments have `authorKind`: `person`, `bot`, or `guest`. `GET /api/v1/
 | `POST /api/settings/bots/:id/keys` | `manage_bots` | Make a key with `name`, `expiry` and `allowedIps`. The key is returned once. A bot can have up to 20 keys. |
 | `DELETE /api/settings/bots/:id/keys/:keyId` | `manage_bots` | Revoke one of the bot's keys. |
 
+## Warnings
+
+Staff with the **Warn people** permission can warn someone before deciding whether to suspend them. Owners get it automatically. A warning never suspends anyone and never expires, but it can be removed. It goes to the person as a private message with `kind: "warning"`, and by email if email is set up. Warnings are only returned by the routes below, never on profiles, posts or `/api/v1/me`.
+
+The same rules as suspending apply: you can't warn yourself, a bot, an owner unless you are an owner with every permission, the primary owner or a co-owner unless you are the primary owner, or anyone with a permission you don't have. You also can't remove your own warnings.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `GET /api/v1/settings/users/:id/warnings` | `warn_users` | The person's warnings, newest first, with `reason`, `authorName`, `createdAt` and `post` (`id`, `title`, `exists`, or `null`). A post you can't see is returned as `null`. A deleted post is returned as `{ "id": null, "title": null, "exists": false }`, so its title is never shown. |
+| `POST /api/v1/settings/users/:id/warnings` | `warn_users` | Warn someone with `reason` (up to 1,000 characters) and an optional `postId` of a post you can see. The message links the post only if the person can see it. |
+| `DELETE /api/v1/settings/users/:id/warnings/:warningId` | `warn_users` | Remove a warning. The message the person received stays. |
+
+`GET /api/v1/settings/users` has `warnings`, the number of warnings each person has, for keys with `warn_users`, and `null` for everyone else.
+
 ## Connected sign-in
 
 Production callbacks and staff invitations use the configured workspace address. The installer supplies it. If you run UserCue directly, set `PUBLIC_URL` or provide an HTTPS hostname in `USERCUE_DOMAIN`. Use `PUBLIC_URL` for an HTTP origin or a nonstandard port.

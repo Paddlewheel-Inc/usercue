@@ -68,6 +68,7 @@ export const BACKUP_TABLES = [
   "post_card_template",
   "discord_embeds",
   "messages",
+  "warnings",
   "team_board",
   "audit_log",
 ] as const;

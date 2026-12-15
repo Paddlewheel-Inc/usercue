@@ -58,6 +58,7 @@ import {
   VoteButton,
 } from "./ui";
 import { PostVisibilityPicker, PrivateMarker, privacyLabel } from "./Visibility";
+import { WarnDialog } from "./WarnDialog";
 import { StatusIcon, StatusName } from "./WorkflowIcon";
 
 interface PostDetailProps {
@@ -78,6 +79,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const [reporting, setReporting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [messaging, setMessaging] = useState(false);
+  const [warning, setWarning] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
   const canReport = useCanReport(post?.authorId);
@@ -107,6 +109,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const canDelete = can(me, "delete_posts");
   const canTriage = canEdit || canStatus;
   const messageable = post.authorId != null && post.authorId !== me?.user?.id;
+  const warnable = messageable && post.authorKind === "person" && can(me, "warn_users");
   const ownPost = me?.user != null && post.authorId === me.user.id;
   const canEditContent = !me?.user?.suspended && (canEdit || (ownPost && !post.archived));
 
@@ -145,7 +148,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                       <Flag />
                     </button>
                   )}
-                  {(canEdit || canDelete || (canMessage && messageable)) && (
+                  {(canEdit || canDelete || (canMessage && messageable) || warnable) && (
                     <PostMenu
                       pinned={post.pinned}
                       archived={post.archived}
@@ -154,6 +157,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                       onMerge={canEdit ? () => setMerging(true) : undefined}
                       onPreview={canEdit ? () => setPreviewing(true) : undefined}
                       onMessage={canMessage && messageable ? () => setMessaging(true) : undefined}
+                      onWarn={warnable ? () => setWarning(true) : undefined}
                       onDelete={canDelete ? () => setDeleting(true) : undefined}
                     />
                   )}
@@ -246,6 +250,14 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                 name={post.authorName}
                 post={{ id: post.id, title: post.title }}
                 onClose={() => setMessaging(false)}
+              />
+            )}
+            {warning && post.authorId != null && (
+              <WarnDialog
+                userId={post.authorId}
+                name={post.authorName}
+                post={{ id: post.id, title: post.title }}
+                onClose={() => setWarning(false)}
               />
             )}
             {deleting && (
@@ -597,6 +609,7 @@ function PostMenu({
   onMerge,
   onPreview,
   onMessage,
+  onWarn,
   onDelete,
 }: {
   pinned: boolean;
@@ -606,6 +619,7 @@ function PostMenu({
   onMerge?: () => void;
   onPreview?: () => void;
   onMessage?: () => void;
+  onWarn?: () => void;
   onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -706,6 +720,19 @@ function PostMenu({
               }}
             >
               Message author
+            </button>
+          )}
+          {onWarn && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                onWarn();
+              }}
+            >
+              Warn author
             </button>
           )}
           {onDelete && (

@@ -219,6 +219,15 @@ export function suspendChange(person: string, suspend: boolean): ConfirmRequest 
   };
 }
 
+export function warningRemoval(person: string): ConfirmRequest {
+  return {
+    title: `Remove this warning from ${person}?`,
+    body: `It is taken off ${person}'s warning history. The message they already received stays in their Messages.`,
+    action: "Remove warning",
+    danger: true,
+  };
+}
+
 export function userDeletion(person: string): ConfirmRequest {
   return {
     title: `Delete ${person}'s account?`,
