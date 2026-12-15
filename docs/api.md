@@ -124,7 +124,7 @@ The same rules as suspending apply: you can't warn yourself, a bot, an owner unl
 
 | Endpoint | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/v1/settings/users/:id/warnings` | `warn_users` | The person's warnings, newest first, with `reason`, `authorName`, `createdAt` and `post` (`id`, `title`, `exists`, or `null`). A post you can't see is returned as `null`. |
+| `GET /api/v1/settings/users/:id/warnings` | `warn_users` | The person's warnings, newest first, with `reason`, `authorName`, `createdAt` and `post` (`id`, `title`, `exists`, or `null`). A post you can't see is returned as `null`. A deleted post is returned as `{ "id": null, "title": null, "exists": false }`, so its title is never shown. |
 | `POST /api/v1/settings/users/:id/warnings` | `warn_users` | Warn someone with `reason` (up to 1,000 characters) and an optional `postId` of a post you can see. The message links the post only if the person can see it. |
 | `DELETE /api/v1/settings/users/:id/warnings/:warningId` | `warn_users` | Remove a warning. The message the person received stays. |
 

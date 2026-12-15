@@ -180,7 +180,7 @@ export function WarningHistory({
                     {warning.reason}
                   </p>
                   {warning.post &&
-                    (warning.post.exists && warning.post.id !== null ? (
+                    (warning.post.id !== null && warning.post.title !== null ? (
                       <Link
                         href={`/post/${warning.post.id}`}
                         className="w-fit text-[12px] text-accent-text hover:underline"
@@ -188,9 +188,7 @@ export function WarningHistory({
                         About “{warning.post.title}”
                       </Link>
                     ) : (
-                      <p className="text-[12px] text-faint">
-                        About “{warning.post.title}”, since deleted
-                      </p>
+                      <p className="text-[12px] text-faint">About a deleted post</p>
                     ))}
                 </div>
                 <button

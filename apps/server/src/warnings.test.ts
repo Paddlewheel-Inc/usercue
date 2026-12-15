@@ -66,7 +66,7 @@ test.skipIf(database)("staff with Warn people warn, list and remove warnings", (
 
     await db.query("DELETE FROM posts WHERE id = ?").run(spam.id);
     const afterDelete = (await history(headers, member.id)).json.warnings[1];
-    assert.deepEqual(afterDelete.post, { id: null, title: "Buy now", exists: false });
+    assert.deepEqual(afterDelete.post, { id: null, title: null, exists: false });
 
     assert.equal((await call(headers, "DELETE", "/settings/users/" + ownerId + "/warnings/" + first.id)).status, 400);
     assert.equal((await call(headers, "DELETE", "/settings/users/" + member.id + "/warnings/99999")).status, 404);
@@ -141,6 +141,37 @@ test.skipIf(database)(
     assert.ok(JSON.parse(owners.permissions).includes("warn_users"));
     const staffRole = await db.query("SELECT permissions FROM roles WHERE key = 'staff'").get();
     assert.ok(!JSON.parse(staffRole.permissions).includes("warn_users"));
+  `),
+);
+
+test.skipIf(database)("the history hides post titles the viewer can't see, and deleted ones", () =>
+  withDatabase(`
+    ${people}
+    const member = await person("Robin");
+    const insiders = await role("Insiders", []);
+    const hidden = await db.query("INSERT INTO boards (slug, name, visibility) VALUES ('inside', 'Inside', 'roles') RETURNING id").get();
+    await db.query("INSERT INTO board_view_roles (board_id, role_id) VALUES (?, ?)").run(hidden.id, insiders.id);
+    const secretPost = (title) =>
+      db.query("INSERT INTO posts (board_id, title, author_name, author_id) VALUES (?, ?, 'x', ?) RETURNING id").get(hidden.id, title, member.id);
+    const live = await secretPost("Secret live plan");
+    const gone = await secretPost("Secret gone plan");
+    assert.equal((await warn(headers, member.id, { reason: "Live", postId: live.id })).status, 201);
+    assert.equal((await warn(headers, member.id, { reason: "Gone", postId: gone.id })).status, 201);
+    await db.query("DELETE FROM posts WHERE id = ?").run(gone.id);
+
+    const limited = await person("Wes", (await role("Warners", ["manage_users", "warn_users"])).id);
+    const seen = await history(limited.headers, member.id);
+    assert.equal(seen.status, 200);
+    const text = JSON.stringify(seen.json);
+    assert.ok(!text.includes("Secret live plan"), text);
+    assert.ok(!text.includes("Secret gone plan"), text);
+    const byReason = Object.fromEntries(seen.json.warnings.map((w) => [w.reason, w.post]));
+    assert.equal(byReason.Live, null);
+    assert.deepEqual(byReason.Gone, { id: null, title: null, exists: false });
+
+    const owner = Object.fromEntries((await history(headers, member.id)).json.warnings.map((w) => [w.reason, w.post]));
+    assert.deepEqual(owner.Live, { id: live.id, title: "Secret live plan", exists: true });
+    assert.deepEqual(owner.Gone, { id: null, title: null, exists: false });
   `),
 );
 

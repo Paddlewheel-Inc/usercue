@@ -46,7 +46,7 @@ export async function warningsOf(userId: number, viewer: Viewer) {
         post:
           row.post_id === null
             ? row.post_title
-              ? { id: null, title: row.post_title, exists: false }
+              ? { id: null, title: null, exists: false }
               : null
             : visible
               ? { id: row.post_id, title: row.post_title, exists: true }
