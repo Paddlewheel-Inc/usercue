@@ -1,8 +1,10 @@
+import type { ExtraConfirmation } from "@usercue/shared";
 import type { Context } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import { db } from "./db";
 import { type AppEnv, randomToken, setCookieSafe } from "./middleware";
 import { decryptSecret, encryptSecret, hashSecret, sessionKey } from "./secret";
+import { extraConfirmationOn } from "./security-settings";
 import { startSession } from "./session";
 import { generateTotpSecret, matchTotp, otpauthUri } from "./totp";
 import { applySignInProfile, type SignInProfile } from "./userNames";
@@ -314,6 +316,12 @@ export async function stepUpError(c: Context<AppEnv>) {
   const confirmed = sid ? ((await sessionConfirmedAt.get(sessionKey(sid)))?.confirmed_at ?? 0) : 0;
   if (now() - Number(confirmed) <= CONFIRM_WINDOW) return null;
   return c.json({ error: "Confirm it's you to continue.", code: "confirm_required", method }, 403);
+}
+
+export async function optionalStepUpError(c: Context<AppEnv>, action: ExtraConfirmation) {
+  if (c.get("apiKeyId") !== null) return null;
+  if (!(await extraConfirmationOn(action))) return null;
+  return stepUpError(c);
 }
 
 export async function identityCheckError(c: Context<AppEnv>) {

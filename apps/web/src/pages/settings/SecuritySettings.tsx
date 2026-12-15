@@ -1,8 +1,18 @@
+import {
+  EXTRA_CONFIRMATION_LABELS,
+  EXTRA_CONFIRMATIONS,
+  type ExtraConfirmation,
+} from "@usercue/shared";
 import { useState } from "react";
 import { Select } from "../../components/Select";
 import { SettingsText } from "../../components/SettingsText";
 import { Checkbox, ErrorText } from "../../components/ui";
-import { confirmChange, primaryOwnerChange, twoFactorChange } from "../../lib/confirmChange";
+import {
+  confirmChange,
+  extraConfirmationChange,
+  primaryOwnerChange,
+  twoFactorChange,
+} from "../../lib/confirmChange";
 import { timeAgo } from "../../lib/format";
 import {
   useDecideApproval,
@@ -21,6 +31,7 @@ export function SecuritySettings() {
     <div className="flex flex-col gap-10">
       <OwnerApproval data={data} />
       <TwoFactorRule data={data} />
+      <ExtraConfirmations data={data} />
       <PasswordResets data={data} />
       <PrimaryOwner data={data} />
       <CoOwners data={data} />
@@ -126,6 +137,45 @@ function TwoFactorRule({ data }: { data: SecurityData }) {
       <p className="pl-7 text-[12px] leading-5 text-muted">
         Staff who sign in with a password must set it up before they can open the dashboard.
       </p>
+      <OwnerNote data={data} />
+      <ErrorText error={save.error} />
+    </section>
+  );
+}
+
+function ExtraConfirmations({ data }: { data: SecurityData }) {
+  const save = useSaveSecurity();
+  const toggle = async (key: ExtraConfirmation, on: boolean) => {
+    if (!(await confirmChange(extraConfirmationChange(EXTRA_CONFIRMATION_LABELS[key], on)))) {
+      return;
+    }
+    const next = on
+      ? [...data.extraConfirmations, key]
+      : data.extraConfirmations.filter((item) => item !== key);
+    save.mutate({ extraConfirmations: next });
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13px] font-medium">Ask staff to confirm it&apos;s them before</h2>
+        <p className="mt-1 text-[12px] text-muted">
+          Staff enter their password, or a code when two-factor is on, at most once every 10
+          minutes. These add to the actions listed above, which always ask. API keys are never
+          asked. Changing this list asks you to confirm it&apos;s you.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {EXTRA_CONFIRMATIONS.map((key) => (
+          <Checkbox
+            key={key}
+            checked={data.extraConfirmations.includes(key)}
+            disabled={!data.isOwner || save.isPending}
+            onChange={(on) => toggle(key, on)}
+          >
+            {EXTRA_CONFIRMATION_LABELS[key]}
+          </Checkbox>
+        ))}
+      </div>
       <OwnerNote data={data} />
       <ErrorText error={save.error} />
     </section>

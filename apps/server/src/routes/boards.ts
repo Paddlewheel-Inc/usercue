@@ -4,7 +4,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
-import { stepUpError } from "../two-factor";
+import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
   boardRoleMap,
@@ -170,6 +170,8 @@ export const boards = new Hono<AppEnv>()
       if (confirm !== board.slug) {
         return c.json({ error: "Type the board slug to confirm" }, 400);
       }
+      const stale = await optionalStepUpError(c, "delete_post");
+      if (stale) return stale;
       const removed = (await wipePosts.get(board.id))?.count ?? 0;
       await recordAudit(c, "board.wiped", `Wiped ${removed} requests from “${board.name}”`);
       return c.json({ ok: true, removed });

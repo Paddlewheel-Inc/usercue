@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReportReason } from "@usercue/shared";
 import { api, unwrap } from "./api";
 import { useMe } from "./queries";
+import { withStepUp } from "./stepUp";
 
 const POST_KEYS = ["posts", "post", "counts", "post-authors"];
 
@@ -60,7 +61,7 @@ export function useResolveReport() {
       postId: number;
       commentId: number | null;
       action: "dismiss" | "delete" | "suspend";
-    }) => unwrap(api.reports.resolve.$post({ json })),
+    }) => withStepUp(() => unwrap(api.reports.resolve.$post({ json }))),
     onSuccess: () => refresh(["reports", "report-count", "settings-users", ...POST_KEYS]),
   });
 }

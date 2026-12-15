@@ -9,6 +9,7 @@ import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middl
 import { publicOrigin } from "../oauth";
 import { hasPermission } from "../roles";
 import { similarPosts } from "../similar";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { mergeKeepsPrivacy, viewerOf } from "../visibility";
 import { voteBudget } from "../voting";
@@ -152,6 +153,8 @@ export const triage = new Hono<AppEnv>()
       if (!source) return c.json({ error: "Not found" }, 404);
       const target = await findPost.get(targetId);
       if (!target) return c.json({ error: "The post to merge into was not found." }, 404);
+      const stale = await optionalStepUpError(c, "merge_posts");
+      if (stale) return stale;
       if (!(await mergeKeepsPrivacy(id, targetId))) {
         return c.json(
           {

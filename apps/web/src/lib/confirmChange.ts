@@ -237,6 +237,15 @@ export function twoFactorChange(require: boolean): ConfirmRequest | null {
   };
 }
 
+export function extraConfirmationChange(label: string, on: boolean): ConfirmRequest | null {
+  if (on) return null;
+  return {
+    title: "Stop asking staff to confirm?",
+    body: `Staff with permission can go ahead with ${label.toLowerCase()} without entering their password or a code.`,
+    action: "Stop asking",
+  };
+}
+
 export function primaryOwnerChange(owner: string): ConfirmRequest {
   return {
     title: `Make ${owner} the primary owner?`,

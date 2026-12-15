@@ -68,6 +68,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { queueShipped } from "../shipping";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
   canViewBoard,
@@ -1208,6 +1209,8 @@ export const posts = new Hono<AppEnv>()
     const { id, commentId } = c.req.valid("param");
     const row = await findComment.get(commentId);
     if (!row || row.post_id !== id) return c.json({ error: "Not found" }, 404);
+    const stale = await optionalStepUpError(c, "delete_comment");
+    if (stale) return stale;
     await removeComment(id, commentId);
     return c.json({ ok: true });
   })
@@ -1507,6 +1510,8 @@ export const posts = new Hono<AppEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       const { reason } = c.req.valid("query");
+      const stale = await optionalStepUpError(c, "delete_post");
+      if (stale) return stale;
       const meta = await findPostMeta.get(id);
       const author = (await findPostAuthor.get(id))?.author_id ?? null;
       await removePost.run(id);

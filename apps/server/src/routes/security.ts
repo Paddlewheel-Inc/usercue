@@ -1,3 +1,8 @@
+import {
+  EXTRA_CONFIRMATION_LABELS,
+  EXTRA_CONFIRMATIONS,
+  type ExtraConfirmation,
+} from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { pendingApprovalCount } from "../approval-alerts";
@@ -55,6 +60,14 @@ async function securityPayload(user: SessionUser) {
   };
 }
 
+function confirmationNote(extra: ExtraConfirmation[] | undefined) {
+  if (!extra) return "";
+  const labels = EXTRA_CONFIRMATIONS.filter((key) => extra.includes(key)).map((key) =>
+    EXTRA_CONFIRMATION_LABELS[key].toLowerCase(),
+  );
+  return `. Extra confirmations: ${labels.length ? labels.join(", ") : "none"}`;
+}
+
 const idParam = v.object({ id: v.pipe(v.string(), v.regex(/^\d{1,9}$/)) });
 
 export const security = new Hono<AppEnv>()
@@ -79,6 +92,9 @@ export const security = new Hono<AppEnv>()
         staffResetNeedsOwner: v.optional(v.boolean()),
         requireTwoFactorStaff: v.optional(v.boolean()),
         ownerApproval: v.optional(v.boolean()),
+        extraConfirmations: v.optional(
+          v.pipe(v.array(v.picklist(EXTRA_CONFIRMATIONS)), v.maxLength(EXTRA_CONFIRMATIONS.length)),
+        ),
       }),
     ),
     async (c) => {
@@ -94,11 +110,15 @@ export const security = new Hono<AppEnv>()
           400,
         );
       }
+      if (patch.extraConfirmations !== undefined) {
+        const stale = await stepUpError(c);
+        if (stale) return stale;
+      }
       await saveSecuritySettings(patch);
       await recordAudit(
         c,
         "settings.security",
-        `Changed security settings: ${Object.keys(patch).join(", ")}`,
+        `Changed security settings: ${Object.keys(patch).join(", ")}${confirmationNote(patch.extraConfirmations)}`,
       );
       return c.json(await securityPayload(user));
     },
