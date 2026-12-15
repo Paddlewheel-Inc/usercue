@@ -316,3 +316,18 @@ export async function sendDigestEmail(options: {
     unsubscribe: options.unsubscribe,
   });
 }
+
+export function emailTimestamp(date: Date) {
+  const day = date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const time = date.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  return `${day} at ${time} UTC`;
+}

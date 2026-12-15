@@ -1,6 +1,7 @@
 import { BIO_LIMIT, normalizeBio } from "@usercue/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
+import { DeleteAccount } from "../components/DeleteAccount";
 import { Check } from "../components/icons";
 import { ProviderIcon } from "../components/OAuthButtons";
 import { PasskeySettings } from "../components/PasskeySettings";
@@ -150,6 +151,7 @@ export function Account() {
       <EmailPreferences />
       <ConnectedAccounts />
       <YearInReview />
+      <DeleteAccount />
     </div>
   );
 }

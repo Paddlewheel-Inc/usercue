@@ -378,7 +378,7 @@ export const requireDirectSession = createMiddleware<AppEnv>(async (c, next) => 
   const sid = getCookie(c, "sid");
   const row = sid && !embedSessionToken(c) ? await directSession.get(sessionKey(sid)) : undefined;
   if (!row || row.source) {
-    return c.json({ error: "Sign in to this site directly to manage passkeys." }, 403);
+    return c.json({ error: "Sign in to this site directly to make this change." }, 403);
   }
   await next();
 });

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
+import { clearAllDrafts } from "./drafts";
 import { withStepUp } from "./stepUp";
 import { createPasskey, getPasskey } from "./webauthn";
 
@@ -216,5 +217,16 @@ export function usePasskeyTwoFactor() {
       return unwrap(api.auth.login["two-factor"].passkey.$post({ json: { response } }));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
+  });
+}
+
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => withStepUp(() => unwrap(api.auth.account.$delete())),
+    onSuccess: () => {
+      clearAllDrafts();
+      qc.clear();
+    },
   });
 }

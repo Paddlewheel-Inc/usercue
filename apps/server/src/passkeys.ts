@@ -10,7 +10,7 @@ import {
 import type { Context } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import { db } from "./db";
-import { emailEnabled, escapeHtml, plainSubject, sendEmail } from "./mail";
+import { emailEnabled, emailTimestamp, escapeHtml, plainSubject, sendEmail } from "./mail";
 import { type AppEnv, randomToken, setCookieSafe } from "./middleware";
 import { publicOrigin } from "./oauth";
 import { emailOrigin } from "./origin";
@@ -270,21 +270,6 @@ export async function checkPasskey(
   return { userId: row.user_id, passwordHash: row.password_hash };
 }
 
-function addedAt(date: Date) {
-  const day = date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  const time = date.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-  return `${day} at ${time} UTC`;
-}
-
 export async function sendPasskeyAddedEmail(
   c: Context<AppEnv>,
   to: string,
@@ -309,7 +294,7 @@ export async function sendPasskeyAddedEmail(
     html: `<div style="font-family:ui-sans-serif,system-ui,sans-serif;max-width:440px;margin:0 auto;padding:32px 8px;color:#18181b">
   <p style="font-size:16px;font-weight:600;margin:0 0 8px">A passkey was added to your account</p>
   <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 12px">
-    A passkey named <strong>${escapeHtml(passkeyName)}</strong> was added to your ${escapeHtml(site)} account on ${addedAt(now)}. It can sign in to your account without your password.
+    A passkey named <strong>${escapeHtml(passkeyName)}</strong> was added to your ${escapeHtml(site)} account on ${emailTimestamp(now)}. It can sign in to your account without your password.
   </p>
   <p style="font-size:14px;line-height:1.5;color:#52525b;margin:0 0 20px">
     If this wasn't you, change your password straight away. That removes every passkey and signs out everywhere else.

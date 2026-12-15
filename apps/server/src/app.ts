@@ -13,6 +13,7 @@ import {
   sameOriginWrites,
   toPublicUser,
 } from "./middleware";
+import { account } from "./routes/account";
 import { ai } from "./routes/ai";
 import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
 import { auth } from "./routes/auth";
@@ -123,6 +124,7 @@ const api = new Hono<AppEnv>()
   .route("/auth", password)
   .route("/auth", twoFactor)
   .route("/auth", passkeys)
+  .route("/auth", account)
   .route("/auth", appAuth)
   .route("/captcha", captcha)
   .route("/workflow", workflow)
