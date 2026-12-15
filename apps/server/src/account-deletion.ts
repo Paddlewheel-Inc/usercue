@@ -8,6 +8,7 @@ import { workspaceBranding } from "./workspace";
 
 export const DELETED_NAME = "Deleted user";
 
+const lockOwnerRole = db.query("SELECT id FROM roles WHERE key = 'owner' FOR NO KEY UPDATE");
 const lockWorkspace = db.query("SELECT id FROM workspace WHERE id = 1 FOR UPDATE");
 const lockPerson = db.query<{ id: number; name: string; email: string | null; suspended: number }>(
   "SELECT id, name, email, suspended FROM users WHERE id = ? AND kind = 'person' FOR UPDATE",
@@ -36,6 +37,7 @@ export type DeletionResult =
 
 export async function deleteOwnAccount(userId: number): Promise<DeletionResult> {
   return db.transaction(async (): Promise<DeletionResult> => {
+    await lockOwnerRole.run();
     await lockWorkspace.run();
     const person = await lockPerson.get(userId);
     if (!person) return { status: "missing" };

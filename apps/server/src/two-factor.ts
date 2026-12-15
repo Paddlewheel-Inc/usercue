@@ -93,9 +93,11 @@ const bumpChallenge = db.query<{
 const dropChallenge = db.query("DELETE FROM two_factor_challenges WHERE id = ?");
 const pruneChallenges = db.query("DELETE FROM two_factor_challenges WHERE expires_at < ?");
 const dropUserChallenges = db.query("DELETE FROM two_factor_challenges WHERE user_id = ?");
-const confirmSession = db.query("UPDATE sessions SET confirmed_at = ? WHERE id = ?");
+const confirmSession = db.query(
+  "UPDATE sessions SET confirmed_at = ? WHERE id = ? AND user_id = ?",
+);
 const checkSession = db.query(
-  "UPDATE sessions SET confirmed_at = ?, identity_checked_at = ? WHERE id = ?",
+  "UPDATE sessions SET confirmed_at = ?, identity_checked_at = ? WHERE id = ? AND user_id = ?",
 );
 const sessionCheckedAt = db.query<{ identity_checked_at: number }>(
   "SELECT identity_checked_at FROM sessions WHERE id = ?",
@@ -270,7 +272,8 @@ export async function finishChallengeWith(
 
 export async function markConfirmed(c: Context<AppEnv>) {
   const sid = getCookie(c, "sid");
-  if (sid) await confirmSession.run(now(), sessionKey(sid));
+  const user = c.get("user");
+  if (sid && user) await confirmSession.run(now(), sessionKey(sid), user.id);
 }
 
 export async function confirmIdentity(
@@ -295,7 +298,7 @@ export async function confirmIdentity(
   }
   if (ok) {
     const sid = getCookie(c, "sid");
-    if (sid) await checkSession.run(now(), now(), sessionKey(sid));
+    if (sid) await checkSession.run(now(), now(), sessionKey(sid), user.id);
   }
   return ok;
 }

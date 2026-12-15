@@ -145,3 +145,62 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("deleting an account emails the addr
     `,
   ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "an owner leaving waits for a staff change to the owners that is already under way",
+  () =>
+    withDatabase(
+      staffSession +
+        accounts +
+        `
+    const primary = await db.query("SELECT id FROM users WHERE email = 'staff@example.test'").get();
+    await db.query("UPDATE users SET suspended = 1 WHERE id = ?").run(primary.id);
+    const ownerRole = await ownerRoleId();
+    const first = await createAccount("First", { roleId: ownerRole });
+    const second = await createAccount("Second", { roleId: ownerRole });
+
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let locked;
+    const lockTaken = new Promise((resolve) => { locked = resolve; });
+    const staffChange = db.transaction(async () => {
+      await db.query("SELECT id FROM roles WHERE key = 'owner' FOR NO KEY UPDATE").get();
+      locked();
+      await gate;
+      await db.query("UPDATE users SET suspended = 1 WHERE id = ?").run(first.id);
+    });
+    await lockTaken;
+    const leaving = remove(second.headers);
+    await Bun.sleep(300);
+    release();
+    await staffChange;
+    const res = await leaving;
+    assert.equal(res.status, 400, "the delete sees the suspension and keeps the last owner");
+    assert.equal(await exists(second.id), true);
+    `,
+    ),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "confirming in the widget doesn't mark a different person's browser session",
+  () =>
+    withDatabase(
+      staffSession +
+        accounts +
+        `
+    const secret = crypto.randomUUID();
+    const widgetUser = await createAccount("Widget", { passwordHash: await Bun.password.hash(secret) });
+    const embedToken = "e".repeat(48);
+    await db.query("INSERT INTO sessions (id,user_id,expires_at,source,created_at) VALUES (?,?,?,'embed',?)")
+      .run(sessionKey(embedToken), widgetUser.id, now() + 3600, now());
+    const browser = await createAccount("Browser", { passwordHash: await Bun.password.hash(crypto.randomUUID()), signedInAt: now() - 3600 });
+    const mixed = { ...browser.headers, "x-embed-session": embedToken };
+    assert.equal((await confirm(mixed, { password: secret })).status, 200);
+    const row = await db.query("SELECT identity_checked_at, confirmed_at FROM sessions WHERE id = ?").get(sessionKey(browser.token));
+    assert.equal(Number(row.identity_checked_at), 0);
+    assert.equal(Number(row.confirmed_at), 0);
+    assert.equal((await remove(browser.headers)).status, 403);
+    assert.equal(await exists(browser.id), true);
+    `,
+    ),
+);
