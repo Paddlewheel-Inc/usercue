@@ -2,7 +2,13 @@ import { AUTH_PROVIDER_META, type AuthProviderId } from "@usercue/shared";
 import { db } from "./db";
 import { currentKey, decryptWith, encryptWith, keySource } from "./secret";
 
-export type SettingsPage = "notifications" | "integrations" | "auth" | "captchas" | "security";
+export type SettingsPage =
+  | "notifications"
+  | "integrations"
+  | "project-management"
+  | "auth"
+  | "captchas"
+  | "security";
 
 export interface CipherColumn {
   table:
@@ -53,7 +59,7 @@ export const CIPHER_COLUMNS: readonly CipherColumn[] = [
     key: "id",
     column: "secret_cipher",
     name: "Project management key",
-    page: "integrations",
+    page: "project-management",
   },
   {
     table: "app_sign_in",

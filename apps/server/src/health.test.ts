@@ -173,3 +173,58 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     ),
   30000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "Linear and Jira issue links show their connection state and link to the right page",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    import { randomBytes } from "node:crypto";
+    import { encryptSecret, encryptWith } from "./apps/server/src/secret";
+    const read = async () => {
+      const res = await app.request("/api/settings/health", { headers });
+      assert.equal(res.status, 200);
+      const text = await res.text();
+      for (const hidden of ["lin_own_key", "jira_own_token", "pm_linear_key"]) assert.ok(!text.includes(hidden), hidden);
+      return Object.fromEntries(JSON.parse(text).checks.map((check) => [check.id, check]));
+    };
+    let byId = await read();
+    assert.equal(byId["linear-issues"].status, "off");
+    assert.equal(byId["linear-issues"].test, null);
+    assert.equal(byId["jira-issues"].status, "off");
+
+    await db.query("UPDATE workspace SET linear_api_key_cipher = ? WHERE id = 1").run(encryptSecret("lin_own_key"));
+    await db.query("UPDATE workspace SET jira_api_token_cipher = ? WHERE id = 1").run(encryptSecret("jira_own_token"));
+    byId = await read();
+    assert.equal(byId["linear-issues"].status, "ok");
+    assert.equal(byId["linear-issues"].test, "linear");
+    assert.equal(byId["linear-issues"].href, "/admin/settings/integrations");
+    assert.equal(byId["jira-issues"].status, "problem");
+    assert.match(byId["jira-issues"].detail, /site and email/);
+    assert.equal(byId["jira-issues"].test, null);
+
+    await db.query("UPDATE workspace SET jira_site = 'https://team.atlassian.net', jira_email = 'ops@example.test' WHERE id = 1").run();
+    byId = await read();
+    assert.equal(byId["jira-issues"].status, "ok");
+    assert.equal(byId["jira-issues"].test, "jira");
+
+    await db.query("UPDATE workspace SET linear_webhook_secret_cipher = ? WHERE id = 1").run(encryptWith(randomBytes(32), "x"));
+    byId = await read();
+    assert.equal(byId["linear-issues"].status, "problem");
+    assert.match(byId["linear-issues"].detail, /Linear webhook signing secret/);
+
+    await db.query("UPDATE workspace SET linear_api_key_cipher = '', linear_webhook_secret_cipher = '' WHERE id = 1").run();
+    await db.query("INSERT INTO pm_connection (id, provider, enabled, secret_cipher) VALUES (1, 'linear', 1, ?)").run(encryptWith(randomBytes(32), "pm_linear_key"));
+    byId = await read();
+    assert.equal(byId["linear-issues"].status, "off");
+    assert.equal(byId.key.status, "problem");
+    assert.equal(byId.key.href, "/admin/settings/project-management");
+
+    await db.query("UPDATE pm_connection SET secret_cipher = ? WHERE id = 1").run(encryptSecret("pm_linear_key"));
+    byId = await read();
+    assert.equal(byId["linear-issues"].status, "ok");
+    assert.match(byId["linear-issues"].detail, /project management key/);
+  `,
+    ),
+);
