@@ -1587,6 +1587,7 @@ const MIGRATE = `
   CREATE INDEX IF NOT EXISTS passkey_challenges_expires ON passkey_challenges(expires_at);
   ALTER TABLE sessions ADD COLUMN IF NOT EXISTS identity_checked_at BIGINT NOT NULL DEFAULT 0;
   ALTER TABLE two_factor_challenges ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
+  ALTER TABLE sessions ADD COLUMN IF NOT EXISTS created_at BIGINT NOT NULL DEFAULT 0;
 ${REMOVE_DUPLICATE_VOTES}
 `;
 

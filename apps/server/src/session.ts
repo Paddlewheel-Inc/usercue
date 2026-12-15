@@ -11,7 +11,7 @@ const activeUser = db.query<{ password_hash: string }>(
   "SELECT password_hash FROM users WHERE id = ? AND suspended = 0 FOR NO KEY UPDATE",
 );
 const insert = db.query(
-  "INSERT INTO sessions (id, user_id, expires_at, confirmed_at, source) VALUES (?, ?, ?, ?, ?)",
+  "INSERT INTO sessions (id, user_id, expires_at, confirmed_at, source, created_at) VALUES (?, ?, ?, ?, ?, ?)",
 );
 const deleteExpired = db.query("DELETE FROM sessions WHERE expires_at <= ?");
 
@@ -26,7 +26,7 @@ async function createSession(
     const user = await activeUser.get(userId);
     if (!user || (expectedHash !== undefined && user.password_hash !== expectedHash)) return false;
     const now = Math.floor(Date.now() / 1000);
-    await insert.run(sessionKey(token), userId, now + ttl, source ? 0 : now, source);
+    await insert.run(sessionKey(token), userId, now + ttl, source ? 0 : now, source, now);
     return true;
   });
   return created ? token : null;

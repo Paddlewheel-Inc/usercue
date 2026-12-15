@@ -103,6 +103,9 @@ const sessionCheckedAt = db.query<{ identity_checked_at: number }>(
 const sessionConfirmedAt = db.query<{ confirmed_at: number }>(
   "SELECT confirmed_at FROM sessions WHERE id = ?",
 );
+const sessionTimes = db.query<{ created_at: number; identity_checked_at: number }>(
+  "SELECT created_at, identity_checked_at FROM sessions WHERE id = ?",
+);
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -324,4 +327,29 @@ export async function identityCheckError(c: Context<AppEnv>) {
     : 0;
   if (now() - Number(checked) <= CONFIRM_WINDOW) return null;
   return c.json({ error: "Confirm it's you to continue.", code: "confirm_required", method }, 403);
+}
+
+export async function deletionCheckError(c: Context<AppEnv>) {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const row = await findTotp.get(user.id);
+  const method = row?.totp_enabled === 1 ? "code" : row?.password_hash ? "password" : null;
+  const sid = getCookie(c, "sid");
+  const times = sid ? await sessionTimes.get(sessionKey(sid)) : undefined;
+  const recent = (at: number | undefined) => now() - Number(at ?? 0) <= CONFIRM_WINDOW;
+  if (recent(times?.created_at)) return null;
+  if (method && recent(times?.identity_checked_at)) return null;
+  if (method) {
+    return c.json(
+      { error: "Confirm it's you to continue.", code: "confirm_required", method },
+      403,
+    );
+  }
+  return c.json(
+    {
+      error: "Sign out, then sign in again to delete your account. It has to be a fresh sign-in.",
+      code: "reauth_required",
+    },
+    403,
+  );
 }
