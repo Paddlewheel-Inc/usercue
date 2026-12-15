@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Sign-in: someone whose first sign-in with GitHub, Discord, Google, Roblox, Microsoft or another provider makes a new account now sees a note at the top of the board. It explains how to delete the new account and link that sign-in to an account they already have. A sign-in that matches an existing account by email still goes straight into that account, with no note.
+
 ## [1.6.0]
 
 - Delete account: people can now delete their own account from the bottom of the Account page. Their posts, comments and votes stay on the board, and their name on them becomes Deleted user. They're signed out everywhere and get an email saying the account was deleted, if email is set up. Accounts with a password or two-factor confirm it first, unless they signed in within the last 10 minutes. Accounts that only sign in with GitHub, Google, Discord or similar have to sign out and sign in again first. The primary owner, and the only active owner, can't delete their account until they hand over ownership. Sessions from app sign-in or the widget can't delete the account. Each deletion is in the audit log as `user.self_deleted`. The server adds a column to `sessions` on startup, so people who signed in before the update need to sign in again before they can delete an account without a password.

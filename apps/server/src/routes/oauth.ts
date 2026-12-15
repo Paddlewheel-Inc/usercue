@@ -440,6 +440,7 @@ export const oauth = new Hono<AppEnv>()
       const linked = await findUserByOAuth.get(provider, profile.subject);
       let userId = linked?.user_id;
       if (!userId && email) userId = (await findUserByEmail.get(email))?.id;
+      const isNew = !userId;
 
       if (!userId) {
         if (next === "admin" && !row.allow_signup) {
@@ -474,7 +475,8 @@ export const oauth = new Hono<AppEnv>()
         profile.email,
       );
       if (next === "changelog") return c.redirect("/changelog?subscribe=1");
-      return c.redirect(next === "admin" ? "/admin" : "/");
+      if (next === "admin") return c.redirect("/admin");
+      return c.redirect(isNew ? `/?joined=${provider}` : "/");
     } catch (e) {
       if (e instanceof SecretKeyError) {
         console.error(`Sign-in with ${provider}: ${e.message}`);
