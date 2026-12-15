@@ -1,4 +1,9 @@
-import { PM_CREATE_MODES, PM_PROVIDER_LABELS, PM_PROVIDERS } from "@usercue/shared";
+import {
+  PM_CREATE_MODES,
+  PM_PROVIDER_LABELS,
+  PM_PROVIDERS,
+  type PmProvider,
+} from "@usercue/shared";
 import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
@@ -55,6 +60,14 @@ async function snapshot() {
     lastError: connection.lastError,
     lastErrorAt: connection.lastErrorAt,
   };
+}
+
+function testMessage(provider: PmProvider, targets: { name: string }[]) {
+  const label = PM_PROVIDER_LABELS[provider];
+  if (provider === "clickup")
+    return `Connected to ${label}. Found the list ${targets[0]?.name ?? ""}.`;
+  const noun = provider === "linear" ? "team" : "project";
+  return `Connected to ${label}. Found ${targets.length} ${noun}${targets.length === 1 ? "" : "s"}.`;
 }
 
 export const projectManagement = new Hono<AppEnv>()
@@ -132,6 +145,18 @@ export const projectManagement = new Hono<AppEnv>()
       return c.json(await pmOptions(connection));
     } catch (error) {
       const message = error instanceof PmError ? error.message : "Couldn't load the options.";
+      return c.json({ error: message }, 502);
+    }
+  })
+
+  .post("/test", rateLimit(5, 60), async (c) => {
+    const connection = await pmConnection();
+    if (!connection) return c.json({ error: "Connect a project tool first." }, 400);
+    try {
+      const { targets } = await pmOptions(connection);
+      return c.json({ ok: true, message: testMessage(connection.provider, targets) });
+    } catch (error) {
+      const message = error instanceof PmError ? error.message : "The test failed.";
       return c.json({ error: message }, 502);
     }
   })
