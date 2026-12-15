@@ -55,6 +55,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       await q("INSERT INTO task_blockers (task_id, blocker_id) VALUES (?, ?)", task.id, sub.id);
       await q("INSERT INTO post_github_links (post_id, kind, owner, repo, ref, url, title, state) VALUES (?, 'pull', 'acme', 'app', '7', 'https://github.com/acme/app/pull/7', 'Add dark mode', 'merged')", post.id);
       await q("INSERT INTO post_validations (post_id, voter_key, user_id, author_name, answer, comment) VALUES (?, 'user:' || ?, ?, 'Member', 'partly', 'Needs a toggle')", post.id, member.id, member.id);
+      await q("INSERT INTO warnings (user_id, author_name, reason, post_id, post_title, created_at) VALUES (?, 'Staff', 'Be kind', ?, 'Dark mode', 1700000000)", member.id, post.id);
       await q("INSERT INTO post_discord (post_id, message_id) VALUES (?, '1111')", post.id);
       await q("INSERT INTO post_notices (post_id, kind, created_at) VALUES (?, 'shipped', 1700000000)", post.id);
       await q("INSERT INTO changelog_discord (entry_id, message_id) VALUES (?, '2222')", entry.id);
@@ -78,6 +79,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal(doc.version, 1);
       assert.equal(doc.tables.sessions, undefined);
       assert.equal(doc.tables.api_keys, undefined);
+      assert.equal(doc.tables.warnings.length, 1);
       assert.equal(doc.settings.accent, "teal");
       assert.equal(doc.settings.maintenance_mode, undefined);
       assert.equal(doc.settings.maintenance_reason, undefined);
@@ -134,6 +136,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.deepEqual(await db.query("SELECT post_id, message_id FROM post_discord").all(), [{ post_id: restoredPost, message_id: "1111" }]);
       assert.deepEqual(await db.query("SELECT post_id, kind, created_at FROM post_notices").all(), [{ post_id: restoredPost, kind: "shipped", created_at: 1700000000 }]);
       assert.deepEqual(await db.query("SELECT entry_id, message_id FROM changelog_discord").all(), [{ entry_id: restoredEntry, message_id: "2222" }]);
+      assert.deepEqual(await db.query("SELECT u.email, w.reason, w.post_id FROM warnings w JOIN users u ON u.id = w.user_id").all(), [{ email: "member@example.test", reason: "Be kind", post_id: restoredPost }]);
       const memberRow = await db.query("SELECT password_hash, co_owner FROM users WHERE email = 'member@example.test'").get();
       assert.equal(memberRow.password_hash, "");
       assert.equal(memberRow.co_owner, 1);

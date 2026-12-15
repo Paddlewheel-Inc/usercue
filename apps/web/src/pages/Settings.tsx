@@ -70,6 +70,7 @@ import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { SettingsText } from "../components/SettingsText";
 import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
+import { WarnDialog, WarningHistory } from "../components/WarnDialog";
 import { type ApiKey, UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import {
@@ -1413,6 +1414,8 @@ function UsersSettings() {
   const toast = useToast();
   const [reset, setReset] = useState<{ name: string; url: string | null }>();
   const [search, setSearch] = useState("");
+  const [warning, setWarning] = useState<{ id: number; name: string; view: "warn" | "history" }>();
+  const canWarn = can(me, "warn_users");
 
   if (isLoading) return null;
   if (!data) return <ErrorText error={error} />;
@@ -1511,6 +1514,18 @@ function UsersSettings() {
                         Suspended
                       </span>
                     )}
+                    {canWarn && Boolean(person.warnings) && (
+                      <button
+                        type="button"
+                        className="inline-flex h-4 items-center rounded-full bg-amber-500/10 px-1.5 text-[10px] font-medium text-amber-600 hover:bg-amber-500/20 dark:text-amber-400"
+                        title={`See ${person.name}'s warnings`}
+                        onClick={() =>
+                          setWarning({ id: person.id, name: person.name, view: "history" })
+                        }
+                      >
+                        {person.warnings === 1 ? "1 warning" : `${person.warnings} warnings`}
+                      </button>
+                    )}
                   </p>
                   <p className="mt-0.5 truncate text-[12px] text-faint">{person.email}</p>
                   {person.bio && (
@@ -1569,6 +1584,16 @@ function UsersSettings() {
                           onSuccess: (result) => setReset({ name: person.name, url: result.url }),
                         })
                       }
+                      onWarn={
+                        canWarn
+                          ? () => setWarning({ id: person.id, name: person.name, view: "warn" })
+                          : undefined
+                      }
+                      onWarnings={
+                        canWarn
+                          ? () => setWarning({ id: person.id, name: person.name, view: "history" })
+                          : undefined
+                      }
                       onSuspend={async () => {
                         const suspended = !person.suspended;
                         if (await confirmChange(suspendChange(person.name, suspended))) {
@@ -1589,6 +1614,17 @@ function UsersSettings() {
         </ul>
       )}
       <ErrorText error={update.error ?? remove.error ?? resetLink.error ?? clearBio.error} />
+      {warning?.view === "warn" && (
+        <WarnDialog userId={warning.id} name={warning.name} onClose={() => setWarning(undefined)} />
+      )}
+      {warning?.view === "history" && (
+        <WarningHistory
+          userId={warning.id}
+          name={warning.name}
+          onWarn={() => setWarning({ ...warning, view: "warn" })}
+          onClose={() => setWarning(undefined)}
+        />
+      )}
     </div>
   );
 }
@@ -1756,6 +1792,8 @@ function UserMore({
   busy,
   onResetLink,
   onClearBio,
+  onWarn,
+  onWarnings,
   onSuspend,
   onDelete,
 }: {
@@ -1765,6 +1803,8 @@ function UserMore({
   busy?: boolean;
   onResetLink: () => void;
   onClearBio: () => void;
+  onWarn?: () => void;
+  onWarnings?: () => void;
   onSuspend: () => void;
   onDelete: () => void;
 }) {
@@ -1786,6 +1826,32 @@ function UserMore({
     >
       {(close) => (
         <div className="flex flex-col gap-0.5 p-2">
+          {onWarn && (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-8 w-full items-center rounded-lg px-2.5 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+              onClick={() => {
+                close();
+                onWarn();
+              }}
+            >
+              Warn
+            </button>
+          )}
+          {onWarnings && (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex h-8 w-full items-center rounded-lg px-2.5 text-[13px] text-fg/75 transition-colors hover:bg-fg/[0.06] hover:text-fg"
+              onClick={() => {
+                close();
+                onWarnings();
+              }}
+            >
+              Warning history
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

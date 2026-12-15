@@ -21,6 +21,7 @@ import {
   trustEmailsChange,
   twoFactorChange,
   userRoleRemoval,
+  warningRemoval,
 } from "./confirmChange";
 
 const roleNames: Record<number, string> = { 1: "Owner", 2: "Member", 3: "Beta testers" };
@@ -80,6 +81,7 @@ describe("switches that only ask when turned the risky way", () => {
     expect(trustEmailsChange(true)?.danger).toBe(true);
     expect(twoFactorChange(true)?.title).toBe("Require two-factor for staff?");
     expect(suspendChange("Ana", true)?.title).toBe("Suspend Ana?");
+    expect(warningRemoval("Ana").danger).toBe(true);
     expect(emailDeliveryChange("Postbound", true, false)?.title).toBe(
       "Stop sending email with Postbound?",
     );

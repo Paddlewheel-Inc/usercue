@@ -221,6 +221,7 @@ export const PERMISSIONS = [
   "manage_staff_page",
   "manage_bots",
   "manage_maintenance",
+  "warn_users",
   "view_development",
   "view_previews",
   "view_tasks",
@@ -308,6 +309,12 @@ export const PERMISSION_META: Record<
       "Turn maintenance mode on and off, and keep using the site while it is on. Also needs Dashboard to open Settings.",
     group: "Workspace",
   },
+  warn_users: {
+    label: "Warn people",
+    description:
+      "Send people a warning, see their past warnings, and remove warnings. Only works on accounts whose permissions you also have.",
+    group: "People",
+  },
   view_development: {
     label: "View development",
     description: "See staff-only GitHub links on posts. Also needs Dashboard.",
@@ -385,6 +392,8 @@ export type AuthorKind = UserKind | "guest";
 export const BOT_LIMITS = { name: 60, keys: 20 } as const;
 
 export const MESSAGE_LIMITS = { subject: 120, body: 2000, reason: 500 } as const;
+
+export const WARNING_LIMITS = { reason: 1000 } as const;
 
 export const AUTH_PROVIDERS = ["github", "discord", "google", "roblox", "azure"] as const;
 export type AuthProviderId = (typeof AUTH_PROVIDERS)[number];

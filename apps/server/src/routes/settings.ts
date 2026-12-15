@@ -79,6 +79,7 @@ import { smtpConfigured, smtpPasswordSource } from "../smtp";
 import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { userStaffSql } from "../visibility";
+import { warningCounts } from "../warnings";
 import { parseWebhookUrl } from "../webhooks";
 import {
   getWorkspace,
@@ -1126,12 +1127,18 @@ export const settings = new Hono<AppEnv>()
     },
   )
 
-  .get("/users", requirePermission("manage_users"), async (c) =>
-    c.json({
-      users: (await listUsers.all()).map(serializeUser),
+  .get("/users", requirePermission("manage_users"), async (c) => {
+    const counts = hasPermission(c.get("user")?.permissions, "warn_users")
+      ? await warningCounts()
+      : null;
+    return c.json({
+      users: (await listUsers.all()).map((row) => ({
+        ...serializeUser(row),
+        warnings: counts ? (counts.get(row.id) ?? 0) : null,
+      })),
       primaryOwnerId: await primaryOwnerId(),
-    }),
-  )
+    });
+  })
 
   .patch(
     "/users/:id",
