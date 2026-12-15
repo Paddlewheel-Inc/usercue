@@ -5,6 +5,7 @@ import { ErrorText } from "../../components/ui";
 import { useTestImap } from "../../lib/emailInQueries";
 import { timeAgo } from "../../lib/format";
 import { HEALTH_KEY, type HealthCheck, useHealth } from "../../lib/healthQueries";
+import { useTestProjectManagement } from "../../lib/projectManagement";
 import { useTestEmail, useTestWebhook } from "../../lib/queries";
 
 const STATUS = {
@@ -62,10 +63,11 @@ function HealthRow({ check }: { check: HealthCheck }) {
   const email = useTestEmail();
   const imap = useTestImap();
   const webhook = useTestWebhook();
+  const pm = useTestProjectManagement();
   const status = STATUS[check.status];
   const refresh = () => qc.invalidateQueries({ queryKey: HEALTH_KEY });
 
-  const pending = email.isPending || imap.isPending || webhook.isPending;
+  const pending = email.isPending || imap.isPending || webhook.isPending || pm.isPending;
   const canTest = check.test !== null && check.status !== "off";
   const fixHref = check.status === "problem" ? check.href : null;
   function runTest() {
@@ -73,7 +75,7 @@ function HealthRow({ check }: { check: HealthCheck }) {
     else if (check.test === "imap") imap.mutate({}, { onSettled: refresh });
     else if (check.test === "webhook" && check.webhookId !== null) {
       webhook.mutate(check.webhookId, { onSettled: refresh });
-    }
+    } else if (check.test === "project-management") pm.mutate(undefined, { onSettled: refresh });
   }
 
   const result = email.data
@@ -87,7 +89,9 @@ function HealthRow({ check }: { check: HealthCheck }) {
               ? `Test delivered (HTTP ${webhook.data.status}).`
               : webhook.data.message,
           }
-        : null;
+        : pm.data
+          ? { ok: true, message: pm.data.message }
+          : null;
 
   return (
     <li className="flex flex-col gap-1.5 rounded-2xl bg-hover/60 px-3.5 py-3">
@@ -125,7 +129,7 @@ function HealthRow({ check }: { check: HealthCheck }) {
         </p>
       )}
       <div className="pl-4">
-        <ErrorText error={email.error ?? imap.error ?? webhook.error} />
+        <ErrorText error={email.error ?? imap.error ?? webhook.error ?? pm.error} />
       </div>
     </li>
   );

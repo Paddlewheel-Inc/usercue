@@ -1,10 +1,16 @@
-import { AUTH_PROVIDER_META, AUTH_PROVIDERS, CAPTCHA_PROVIDER_LABELS } from "@usercue/shared";
+import {
+  AUTH_PROVIDER_META,
+  AUTH_PROVIDERS,
+  CAPTCHA_PROVIDER_LABELS,
+  PM_PROVIDER_LABELS,
+} from "@usercue/shared";
 import { captchaSettings } from "./captcha";
 import { db } from "./db";
 import { env } from "./env";
 import { mailboxSnapshot } from "./imapPoll";
 import { inboundActivity } from "./inbound";
 import { emailTestActivity } from "./mail";
+import { pmConnection } from "./pm";
 import {
   canRead,
   groupSecrets,
@@ -28,13 +34,13 @@ export interface HealthCheck {
   detail: string;
   at: number | null;
   href: string | null;
-  test: "email" | "imap" | "webhook" | null;
+  test: "email" | "imap" | "webhook" | "project-management" | null;
   webhookId: number | null;
 }
 
 type SecretState = "empty" | "saved" | "unreadable";
 
-const pageHref = (page: SettingsPage) => `/admin/settings/${page}`;
+const pageHref = (page: SettingsPage | "project-management") => `/admin/settings/${page}`;
 
 const listProviders = db.query<{ provider: string; client_id: string; enabled: number }>(
   "SELECT provider, client_id, enabled FROM oauth_providers ORDER BY provider",
@@ -56,7 +62,9 @@ export async function healthReport(): Promise<HealthCheck[]> {
   const checks: HealthCheck[] = [];
   const add = (
     check: Omit<HealthCheck, "at" | "test" | "webhookId" | "href"> &
-      Partial<Pick<HealthCheck, "at" | "test" | "webhookId">> & { page?: SettingsPage | null },
+      Partial<Pick<HealthCheck, "at" | "test" | "webhookId">> & {
+        page?: SettingsPage | "project-management" | null;
+      },
   ) => {
     const { page, ...rest } = check;
     checks.push({
@@ -312,6 +320,29 @@ export async function healthReport(): Promise<HealthCheck[]> {
       page: "notifications",
     });
   }
+
+  const pm = await pmConnection();
+  const pmSecret = secret("pm_connection", "secret_cipher");
+  const pmLabel = pm ? PM_PROVIDER_LABELS[pm.provider] : "";
+  add({
+    id: "project-management",
+    group: "Integrations",
+    label: "Project management",
+    ...(!pm
+      ? { status: "off", detail: "Not connected." }
+      : !pm.enabled
+        ? { status: "off", detail: `${pmLabel} is connected but turned off.` }
+        : pmSecret === "unreadable"
+          ? { status: "problem", detail: unreadableText(`${pmLabel} credentials`) }
+          : pmSecret === "empty"
+            ? { status: "problem", detail: `Turned on, but there are no ${pmLabel} credentials.` }
+            : pm.lastError
+              ? { status: "problem", detail: `Last card update failed: ${pm.lastError}` }
+              : { status: "ok", detail: `Connected to ${pmLabel}.` }),
+    at: pm?.enabled && pm.lastError ? pm.lastErrorAt : null,
+    page: "project-management",
+    test: pm?.enabled && pmSecret === "saved" ? "project-management" : null,
+  });
 
   const aiKey = workspaceSecret("ai_key_cipher");
   add({

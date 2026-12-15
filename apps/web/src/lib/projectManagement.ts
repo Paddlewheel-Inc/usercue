@@ -44,6 +44,12 @@ export function useProjectOptions() {
   });
 }
 
+export function useTestProjectManagement() {
+  return useMutation({
+    mutationFn: () => unwrap(api["project-management"].test.$post()),
+  });
+}
+
 export function usePostCard(postId: number, enabled = true) {
   return useQuery({
     queryKey: ["post-card", postId],

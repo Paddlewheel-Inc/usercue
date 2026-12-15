@@ -65,3 +65,111 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "project management shows its connection state and runs a read-only test",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+    import { randomBytes } from "node:crypto";
+    import { encryptWith, sessionKey } from "./apps/server/src/secret";
+    const logged = [];
+    for (const level of ["log", "info", "warn", "error"]) {
+      const original = console[level];
+      console[level] = (...args) => { logged.push(args.map(String).join(" ")); original(...args); };
+    }
+    const sent = [];
+    let answer = () => Response.json({ data: { teams: { nodes: [
+      { id: "t1", name: "Engineering", states: { nodes: [] } },
+      { id: "t2", name: "Design", states: { nodes: [] } },
+    ] } } });
+    globalThis.fetch = async (url, init = {}) => {
+      sent.push({ url: String(url), method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null, signal: init.signal });
+      return answer();
+    };
+    const row = async () => {
+      const res = await app.request("/api/settings/health", { headers });
+      assert.equal(res.status, 200);
+      const text = await res.text();
+      assert.ok(!text.includes("lin_secret_value"));
+      return JSON.parse(text).checks.find((check) => check.id === "project-management");
+    };
+    const runTest = (extra = headers) =>
+      app.request("/api/project-management/test", { method: "POST", headers: extra });
+
+    let check = await row();
+    assert.equal(check.status, "off");
+    assert.equal(check.test, null);
+    assert.equal(check.href, "/admin/settings/project-management");
+    assert.equal((await runTest()).status, 400);
+
+    const save = (enabled) => app.request("/api/project-management", { method: "PUT", headers,
+      body: JSON.stringify({ provider: "linear", secret: "lin_secret_value", config: { teamId: "t1" },
+        createMode: "manual", createStatuses: [], statusMap: {}, enabled }) });
+    assert.equal((await save(false)).status, 200);
+    check = await row();
+    assert.equal(check.status, "off");
+    assert.equal(check.test, null);
+
+    assert.equal((await save(true)).status, 200);
+    check = await row();
+    assert.equal(check.status, "ok");
+    assert.equal(check.detail, "Connected to Linear.");
+    assert.equal(check.test, "project-management");
+    assert.equal(check.at, null);
+
+    assert.equal((await app.request("/api/project-management/test", { method: "POST" })).status, 401);
+    const role = await db.query("INSERT INTO roles (name, permissions) VALUES (?, ?) RETURNING id")
+      .get("Triage", JSON.stringify(["dashboard", "manage_posts", "change_post_status"]));
+    const user = await db.query("INSERT INTO users (name, email, role_id) VALUES (?, ?, ?) RETURNING id")
+      .get("Triage", "triage@example.test", role.id);
+    await db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)").run(user.id, role.id);
+    const token = crypto.randomUUID();
+    await db.query("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
+      .run(sessionKey(token), user.id, 4102444800);
+    const triage = { Cookie: "sid=" + token, "Content-Type": "application/json" };
+    assert.equal((await runTest(triage)).status, 403);
+    assert.equal(sent.length, 0);
+
+    const worked = await runTest();
+    assert.equal(worked.status, 200);
+    assert.deepEqual(await worked.json(), { ok: true, message: "Connected to Linear. Found 2 teams." });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, "https://api.linear.app/graphql");
+    assert.match(sent[0].body.query, /^\\{ teams/);
+    assert.ok(!sent[0].body.query.includes("mutation"));
+    assert.ok(sent[0].signal instanceof AbortSignal);
+
+    answer = () => new Response("{}", { status: 401 });
+    const failed = await runTest();
+    assert.equal(failed.status, 502);
+    const failedText = await failed.text();
+    assert.ok(!failedText.includes("lin_secret_value"));
+    assert.deepEqual(JSON.parse(failedText), { error: "Linear rejected the credentials." });
+
+    answer = () => Response.json({ errors: [{ message: "Team access revoked" }] }, { status: 400 });
+    assert.deepEqual(await (await runTest()).json(), { error: "Linear: Team access revoked" });
+
+    await db.query("UPDATE pm_connection SET last_error = ?, last_error_at = ? WHERE id = 1")
+      .run("Linear rejected the credentials.", 1700000000);
+    check = await row();
+    assert.equal(check.status, "problem");
+    assert.equal(check.detail, "Last card update failed: Linear rejected the credentials.");
+    assert.equal(check.at, 1700000000);
+    assert.equal(check.test, "project-management");
+
+    const lost = encryptWith(randomBytes(32), "lin_secret_value");
+    await db.query("UPDATE pm_connection SET secret_cipher = ? WHERE id = 1").run(lost);
+    const res = await app.request("/api/settings/health", { headers });
+    assert.ok(!(await res.clone().text()).includes(lost));
+    check = (await res.json()).checks.find((item) => item.id === "project-management");
+    assert.equal(check.status, "problem");
+    assert.match(check.detail, /Linear credentials can't be read/);
+    assert.equal(check.test, null);
+
+    assert.ok(!logged.some((line) => line.includes("lin_secret_value")));
+  `,
+    ),
+  30000,
+);

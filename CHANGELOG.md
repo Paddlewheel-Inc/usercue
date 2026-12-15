@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Health: Settings, Health now has a Project management row. It shows whether Linear, Jira or ClickUp is connected, and turns red when the saved credentials can't be read or the last card update failed, with the error and when it happened. Select Test to check the credentials. The test only lists your teams, projects or list, and doesn't create or change any cards. It needs the Manage settings permission, like the other tests on the page, and each person can run it 5 times a minute.
 - Sign-in: someone whose first sign-in with GitHub, Discord, Google, Roblox, Microsoft or another provider makes a new account now sees a note at the top of the board. It explains how to delete the new account and link that sign-in to an account they already have. A sign-in that matches an existing account by email still goes straight into that account, with no note.
 
 ## [1.6.0]
