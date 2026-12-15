@@ -21,6 +21,7 @@ import {
 } from "./savedSecrets";
 import { keySource } from "./secret";
 import { smtpPasswordSource } from "./smtp";
+import { trackerSettings } from "./trackers";
 import { listWebhooks } from "./webhooks";
 import { getWorkspace } from "./workspace";
 
@@ -34,13 +35,13 @@ export interface HealthCheck {
   detail: string;
   at: number | null;
   href: string | null;
-  test: "email" | "imap" | "webhook" | "project-management" | null;
+  test: "email" | "imap" | "webhook" | "project-management" | "linear" | "jira" | null;
   webhookId: number | null;
 }
 
 type SecretState = "empty" | "saved" | "unreadable";
 
-const pageHref = (page: SettingsPage | "project-management") => `/admin/settings/${page}`;
+const pageHref = (page: SettingsPage) => `/admin/settings/${page}`;
 
 const listProviders = db.query<{ provider: string; client_id: string; enabled: number }>(
   "SELECT provider, client_id, enabled FROM oauth_providers ORDER BY provider",
@@ -63,7 +64,7 @@ export async function healthReport(): Promise<HealthCheck[]> {
   const add = (
     check: Omit<HealthCheck, "at" | "test" | "webhookId" | "href"> &
       Partial<Pick<HealthCheck, "at" | "test" | "webhookId">> & {
-        page?: SettingsPage | "project-management" | null;
+        page?: SettingsPage | null;
       },
   ) => {
     const { page, ...rest } = check;
@@ -342,6 +343,56 @@ export async function healthReport(): Promise<HealthCheck[]> {
     at: pm?.enabled && pm.lastError ? pm.lastErrorAt : null,
     page: "project-management",
     test: pm?.enabled && pmSecret === "saved" ? "project-management" : null,
+  });
+
+  const trackers = await trackerSettings();
+  const linearKey = workspaceSecret("linear_api_key_cipher");
+  const linearHook = workspaceSecret("linear_webhook_secret_cipher");
+  const linearOn = linearKey === "saved" || trackers.linear.usesProjectManagementKey;
+  add({
+    id: "linear-issues",
+    group: "Integrations",
+    label: "Linear issue links",
+    ...(linearKey === "unreadable"
+      ? { status: "problem", detail: unreadableText("Linear API key") }
+      : linearHook === "unreadable"
+        ? { status: "problem", detail: unreadableText("Linear webhook signing secret") }
+        : !linearOn
+          ? { status: "off", detail: "Not connected." }
+          : {
+              status: "ok",
+              detail: trackers.linear.usesProjectManagementKey
+                ? "Connected with the project management key."
+                : "Connected.",
+            }),
+    page: "integrations",
+    test: linearOn ? "linear" : null,
+  });
+
+  const jiraToken = workspaceSecret("jira_api_token_cipher");
+  const jiraHook = workspaceSecret("jira_webhook_secret_cipher");
+  const jiraAccount = Boolean(trackers.jira.site && trackers.jira.email);
+  const jiraOn = (jiraToken === "saved" && jiraAccount) || trackers.jira.usesProjectManagementToken;
+  add({
+    id: "jira-issues",
+    group: "Integrations",
+    label: "Jira issue links",
+    ...(jiraToken === "unreadable"
+      ? { status: "problem", detail: unreadableText("Jira API token") }
+      : jiraHook === "unreadable"
+        ? { status: "problem", detail: unreadableText("Jira webhook secret") }
+        : jiraToken === "saved" && !jiraAccount
+          ? { status: "problem", detail: "Add the Jira site and email to finish connecting." }
+          : !jiraOn
+            ? { status: "off", detail: "Not connected." }
+            : {
+                status: "ok",
+                detail: trackers.jira.usesProjectManagementToken
+                  ? "Connected with the project management token."
+                  : "Connected.",
+              }),
+    page: "integrations",
+    test: jiraOn ? "jira" : null,
   });
 
   const aiKey = workspaceSecret("ai_key_cipher");

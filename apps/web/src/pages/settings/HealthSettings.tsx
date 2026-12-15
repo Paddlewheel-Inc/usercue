@@ -4,6 +4,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { ErrorText } from "../../components/ui";
 import { useTestImap } from "../../lib/emailInQueries";
 import { timeAgo } from "../../lib/format";
+import { useTestTracker } from "../../lib/githubQueries";
 import { HEALTH_KEY, type HealthCheck, useHealth } from "../../lib/healthQueries";
 import { useTestProjectManagement } from "../../lib/projectManagement";
 import { useTestEmail, useTestWebhook } from "../../lib/queries";
@@ -64,10 +65,12 @@ function HealthRow({ check }: { check: HealthCheck }) {
   const imap = useTestImap();
   const webhook = useTestWebhook();
   const pm = useTestProjectManagement();
+  const tracker = useTestTracker();
   const status = STATUS[check.status];
   const refresh = () => qc.invalidateQueries({ queryKey: HEALTH_KEY });
 
-  const pending = email.isPending || imap.isPending || webhook.isPending || pm.isPending;
+  const pending =
+    email.isPending || imap.isPending || webhook.isPending || pm.isPending || tracker.isPending;
   const canTest = check.test !== null && check.status !== "off";
   const fixHref = check.status === "problem" ? check.href : null;
   function runTest() {
@@ -76,6 +79,9 @@ function HealthRow({ check }: { check: HealthCheck }) {
     else if (check.test === "webhook" && check.webhookId !== null) {
       webhook.mutate(check.webhookId, { onSettled: refresh });
     } else if (check.test === "project-management") pm.mutate(undefined, { onSettled: refresh });
+    else if (check.test === "linear" || check.test === "jira") {
+      tracker.mutate(check.test, { onSettled: refresh });
+    }
   }
 
   const result = email.data
@@ -91,7 +97,9 @@ function HealthRow({ check }: { check: HealthCheck }) {
           }
         : pm.data
           ? { ok: true, message: pm.data.message }
-          : null;
+          : tracker.data
+            ? { ok: true, message: tracker.data.message }
+            : null;
 
   return (
     <li className="flex flex-col gap-1.5 rounded-2xl bg-hover/60 px-3.5 py-3">
@@ -129,7 +137,9 @@ function HealthRow({ check }: { check: HealthCheck }) {
         </p>
       )}
       <div className="pl-4">
-        <ErrorText error={email.error ?? imap.error ?? webhook.error ?? pm.error} />
+        <ErrorText
+          error={email.error ?? imap.error ?? webhook.error ?? pm.error ?? tracker.error}
+        />
       </div>
     </li>
   );
