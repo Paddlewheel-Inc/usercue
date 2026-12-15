@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
 import { Lock, Search } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
+import { NewAccountNote } from "../components/NewAccountNote";
 import { type ExtraFilters, PostFilterExtras } from "../components/PostFilterExtras";
 import { PostForm } from "../components/PostForm";
 import { PostRow } from "../components/PostRow";
@@ -131,6 +132,7 @@ export function Feedback() {
   const { data: posts, isLoading } = page;
   return (
     <div className="flex flex-col gap-6">
+      <NewAccountNote />
       <RecapReady />
       <VisitorGuide />
       {current?.guidelines && <BoardGuidelines markdown={current.guidelines} />}
