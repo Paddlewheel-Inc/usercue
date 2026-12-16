@@ -139,3 +139,40 @@ assert.equal(typeof result.rows.roles,"number");
 for(const k of ["post_discord","post_notices","changelog_discord","feedback_import_rows"])assert.deepEqual(await db.query("SELECT * FROM "+k).all(),[]);
 `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a missing upload in the archive prevents replacement",
+  () =>
+    workspace(`
+const {document}=await exportBackup(false);
+document.uploads=["first.png","missing.png"];
+await q("INSERT INTO posts(board_id,title,author_name) VALUES (?,'Keep me','Staff')",board);
+await assert.rejects(restoreBackup(document,{...options,files:[file]}),/missing an upload/i);
+assert.equal((await q("SELECT title FROM posts")).title,"Keep me");
+assert.equal(readFileSync(path,"utf8"),"original");
+`),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a broken upload directory cannot silently produce an empty export",
+  () =>
+    workspace(`
+const {renameSync}=await import("node:fs");
+renameSync(dir,dir+"-saved");
+writeFileSync(dir,"not a directory");
+await assert.rejects(exportBackup(true),/ENOTDIR/);
+`),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "startup leaves unrelated files alone when there is no restore to recover",
+  () =>
+    workspace(`
+const {recoverRestore}=await import("./apps/server/src/restoreFiles");
+const other=join(process.env.DATA_DIR,"restore-pending");
+mkdirSync(other);
+writeFileSync(join(other,"notes.txt"),"keep");
+await recoverRestore();
+assert.equal(readFileSync(join(other,"notes.txt"),"utf8"),"keep");
+`),
+);

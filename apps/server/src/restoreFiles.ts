@@ -16,6 +16,7 @@ import type { ZipSource } from "./zip";
 
 export const UPLOAD_NAME = /^[A-Za-z0-9_-]{1,100}\.[a-z0-9]{2,5}$/;
 const work = join(env.dataDir, "restore-pending");
+const marker = join(work, ".usercue-restore");
 const journal = join(work, "active.json");
 const old = join(work, "old");
 const staged = join(work, "new");
@@ -26,7 +27,7 @@ interface Journal {
 }
 
 export async function recoverRestore() {
-  if (!existsSync(work)) return;
+  if (!existsSync(marker)) return;
   if (existsSync(journal)) {
     const { id, entries }: Journal = JSON.parse(readFileSync(journal, "utf8"));
     const row = await db
@@ -49,7 +50,9 @@ export async function stageUploads(files: ZipSource[]) {
   const names = new Set<string>();
   if (files.length) {
     mkdirSync(uploadsDir(), { recursive: true });
-    mkdirSync(staged, { recursive: true });
+    mkdirSync(work);
+    writeFileSync(marker, "");
+    mkdirSync(staged);
     mkdirSync(old);
   }
   for (const file of files) {

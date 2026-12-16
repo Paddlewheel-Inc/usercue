@@ -164,14 +164,17 @@ const safeSetting = (column: string) =>
   exportable(column) && !INTERNAL_SETTINGS.has(column) && !INTEGRATION_SETTINGS.test(column);
 
 function uploadFiles(): string[] {
+  let names: string[];
   try {
-    return readdirSync(uploadsDir())
-      .filter((name) => UPLOAD_NAME.test(name))
-      .filter((name) => statSync(join(uploadsDir(), name)).isFile())
-      .sort();
-  } catch {
-    return [];
+    names = readdirSync(uploadsDir());
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+    throw error;
   }
+  return names
+    .filter((name) => UPLOAD_NAME.test(name))
+    .filter((name) => statSync(join(uploadsDir(), name)).isFile())
+    .sort();
 }
 
 export function uploadStats() {
@@ -373,7 +376,12 @@ export async function restoreBackup(
   try {
     await recoverRestore();
     try {
-      const install = await stageUploads(options.files ?? []);
+      const files = options.files ?? [];
+      const included = new Set(files.map((file) => file.name));
+      if (doc.uploads.some((name) => !UPLOAD_NAME.test(name) || !included.has(`uploads/${name}`))) {
+        throw new BackupError("The backup is missing an upload. Choose the complete zip file.");
+      }
+      const install = await stageUploads(files);
       return await replaceWorkspace(doc, options, install);
     } finally {
       await recoverRestore();
