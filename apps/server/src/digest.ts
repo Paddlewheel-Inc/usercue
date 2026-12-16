@@ -39,7 +39,7 @@ const trendingPosts = db.query<PostLine>(
   `SELECT p.id, p.title, COUNT(*)::int AS votes
    FROM votes v
    JOIN posts p ON p.id = v.post_id
-   WHERE v.created_at >= ? AND p.created_at < ?
+   WHERE v.voter_id NOT LIKE 'import:%' AND v.created_at >= ? AND p.created_at < ?
    GROUP BY p.id
    ORDER BY votes DESC, p.id DESC
    LIMIT ${ITEMS_PER_SECTION}`,

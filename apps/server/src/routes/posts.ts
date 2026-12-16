@@ -337,7 +337,7 @@ const listPosts = db.query<PostListRow>(`
     CASE WHEN $sort::text = 'top' THEN p.vote_count END DESC,
     CASE WHEN $sort::text = 'trending' THEN (
       SELECT COUNT(*) FROM votes tv
-      WHERE tv.post_id = p.id AND tv.created_at >= $trendingSince::bigint
+      WHERE tv.post_id = p.id AND tv.voter_id NOT LIKE 'import:%' AND tv.created_at >= $trendingSince::bigint
     ) END DESC,
     CASE WHEN $sort::text = 'trending' THEN p.vote_count END DESC,
     CASE WHEN $sort::text = 'discussed' THEN p.comment_count END DESC,
