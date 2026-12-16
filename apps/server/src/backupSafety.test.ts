@@ -103,3 +103,24 @@ snapshot.release();
 assert.equal(existsSync(snapshot.files[0].path),false);
 `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "backups replace the record of imported rows with the matching history",
+  () =>
+    workspace(`
+const {importPosts}=await import("./apps/server/src/importer");
+const retry=()=>importPosts([{title:"Dateless",body:"",board:"ideas",authorName:"Sample",authorEmail:"",createdAt:null,status:"open",tags:[],votes:0}],"file");
+const before=(await exportBackup(false)).document;
+await retry();
+const after=(await exportBackup(false)).document;
+for(const clean of [false,true]){
+ if(clean)await db.exec("DELETE FROM feedback_import_rows");
+ await restoreBackup(before,options);
+ assert.equal((await retry()).created,1);
+ if(clean)await db.exec("DELETE FROM feedback_import_rows");
+ await restoreBackup(after,options);
+ assert.equal((await retry()).created,0);
+ assert.equal((await q("SELECT count(*)::int AS n FROM posts")).n,1);
+}
+`),
+);

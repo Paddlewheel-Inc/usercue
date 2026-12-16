@@ -44,6 +44,7 @@ export const BACKUP_TABLES = [
   "posts",
   "post_view_roles",
   "post_field_values",
+  "feedback_import_rows",
   "post_followers",
   "votes",
   "comments",
