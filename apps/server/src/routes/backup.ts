@@ -71,25 +71,33 @@ export const backup = new Hono<AppEnv>()
     vValidator("query", v.object({ uploads: v.optional(v.picklist(["true", "false"]), "false") })),
     async (c) => {
       const withUploads = c.req.valid("query").uploads === "true";
-      const { document, files } = await exportBackup(withUploads);
-      await recordAudit(
-        c,
-        "backup.downloaded",
-        withUploads ? "Downloaded a backup with uploads" : "Downloaded a backup",
-      );
-      c.header("Cache-Control", "no-store");
-      if (!withUploads) {
-        c.header("Content-Disposition", `attachment; filename="usercue-backup-${stamp()}.json"`);
-        return c.json(document);
+      const { document, files, release } = await exportBackup(withUploads);
+      try {
+        await recordAudit(
+          c,
+          "backup.downloaded",
+          withUploads ? "Downloaded a backup with uploads" : "Downloaded a backup",
+        );
+        c.header("Cache-Control", "no-store");
+        if (!withUploads) {
+          c.header("Content-Disposition", `attachment; filename="usercue-backup-${stamp()}.json"`);
+          return c.json(document);
+        }
+        const zip = zipStream(
+          [
+            { name: "backup.json", read: () => new TextEncoder().encode(JSON.stringify(document)) },
+            ...files,
+          ],
+          release,
+        );
+        return c.body(zip, 200, {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="usercue-backup-${stamp()}.zip"`,
+        });
+      } catch (error) {
+        release();
+        throw error;
       }
-      const zip = zipStream([
-        { name: "backup.json", read: () => new TextEncoder().encode(JSON.stringify(document)) },
-        ...files,
-      ]);
-      return c.body(zip, 200, {
-        "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="usercue-backup-${stamp()}.zip"`,
-      });
     },
   )
 

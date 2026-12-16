@@ -125,48 +125,63 @@ async function fileCrc(path: string) {
   return { crc, size };
 }
 
-export function zipStream(files: ZipSource[]): ReadableStream<Uint8Array> {
+export function zipStream(files: ZipSource[], release?: () => void): ReadableStream<Uint8Array> {
   if (files.length > 0xffff) throw new ZipError("The backup has too many files for a zip archive.");
   const central: Uint8Array[] = [];
   let offset = 0;
   let index = 0;
   let body: { reader: ReadableStreamDefaultReader<Uint8Array>; left: number } | null = null;
   return new ReadableStream<Uint8Array>({
+    async cancel() {
+      try {
+        await body?.reader.cancel();
+      } finally {
+        release?.();
+      }
+    },
     async pull(controller) {
-      if (body) {
-        const { done, value } = await body.reader.read();
-        if (!done && value.byteLength <= body.left) {
-          body.left -= value.byteLength;
-          controller.enqueue(value);
+      try {
+        if (body) {
+          const { done, value } = await body.reader.read();
+          if (!done && value.byteLength <= body.left) {
+            body.left -= value.byteLength;
+            controller.enqueue(value);
+            return;
+          }
+          if (!done || body.left !== 0)
+            throw new ZipError("A file changed while the backup was made.");
+          body = null;
+        }
+        const file = files[index++];
+        if (file?.path) {
+          const { crc, size } = await fileCrc(file.path);
+          const encoded = encodeHeaders(
+            { name: Buffer.from(file.name, "utf8"), method: 0, crc, compressedSize: size, size },
+            offset,
+          );
+          offset += encoded.size;
+          central.push(...encoded.central);
+          body = { reader: Bun.file(file.path).stream().getReader(), left: size };
+          controller.enqueue(Buffer.concat(encoded.local));
           return;
         }
-        if (!done || body.left !== 0)
-          throw new ZipError("A file changed while the backup was made.");
-        body = null;
-      }
-      const file = files[index++];
-      if (file?.path) {
-        const { crc, size } = await fileCrc(file.path);
-        const encoded = encodeHeaders(
-          { name: Buffer.from(file.name, "utf8"), method: 0, crc, compressedSize: size, size },
-          offset,
+        if (file) {
+          const encoded = encodeEntry({ name: file.name, data: await file.read() }, offset);
+          offset += encoded.size;
+          central.push(...encoded.central);
+          controller.enqueue(Buffer.concat(encoded.local));
+          return;
+        }
+        const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+        controller.enqueue(
+          Buffer.concat([...central, encodeEnd(files.length, centralSize, offset)]),
         );
-        offset += encoded.size;
-        central.push(...encoded.central);
-        body = { reader: Bun.file(file.path).stream().getReader(), left: size };
-        controller.enqueue(Buffer.concat(encoded.local));
-        return;
+        controller.close();
+        release?.();
+      } catch (error) {
+        release?.();
+        throw error;
       }
-      if (file) {
-        const encoded = encodeEntry({ name: file.name, data: await file.read() }, offset);
-        offset += encoded.size;
-        central.push(...encoded.central);
-        controller.enqueue(Buffer.concat(encoded.local));
-        return;
-      }
-      const centralSize = central.reduce((sum, part) => sum + part.length, 0);
-      controller.enqueue(Buffer.concat([...central, encodeEnd(files.length, centralSize, offset)]));
-      controller.close();
     },
   });
 }

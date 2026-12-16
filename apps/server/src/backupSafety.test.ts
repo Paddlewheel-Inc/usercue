@@ -71,3 +71,35 @@ assert.equal(readFileSync(path,"utf8"),"updated");
 assert.equal(readFileSync(join(dir,"new.png"),"utf8"),"new");
 `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "one database snapshot and stable upload copies survive concurrent changes",
+  () =>
+    workspace(`
+const proto=Object.getPrototypeOf(db.query("SELECT 1"));
+const all=proto.all;
+let inserted=false;
+proto.all=async function(...args){
+ const result=await all.apply(this,args);
+ if(!inserted && this.text.includes('FROM "posts" ORDER BY')){
+  inserted=true;
+  await db.detached(()=>db.transaction(async()=>{
+   const post=await q("INSERT INTO posts(board_id,title,author_name) VALUES (?,'Concurrent','Sample') RETURNING id",board);
+   await q("INSERT INTO votes(post_id,voter_id) VALUES (?,'one')",post.id);
+   await q("UPDATE workspace SET site_name='Changed'");
+  }));
+ }
+ return result;
+};
+const snapshot=await exportBackup(true);
+proto.all=all;
+assert.ok(inserted);
+assert.equal(snapshot.document.tables.posts.length,0);
+assert.equal(snapshot.document.tables.votes.length,0);
+assert.notEqual(snapshot.document.settings.site_name,"Changed");
+await restoreBackup(snapshot.document,{...options,files:[file]});
+assert.equal(Buffer.from(await snapshot.files[0].read()).toString(),"original");
+snapshot.release();
+assert.equal(existsSync(snapshot.files[0].path),false);
+`),
+);

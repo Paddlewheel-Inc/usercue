@@ -1,8 +1,17 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { version } from "../../../package.json";
 import { db, REMOVE_DUPLICATE_VOTES, SYNC_USER_NAMES } from "./db";
 import { forgetPublishedUpdates } from "./embed";
+import { env } from "./env";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { recoverRestore, stageUploads, UPLOAD_NAME } from "./restoreFiles";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
@@ -173,38 +182,62 @@ export async function contentCounts(exceptUserId: number | null) {
 }
 
 export async function exportBackup(includeUploads: boolean) {
-  const tables: Record<string, Record<string, unknown>[]> = {};
-  for (const table of BACKUP_TABLES) {
-    const cols = (await columns(table)).map((col) => col.name).filter(exportable);
-    if (!cols.length) continue;
-    const order = cols.map((_, i) => i + 1).join(", ");
-    tables[table] = await db
-      .query<Record<string, unknown>>(
-        `SELECT ${cols.map(quote).join(", ")} FROM ${quote(table)} ORDER BY ${order}`,
-      )
-      .all();
-  }
-  const workspace =
-    (await db.query<Record<string, unknown>>("SELECT * FROM workspace WHERE id = 1").get()) ?? {};
-  const settings = Object.fromEntries(
-    Object.entries(workspace).filter(([column]) => safeSetting(column)),
-  );
-  const uploads = includeUploads ? uploadFiles() : [];
-  const document: BackupDocument = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    appVersion: version,
-    exportedAt: new Date().toISOString(),
-    settings,
-    tables,
-    uploads,
+  let folder: string | undefined;
+  const release = () => {
+    if (folder) rmSync(folder, { recursive: true, force: true });
   };
-  const files: ZipSource[] = uploads.map((name) => ({
-    name: `uploads/${name}`,
-    read: () => readFileSync(join(uploadsDir(), name)),
-    path: join(uploadsDir(), name),
-  }));
-  return { document, files };
+  try {
+    return await db.transaction(async () => {
+      await db.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+      await db.exec(
+        `LOCK TABLE workspace, ${BACKUP_TABLES.map(quote).join(", ")} IN ACCESS SHARE MODE`,
+      );
+      const uploads: string[] = [];
+      const files: ZipSource[] = [];
+      if (includeUploads) {
+        mkdirSync(env.dataDir, { recursive: true });
+        folder = mkdtempSync(join(env.dataDir, "export-"));
+        await db.query("SELECT 1 FROM workspace").get();
+        for (const name of uploadFiles()) {
+          const path = join(folder, name);
+          linkSync(join(uploadsDir(), name), path);
+          uploads.push(name);
+          files.push({ name: `uploads/${name}`, path, read: () => readFileSync(path) });
+        }
+      }
+      const tables: Record<string, Record<string, unknown>[]> = {};
+      for (const table of BACKUP_TABLES) {
+        const cols = (await columns(table)).map((col) => col.name).filter(exportable);
+        if (!cols.length) continue;
+        const order = cols.map((_, i) => i + 1).join(", ");
+        tables[table] = await db
+          .query<Record<string, unknown>>(
+            `SELECT ${cols.map(quote).join(", ")} FROM ${quote(table)} ORDER BY ${order}`,
+          )
+          .all();
+      }
+      const workspace =
+        (await db.query<Record<string, unknown>>("SELECT * FROM workspace WHERE id = 1").get()) ??
+        {};
+      const settings = Object.fromEntries(
+        Object.entries(workspace).filter(([column]) => safeSetting(column)),
+      );
+
+      const document: BackupDocument = {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        appVersion: version,
+        exportedAt: new Date().toISOString(),
+        settings,
+        tables,
+        uploads,
+      };
+      return { document, files, release };
+    });
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export function parseBackup(value: unknown): BackupDocument {
