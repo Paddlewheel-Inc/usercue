@@ -5,6 +5,7 @@ import { recordAudit } from "../audit";
 import { runAutoReplies } from "../autoreplies";
 import { db } from "../db";
 import { mergePosts } from "../merge";
+import { mergeHistory } from "../mergeAnswers";
 import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middleware";
 import { publicOrigin } from "../oauth";
 import { hasPermission } from "../roles";
@@ -37,6 +38,7 @@ const similarQuery = v.object({
   q: v.pipe(v.string(), v.trim(), v.maxLength(300)),
 });
 const mergeBody = v.object({
+  approved: v.optional(v.array(v.pipe(v.string(), v.length(64)))),
   targetId: v.pipe(v.number(), v.integer(), v.minValue(1)),
 });
 const noteBody = v.object({
@@ -140,6 +142,13 @@ export const triage = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
+  .get(
+    "/:id/merge-history",
+    requireTeam,
+    requirePermission("manage_posts"),
+    vValidator("param", idParam),
+    async (c) => c.json(await mergeHistory.all(c.req.valid("param").id)),
+  )
   .post(
     "/:id/merge",
     requirePermission("manage_posts"),
@@ -165,7 +174,14 @@ export const triage = new Hono<AppEnv>()
         );
       }
 
-      if (!(await mergePosts(id, targetId))) return c.json({ error: "Post no longer exists" }, 404);
+      const staff = c.get("user")?.staff;
+      const result = await mergePosts(id, targetId, staff ? c.req.valid("json").approved : []);
+      if (!result) return c.json({ error: "Post no longer exists" }, 404);
+      if (Array.isArray(result)) {
+        if (!staff)
+          return c.json({ error: "Ask a staff member to review conflicts before merging." }, 403);
+        return c.json({ error: "Review each difference before merging.", conflicts: result }, 409);
+      }
       await recordAudit(c, "post.merged", `Merged “${source.title}” into “${target.title}”`);
       const origin = publicOrigin(c);
       void emitWebhook("post.merged", {

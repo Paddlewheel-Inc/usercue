@@ -62,3 +62,20 @@ test.skipIf(!databaseUrl)("keeps one vote per account when old duplicates are fo
     await admin.end();
   }
 });
+
+test.skipIf(!databaseUrl)(
+  "recount remaining votes even when saved totals were already inaccurate",
+  async () => {
+    const { withDatabase } = await import("../test/database");
+    await withDatabase(`
+import {REMOVE_DUPLICATE_VOTES} from "./apps/server/src/db";
+await db.exec("INSERT INTO users(name) VALUES ('Voter');INSERT INTO boards (name,slug) VALUES('Ideas','ideas')");
+await db.exec("INSERT INTO posts(board_id,title,author_name,vote_count) SELECT 1,'Idea','Voter',n FROM unnest(ARRAY[0,1,2,5]) n");
+await db.exec("INSERT INTO votes(post_id,user_id,voter_id) SELECT id,1,v FROM posts CROSS JOIN unnest(ARRAY['a','b']) v");
+for(let i=0;i<2;i++){
+ await db.exec(REMOVE_DUPLICATE_VOTES);
+ assert.deepEqual((await db.query('SELECT vote_count FROM posts').all()).map(p=>p.vote_count),[1,1,1,1]);
+}
+`);
+  },
+);

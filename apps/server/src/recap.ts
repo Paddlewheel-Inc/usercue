@@ -19,7 +19,7 @@ const countsQuery = db.query<Counts>(
      (SELECT COUNT(*)::int FROM votes v
        WHERE v.user_id = $user AND v.created_at >= $start AND v.created_at < $end) AS votes_cast,
      (SELECT COUNT(*)::int FROM votes v JOIN posts p ON p.id = v.post_id
-       WHERE p.author_id = $user AND v.user_id IS DISTINCT FROM $user
+       WHERE v.voter_id NOT LIKE 'import:%' AND p.author_id = $user AND v.user_id IS DISTINCT FROM $user
          AND v.created_at >= $start AND v.created_at < $end) AS votes_received,
      (SELECT COUNT(*)::int FROM comments c
        WHERE c.author_id = $user AND c.created_at >= $start AND c.created_at < $end) AS comments,

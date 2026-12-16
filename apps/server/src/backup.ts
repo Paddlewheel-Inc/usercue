@@ -1,10 +1,26 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { version } from "../../../package.json";
 import { db, REMOVE_DUPLICATE_VOTES, SYNC_USER_NAMES } from "./db";
 import { forgetPublishedUpdates } from "./embed";
+import { env } from "./env";
 import { noteRestoredAccounts } from "./restoreAccess";
-import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
+import { recoverRestore, stageUploads, UPLOAD_NAME } from "./restoreFiles";
+import {
+  addUserRole,
+  defaultRolePermissions,
+  memberRoleId,
+  ownerRoleId,
+  staffRoleId,
+} from "./roles";
 import { uploadsDir } from "./routes/uploads";
 import type { ZipSource } from "./zip";
 
@@ -28,6 +44,7 @@ export const BACKUP_TABLES = [
   "posts",
   "post_view_roles",
   "post_field_values",
+  "feedback_import_rows",
   "post_followers",
   "votes",
   "comments",
@@ -61,6 +78,7 @@ export const BACKUP_TABLES = [
   "post_github_links",
   "post_issue_links",
   "pm_links",
+  "post_merge_history",
   "post_validations",
   "post_previews",
   "post_test_invites",
@@ -77,6 +95,7 @@ const SECRET_COLUMN = /cipher|hash|secret|token|password|totp/i;
 const INTERNAL_SETTINGS = new Set([
   "id",
   "seen_origin",
+  "restore_id",
   "assignment_cursor",
   "digest_last_sent_at",
   "maintenance_mode",
@@ -86,11 +105,17 @@ const INTERNAL_SETTINGS = new Set([
 ]);
 const INTEGRATION_SETTINGS =
   /^(smtp|postbound|inbound|ai|discord|teams|slack|captcha|recaptcha|hcaptcha|github|linear|jira)_/;
-const UPLOAD_NAME = /^[A-Za-z0-9_-]{1,100}\.[a-z0-9]{2,5}$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const CHUNK = 500;
 
-export const COUNTED_TABLES = ["posts", "comments", "changelog_entries", "tasks"] as const;
+export const COUNTED_TABLES = [
+  "posts",
+  "comments",
+  "changelog_entries",
+  "tasks",
+  "tags",
+  "board_fields",
+] as const;
 
 export interface BackupDocument {
   format: typeof BACKUP_FORMAT;
@@ -139,14 +164,17 @@ const safeSetting = (column: string) =>
   exportable(column) && !INTERNAL_SETTINGS.has(column) && !INTEGRATION_SETTINGS.test(column);
 
 function uploadFiles(): string[] {
+  let names: string[];
   try {
-    return readdirSync(uploadsDir())
-      .filter((name) => UPLOAD_NAME.test(name))
-      .filter((name) => statSync(join(uploadsDir(), name)).isFile())
-      .sort();
-  } catch {
-    return [];
+    names = readdirSync(uploadsDir());
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+    throw error;
   }
+  return names
+    .filter((name) => UPLOAD_NAME.test(name))
+    .filter((name) => statSync(join(uploadsDir(), name)).isFile())
+    .sort();
 }
 
 export function uploadStats() {
@@ -157,53 +185,121 @@ export function uploadStats() {
 }
 
 export async function contentCounts(exceptUserId: number | null) {
-  const counts: Record<string, number> = {};
-  for (const table of COUNTED_TABLES) {
-    const row = await db
-      .query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${quote(table)}`)
+  return db.transaction(async () => {
+    const counts: Record<string, number> = {};
+    for (const table of COUNTED_TABLES) {
+      const row = await db
+        .query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${quote(table)}`)
+        .get();
+      counts[table] = row?.n ?? 0;
+    }
+    const users = await db
+      .query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE id <> COALESCE(?::int, -1)")
+      .get(exceptUserId);
+    counts.users = users?.n ?? 0;
+    await db.exec(`
+  CREATE TEMP TABLE initial_workspace (LIKE workspace INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_workspace(id,visitor_guide) VALUES(1,1);
+  CREATE TEMP TABLE initial_board (LIKE boards INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_board(id,slug,name) VALUES(1,'feature-requests','Feature requests');
+  CREATE TEMP TABLE initial_workflow (LIKE workflow_statuses INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_workflow ${defaultWorkflow};
+  `);
+    const initial = await db
+      .query<Record<string, unknown>>("SELECT * FROM initial_workspace")
       .get();
-    counts[table] = row?.n ?? 0;
-  }
-  const users = await db
-    .query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE id <> COALESCE(?::int, -1)")
-    .get(exceptUserId);
-  counts.users = users?.n ?? 0;
-  return counts;
+    const current = await db
+      .query<Record<string, unknown>>("SELECT * FROM workspace WHERE id=1")
+      .get();
+    counts.settings = Object.keys(current ?? {}).filter(
+      (key) =>
+        safeSetting(key) &&
+        key !== "primary_owner_id" &&
+        key !== "onboarding_pending" &&
+        current?.[key] !== initial?.[key],
+    ).length;
+    const excluded = new Set<string>([
+      ...COUNTED_TABLES,
+      "boards",
+      "users",
+      "user_roles",
+      "roles",
+      "workflow_statuses",
+    ]);
+    const other = BACKUP_TABLES.filter((table) => !excluded.has(table))
+      .map((table) => `EXISTS(SELECT 1 FROM ${quote(table)})`)
+      .join(" OR ");
+    const extra = await db
+      .query<Record<string, number>>(`SELECT
+   (SELECT COUNT(*)::int FROM boards b,initial_board i WHERE
+     to_jsonb(b)-'id'-'created_at' <> to_jsonb(i)-'id'-'created_at') AS boards,
+   (SELECT COUNT(*)::int FROM roles r WHERE NOT (
+     COALESCE(?::text::jsonb ->> r.key,'')=r.permissions AND r.name=initcap(r.key) AND r.icon_url='' AND r.position=0)) AS roles,
+   (EXISTS(SELECT * FROM workflow_statuses EXCEPT SELECT * FROM initial_workflow)
+    OR EXISTS(SELECT * FROM initial_workflow EXCEPT SELECT * FROM workflow_statuses))::int AS workflow,
+    (${other})::int AS other`)
+      .get(JSON.stringify(defaultRolePermissions()));
+    return { ...counts, ...extra };
+  });
 }
 
 export async function exportBackup(includeUploads: boolean) {
-  const tables: Record<string, Record<string, unknown>[]> = {};
-  for (const table of BACKUP_TABLES) {
-    const cols = (await columns(table)).map((col) => col.name).filter(exportable);
-    if (!cols.length) continue;
-    const order = cols.map((_, i) => i + 1).join(", ");
-    tables[table] = await db
-      .query<Record<string, unknown>>(
-        `SELECT ${cols.map(quote).join(", ")} FROM ${quote(table)} ORDER BY ${order}`,
-      )
-      .all();
-  }
-  const workspace =
-    (await db.query<Record<string, unknown>>("SELECT * FROM workspace WHERE id = 1").get()) ?? {};
-  const settings = Object.fromEntries(
-    Object.entries(workspace).filter(([column]) => safeSetting(column)),
-  );
-  const uploads = includeUploads ? uploadFiles() : [];
-  const document: BackupDocument = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    appVersion: version,
-    exportedAt: new Date().toISOString(),
-    settings,
-    tables,
-    uploads,
+  let folder: string | undefined;
+  const release = () => {
+    if (folder) rmSync(folder, { recursive: true, force: true });
   };
-  const files: ZipSource[] = uploads.map((name) => ({
-    name: `uploads/${name}`,
-    read: () => readFileSync(join(uploadsDir(), name)),
-    path: join(uploadsDir(), name),
-  }));
-  return { document, files };
+  try {
+    return await db.transaction(async () => {
+      await db.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+      await db.exec(
+        `LOCK TABLE workspace, ${BACKUP_TABLES.map(quote).join(", ")} IN ACCESS SHARE MODE`,
+      );
+      const uploads: string[] = [];
+      const files: ZipSource[] = [];
+      if (includeUploads) {
+        mkdirSync(env.dataDir, { recursive: true });
+        folder = mkdtempSync(join(env.dataDir, "export-"));
+        await db.query("SELECT 1 FROM workspace").get();
+        for (const name of uploadFiles()) {
+          const path = join(folder, name);
+          linkSync(join(uploadsDir(), name), path);
+          uploads.push(name);
+          files.push({ name: `uploads/${name}`, path, read: () => readFileSync(path) });
+        }
+      }
+      const tables: Record<string, Record<string, unknown>[]> = {};
+      for (const table of BACKUP_TABLES) {
+        const cols = (await columns(table)).map((col) => col.name).filter(exportable);
+        if (!cols.length) continue;
+        const order = cols.map((_, i) => i + 1).join(", ");
+        tables[table] = await db
+          .query<Record<string, unknown>>(
+            `SELECT ${cols.map(quote).join(", ")} FROM ${quote(table)} ORDER BY ${order}`,
+          )
+          .all();
+      }
+      const workspace =
+        (await db.query<Record<string, unknown>>("SELECT * FROM workspace WHERE id = 1").get()) ??
+        {};
+      const settings = Object.fromEntries(
+        Object.entries(workspace).filter(([column]) => safeSetting(column)),
+      );
+
+      const document: BackupDocument = {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        appVersion: version,
+        exportedAt: new Date().toISOString(),
+        settings,
+        tables,
+        uploads,
+      };
+      return { document, files, release };
+    });
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export function parseBackup(value: unknown): BackupDocument {
@@ -215,7 +311,9 @@ export function parseBackup(value: unknown): BackupDocument {
     throw new BackupError("The backup has no valid format version.");
   }
   if (doc.version > BACKUP_VERSION) {
-    throw new BackupError("This backup was made by a newer version of UserCue. Update first.");
+    throw new BackupError(
+      "This file uses a newer backup format. Update UserCue before restoring it.",
+    );
   }
   if (!doc.tables || typeof doc.tables !== "object" || Array.isArray(doc.tables)) {
     throw new BackupError("The backup has no tables.");
@@ -250,14 +348,15 @@ async function insertRows(table: string, rows: Record<string, unknown>[], allowe
   }
 }
 
-const defaultStatuses = db.query(
-  `INSERT INTO workflow_statuses (id, name, icon, color, category, position) VALUES
+const defaultWorkflow = `(id, name, icon, color, category, position) VALUES
     ('open', 'Open', 'default', '#a8a29e', 'open', 0),
     ('planned', 'Planned', 'default', '#0ea5e9', 'planned', 1),
     ('in_progress', 'In Progress', 'default', '#8b5cf6', 'in_progress', 2),
     ('complete', 'Complete', 'default', '#10b981', 'complete', 3),
     ('closed', 'Closed', 'default', '#fb7185', 'closed', 4)
-   ON CONFLICT (id) DO NOTHING`,
+   `;
+const defaultStatuses = db.query(
+  `INSERT INTO workflow_statuses ${defaultWorkflow} ON CONFLICT (id) DO NOTHING`,
 );
 
 interface Restorer {
@@ -267,24 +366,54 @@ interface Restorer {
   avatar_url: string;
 }
 
+let restoring = false;
 export async function restoreBackup(
   doc: BackupDocument,
   options: { userId: number; replace: boolean; files?: ZipSource[] },
+) {
+  if (restoring) throw new BackupError("A restore is already running.", 409);
+  restoring = true;
+  try {
+    await recoverRestore();
+    try {
+      const files = options.files ?? [];
+      const included = new Set(files.map((file) => file.name));
+      if (doc.uploads.some((name) => !UPLOAD_NAME.test(name) || !included.has(`uploads/${name}`))) {
+        throw new BackupError("The backup is missing an upload. Choose the complete zip file.");
+      }
+      const install = await stageUploads(files);
+      return await replaceWorkspace(doc, options, install);
+    } finally {
+      await recoverRestore();
+    }
+  } finally {
+    restoring = false;
+  }
+}
+
+async function replaceWorkspace(
+  doc: BackupDocument,
+  options: { userId: number; replace: boolean },
+  install: () => Promise<number>,
 ) {
   const restorer = await db
     .query<Restorer>("SELECT email, name, password_hash, avatar_url FROM users WHERE id = ?")
     .get(options.userId);
   if (!restorer) throw new BackupError("Your account was not found.");
-  const counts = await contentCounts(options.userId);
-  const hasContent = Object.values(counts).some((n) => n > 0);
-  if (hasContent && !options.replace) {
-    throw new BackupError(
-      "This workspace already has content. Confirm that the backup should replace it.",
-      409,
+  const { userId, uploads } = await db.transaction(async () => {
+    await db.exec(
+      `LOCK TABLE workspace, ${BACKUP_TABLES.map(quote).join(", ")} IN ACCESS EXCLUSIVE MODE`,
     );
-  }
-
-  const userId = await db.transaction(async () => {
+    if (!options.replace) {
+      const counts = await contentCounts(options.userId);
+      const hasContent = Object.values(counts).some((n) => n > 0);
+      if (hasContent) {
+        throw new BackupError(
+          "This workspace already has content. Confirm that the backup should replace it.",
+          409,
+        );
+      }
+    }
     const sessions = await db
       .query<{ rows: string }>(
         "SELECT COALESCE(jsonb_agg(to_jsonb(s)), '[]'::jsonb)::text AS rows FROM sessions s WHERE user_id = ?",
@@ -397,6 +526,7 @@ export async function restoreBackup(
          ON CONFLICT (key_hash) DO NOTHING`,
       )
       .run(id, keys?.rows ?? "[]");
+    const uploads = await install();
     await db
       .query("INSERT INTO audit_log (actor_id, actor_name, action, summary) VALUES (?, ?, ?, ?)")
       .run(
@@ -405,26 +535,11 @@ export async function restoreBackup(
         "backup.restored",
         `Restored a backup made ${doc.exportedAt || "at an unknown time"}`,
       );
-    return id;
+    return { userId: id, uploads };
   });
   forgetPublishedUpdates();
-
-  let restoredUploads = 0;
-  const files = options.files ?? [];
-  if (files.length) {
-    const dir = uploadsDir();
-    mkdirSync(dir, { recursive: true });
-    for (const file of files) {
-      const name = file.name.startsWith("uploads/") ? file.name.slice("uploads/".length) : "";
-      if (!UPLOAD_NAME.test(name)) continue;
-      const target = join(dir, name);
-      if (file.saveTo) await file.saveTo(target);
-      else writeFileSync(target, await file.read());
-      restoredUploads++;
-    }
-  }
   const rows = Object.fromEntries(
     Object.entries(doc.tables).map(([table, list]) => [table, list.length]),
   );
-  return { userId, rows, uploads: restoredUploads };
+  return { userId, rows, uploads };
 }

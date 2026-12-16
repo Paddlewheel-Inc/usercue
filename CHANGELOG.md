@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Backups now take a consistent copy while people post. Restores check uploads before changing data, recover after an interruption and ask before replacing custom setup. Backups include import history and merge history.
+- Merging suggestions keeps compatible form answers and testing responses. Review conflicts before merging, including linked project cards. Find saved differences in Merge history.
+- Imports show the destination board, check CSV headings and quotes, and ask before repeating older imports with an unknown destination. Historical votes count towards totals without appearing as new activity.
+- Startup and restore recount votes after removing duplicates. The staff overview finds open requests even when finished requests fill the first page.
+- Weekly emails now reach eligible staff beyond the first 500. Interrupted sends resume. Someone may receive a duplicate if delivery finished just before an interruption.
+- Local development starts on Node 26 with the default Vite loader.
+
 - Health: Settings, Health now has rows for Linear and Jira issue links, with a Test button once they're connected. A row says when it uses the project management key, and a saved Jira token without the site and email shows as a problem. If the saved project management key can't be read, Fix in settings now opens Settings, Project management instead of Integrations.
 - Health: Settings, Health now has a Project management row. It shows whether Linear, Jira or ClickUp is connected, and turns red when the saved credentials can't be read or the last card update failed, with the error and when it happened. Select Test to check the credentials. The test only lists your teams, projects or list, and doesn't create or change any cards. It needs the Manage settings permission, like the other tests on the page, and each person can run it 5 times a minute.
 - Security: owners can pick more actions that ask staff to confirm it's them, in Settings, Security, Ask staff to confirm it's them before. The choices are deleting a post (this includes deleting a reported post and emptying a board), deleting someone's comment on a post or update, merging posts, suspending or restoring someone, and deleting a user. Staff enter their password, or a two-factor code when it's on, and a confirmation lasts 10 minutes. All are off by default. The actions that already asked, such as changing roles and deleting boards, still always ask and can't be turned off here. API keys and accounts without a password are not asked. Only an owner can change the list, changing it asks the owner to confirm it's them, and each change is in the audit log as `settings.security`. The server adds a column to `workspace` on startup, and it is included in backups.

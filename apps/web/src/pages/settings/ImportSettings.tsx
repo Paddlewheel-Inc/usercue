@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ImportTable } from "../../components/ImportTable";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { ApiError } from "../../lib/api";
 import {
   type ImportPostRow,
   useBoardForm,
@@ -37,6 +38,7 @@ export function ImportSettings() {
   const { data: boards = [] } = useBoards();
   const [board, setBoard] = useState("");
   const { data: form } = useBoardForm(board || undefined);
+  const destination = boards.find((item) => item.slug === board)?.name ?? boards[0]?.name;
   const boardFields = board && form?.board === board ? form.fields : [];
 
   return (
@@ -56,6 +58,7 @@ export function ImportSettings() {
           <div className="flex flex-col gap-1.5 border-t pt-3">
             <span className="px-1 text-[11px] text-muted">Board fields</span>
             <Select
+              disabled={importPosts.isPending}
               label="Board for fields"
               value={board}
               onChange={setBoard}
@@ -64,12 +67,22 @@ export function ImportSettings() {
                 ...boards.map((item) => ({ value: item.slug, label: item.name })),
               ]}
             />
+            <p className="px-1 text-[12px] text-muted">
+              {destination ? (
+                <>
+                  Rows without a board go to <strong>{destination}</strong>.{" "}
+                </>
+              ) : (
+                ""
+              )}
+              Rows that name a board use the board in the file.
+            </p>
             {board && (
               <p className="px-1 text-[12px] text-muted">
                 {boardFields.length
-                  ? "Rows without a board go to this board. Answers are saved on posts that land here, checked against each field’s type. Leave a field on Not in file to keep it empty."
+                  ? "Answers are saved on this board only. Leave a field on Not in file to keep it empty."
                   : form
-                    ? "This board has no fields. Rows without a board still go here."
+                    ? "This board has no fields."
                     : "Loading…"}
               </p>
             )}
@@ -103,11 +116,19 @@ export function ImportSettings() {
           };
         }}
         send={async (rows, importId, offset) => {
-          const result = await importPosts.mutateAsync({
+          const batch = {
             rows,
             importId,
             offset,
             board: board || undefined,
+          };
+          const result = await importPosts.mutateAsync(batch).catch((error) => {
+            if (error instanceof ApiError && error.code === "legacy_import") {
+              if (confirm(error.message))
+                return importPosts.mutateAsync({ ...batch, confirmLegacy: true });
+              throw new Error("Import stopped. Earlier batches are still saved.");
+            }
+            throw error;
           });
           return {
             imported: result.created,

@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { mergeAnswers } from "./mergeAnswers";
 
 const copyVotes = db.query(
   `INSERT INTO votes (post_id, voter_id, user_id, created_at)
@@ -96,9 +97,11 @@ const findRedirect = db.query<{ to_id: number }>(
   "SELECT to_id FROM post_redirects WHERE from_id = ?",
 );
 
-export function mergePosts(sourceId: number, targetId: number) {
+export function mergePosts(sourceId: number, targetId: number, approved: string[] = []) {
   return db.transaction(async () => {
     if ((await lockPosts.all(sourceId, targetId)).length !== 2) return false;
+    const conflicts = await mergeAnswers(sourceId, targetId, approved);
+    if (conflicts) return conflicts;
     await copyTasks.run(targetId, sourceId);
     await copyVotes.run({ source: sourceId, target: targetId });
     await copyTags.run(targetId, sourceId);

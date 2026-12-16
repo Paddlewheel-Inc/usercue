@@ -105,3 +105,13 @@ test("guessCategory maps common status names", () => {
   expect(guessCategory("Not planned")).toBe("closed");
   expect(guessCategory("Won't do")).toBe("closed");
 });
+
+test("CSV separator ignores quoted punctuation and quoted cells can span lines", () => {
+  expect(readTable('Title;"Details, with commas, here"\nPrint;"First\nSecond"').rows).toEqual([
+    { Title: "Print", "Details, with commas, here": "First\nSecond" },
+  ]);
+});
+test("CSV reports duplicate headers and unfinished fields before import", () => {
+  expect(() => readTable("Title,Details,Details\nPrint,Original,Last")).toThrow(/row 1/i);
+  expect(() => readTable('Title,Details\nPrint,"First\nShare,Second')).toThrow(/row 2/i);
+});

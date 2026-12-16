@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { AUDIT_KIND_IDS, listAudit, recordAudit } from "../audit";
 import { db } from "../db";
-import { importPosts } from "../importer";
+import { importPosts, LegacyImportError } from "../importer";
 import { type AppEnv, requirePermission } from "../middleware";
 import { publicOrigin } from "../oauth";
 import { vValidator } from "../validator";
@@ -134,6 +134,7 @@ export const integrations = new Hono<AppEnv>()
     vValidator(
       "json",
       v.object({
+        confirmLegacy: v.optional(v.boolean()),
         importId: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(100))),
         offset: v.optional(
           v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2147480000)),
@@ -144,7 +145,7 @@ export const integrations = new Hono<AppEnv>()
       }),
     ),
     async (c) => {
-      const { rows, importId, offset, board } = c.req.valid("json");
+      const { rows, importId, offset, board, confirmLegacy } = c.req.valid("json");
       const votes = rows.reduce((sum, row) => sum + row.votes, 0);
       if (votes > IMPORT_LIMITS.votes) {
         return c.json({ error: "That batch has too many votes. Send fewer rows at a time." }, 400);
@@ -152,7 +153,19 @@ export const integrations = new Hono<AppEnv>()
       if (board && !(await boardExists.get(board))) {
         return c.json({ error: "Board not found" }, 404);
       }
-      return c.json(await importPosts(rows, importId, offset, { board, origin: publicOrigin(c) }));
+      try {
+        return c.json(
+          await importPosts(rows, importId, offset, {
+            board,
+            confirmLegacy,
+            origin: publicOrigin(c),
+          }),
+        );
+      } catch (error) {
+        if (error instanceof LegacyImportError)
+          return c.json({ error: error.message, code: "legacy_import" }, 409);
+        throw error;
+      }
     },
   )
 

@@ -42,6 +42,7 @@ import { withStepUp } from "./stepUp";
 export type { AuthProvider };
 
 export interface PostFilters {
+  overview?: "wanted" | "assigned";
   board?: string;
   status?: Status;
   category?: "open" | "planned" | "in_progress" | "complete" | "closed";
@@ -283,14 +284,31 @@ export function useDeleteNote(postId: number) {
   });
 }
 
+export function useMergeHistory(postId: number) {
+  const { data: me } = useMe();
+  return useQuery({
+    queryKey: ["post", postId, "merge-history"],
+    enabled: can(me, "dashboard") && can(me, "manage_posts"),
+    queryFn: () =>
+      unwrap(api.posts[":id"]["merge-history"].$get({ param: { id: String(postId) } })),
+  });
+}
+
 export function useMergePost(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: (targetId: number) =>
-      withStepUp(() =>
-        unwrap(api.posts[":id"].merge.$post({ param: { id: String(postId) }, json: { targetId } })),
-      ),
-    onSuccess: invalidate,
+    mutationFn: (json: { targetId: number; approved?: string[] }) =>
+      withStepUp(async () => {
+        const response = await api.posts[":id"].merge.$post({
+          param: { id: String(postId) },
+          json,
+        });
+        if (response.status === 409) return response.json();
+        return unwrap(Promise.resolve(response));
+      }),
+    onSuccess: (result) => {
+      if ("targetId" in result) return invalidate();
+    },
   });
 }
 
@@ -403,6 +421,7 @@ export function useImportPosts() {
     mutationFn: (json: {
       rows: ImportPostRow[];
       importId: string;
+      confirmLegacy?: boolean;
       offset: number;
       board?: string;
     }) => unwrap(api.integrations.import.posts.$post({ json })),

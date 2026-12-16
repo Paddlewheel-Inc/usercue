@@ -55,7 +55,14 @@ export type Mapping<F extends string> = Record<F, string | null>;
 const DELIMITERS = [",", ";", "\t"] as const;
 
 function detectDelimiter(text: string): string {
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  let firstLine = "";
+  let quoted = false;
+  for (const char of text) {
+    if (char === '"') quoted = !quoted;
+    if (quoted) continue;
+    if (char === "\r" || char === "\n") break;
+    firstLine += char;
+  }
   let best: string = ",";
   let bestCount = 0;
   for (const delimiter of DELIMITERS) {
@@ -97,6 +104,10 @@ export function parseCsv(text: string): string[][] {
       cell = "";
     } else cell += char;
   }
+  if (quoted)
+    throw new Error(
+      `CSV row ${rows.length + 1} has an unfinished quoted field. Close the quote and try again.`,
+    );
   if (cell !== "" || row.length > 0) {
     row.push(cell);
     rows.push(row);
@@ -146,6 +157,14 @@ export function readTable(text: string): Table {
   const [head, ...body] = parseCsv(text);
   if (!head) return { headers: [], rows: [] };
   const headers = head.map((name, i) => name.trim() || `Column ${i + 1}`);
+  const seen = new Set<string>();
+  for (const header of headers) {
+    if (seen.has(header))
+      throw new Error(
+        `CSV row 1 repeats the heading "${header}". Give each column a different name.`,
+      );
+    seen.add(header);
+  }
   const rows = body.map((line) =>
     Object.fromEntries(headers.map((name, i) => [name, (line[i] ?? "").trim()])),
   );
