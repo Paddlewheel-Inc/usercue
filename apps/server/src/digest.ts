@@ -19,7 +19,6 @@ interface PostLine {
 
 interface Recipient {
   id: number;
-  email: string;
   since_at: number;
   until_at: number;
 }
@@ -63,13 +62,14 @@ const queueDigest = db.query(`
  INSERT INTO digest_deliveries(user_id,since_at,until_at)
  SELECT u.id,?,? FROM users u WHERE ${eligible}`);
 const pending = db.query<Recipient>(`
- SELECT u.id,u.email,d.since_at,d.until_at
+ SELECT u.id,d.since_at,d.until_at
  FROM digest_deliveries d JOIN users u ON u.id=d.user_id
  WHERE d.user_id>? AND d.available_at<=? AND ${eligible}
  ORDER BY d.user_id LIMIT ${BATCH_SIZE}`);
-const reserve = db.query<{ attempts: number }>(`
- UPDATE digest_deliveries SET attempts=attempts+1, available_at=?
- WHERE user_id=? AND until_at=? AND available_at<=? RETURNING attempts`);
+const reserve = db.query<{ attempts: number; email: string }>(`
+ UPDATE digest_deliveries d SET attempts=d.attempts+1, available_at=?
+ FROM users u WHERE u.id=d.user_id AND d.user_id=? AND d.until_at=? AND d.available_at<=?
+ AND ${eligible} RETURNING d.attempts,u.email`);
 const finish = db.query("DELETE FROM digest_deliveries WHERE user_id=? AND until_at=?");
 
 function isDue(now: Date, day: number, hour: number): boolean {
@@ -98,6 +98,7 @@ function section(
 }
 
 export async function runDigest(now = new Date()): Promise<void> {
+  const started = Date.now();
   const workspace = await getWorkspace();
   if (!workspace.digest_enabled) return;
   const seconds = Math.floor(now.getTime() / 1000);
@@ -136,11 +137,12 @@ export async function runDigest(now = new Date()): Promise<void> {
         }
       }
       if (!(await emailKindEnabled("digest")) || !(await getWorkspace()).digest_enabled) return;
-      const slot = await reserve.get(seconds + 300, recipient.id, week, seconds);
+      const reservedAt = seconds + Math.floor((Date.now() - started) / 1000);
+      const slot = await reserve.get(reservedAt + 300, recipient.id, week, seconds);
       if (!slot) continue;
       try {
         const result = await sendDigestEmail({
-          to: recipient.email,
+          to: slot.email,
           siteName: workspace.site_name,
           url: `${origin}/admin`,
           accountUrl: `${origin}/account`,
