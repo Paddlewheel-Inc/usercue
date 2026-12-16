@@ -42,6 +42,7 @@ import { withStepUp } from "./stepUp";
 export type { AuthProvider };
 
 export interface PostFilters {
+  overview?: "wanted" | "assigned";
   board?: string;
   status?: Status;
   category?: "open" | "planned" | "in_progress" | "complete" | "closed";

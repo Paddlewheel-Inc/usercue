@@ -104,6 +104,7 @@ const dateParam = v.pipe(v.string(), v.check(isDateOnly, "Use a valid date"));
 
 const listQuery = v.object({
   category: v.optional(v.picklist(STATUSES)),
+  overview: v.optional(v.picklist(["wanted", "assigned"])),
   board: v.optional(v.pipe(v.string(), v.maxLength(80))),
   status: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(80))),
   sort: v.optional(v.picklist(SORTS), "top"),
@@ -298,6 +299,10 @@ const listPosts = db.query<PostListRow>(`
     AND ($privateStatus::text IS NULL OR p.private_status = $privateStatus)
     AND ($restricted::text IS NULL
       OR ($restricted = 'private') = (p.visibility <> 'public' OR b.visibility <> 'public'))
+    AND ($overview::text IS NULL OR p.status IN (
+      SELECT id FROM workflow_statuses WHERE category IN ('open','planned')
+         OR ($overview = 'assigned' AND category = 'in_progress')
+    ))
     AND ($category::text IS NULL OR p.status IN (SELECT id FROM workflow_statuses WHERE category = $category))
     AND ($q::text IS NULL OR p.title ILIKE $q ESCAPE '\\' OR p.body ILIKE $q ESCAPE '\\'
       OR ($fieldSearch::int = 1 AND EXISTS (
@@ -798,6 +803,7 @@ export const posts = new Hono<AppEnv>()
       board,
       status,
       category,
+      overview,
       sort: requestedSort,
       q,
       tag,
@@ -837,6 +843,7 @@ export const posts = new Hono<AppEnv>()
       privateStatus: privateStatus ?? null,
       restricted: staff ? (visibility ?? null) : null,
       category: category ?? null,
+      overview: staff ? (overview ?? null) : null,
       q: q ? escapeLike(q) : null,
       fieldSearch: staff ? 1 : 0,
       tags: tagIds.length ? JSON.stringify(tagIds) : null,

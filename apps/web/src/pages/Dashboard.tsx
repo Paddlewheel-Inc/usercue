@@ -34,7 +34,11 @@ function DashboardHome() {
   const { data: me } = useMe();
   const { data: counts, error: countsError } = useCounts();
   const { data: recent, error: recentError } = usePosts({ sort: "new", limit: "6" });
-  const { data: popular, error: popularError } = usePosts({ sort: "top" });
+  const { data: popular, error: popularError } = usePosts({
+    sort: "top",
+    overview: "wanted",
+    limit: "5",
+  });
   const { data: doing, error: doingError } = usePosts({
     category: "in_progress",
     sort: "new",
@@ -56,10 +60,7 @@ function DashboardHome() {
         .reduce((sum, item) => sum + (tally[item.id] ?? 0), 0),
     ]),
   );
-  const categoryOf = (status: string) => statuses.find((item) => item.id === status)?.category;
-  const wanted = (popular ?? [])
-    .filter((post) => ["open", "planned"].includes(categoryOf(post.status) ?? "open"))
-    .slice(0, 5);
+  const wanted = popular ?? [];
   const latest = (recent ?? []).slice(0, 6);
   const active = (doing ?? []).slice(0, 5);
   const newest = (people?.users ?? []).slice(0, 5);
@@ -350,15 +351,12 @@ function YourTasks() {
 }
 
 function Yours({ userId }: { userId: number }) {
-  const { statuses } = useWorkflow();
-  const { data } = usePosts({ assignee: String(userId), sort: "new" });
-  const mine = (data ?? [])
-    .filter((post) => {
-      const category = statuses.find((item) => item.id === post.status)?.category;
-      return category !== "complete" && category !== "closed";
-    })
-    .slice(0, 5);
-
+  const { data: mine = [] } = usePosts({
+    assignee: String(userId),
+    sort: "new",
+    overview: "assigned",
+    limit: "5",
+  });
   if (mine.length === 0) return null;
 
   return (
