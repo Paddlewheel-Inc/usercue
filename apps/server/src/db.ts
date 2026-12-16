@@ -409,9 +409,13 @@ export const REMOVE_DUPLICATE_VOTES = `
     WHERE r.n > 1 AND v.post_id = r.post_id AND v.voter_id = r.voter_id
     RETURNING v.post_id
   ),
-  counts AS (SELECT post_id, COUNT(*)::int AS n FROM removed GROUP BY post_id)
-  UPDATE posts p SET vote_count = GREATEST(p.vote_count - c.n, 0)
-  FROM counts c WHERE p.id = c.post_id;
+  affected AS (SELECT DISTINCT post_id FROM removed)
+  UPDATE posts p SET vote_count = (
+    SELECT COUNT(*)::int FROM votes v
+    WHERE v.post_id = p.id AND NOT EXISTS (
+      SELECT 1 FROM ranked r WHERE r.post_id = v.post_id AND r.voter_id = v.voter_id AND r.n > 1
+    )
+  ) FROM affected a WHERE p.id = a.post_id;
 `;
 
 const MIGRATE = `
