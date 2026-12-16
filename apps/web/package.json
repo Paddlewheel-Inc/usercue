@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --configLoader native",
+    "dev": "vite",
     "build": "vite build && bun scripts/precompress.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p ."
