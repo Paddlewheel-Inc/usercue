@@ -1348,6 +1348,13 @@ const MIGRATE = `
     confirmed_at BIGINT
   );
   ALTER TABLE changelog_subscribers ADD COLUMN IF NOT EXISTS kinds TEXT NOT NULL DEFAULT '';
+  CREATE TABLE IF NOT EXISTS digest_deliveries (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    since_at BIGINT NOT NULL,
+    until_at BIGINT NOT NULL,
+    available_at BIGINT NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0
+  );
   CREATE TABLE IF NOT EXISTS changelog_deliveries (
     subscriber_id INTEGER NOT NULL REFERENCES changelog_subscribers(id) ON DELETE CASCADE,
     entry_id      INTEGER NOT NULL REFERENCES changelog_entries(id) ON DELETE CASCADE,
