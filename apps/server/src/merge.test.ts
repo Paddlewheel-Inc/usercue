@@ -120,10 +120,66 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const card = db.query("INSERT INTO pm_links (post_id,provider,external_id) VALUES (?,'linear',?)");
     await card.run(source.id, "source-card");
     await card.run(target.id, "target-card");
-    assert.equal(await mergePosts(source.id, target.id), true);
+    const review=await mergePosts(source.id,target.id);
+    assert.equal(review.length,1);
+    assert.equal(await mergePosts(source.id,target.id,[review[0].id]),true);
     assert.deepEqual(
       await db.query("SELECT post_id, external_id FROM pm_links").all(),
       [{ post_id: target.id, external_id: "target-card" }],
     );
   `),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "merges carry compatible answers and require current consent for each conflict",
+  () =>
+    withDatabase(`
+import {mergePosts} from "./apps/server/src/merge";
+await db.exec(\`
+ INSERT INTO boards(slug,name) VALUES ('ideas','Ideas');
+ INSERT INTO posts(board_id,title,author_name) VALUES (1,'Source','Guest'),(1,'Target','Guest'),(1,'Third','Guest');
+ INSERT INTO board_fields(board_id,kind,label) VALUES (1,'text','Platform'),(1,'text','Version');
+ INSERT INTO post_field_values VALUES (1,1,'Mac'),(2,1,'Linux'),(1,2,'14');
+ INSERT INTO post_validations(post_id,voter_key,answer) VALUES (1,'one','yes'),(2,'one','partly'),(1,'two','yes');
+ INSERT INTO pm_links(post_id,provider,external_id,url) VALUES (1,'linear','A','https://example.test/a'),(2,'linear','B','https://example.test/b');
+\`);
+const conflicts=await mergePosts(1,2);
+assert.equal(conflicts.length,3);
+const keys=conflicts.map(c=>c.id);
+assert.equal((await mergePosts(1,2,keys.slice(1))).length,3);
+assert.equal((await db.query("SELECT id FROM posts").all()).length,3);
+assert.equal((await db.query("SELECT * FROM pm_links").all()).length,2);
+await db.exec("UPDATE post_field_values SET value='Windows' WHERE post_id=1 AND field_id=1");
+const refreshed=await mergePosts(1,2,keys);
+assert.equal(refreshed.length,3);
+assert.equal(await mergePosts(1,2,refreshed.map(c=>c.id)),true);
+assert.deepEqual((await db.query("SELECT value FROM post_field_values WHERE post_id=2 ORDER BY field_id").all()).map(r=>r.value),['Linux','14']);
+assert.deepEqual((await db.query("SELECT answer FROM post_validations WHERE post_id=2 ORDER BY voter_key").all()).map(r=>r.answer),['partly','yes']);
+assert.equal((await db.query("SELECT external_id FROM pm_links WHERE post_id=2").get()).external_id,'B');
+assert.equal(await mergePosts(2,3),true);
+const saved=await db.query("SELECT * FROM post_merge_history WHERE post_id=3").all();
+assert.equal(saved.length,3);
+assert.match(JSON.stringify(saved),/Windows/);
+assert.match(JSON.stringify(saved),/example.test\\/a/);
+assert.match(JSON.stringify(saved),/example.test\\/b/);
+`),
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "cross-board merges match equivalent fields and archive unmatched answers",
+  () =>
+    withDatabase(`
+import {mergePosts} from "./apps/server/src/merge";
+await db.exec(\`
+INSERT INTO boards(slug,name) VALUES ('one','One'),('two','Two');
+INSERT INTO posts(board_id,title,author_name) VALUES (1,'Source','Guest'),(2,'Target','Guest');
+INSERT INTO board_fields(board_id,kind,label) VALUES (1,'text','Platform'),(2,'text','Platform'),(1,'text','Other');
+INSERT INTO post_field_values VALUES(1,1,'Linux'),(1,3,'Extra');
+\`);
+const review=await mergePosts(1,2);
+assert.equal(review.length,1);
+assert.equal(review[0].label,'Other');
+assert.equal(await mergePosts(1,2,[review[0].id]),true);
+assert.deepEqual(await db.query("SELECT * FROM post_field_values").all(),[{post_id:2,field_id:2,value:'Linux'}]);
+`),
 );

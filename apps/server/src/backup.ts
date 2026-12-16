@@ -78,6 +78,7 @@ export const BACKUP_TABLES = [
   "post_github_links",
   "post_issue_links",
   "pm_links",
+  "post_merge_history",
   "post_validations",
   "post_previews",
   "post_test_invites",
