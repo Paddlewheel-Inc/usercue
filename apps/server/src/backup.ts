@@ -1,9 +1,10 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { version } from "../../../package.json";
 import { db, REMOVE_DUPLICATE_VOTES, SYNC_USER_NAMES } from "./db";
 import { forgetPublishedUpdates } from "./embed";
 import { noteRestoredAccounts } from "./restoreAccess";
+import { recoverRestore, stageUploads, UPLOAD_NAME } from "./restoreFiles";
 import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
 import { uploadsDir } from "./routes/uploads";
 import type { ZipSource } from "./zip";
@@ -77,6 +78,7 @@ const SECRET_COLUMN = /cipher|hash|secret|token|password|totp/i;
 const INTERNAL_SETTINGS = new Set([
   "id",
   "seen_origin",
+  "restore_id",
   "assignment_cursor",
   "digest_last_sent_at",
   "maintenance_mode",
@@ -86,7 +88,6 @@ const INTERNAL_SETTINGS = new Set([
 ]);
 const INTEGRATION_SETTINGS =
   /^(smtp|postbound|inbound|ai|discord|teams|slack|captcha|recaptcha|hcaptcha|github|linear|jira)_/;
-const UPLOAD_NAME = /^[A-Za-z0-9_-]{1,100}\.[a-z0-9]{2,5}$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const CHUNK = 500;
 
@@ -267,9 +268,30 @@ interface Restorer {
   avatar_url: string;
 }
 
+let restoring = false;
 export async function restoreBackup(
   doc: BackupDocument,
   options: { userId: number; replace: boolean; files?: ZipSource[] },
+) {
+  if (restoring) throw new BackupError("A restore is already running.", 409);
+  restoring = true;
+  try {
+    await recoverRestore();
+    try {
+      const install = await stageUploads(options.files ?? []);
+      return await replaceWorkspace(doc, options, install);
+    } finally {
+      await recoverRestore();
+    }
+  } finally {
+    restoring = false;
+  }
+}
+
+async function replaceWorkspace(
+  doc: BackupDocument,
+  options: { userId: number; replace: boolean },
+  install: () => Promise<number>,
 ) {
   const restorer = await db
     .query<Restorer>("SELECT email, name, password_hash, avatar_url FROM users WHERE id = ?")
@@ -284,7 +306,7 @@ export async function restoreBackup(
     );
   }
 
-  const userId = await db.transaction(async () => {
+  const { userId, uploads } = await db.transaction(async () => {
     const sessions = await db
       .query<{ rows: string }>(
         "SELECT COALESCE(jsonb_agg(to_jsonb(s)), '[]'::jsonb)::text AS rows FROM sessions s WHERE user_id = ?",
@@ -397,6 +419,7 @@ export async function restoreBackup(
          ON CONFLICT (key_hash) DO NOTHING`,
       )
       .run(id, keys?.rows ?? "[]");
+    const uploads = await install();
     await db
       .query("INSERT INTO audit_log (actor_id, actor_name, action, summary) VALUES (?, ?, ?, ?)")
       .run(
@@ -405,26 +428,11 @@ export async function restoreBackup(
         "backup.restored",
         `Restored a backup made ${doc.exportedAt || "at an unknown time"}`,
       );
-    return id;
+    return { userId: id, uploads };
   });
   forgetPublishedUpdates();
-
-  let restoredUploads = 0;
-  const files = options.files ?? [];
-  if (files.length) {
-    const dir = uploadsDir();
-    mkdirSync(dir, { recursive: true });
-    for (const file of files) {
-      const name = file.name.startsWith("uploads/") ? file.name.slice("uploads/".length) : "";
-      if (!UPLOAD_NAME.test(name)) continue;
-      const target = join(dir, name);
-      if (file.saveTo) await file.saveTo(target);
-      else writeFileSync(target, await file.read());
-      restoredUploads++;
-    }
-  }
   const rows = Object.fromEntries(
     Object.entries(doc.tables).map(([table, list]) => [table, list.length]),
   );
-  return { userId, rows, uploads: restoredUploads };
+  return { userId, rows, uploads };
 }

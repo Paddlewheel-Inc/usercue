@@ -24,12 +24,14 @@ import {
   siteMeta,
 } from "./og";
 import { loadSeenOrigin } from "./origin";
+import { recoverRestore } from "./restoreFiles";
 import { initRoles } from "./roles";
 import { warnUnreadableSecrets } from "./savedSecrets";
 import { isPublicPost } from "./visibility";
 import { changelogFlags, workspaceAccent, workspaceBranding } from "./workspace";
 
 await initDb();
+await recoverRestore();
 await initRoles();
 await loadSeenOrigin();
 startJobs();

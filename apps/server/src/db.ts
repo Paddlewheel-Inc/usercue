@@ -1405,6 +1405,7 @@ const MIGRATE = `
   CREATE INDEX IF NOT EXISTS warnings_user ON warnings(user_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS warnings_post ON warnings(post_id) WHERE post_id IS NOT NULL;
 
+  ALTER TABLE workspace ADD COLUMN IF NOT EXISTS restore_id TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS onboarding_pending INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS visitor_guide INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS online_indicators INTEGER NOT NULL DEFAULT 1;
