@@ -308,7 +308,9 @@ export function parseBackup(value: unknown): BackupDocument {
     throw new BackupError("The backup has no valid format version.");
   }
   if (doc.version > BACKUP_VERSION) {
-    throw new BackupError("This backup was made by a newer version of UserCue. Update first.");
+    throw new BackupError(
+      "This file uses a newer backup format. Update UserCue before restoring it.",
+    );
   }
   if (!doc.tables || typeof doc.tables !== "object" || Array.isArray(doc.tables)) {
     throw new BackupError("The backup has no tables.");

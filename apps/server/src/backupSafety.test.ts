@@ -124,3 +124,18 @@ for(const clean of [false,true]){
 }
 `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "only the backup format controls version refusal, older backups can omit delivery records",
+  () =>
+    workspace(`
+const {parseBackup,BACKUP_VERSION}=await import("./apps/server/src/backup");
+const {document}=await exportBackup(false);
+assert.equal(parseBackup({...document,appVersion:"9.0.0"}).appVersion,"9.0.0");
+assert.throws(()=>parseBackup({...document,version:BACKUP_VERSION+1}),/backup format/i);
+for(const k of ["post_discord","post_notices","changelog_discord","feedback_import_rows"])delete document.tables[k];
+const result=await restoreBackup(document,options);
+assert.equal(typeof result.rows.roles,"number");
+for(const k of ["post_discord","post_notices","changelog_discord","feedback_import_rows"])assert.deepEqual(await db.query("SELECT * FROM "+k).all(),[]);
+`),
+);
