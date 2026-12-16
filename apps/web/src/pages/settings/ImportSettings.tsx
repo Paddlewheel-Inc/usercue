@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ImportTable } from "../../components/ImportTable";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
+import { ApiError } from "../../lib/api";
 import {
   type ImportPostRow,
   useBoardForm,
@@ -64,6 +65,11 @@ export function ImportSettings() {
                 ...boards.map((item) => ({ value: item.slug, label: item.name })),
               ]}
             />
+            {!board && (
+              <p className="px-1 text-[12px] text-muted">
+                Rows without a board go to the first board. Rows with a board use the file.
+              </p>
+            )}
             {board && (
               <p className="px-1 text-[12px] text-muted">
                 {boardFields.length
@@ -103,11 +109,19 @@ export function ImportSettings() {
           };
         }}
         send={async (rows, importId, offset) => {
-          const result = await importPosts.mutateAsync({
+          const batch = {
             rows,
             importId,
             offset,
             board: board || undefined,
+          };
+          const result = await importPosts.mutateAsync(batch).catch((error) => {
+            if (error instanceof ApiError && error.code === "legacy_import") {
+              if (confirm(error.message))
+                return importPosts.mutateAsync({ ...batch, confirmLegacy: true });
+              throw new Error("Import stopped. Earlier batches are still saved.");
+            }
+            throw error;
           });
           return {
             imported: result.created,

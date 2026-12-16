@@ -26,6 +26,7 @@ export interface ImportedPost {
 export interface ImportOptions {
   board?: string;
   origin?: string;
+  confirmLegacy?: boolean;
 }
 
 const CHECKED = new Set(["yes", "y", "true", "1", "x", "on", "checked"]);
@@ -74,6 +75,20 @@ const slugify = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+export class LegacyImportError extends Error {
+  constructor() {
+    super(
+      "An earlier import of these rows did not record a board. Import them here anyway? This may create duplicates.",
+    );
+  }
+}
+
+const priorRows = db.query<{ row_number: number }>(
+  `SELECT previous.row_number FROM feedback_import_rows previous
+ WHERE previous.import_id=? AND previous.row_number>=? AND previous.row_number<?
+ AND NOT EXISTS (SELECT 1 FROM feedback_import_rows current_row
+ WHERE current_row.import_id=? AND current_row.row_number=previous.row_number)`,
+);
 export async function importPosts(
   rows: ImportedPost[],
   importId?: string,
@@ -86,6 +101,16 @@ export async function importPosts(
   const userIds = new Map<string, number | null>();
   const chosenBoard = options.board ? ((await findBoard.get(options.board))?.id ?? null) : null;
   const fallbackBoard = chosenBoard ?? (await listBoards.get())?.id ?? null;
+  const scopedId =
+    importId && fallbackBoard !== null ? `board:${fallbackBoard}:${importId}` : undefined;
+  const usesFallback = (row: ImportedPost) => !slugify(clip(row.board, BOARD_NAME_LIMIT));
+  if (importId && scopedId && !options.confirmLegacy && rows.some(usesFallback)) {
+    const legacy = await priorRows.all(importId, offset, offset + rows.length, scopedId);
+    for (const entry of legacy) {
+      const row = rows[entry.row_number - offset];
+      if (row && usesFallback(row) && row.createdAt === null) throw new LegacyImportError();
+    }
+  }
   const fieldsByBoard = new Map<number, BoardField[]>();
 
   const answersFor = async (boardId: number, raw: Record<string, string> | undefined) => {
@@ -170,6 +195,7 @@ export async function importPosts(
       if (id !== null && !tags.includes(id)) tags.push(id);
     }
     const answers = await answersFor(boardId, row.fields);
+    const rowKey = usesFallback(row) ? scopedId : importId;
     const id = await createIntakePost(
       {
         boardId,
@@ -183,7 +209,7 @@ export async function importPosts(
         importedVotes: row.votes,
         fieldValues: answers.values,
       },
-      importId ? { importId, number: offset + index } : undefined,
+      rowKey ? { importId: rowKey, number: offset + index } : undefined,
     );
     if (id === null) skipped += 1;
     else {

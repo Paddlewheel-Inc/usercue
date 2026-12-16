@@ -47,3 +47,23 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.deepEqual(boards.map((r) => r.slug), ["bugs", "bugs", "bugs", "ideas"]);
   `),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "undated rows follow the chosen board and old imports need confirmation",
+  () =>
+    withDatabase(`
+import {importPosts} from "./apps/server/src/importer";
+await db.exec("INSERT INTO boards(slug,name) VALUES ('ideas','Ideas'),('bugs','Bugs')");
+const row={title:'Print',body:'',board:'',authorEmail:'',authorName:'',votes:0,status:'open',tags:[],createdAt:null};
+const run=(board)=>importPosts([row,{...row,board:'Ideas',title:'Fixed'}],'mixed',0,{board});
+assert.equal((await run('ideas')).created,2);
+assert.equal((await run('ideas')).created,0);
+assert.equal((await run('bugs')).created,1);
+assert.equal((await run('bugs')).created,0);
+await db.exec("INSERT INTO feedback_import_rows VALUES ('legacy',0)");
+await assert.rejects(importPosts([row],'legacy',0,{board:'bugs'}),/earlier import/);
+const retry=()=>importPosts([row],'legacy',0,{board:'bugs',confirmLegacy:true});
+assert.equal((await retry()).created,1);
+assert.equal((await importPosts([row],'legacy',0,{board:'bugs'})).created,0);
+`),
+);

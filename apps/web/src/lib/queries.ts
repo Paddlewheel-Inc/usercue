@@ -404,6 +404,7 @@ export function useImportPosts() {
     mutationFn: (json: {
       rows: ImportPostRow[];
       importId: string;
+      confirmLegacy?: boolean;
       offset: number;
       board?: string;
     }) => unwrap(api.integrations.import.posts.$post({ json })),
