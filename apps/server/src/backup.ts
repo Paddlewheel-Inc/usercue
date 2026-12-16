@@ -14,7 +14,13 @@ import { forgetPublishedUpdates } from "./embed";
 import { env } from "./env";
 import { noteRestoredAccounts } from "./restoreAccess";
 import { recoverRestore, stageUploads, UPLOAD_NAME } from "./restoreFiles";
-import { addUserRole, memberRoleId, ownerRoleId, staffRoleId } from "./roles";
+import {
+  addUserRole,
+  defaultRolePermissions,
+  memberRoleId,
+  ownerRoleId,
+  staffRoleId,
+} from "./roles";
 import { uploadsDir } from "./routes/uploads";
 import type { ZipSource } from "./zip";
 
@@ -100,7 +106,14 @@ const INTEGRATION_SETTINGS =
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const CHUNK = 500;
 
-export const COUNTED_TABLES = ["posts", "comments", "changelog_entries", "tasks"] as const;
+export const COUNTED_TABLES = [
+  "posts",
+  "comments",
+  "changelog_entries",
+  "tasks",
+  "tags",
+  "board_fields",
+] as const;
 
 export interface BackupDocument {
   format: typeof BACKUP_FORMAT;
@@ -167,18 +180,62 @@ export function uploadStats() {
 }
 
 export async function contentCounts(exceptUserId: number | null) {
-  const counts: Record<string, number> = {};
-  for (const table of COUNTED_TABLES) {
-    const row = await db
-      .query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${quote(table)}`)
+  return db.transaction(async () => {
+    const counts: Record<string, number> = {};
+    for (const table of COUNTED_TABLES) {
+      const row = await db
+        .query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${quote(table)}`)
+        .get();
+      counts[table] = row?.n ?? 0;
+    }
+    const users = await db
+      .query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE id <> COALESCE(?::int, -1)")
+      .get(exceptUserId);
+    counts.users = users?.n ?? 0;
+    await db.exec(`
+  CREATE TEMP TABLE initial_workspace (LIKE workspace INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_workspace(id,visitor_guide) VALUES(1,1);
+  CREATE TEMP TABLE initial_board (LIKE boards INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_board(id,slug,name) VALUES(1,'feature-requests','Feature requests');
+  CREATE TEMP TABLE initial_workflow (LIKE workflow_statuses INCLUDING DEFAULTS) ON COMMIT DROP;
+  INSERT INTO initial_workflow ${defaultWorkflow};
+  `);
+    const initial = await db
+      .query<Record<string, unknown>>("SELECT * FROM initial_workspace")
       .get();
-    counts[table] = row?.n ?? 0;
-  }
-  const users = await db
-    .query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users WHERE id <> COALESCE(?::int, -1)")
-    .get(exceptUserId);
-  counts.users = users?.n ?? 0;
-  return counts;
+    const current = await db
+      .query<Record<string, unknown>>("SELECT * FROM workspace WHERE id=1")
+      .get();
+    counts.settings = Object.keys(current ?? {}).filter(
+      (key) =>
+        safeSetting(key) &&
+        key !== "primary_owner_id" &&
+        key !== "onboarding_pending" &&
+        current?.[key] !== initial?.[key],
+    ).length;
+    const excluded = new Set<string>([
+      ...COUNTED_TABLES,
+      "boards",
+      "users",
+      "user_roles",
+      "roles",
+      "workflow_statuses",
+    ]);
+    const other = BACKUP_TABLES.filter((table) => !excluded.has(table))
+      .map((table) => `EXISTS(SELECT 1 FROM ${quote(table)})`)
+      .join(" OR ");
+    const extra = await db
+      .query<Record<string, number>>(`SELECT
+   (SELECT COUNT(*)::int FROM boards b,initial_board i WHERE
+     to_jsonb(b)-'id'-'created_at' <> to_jsonb(i)-'id'-'created_at') AS boards,
+   (SELECT COUNT(*)::int FROM roles r WHERE NOT (
+     COALESCE(?::text::jsonb ->> r.key,'')=r.permissions AND r.name=initcap(r.key) AND r.icon_url='' AND r.position=0)) AS roles,
+   (EXISTS(SELECT * FROM workflow_statuses EXCEPT SELECT * FROM initial_workflow)
+    OR EXISTS(SELECT * FROM initial_workflow EXCEPT SELECT * FROM workflow_statuses))::int AS workflow,
+    (${other})::int AS other`)
+      .get(JSON.stringify(defaultRolePermissions()));
+    return { ...counts, ...extra };
+  });
 }
 
 export async function exportBackup(includeUploads: boolean) {
@@ -284,14 +341,15 @@ async function insertRows(table: string, rows: Record<string, unknown>[], allowe
   }
 }
 
-const defaultStatuses = db.query(
-  `INSERT INTO workflow_statuses (id, name, icon, color, category, position) VALUES
+const defaultWorkflow = `(id, name, icon, color, category, position) VALUES
     ('open', 'Open', 'default', '#a8a29e', 'open', 0),
     ('planned', 'Planned', 'default', '#0ea5e9', 'planned', 1),
     ('in_progress', 'In Progress', 'default', '#8b5cf6', 'in_progress', 2),
     ('complete', 'Complete', 'default', '#10b981', 'complete', 3),
     ('closed', 'Closed', 'default', '#fb7185', 'closed', 4)
-   ON CONFLICT (id) DO NOTHING`,
+   `;
+const defaultStatuses = db.query(
+  `INSERT INTO workflow_statuses ${defaultWorkflow} ON CONFLICT (id) DO NOTHING`,
 );
 
 interface Restorer {
@@ -330,16 +388,20 @@ async function replaceWorkspace(
     .query<Restorer>("SELECT email, name, password_hash, avatar_url FROM users WHERE id = ?")
     .get(options.userId);
   if (!restorer) throw new BackupError("Your account was not found.");
-  const counts = await contentCounts(options.userId);
-  const hasContent = Object.values(counts).some((n) => n > 0);
-  if (hasContent && !options.replace) {
-    throw new BackupError(
-      "This workspace already has content. Confirm that the backup should replace it.",
-      409,
-    );
-  }
-
   const { userId, uploads } = await db.transaction(async () => {
+    await db.exec(
+      `LOCK TABLE workspace, ${BACKUP_TABLES.map(quote).join(", ")} IN ACCESS EXCLUSIVE MODE`,
+    );
+    if (!options.replace) {
+      const counts = await contentCounts(options.userId);
+      const hasContent = Object.values(counts).some((n) => n > 0);
+      if (hasContent) {
+        throw new BackupError(
+          "This workspace already has content. Confirm that the backup should replace it.",
+          409,
+        );
+      }
+    }
     const sessions = await db
       .query<{ rows: string }>(
         "SELECT COALESCE(jsonb_agg(to_jsonb(s)), '[]'::jsonb)::text AS rows FROM sessions s WHERE user_id = ?",

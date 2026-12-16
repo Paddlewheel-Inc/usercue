@@ -135,6 +135,14 @@ async function ensureRole(
   return row.id;
 }
 
+export function defaultRolePermissions() {
+  return {
+    owner: encodePermissions(OWNER_PERMS),
+    staff: encodePermissions(STAFF_PERMS),
+    member: "[]",
+  };
+}
+
 export async function ownerRoleId(): Promise<number> {
   return ensureRole("Owner", "owner", 1, OWNER_PERMS);
 }

@@ -167,3 +167,30 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   },
   60_000,
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "only untouched setup skips the replacement warning",
+  () =>
+    withDatabase(
+      staffSession +
+        `
+const status=async()=> (await app.request("/api/backup/status",{headers})).json();
+assert.equal((await status()).empty,true);
+const {exportBackup,restoreBackup}=await import("./apps/server/src/backup");
+const {document}=await exportBackup(false);
+const {id:userId}=await db.query("SELECT id FROM users").get();
+await db.exec("INSERT INTO boards(slug,name) VALUES ('bugs','Bugs'); INSERT INTO tags(name,color) VALUES ('Urgent','blue')");
+const changed=await status();
+assert.equal(changed.empty,false);
+assert.equal(changed.counts.boards,1);
+assert.equal(changed.counts.tags,1);
+await assert.rejects(restoreBackup(document,{userId,replace:false}),{status:409});
+assert.equal((await status()).counts.tags,1);
+assert.equal((await status()).counts.boards,1);
+await db.exec("DELETE FROM boards WHERE slug='bugs'; DELETE FROM tags; UPDATE workspace SET site_name='Sample'");
+assert.equal((await status()).empty,false);
+await db.exec("UPDATE workspace SET site_name=DEFAULT;UPDATE boards SET form_title='Details'");
+assert.equal((await status()).empty,false);
+`,
+    ),
+);

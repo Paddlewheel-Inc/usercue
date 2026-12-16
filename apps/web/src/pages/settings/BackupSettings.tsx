@@ -13,6 +13,12 @@ const COUNT_LABELS: Record<string, [string, string]> = {
   comments: ["comment", "comments"],
   changelog_entries: ["changelog update", "changelog updates"],
   tasks: ["task", "tasks"],
+  boards: ["custom board", "custom boards"],
+  tags: ["tag", "tags"],
+  board_fields: ["form field", "form fields"],
+  settings: ["changed setting", "changed settings"],
+  roles: ["custom role", "custom roles"],
+  workflow: ["custom workflow", "custom workflows"],
   users: ["other account", "other accounts"],
 };
 
@@ -94,7 +100,10 @@ function RestoreBackup({ empty, counts }: { empty: boolean; counts: Record<strin
           type="file"
           accept=".json,.zip,application/json,application/zip"
           className="text-[12px] file:mr-3 file:h-8 file:rounded-full file:border-0 file:bg-hover file:px-3 file:text-[12px] file:text-fg"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            setConfirm("");
+            setFile(e.target.files?.[0] ?? null);
+          }}
         />
       </label>
       {!empty && (
@@ -103,6 +112,7 @@ function RestoreBackup({ empty, counts }: { empty: boolean; counts: Record<strin
             This workspace is not empty. Restoring replaces{" "}
             {existing
               .map(([table, n]) => {
+                if (table === "other") return "other saved content or setup";
                 const [one, many] = COUNT_LABELS[table] ?? [table, table];
                 return `${n} ${n === 1 ? one : many}`;
               })
