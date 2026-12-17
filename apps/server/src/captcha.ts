@@ -4,6 +4,7 @@ import {
   type CaptchaAction,
   type CaptchaKeyedProvider,
   type CaptchaProvider,
+  captchaAsksSignedIn,
 } from "@usercue/shared";
 import { CappedMap, createChallenge, randomInt, verifySolution } from "altcha-lib";
 import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
@@ -259,6 +260,7 @@ export async function enforceCaptcha(
   token: unknown,
 ): Promise<void> {
   if (c.get("apiKeyId")) return;
+  if (c.get("user") && !captchaAsksSignedIn(action)) return;
   const settings = await captchaSettings();
   if (!settings.actions[action] || !settings.provider) return;
   if (settings.provider === "altcha") return verifyAltcha(token);

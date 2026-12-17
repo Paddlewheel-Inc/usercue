@@ -56,6 +56,10 @@ export const CAPTCHA_PROVIDER_LABELS: Record<CaptchaProvider, string> = {
 export const CAPTCHA_ACTIONS = ["posts", "comments", "login", "setup"] as const;
 export type CaptchaAction = (typeof CAPTCHA_ACTIONS)[number];
 
+export function captchaAsksSignedIn(action: CaptchaAction): boolean {
+  return action === "login" || action === "setup";
+}
+
 export const CAPTCHA_ACTION_LABELS: Record<CaptchaAction, string> = {
   posts: "New suggestions",
   comments: "Comments and replies",

@@ -1,5 +1,5 @@
 import type HCaptcha from "@hcaptcha/react-hcaptcha";
-import type { CaptchaAction } from "@usercue/shared";
+import { type CaptchaAction, captchaAsksSignedIn } from "@usercue/shared";
 import {
   type ComponentPropsWithRef,
   type ComponentType,
@@ -45,6 +45,7 @@ export interface CaptchaHandle {
 
 interface AltchaElement extends HTMLElement {
   reset: () => void;
+  verify: () => Promise<unknown>;
 }
 
 interface AltchaDetail {
@@ -53,6 +54,10 @@ interface AltchaDetail {
 }
 
 const ALTCHA_CHALLENGE_URL = "/api/captcha/altcha";
+
+function solve(node: AltchaElement | null) {
+  node?.verify().catch(() => undefined);
+}
 
 interface CaptchaProps {
   onVerify: (token: string | null) => void;
@@ -70,7 +75,11 @@ export function useCaptcha(action: CaptchaAction) {
   return {
     siteKey,
     provider,
-    enabled: Boolean(me?.captcha?.actions?.[action] && (provider === "altcha" || siteKey)),
+    enabled: Boolean(
+      me?.captcha?.actions?.[action] &&
+        (provider === "altcha" || siteKey) &&
+        (!me.user || captchaAsksSignedIn(action)),
+    ),
   };
 }
 
@@ -78,7 +87,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
   { onVerify, className },
   ref,
 ) {
-  const widget = useRef<HTMLElement>(null);
+  const widget = useRef<AltchaElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [theme] = useTheme();
@@ -87,7 +96,12 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
 
   useImperativeHandle(
     ref,
-    () => ({ reset: () => (widget.current as AltchaElement | null)?.reset() }),
+    () => ({
+      reset: () => {
+        widget.current?.reset();
+        solve(widget.current);
+      },
+    }),
     [],
   );
 
@@ -113,7 +127,10 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
       const detail = (event as CustomEvent<AltchaDetail>).detail;
       onVerifyRef.current(detail?.state === "verified" ? (detail.payload ?? null) : null);
     };
-    const lost = () => onVerifyRef.current(null);
+    const lost = () => {
+      onVerifyRef.current(null);
+      solve(node);
+    };
     node.addEventListener("verified", verified);
     node.addEventListener("statechange", changed);
     node.addEventListener("expired", lost);
@@ -133,6 +150,7 @@ const AltchaWidget = forwardRef<CaptchaHandle, CaptchaProps>(function AltchaWidg
       {ready && (
         <altcha-widget
           ref={widget}
+          auto="onload"
           challenge={ALTCHA_CHALLENGE_URL}
           style={{ "--altcha-max-width": "304px", "--altcha-border-radius": "12px" }}
         />
