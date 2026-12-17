@@ -468,7 +468,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
       <div className="uc-public flex min-h-dvh flex-col bg-bg">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:shadow-[var(--shadow-pop)]"
         >
           Skip to content
         </a>
@@ -547,7 +547,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
         <main
           id="main-content"
           tabIndex={-1}
-          className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}
+          className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 outline-none ${widthClass}`}
         >
           {children}
         </main>
