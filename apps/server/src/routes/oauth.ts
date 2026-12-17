@@ -25,7 +25,7 @@ import {
   publicOrigin,
   redirectUrl,
 } from "../oauth";
-import { emailOrigin } from "../origin";
+import { emailOrigin, jobOrigin, siteOrigin } from "../origin";
 import { passkeyOrigin } from "../passkeys";
 import { hasPermission, memberRoleId, parsePermissions, staffRoleId } from "../roles";
 import {
@@ -120,6 +120,15 @@ function fail(
 ) {
   const dest = { admin: "/login", link: "/account", changelog: "/changelog", board: "/" }[next];
   return c.redirect(`${dest}?error=${encodeURIComponent(message)}`);
+}
+
+function relayToSite(c: Parameters<typeof setCookieSafe>[0]): string | null {
+  const site = siteOrigin();
+  if (!site || site === jobOrigin() || c.req.query("relayed")) return null;
+  const current = new URL(c.req.url);
+  const target = new URL(current.pathname + current.search, site);
+  target.searchParams.set("relayed", "1");
+  return target.toString();
 }
 
 async function syncDiscordQuietly(userId: number) {
@@ -356,6 +365,8 @@ export const oauth = new Hono<AppEnv>()
     if (!isProvider(provider)) return c.redirect("/login?error=Unknown%20provider");
 
     const packed = getCookie(c, "oauth");
+    const relay = packed ? null : relayToSite(c);
+    if (relay) return c.redirect(relay);
     deleteCookie(c, "oauth", { path: "/" });
     const raw = packed ? verifyPayload(packed) : null;
     let next: "admin" | "board" | "link" | "changelog" = "board";

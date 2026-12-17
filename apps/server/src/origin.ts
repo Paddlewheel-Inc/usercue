@@ -17,6 +17,16 @@ export function jobOrigin(): string {
   return "";
 }
 
+export function siteOrigin(): string {
+  try {
+    const url = new URL(env.siteUrl.trim());
+    if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) {
+      return url.origin;
+    }
+  } catch {}
+  return "";
+}
+
 const readSeenOrigin = db.query<{ seen_origin: string }>(
   "SELECT seen_origin FROM workspace WHERE id = 1",
 );
