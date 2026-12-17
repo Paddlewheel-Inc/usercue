@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Project management: connect Trello in Settings, Project management. Pick a board and list, create cards for suggestions by hand or automatically, and move cards to the mapped Trello list when a suggestion changes status. Use a Trello API key and API token.
+
 ## [1.7.1]
 
 - Captchas: people who are signed in no longer solve a captcha for each suggestion, comment or report. Guests still do, and sign-in still asks when it is turned on. ALTCHA now solves itself in the background, so there is nothing to tick, and a comment box that needs sign-in no longer shows a second captcha.

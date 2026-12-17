@@ -135,6 +135,60 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     assert.equal((await call("DELETE", "/project-management")).json.connected, false);
     assert.equal((await call("POST", "/posts/" + third + "/card")).status, 502);
+
+    // Trello
+    sent.length = 0;
+    fail = false;
+    reject = null;
+    globalThis.fetch = async (url, init = {}) => {
+      const target = new URL(String(url));
+      const body = init.body ? JSON.parse(init.body) : null;
+      sent.push({ host: target.host, path: target.pathname, method: init.method ?? "GET", query: Object.fromEntries(target.searchParams), body });
+      if (target.host !== "api.trello.com") return new Response("{}", { status: 500 });
+      if (target.pathname === "/1/members/me/boards") {
+        return Response.json([{ id: "board1", name: "Product" }]);
+      }
+      if (target.pathname === "/1/boards/board1/lists") {
+        return Response.json([{ id: "listTodo", name: "To do" }, { id: "listDone", name: "Done" }]);
+      }
+      if (target.pathname === "/1/cards" && (init.method ?? "GET") === "POST") {
+        return Response.json({ id: "card1", shortLink: "abc123", shortUrl: "https://trello.com/c/abc123", url: "https://trello.com/c/abc123/card-title" });
+      }
+      if (target.pathname === "/1/cards/card1" && init.method === "PUT") {
+        return Response.json({ id: "card1" });
+      }
+      return new Response("{}", { status: 404 });
+    };
+    const trello = await call("PUT", "/project-management", {
+      ...base, provider: "trello", secret: "trello-token-123",
+      config: { apiKey: "trello-key-abc", boardId: "board1", listId: "listTodo" },
+      createMode: "status", createStatuses: ["planned"], statusMap: { planned: "listDone" },
+    });
+    assert.equal(trello.status, 200);
+    assert.equal(trello.json.secretSet, true);
+    assert.equal(trello.json.config.apiKey, "trello-key-abc");
+    assert.ok(!JSON.stringify(trello.json).includes("trello-token-123"));
+    const trelloOptions = await call("POST", "/project-management/options");
+    assert.deepEqual(trelloOptions.json.targets, [{ id: "board1", name: "Product" }]);
+    assert.deepEqual(trelloOptions.json.states, [{ id: "listTodo", name: "To do" }, { id: "listDone", name: "Done" }]);
+
+    const fourth = await newPost("Trello idea");
+    await Bun.sleep(100);
+    assert.equal(await card(fourth), null);
+    sent.length = 0;
+    await call("PATCH", "/posts/" + fourth, { status: "planned" });
+    await waitFor(() => sent.some((item) => item.path === "/1/cards" && item.method === "POST"));
+    const createdCard = sent.find((item) => item.path === "/1/cards" && item.method === "POST");
+    assert.equal(createdCard.query.key, "trello-key-abc");
+    assert.equal(createdCard.query.token, "trello-token-123");
+    assert.equal(createdCard.body.idList, "listTodo");
+    assert.equal(createdCard.body.name, "Trello idea");
+    assert.match(createdCard.body.desc, /From UserCue \(1 vote\): http:\/\/localhost\/post\//);
+    await waitFor(() => sent.some((item) => item.path === "/1/cards/card1" && item.method === "PUT"));
+    const movedCard = sent.find((item) => item.path === "/1/cards/card1" && item.method === "PUT");
+    assert.equal(movedCard.body.idList, "listDone");
+    const trelloCard = await card(fourth);
+    assert.deepEqual(trelloCard, { ...trelloCard, provider: "trello", key: "abc123", url: "https://trello.com/c/abc123" });
   `),
   30000,
 );

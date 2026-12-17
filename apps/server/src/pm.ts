@@ -303,7 +303,81 @@ const clickup: Adapter = {
   },
 };
 
-const ADAPTERS: Record<PmProvider, Adapter> = { linear, jira, clickup };
+function trelloAuth(config: PmConfig, secret: string) {
+  if (!config.apiKey?.trim()) throw new PmError("Add the Trello API key.");
+  if (!secret.trim()) throw new PmError("Add the Trello API token.");
+  return { key: config.apiKey.trim(), token: secret.trim() };
+}
+
+function trelloUrl(path: string, auth: { key: string; token: string }, query?: Record<string, string>) {
+  const url = new URL(`https://api.trello.com/1${path}`);
+  url.searchParams.set("key", auth.key);
+  url.searchParams.set("token", auth.token);
+  for (const [name, value] of Object.entries(query ?? {})) url.searchParams.set(name, value);
+  return url.href;
+}
+
+const trello: Adapter = {
+  async options(secret, config) {
+    const auth = trelloAuth(config, secret);
+    const boards = await call<{ id: string; name: string }[]>(
+      trelloUrl("/members/me/boards", auth, { fields: "name", filter: "open" }),
+      { method: "GET" },
+      "Trello",
+    );
+    let states: { id: string; name: string }[] = [];
+    if (config.boardId) {
+      const lists = await call<{ id: string; name: string }[]>(
+        trelloUrl(`/boards/${encodeURIComponent(config.boardId)}/lists`, auth, {
+          fields: "name",
+          filter: "open",
+        }),
+        { method: "GET" },
+        "Trello",
+      );
+      states = lists.map((list) => ({ id: list.id, name: list.name }));
+    }
+    return {
+      targets: boards.map((board) => ({ id: board.id, name: board.name })),
+      issueTypes: [],
+      states,
+    };
+  },
+  async create(secret, config, input) {
+    const auth = trelloAuth(config, secret);
+    if (!config.listId?.trim()) throw new PmError("Choose the Trello list for new cards.");
+    const card = await call<{ id: string; shortLink?: string; shortUrl?: string; url?: string }>(
+      trelloUrl("/cards", auth),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idList: config.listId,
+          name: input.title.slice(0, 500),
+          desc: description(input),
+        }),
+      },
+      "Trello",
+    );
+    const key = card.shortLink || card.id;
+    const url = card.shortUrl || card.url || `https://trello.com/c/${key}`;
+    return { id: card.id, key, url };
+  },
+  async move(secret, config, card, state) {
+    const auth = trelloAuth(config, secret);
+    await call(
+      trelloUrl(`/cards/${encodeURIComponent(card.id)}`, auth),
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idList: state }),
+      },
+      "Trello",
+    );
+  },
+};
+
+const ADAPTERS: Record<PmProvider, Adapter> = { linear, jira, clickup, trello };
 
 interface ConnectionRow {
   provider: string;
@@ -431,7 +505,7 @@ export async function createCard(postId: number, origin: string, connection?: Co
         votes: post.vote_count,
       });
       await insertLink.run(postId, active.provider, card.id, card.key, card.url);
-      if (active.provider !== "clickup" && card.key) {
+      if ((active.provider === "linear" || active.provider === "jira") && card.key) {
         await trackIssue
           .run(postId, active.provider, card.key.toUpperCase(), card.id, card.url, post.title)
           .catch(() => undefined);

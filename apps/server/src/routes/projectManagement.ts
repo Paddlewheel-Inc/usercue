@@ -25,7 +25,13 @@ const configSchema = v.object({
     v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Z][A-Z0-9_]{0,49}$/))]),
   ),
   issueType: short(100),
-  listId: v.optional(v.union([v.literal(""), v.pipe(v.string(), v.regex(/^\d{1,20}$/))])),
+  listId: v.optional(
+    v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,40}$/))]),
+  ),
+  apiKey: short(200),
+  boardId: v.optional(
+    v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/))]),
+  ),
 });
 const stateName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
 const idParam = v.object({ id: v.pipe(v.string(), v.regex(/^\d{1,9}$/), v.transform(Number)) });
@@ -66,6 +72,9 @@ function testMessage(provider: PmProvider, targets: { name: string }[]) {
   const label = PM_PROVIDER_LABELS[provider];
   if (provider === "clickup")
     return `Connected to ${label}. Found the list ${targets[0]?.name ?? ""}.`;
+  if (provider === "trello") {
+    return `Connected to ${label}. Found ${targets.length} board${targets.length === 1 ? "" : "s"}.`;
+  }
   const noun = provider === "linear" ? "team" : "project";
   return `Connected to ${label}. Found ${targets.length} ${noun}${targets.length === 1 ? "" : "s"}.`;
 }

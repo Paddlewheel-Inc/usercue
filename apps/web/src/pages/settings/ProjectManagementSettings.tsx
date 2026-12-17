@@ -32,24 +32,29 @@ const SECRET_HELP: Record<PmProvider, string> = {
   linear: "Create a personal API key in Linear under Settings, Account, Security & access.",
   jira: "Create an API token without scopes at id.atlassian.com, then add the email address of the account it belongs to.",
   clickup: "Copy your personal token from ClickUp under Settings, Apps. It starts with pk_.",
+  trello:
+    "Use a Trello Power-Up API key and a personal token made for that key. The token is stored encrypted; the key is saved with this connection so boards and lists can be loaded.",
 };
 
 const SECRET_PLACEHOLDERS: Record<PmProvider, string> = {
   linear: "Paste the API key",
   jira: "Paste the API token",
   clickup: "Paste the personal API token",
+  trello: "Paste the API token",
 };
 
 const TARGET_FIELDS: Record<PmProvider, (keyof PmConfig)[]> = {
   linear: ["teamId"],
   jira: ["site", "projectKey", "issueType"],
   clickup: ["listId"],
+  trello: ["apiKey", "boardId", "listId"],
 };
 
 const TARGET_NAMES: Record<PmProvider, string> = {
   linear: "team",
   jira: "project",
   clickup: "list",
+  trello: "board",
 };
 
 function siteOrigin(value: string | undefined) {
@@ -158,8 +163,8 @@ export function ProjectManagementSettings() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <SectionHead title="Project management">
-        Turn suggestions into cards in Linear, Jira, or ClickUp. When a suggestion changes status,
-        its card can move to a matching column. Credentials are stored encrypted.
+        Turn suggestions into cards in Linear, Jira, ClickUp, or Trello. When a suggestion changes
+        status, its card can move to a matching column. Credentials are stored encrypted.
       </SectionHead>
 
       <div className="flex flex-wrap gap-2">
@@ -282,6 +287,62 @@ export function ProjectManagementSettings() {
           hint="Open the list in ClickUp and copy the number at the end of its address."
           onChange={(value) => field("listId")(value.match(/(\d+)\D*$/)?.[1] ?? "")}
         />
+      )}
+
+      {provider === "trello" && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <TextField
+            label="API key"
+            maxLength={200}
+            value={config.apiKey ?? ""}
+            placeholder="Paste the Trello API key"
+            onChange={field("apiKey")}
+          />
+          {choices?.targets.length ? (
+            <Select
+              label="Board"
+              value={config.boardId ?? ""}
+              options={[
+                { value: "", label: "Choose a board" },
+                ...choices.targets.map((board) => ({ value: board.id, label: board.name })),
+              ]}
+              onChange={(value) => {
+                field("boardId")(value);
+                setConfig((current) => ({ ...current, boardId: value, listId: "" }));
+                setStatusMap({});
+              }}
+            />
+          ) : (
+            <p className="px-1 text-[12px] text-muted sm:col-span-2">
+              {ready && sameProvider
+                ? options.isPending
+                  ? "Loading boards from Trello…"
+                  : "Trello didn't return any boards for this key and token."
+                : "Save the API key and token to choose a board."}
+            </p>
+          )}
+          {choices?.targets.length ? (
+            choices.states.length ? (
+              <Select
+                label="List for new cards"
+                value={config.listId ?? ""}
+                options={[
+                  { value: "", label: "Choose a list" },
+                  ...choices.states.map((list) => ({ value: list.id, label: list.name })),
+                ]}
+                onChange={field("listId")}
+              />
+            ) : (
+              <p className="px-1 text-[12px] text-muted sm:col-span-2">
+                {config.boardId
+                  ? targetChanged
+                    ? "Save to load the lists for this board."
+                    : "Trello didn't return any open lists for this board."
+                  : "Choose a board to load its lists."}
+              </p>
+            )
+          ) : null}
+        </div>
       )}
 
       <Select

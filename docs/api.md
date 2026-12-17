@@ -281,7 +281,7 @@ Neither needs a special app. Both can receive webhooks and call the API.
 
 Common recipes:
 
-- New post → create a Linear or Jira issue. UserCue can also do this without Zapier: connect Linear, Jira, or ClickUp under **Settings → Integrations → Project management**.
+- New post → create a Linear or Jira issue. UserCue can also do this without Zapier: connect Linear, Jira, ClickUp, or Trello under **Settings → Integrations → Project management**.
 - Status changed to `complete` → post to a customer success channel.
 - New row in a spreadsheet → `POST /api/v1/posts` to turn it into a request.
 
