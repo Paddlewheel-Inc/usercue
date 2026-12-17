@@ -544,7 +544,11 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
             {oauthError}
           </p>
         )}
-        <main id="main-content" tabIndex={-1} className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`uc-main mx-auto w-full min-w-0 flex-1 px-5 pt-8 pb-16 ${widthClass}`}
+        >
           {children}
         </main>
         <Footer />
