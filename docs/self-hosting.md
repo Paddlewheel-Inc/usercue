@@ -146,6 +146,7 @@ Copy `.env.example` and change only what you need. Email, sign in providers, and
 | `TRUSTED_PROXY_IPS` | empty | Comma-separated addresses of trusted reverse proxies. Other peers are rate-limited using their socket address. |
 | `SECRET_KEY` | empty | Encrypts saved secrets: sign-in provider secrets, two-factor keys, email and integration passwords and keys, and webhook URLs |
 | `PUBLIC_URL` | empty | Public address for connected sign-in, staff invitations, shipped notices, the weekly digest, and incoming email. Defaults to `https://` plus `USERCUE_DOMAIN` when that hostname is set |
+| `USERCUE_SITE_URL` | empty | A second address people open the site on, such as a custom domain in front of `PUBLIC_URL`. A connected sign-in that started there comes back to `PUBLIC_URL` without its sign-in cookie, so UserCue sends it on to this address to finish. Leave it empty when people only use `PUBLIC_URL` |
 | `COOKIE_SECURE` | `false` | Marks session cookies Secure for HTTPS sites |
 | `LIVE_UPDATES` | `true` | Pushes changes to open pages over a WebSocket. Set to `false` if your server or proxy cannot handle WebSockets |
 | `USERCUE_IMAGE` | published image | The image the production stack runs |

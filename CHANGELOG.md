@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Sign-in: connected sign-in with Discord, GitHub, Google or another provider now works when it is started on a second address, such as a custom domain on usercue.app. The provider's callback keeps using `PUBLIC_URL`, so existing redirect settings keep working. Self-hosters with a second address can set it in the new `USERCUE_SITE_URL`.
 - Backups now take a consistent copy while people post. Restores check uploads before changing data, recover after an interruption and ask before replacing custom setup. Backups include import history and merge history.
 - Merging suggestions keeps compatible form answers and testing responses. Review conflicts before merging, including linked project cards. Find saved differences in Merge history.
 - Imports show the destination board, check CSV headings and quotes, and ask before repeating older imports with an unknown destination. Historical votes count towards totals without appearing as new activity.

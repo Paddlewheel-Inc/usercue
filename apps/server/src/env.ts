@@ -16,6 +16,7 @@ export const env = {
   secretKey: process.env.SECRET_KEY ?? "",
   publicUrl: process.env.PUBLIC_URL ?? "",
   publicDomain: process.env.USERCUE_DOMAIN ?? "",
+  siteUrl: process.env.USERCUE_SITE_URL ?? "",
   postboundApiKey: process.env.POSTBOUND_API_KEY ?? "",
   postboundFrom: process.env.POSTBOUND_FROM ?? "",
   smtpHost: process.env.SMTP_HOST ?? "",
