@@ -1384,7 +1384,7 @@ function CommentForm({
           )}
         </div>
       )}
-      {captchaEnabled && (
+      {captchaEnabled && !mustSignIn && (
         <Captcha ref={captchaRef} action="comments" className="mt-2" onVerify={setCaptchaToken} />
       )}
       {add.error && (
