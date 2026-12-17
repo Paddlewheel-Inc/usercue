@@ -13,7 +13,7 @@ sudo bash -c "$(curl -fsSL https://usercue.app/install.sh)"
 Run from a terminal, the installer asks a few questions. Use ↑ and ↓ (or j and k) to choose, Enter to confirm, and q to quit. In a menu opened from another one, such as Advanced, Esc goes back. Nothing is written until you choose Install.
 
 1. It checks the server and offers to install Docker if it's missing.
-2. It asks how people will reach UserCue: at a domain with HTTPS, or at the server's address and a port. If the domain doesn't point at the server yet, you can check again, continue anyway, or change the domain.
+2. It asks how people will reach UserCue: at a domain with HTTPS, at the server's address and a port, or behind a web server you already run. If the domain doesn't point at the server yet, you can check again, continue anyway, or change the domain. If nginx, Apache or another program already uses port 80 or 443, the installer says so and suggests running behind it.
 3. It asks about automatic updates. They're on by default, between 02:00 and 03:00 in the server's time zone. To pick another time, use ← and → to change the hours and Tab to switch between the start and the end. The time zone is asked next.
 4. It shows a summary. Choose Install, change an answer, or open Advanced to pick the install folder, the stricter HTTPS mode, an older release, or whether to upgrade the server's packages.
 
@@ -26,8 +26,9 @@ With `--yes`, or without a terminal (for example in a provisioning script), noth
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `--domain` | none | Public domain. Turns on HTTPS |
+| `--behind-proxy` | off | With `--domain`, serve UserCue through a web server already on this machine instead of the installer's HTTPS. See [Behind your own web server](#behind-your-own-web-server) |
 | `--tls-key-exchange` | `auto` | Pass `hybrid-only` to require TLS 1.3 and X25519MLKEM768 on the HTTPS domain |
-| `--port` | `3000` | Port for plain HTTP mode |
+| `--port` | `3000` | Port UserCue listens on. A fresh install moves to the next free port if `3000` is taken. A port you pass that's taken stops the install |
 | `--dir` | `/opt/usercue` | Install directory. Letters, numbers, `.`, `_`, `-` and `/` only |
 | `--branch` | newest stable release | Release tag or branch to deploy |
 | `--auto-updates` | `on` for new installs | `on` or `off`. Installs from an older installer keep updates off until you turn them on |
@@ -44,6 +45,21 @@ This setting covers the connection to Caddy. A CDN or another proxy that termina
 The bundled PostgreSQL service and the Caddy-to-app hop use the private Docker network. To require hybrid TLS for a remote database, set `DATABASE_TLS_KEY_EXCHANGE=hybrid-only` and use its certificate hostname in the connection string. For a private CA, make its PEM file available to the app and set `NODE_EXTRA_CA_CERTS` to that path. Stored integration secrets use AES-256-GCM with a fresh nonce per write. Ordinary feedback, uploads, and database backups need storage-level encryption if you want those encrypted at rest.
 
 A fresh install uses the newest stable release, such as `v1.4.2`, and its published image. Pass `--branch v1.3.7` to install an older release, or `--branch main` to build the checked-out commit. The installer checks the running revision for both. A release install is never moved back to an older release. A plain rerun remembers the selected ref and keeps the database, uploads, and secrets. Set `USERCUE_IMAGE` to deploy your own image. An explicit image takes precedence over the ref. Installs that follow a branch or a custom image aren't updated automatically.
+
+Before it downloads anything, the installer checks that the ports it needs are free. The installer's HTTPS needs ports 80 and 443. If another program has them, it stops and names the program.
+
+### Behind your own web server
+
+Use this when the server already runs nginx, Apache or Caddy for other sites. Choose **Behind a web server I already run**, or pass `--behind-proxy --domain feedback.example.com`.
+
+- UserCue listens on `127.0.0.1` only, on its port, so it can't be reached from outside except through your web server.
+- `PUBLIC_URL` is `https://` and your domain, and cookies are marked secure.
+- UserCue and its database get their own Docker network, `172.31.241.0/28`. Your web server's requests arrive from its gateway, `172.31.241.1`, which is saved as `TRUSTED_PROXY_IPS` so rate limits apply to each visitor. Set `USERCUE_PROXY_SUBNET` and `USERCUE_PROXY_GATEWAY` before running the installer if that range is taken.
+- The installer doesn't open any firewall ports. Your web server already has 80 and 443.
+
+When nginx is installed and has no site for the domain yet, the installer offers to add one, reload nginx, and run `certbot --nginx` if certbot is installed. Otherwise it prints the nginx site to add. For another web server, forward the domain to `http://127.0.0.1:<port>`, pass the `Host` and `X-Forwarded-For` headers, and allow WebSocket upgrades for live updates.
+
+A plain rerun keeps this mode. To switch to the installer's own HTTPS, run it again with `--domain` and no `--behind-proxy`, after freeing ports 80 and 443.
 
 > [!IMPORTANT]
 > The installer writes a `.env` with a generated `SECRET_KEY`. Back that file up. The key encrypts the secrets UserCue saves in your database, such as sign-in provider secrets, two-factor keys, email passwords, and webhook URLs. If you lose it, those values can no longer be read.

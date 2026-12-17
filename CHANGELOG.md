@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Installer: on a server that already runs nginx, Apache or another web server, choose Behind a web server I already run, or pass `--behind-proxy --domain <domain>`. UserCue then listens on the server only, and the installer offers to add the site to nginx and get a certificate with certbot. The installer now checks ports before downloading anything: it stops with the program's name when ports 80 or 443 are taken, and a fresh install moves to the next free port when 3000 is taken.
 - Project management: connect Trello in Settings, Project management. Pick a board and list, create cards for suggestions by hand or automatically, and move cards to the mapped Trello list when a suggestion changes status. Use a Trello API key and API token.
 
 ## [1.7.1]
