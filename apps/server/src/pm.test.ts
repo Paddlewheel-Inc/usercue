@@ -183,7 +183,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(createdCard.query.token, "trello-token-123");
     assert.equal(createdCard.body.idList, "listTodo");
     assert.equal(createdCard.body.name, "Trello idea");
-    assert.match(createdCard.body.desc, /From UserCue \(1 vote\): http:\/\/localhost\/post\//);
+    assert.match(createdCard.body.desc, /From UserCue \\(1 vote\\): http:\\/\\/localhost\\/post\\//);
     await waitFor(() => sent.some((item) => item.path === "/1/cards/card1" && item.method === "PUT"));
     const movedCard = sent.find((item) => item.path === "/1/cards/card1" && item.method === "PUT");
     assert.equal(movedCard.body.idList, "listDone");
