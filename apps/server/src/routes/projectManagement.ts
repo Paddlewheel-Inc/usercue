@@ -29,9 +29,7 @@ const configSchema = v.object({
     v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,40}$/))]),
   ),
   apiKey: short(200),
-  boardId: v.optional(
-    v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/))]),
-  ),
+  boardId: v.optional(v.union([v.literal(""), v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{1,40}$/))])),
 });
 const stateName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
 const idParam = v.object({ id: v.pipe(v.string(), v.regex(/^\d{1,9}$/), v.transform(Number)) });

@@ -309,7 +309,11 @@ function trelloAuth(config: PmConfig, secret: string) {
   return { key: config.apiKey.trim(), token: secret.trim() };
 }
 
-function trelloUrl(path: string, auth: { key: string; token: string }, query?: Record<string, string>) {
+function trelloUrl(
+  path: string,
+  auth: { key: string; token: string },
+  query?: Record<string, string>,
+) {
   const url = new URL(`https://api.trello.com/1${path}`);
   url.searchParams.set("key", auth.key);
   url.searchParams.set("token", auth.token);
