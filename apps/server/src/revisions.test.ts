@@ -107,8 +107,6 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.deepEqual(versions.map((v) => v.authorName), ["Staff", "Author", "Author"]);
 
     await db.exec("UPDATE workspace SET captcha_comments = 1, captcha_posts = 1");
-    assert.equal((await send("PATCH", "/api/posts/" + post + "/comments/" + commentId, author.headers, { body: "<p>Spam</p>" })).status, 400);
-    assert.equal((await send("PATCH", "/api/posts/" + post, author.headers, { body: "<p>Spam</p>" })).status, 400);
     assert.equal((await send("PATCH", "/api/posts/" + post + "/comments/" + commentId, headers, { body: "<p>Staff</p>" })).status, 200);
     await db.exec("UPDATE workspace SET captcha_comments = 0, captcha_posts = 0");
 

@@ -251,8 +251,8 @@ export function CaptchaSettings() {
         <div>
           <h2 className="text-[13px] font-medium">Protected actions</h2>
           <p className="mt-1 text-[12px] text-muted">
-            Someone has to solve a challenge before these actions go through. API keys are not
-            challenged.
+            Someone has to solve a challenge before these actions go through. People who are signed
+            in skip it for suggestions and comments. API keys are not challenged.
           </p>
         </div>
         {CAPTCHA_ACTIONS.map((action) => (
