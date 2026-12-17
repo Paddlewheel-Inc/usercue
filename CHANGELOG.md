@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.1]
+
 - Captchas: people who are signed in no longer solve a captcha for each suggestion, comment or report. Guests still do, and sign-in still asks when it is turned on. ALTCHA now solves itself in the background, so there is nothing to tick, and a comment box that needs sign-in no longer shows a second captcha.
 - Accessibility: keyboard users can press Tab on any public page to show a Skip to content link, which jumps past the header to the page content.
 
