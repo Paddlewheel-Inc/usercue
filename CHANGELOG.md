@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Accessibility: keyboard users can press Tab on any public page to show a Skip to content link, which jumps past the header to the page content.
+
 ## [1.7.0]
 
 - Sign-in: connected sign-in with Discord, GitHub, Google or another provider now works when it is started on a second address, such as a custom domain on usercue.app. The provider's callback keeps using `PUBLIC_URL`, so existing redirect settings keep working. Self-hosters with a second address can set it in the new `USERCUE_SITE_URL`.
