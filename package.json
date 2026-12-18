@@ -15,6 +15,7 @@
     "start": "bun run --filter @usercue/server start",
     "seed": "bun run --filter @usercue/server seed",
     "rotate-key": "bun apps/server/src/rotate-key.ts",
+    "admin": "bun apps/server/src/cli.ts",
     "typecheck": "bun run --filter '*' typecheck && tsc -p scripts",
     "lint": "biome check .",
     "format": "biome check --write .",

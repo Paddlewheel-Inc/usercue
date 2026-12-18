@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source="${BASH_SOURCE[0]}"
+while [ -L "$source" ]; do
+  target="$(readlink "$source")"
+  case "$target" in
+    /*) source="$target" ;;
+    *) source="$(dirname "$source")/$target" ;;
+  esac
+done
+dir="$(cd "$(dirname "$source")" && pwd)"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker isn't installed here, so UserCue can't be reached from this server." >&2
+  exit 69
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Can't talk to Docker. Run this with sudo, for example: sudo usercue ${*:-help}" >&2
+  exit 77
+fi
+
+cd "$dir"
+if [ -z "$(docker compose ps -q --status running app 2>/dev/null)" ]; then
+  echo "UserCue isn't running. Start it with: cd $dir && docker compose up -d" >&2
+  exit 69
+fi
+
+tty=()
+if ! [ -t 0 ] || ! [ -t 1 ]; then tty=(-T); fi
+exec docker compose exec ${tty[@]+"${tty[@]}"} app bun apps/server/src/cli.ts "$@"

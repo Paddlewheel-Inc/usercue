@@ -51,7 +51,7 @@ export async function recordAudit(c: Context<AppEnv>, action: string, summary: s
 }
 
 export async function recordAuditAs(
-  actor: { id: number; name: string } | null | undefined,
+  actor: { id: number | null; name: string } | null | undefined,
   action: string,
   summary: string,
 ) {

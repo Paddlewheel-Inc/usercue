@@ -21,6 +21,7 @@ configure() {
   SYSTEMD_DIR="${USERCUE_SYSTEMD_DIR:-/etc/systemd/system}"
   SYSTEMD_RUNTIME="${USERCUE_SYSTEMD_RUNTIME:-/run/systemd/system}"
   ZONEINFO="${USERCUE_ZONEINFO:-/usr/share/zoneinfo}"
+  BIN_DIR="${USERCUE_BIN_DIR:-/usr/local/bin}"
   HEALTH_TIMEOUT="${USERCUE_HEALTH_TIMEOUT:-180}"
   RELEASES_API="${USERCUE_RELEASES_API:-https://api.github.com/repos/Paddlewheel-Inc/usercue/releases/tags}"
   APP_UID="${USERCUE_APP_UID:-1000}"
@@ -768,6 +769,13 @@ refresh_units_from_checkout() {
   refresh_units
 }
 
+link_cli() {
+  local link="$BIN_DIR/usercue"
+  [ -f "$DIR/usercue" ] && [ -d "$BIN_DIR" ] || return 0
+  if [ -e "$link" ] && ! [ -L "$link" ]; then return 0; fi
+  ln -sfn "$DIR/usercue" "$link" 2>/dev/null || true
+}
+
 cmd_units() {
   if ! has_systemd; then
     log "Automatic updates need systemd, which this server doesn't use."
@@ -793,6 +801,7 @@ services:
 EOF
   set_setting COMPOSE_FILE "$(compose_files)"
   write_units
+  link_cli
   refresh_releases
   write_status
 }

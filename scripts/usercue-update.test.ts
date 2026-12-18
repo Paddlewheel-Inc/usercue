@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -21,6 +22,7 @@ const upstream = join(root, "upstream");
 const systemdDir = join(root, "systemd");
 const systemdRuntime = join(root, "systemd-runtime");
 const zoneinfo = join(root, "zoneinfo");
+const binDir = join(root, "usr-local-bin");
 const lock = join(root, "update.lock");
 const callLog = join(root, "calls.log");
 const official = "https://github.com/Paddlewheel-Inc/usercue.git";
@@ -108,6 +110,7 @@ function runScript(args: string[], stubEnv: Record<string, string> = {}, dir = "
       USERCUE_SYSTEMD_DIR: systemdDir,
       USERCUE_SYSTEMD_RUNTIME: systemdRuntime,
       USERCUE_ZONEINFO: zoneinfo,
+      USERCUE_BIN_DIR: binDir,
       USERCUE_HEALTH_TIMEOUT: "4",
       USERCUE_APP_UID: String(process.getuid?.() ?? 1000),
       USERCUE_RELEASES_API: "https://api.github.invalid/releases/tags",
@@ -153,6 +156,7 @@ function holdLock() {
 
 mkdirSync(bin);
 mkdirSync(systemdDir);
+mkdirSync(binDir);
 mkdirSync(systemdRuntime);
 mkdirSync(join(zoneinfo, "Europe"), { recursive: true });
 writeFileSync(join(zoneinfo, "UTC"), "");
@@ -741,6 +745,23 @@ test("units writes the compose file for the control folder and lists it in COMPO
   );
   expect(calls()).toContain("systemctl disable --now usercue-update.timer");
   expect(readStatus(dir).running).toBe("v1.4.2");
+});
+
+test("units links the admin command once the release has it, and leaves other files alone", () => {
+  makeUpstream(["v1.4.2"]);
+  const dir = makeInstall("v1.4.2");
+  const link = join(binDir, "usercue");
+  rmSync(link, { force: true });
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  expect(existsSync(link)).toBe(false);
+  writeFileSync(join(dir, "usercue"), "#!/bin/sh\n");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  expect(readlinkSync(link)).toBe(join(dir, "usercue"));
+  rmSync(link);
+  writeFileSync(link, "mine");
+  expect(runScript(["units"], {}, dir).code).toBe(0);
+  expect(readFileSync(link, "utf8")).toBe("mine");
+  rmSync(link);
 });
 
 test("units keeps the HTTPS override in COMPOSE_FILE", () => {

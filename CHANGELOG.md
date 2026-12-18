@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Admin commands: locked out of your own install? Run `sudo usercue help` on the server to list accounts, print a password reset link or set a new password, turn off two-factor, sign someone out, make someone an owner, or suspend and unsuspend accounts. It works without email set up. Each change shows in the audit log as Server console. Existing installs get the command with their next update. See Admin commands in the self-hosting docs.
+
 ## [1.8.0]
 
 - Installer: on a server that already runs nginx, Apache or another web server, choose Behind a web server I already run, or pass `--behind-proxy --domain <domain>`. UserCue then listens on the server only, and the installer offers to add the site to nginx and get a certificate with certbot. The installer now checks ports before downloading anything: it stops with the program's name when ports 80 or 443 are taken, and a fresh install moves to the next free port when 3000 is taken.
