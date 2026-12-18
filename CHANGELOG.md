@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.9.0]
+
 - Admin commands: locked out of your own install? Run `sudo usercue help` on the server to list accounts, print a password reset link or set a new password, turn off two-factor, sign someone out, make someone an owner, or suspend and unsuspend accounts. It works without email set up. Each change shows in the audit log as Server console. Existing installs get the command with their next update. See Admin commands in the self-hosting docs.
 
 ## [1.8.0]
