@@ -129,6 +129,25 @@ Run the install command again on a server that already has UserCue to open its m
 
 The menu also shows how the last update went. A rerun with `--yes` updates to the newest stable release of the running major version, with a backup first. To move to a new major version without the menu, pass `--branch` with its tag, such as `--branch v2.0.0`. If the server can't reach GitHub, the menu still opens, without the update.
 
+## Admin commands
+
+If you can't sign in, fix it from the server. Installs made with the installer have a `usercue` command:
+
+```sh
+sudo usercue users                              # list accounts, or add a name or email to search
+sudo usercue reset-password you@example.com     # print a one-time link to choose a new password
+sudo usercue reset-password you@example.com --set   # type a new password instead
+sudo usercue 2fa off you@example.com            # turn off two-factor, recovery codes and passkeys
+sudo usercue sessions end you@example.com       # sign someone out everywhere
+sudo usercue owner add you@example.com          # make someone an owner
+sudo usercue suspend you@example.com            # suspend an account and sign it out
+sudo usercue unsuspend you@example.com          # lift a suspension
+```
+
+Use an email address or the account number from `usercue users`. Accounts made with GitHub, Discord or another provider can have no email address, so use the number for those. Reset links last an hour and work once, even when only owners may reset staff passwords. A new password signs the person out everywhere and removes their passkeys. Two-factor stays on until you run `usercue 2fa off`. Every change shows in Settings › Audit log as Server console.
+
+The installer links the command into `/usr/local/bin`. Installs from before the command existed get it with their next update, whether automatic, from Settings or from the installer. If `/usr/local/bin/usercue` is already taken by another program, run it from the install folder instead: `sudo /opt/usercue/usercue help`. With Docker Compose, run the same commands inside the app container: `docker compose exec app bun run admin help`.
+
 ## Upgrade an existing workspace
 
 **VPS installer.** Rerun the install command from the original installation, including `--dir` if you chose a custom directory. The installer reuses your saved address. If an older `.env` has no `PUBLIC_URL`, the installer can recover it from the single hostname in its generated Caddyfile. Keep the existing `.env` and data volumes. They hold your database credentials, uploads, and encryption key.

@@ -9,16 +9,17 @@ interface ResetRow {
   id: number;
   user_id: number;
   created_by: number | null;
+  from_console: number;
   email: string | null;
   permissions: string | null;
 }
 
 const clearPending = db.query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL");
 const insertReset = db.query(
-  "INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES (?, ?, ?, ?)",
+  "INSERT INTO password_resets (token_hash, user_id, created_by, expires_at, from_console) VALUES (?, ?, ?, ?, ?)",
 );
 const findReset = db.query<ResetRow>(
-  `SELECT p.id, p.user_id, p.created_by, u.email,
+  `SELECT p.id, p.user_id, p.created_by, p.from_console, u.email,
           COALESCE((
             SELECT jsonb_agg(DISTINCT perm)
             FROM user_roles ur JOIN roles r ON r.id = ur.role_id
@@ -45,12 +46,13 @@ export async function createResetToken(
   userId: number,
   createdBy: number | null,
   ttl: number = RESET_TTL,
+  fromConsole = false,
 ) {
   const token = randomToken(32);
   await db.transaction(async () => {
     await pruneExpired.run(now() - RESET_TTL);
     await clearPending.run(userId);
-    await insertReset.run(hashSecret(token), userId, createdBy, now() + ttl);
+    await insertReset.run(hashSecret(token), userId, createdBy, now() + ttl, fromConsole ? 1 : 0);
   });
   return token;
 }
@@ -63,7 +65,8 @@ export async function lookupReset(token: string) {
     id: row.id,
     userId: row.user_id,
     email: row.email ?? "",
-    byOwner: row.created_by !== null && (await isActiveOwner(row.created_by)),
+    byOwner:
+      row.from_console === 1 || (row.created_by !== null && (await isActiveOwner(row.created_by))),
     staff: (JSON.parse(row.permissions ?? "[]") as string[]).includes("dashboard"),
   };
 }

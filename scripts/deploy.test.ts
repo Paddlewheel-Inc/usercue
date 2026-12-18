@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -32,6 +33,7 @@ const env = {
   USERCUE_PORT: "",
   PUBLIC_URL: "",
   USERCUE_REBOOT_FLAG: join(root, "no-restart-needed"),
+  USERCUE_BIN_DIR: join(root, "usr-local-bin"),
 };
 
 function git(...args: string[]) {
@@ -172,6 +174,7 @@ function legacyInstall(name: string) {
 
 beforeAll(() => {
   mkdirSync(bin);
+  mkdirSync(env.USERCUE_BIN_DIR);
   mkdirSync(upstream);
   git("init", "-q", "-b", "main");
   git(
@@ -451,6 +454,30 @@ test("--behind-proxy answers on localhost for the web server that holds port 80,
   expect(https.setting("USERCUE_PROXY_HOST")).toBe("");
   expect(https.setting("TRUSTED_PROXY_IPS")).toBe("172.31.240.2");
   expect(existsSync(join(root, "proxy", "Caddyfile"))).toBe(true);
+});
+
+test("the installer links the admin command and says how to use it", () => {
+  const link = join(env.USERCUE_BIN_DIR, "usercue");
+  const dir = join(root, "admin-cli");
+  const first = install("admin-cli");
+  expect(first.code).toBe(0);
+  expect(existsSync(link)).toBe(false);
+  expect(first.output).not.toContain("Locked out?");
+
+  writeFileSync(join(dir, "usercue"), "#!/bin/sh\n");
+  const rerun = install("admin-cli");
+  expect(rerun.code).toBe(0);
+  expect(readlinkSync(link)).toBe(join(dir, "usercue"));
+  expect(rerun.output).toContain("Locked out?");
+  expect(rerun.output).toContain("sudo usercue help");
+
+  rmSync(link);
+  writeFileSync(link, "mine");
+  const kept = install("admin-cli");
+  expect(kept.code).toBe(0);
+  expect(readFileSync(link, "utf8")).toBe("mine");
+  expect(kept.output).toContain(`sudo ${dir}/usercue help`);
+  rmSync(link);
 });
 
 test("the installer's HTTPS stops before downloading anything when another web server has port 80", () => {

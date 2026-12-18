@@ -32,6 +32,7 @@ set -euo pipefail
 REPO_URL="${USERCUE_REPO:-https://github.com/Paddlewheel-Inc/usercue.git}"
 BRANCH="${USERCUE_BRANCH:-}"
 INSTALL_DIR="${USERCUE_DIR:-/opt/usercue}"
+BIN_DIR="${USERCUE_BIN_DIR:-/usr/local/bin}"
 DOMAIN="${USERCUE_DOMAIN:-}"
 PORT="${USERCUE_PORT:-}"
 TLS_KEY_EXCHANGE="${USERCUE_TLS_KEY_EXCHANGE:-}"
@@ -1680,8 +1681,24 @@ wait_for_app() {
   die "Install did not finish cleanly. Fix the error above and re-run this script (it's safe to re-run)."
 }
 
+link_cli() {
+  local link="$BIN_DIR/usercue"
+  [ -f "$INSTALL_DIR/usercue" ] && [ -d "$BIN_DIR" ] || return 0
+  if [ -e "$link" ] && ! [ -L "$link" ]; then return 0; fi
+  ln -sfn "$INSTALL_DIR/usercue" "$link" 2>>"$INSTALL_LOG" || true
+}
+
+admin_command() {
+  [ -f "$INSTALL_DIR/usercue" ] || return 0
+  if [ "$(readlink "$BIN_DIR/usercue" 2>/dev/null)" = "$INSTALL_DIR/usercue" ]; then
+    echo "sudo usercue"
+  else
+    echo "sudo $INSTALL_DIR/usercue"
+  fi
+}
+
 finish() {
-  local updates running url="${PUBLIC_URL:-http://127.0.0.1:$PORT}"
+  local updates running admin url="${PUBLIC_URL:-http://127.0.0.1:$PORT}"
   if [ -n "$UPDATES_NOTE" ]; then
     updates="$UPDATES_NOTE"
   elif [ "$AUTO_UPDATES" = on ]; then
@@ -1691,6 +1708,7 @@ finish() {
   fi
   running="$(read_setting USERCUE_VERSION)"
   running="${running:-${DEPLOY_REF:-$image}}"
+  admin="$(admin_command)"
   if [ -n "$NEXT_MAJOR" ] && [ "$TARGET_RELEASE" != "$NEXT_MAJOR" ]; then
     info "UserCue $NEXT_MAJOR is a new major version, which can need changes on the server. Read its release notes, then run the installer again with --branch $NEXT_MAJOR to move to it."
   fi
@@ -1725,7 +1743,10 @@ finish() {
     docker compose logs -f app      ${D}# view logs${N}
     docker compose restart          ${D}# restart${N}
     docker compose down             ${D}# stop${N}
-
+${admin:+
+  Locked out? Reset passwords and two-factor from this server:
+    $admin help
+}
   To update, change settings or restore a backup, run the install command again.
   Your .env and data are kept.
 
@@ -1753,6 +1774,7 @@ main() {
   setup_updates
   upgrade_packages
   start_app
+  link_cli
   wait_for_app
   setup_web_server
   finish

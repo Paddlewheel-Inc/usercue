@@ -1104,6 +1104,7 @@ const MIGRATE = `
     used_at    BIGINT
   );
   CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets(user_id);
+  ALTER TABLE password_resets ADD COLUMN IF NOT EXISTS from_console INTEGER NOT NULL DEFAULT 0;
 
   ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_cipher TEXT NOT NULL DEFAULT '';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_cipher TEXT NOT NULL DEFAULT '';
