@@ -1570,6 +1570,23 @@ const MIGRATE = `
   UPDATE roles
   SET permissions = (permissions::jsonb || '["skip_cooldowns"]'::jsonb)::text
   WHERE key = 'owner' AND NOT permissions::jsonb @> '["skip_cooldowns"]'::jsonb;
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schema_marks WHERE key = 'skip_automod_permission') THEN
+      UPDATE roles
+      SET permissions = (permissions::jsonb || '["skip_automod"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb
+        AND NOT permissions::jsonb @> '["skip_automod"]'::jsonb;
+      UPDATE api_keys
+      SET permissions = (permissions::jsonb || '["skip_automod"]'::jsonb)::text
+      WHERE permissions::jsonb @> '["dashboard"]'::jsonb
+        AND NOT permissions::jsonb @> '["skip_automod"]'::jsonb;
+      INSERT INTO schema_marks (key) VALUES ('skip_automod_permission');
+    END IF;
+  END $$;
+  UPDATE roles
+  SET permissions = (permissions::jsonb || '["skip_automod"]'::jsonb)::text
+  WHERE key = 'owner' AND NOT permissions::jsonb @> '["skip_automod"]'::jsonb;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_mode INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_reason TEXT NOT NULL DEFAULT '';
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS maintenance_since BIGINT;

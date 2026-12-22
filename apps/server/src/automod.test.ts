@@ -22,7 +22,7 @@ const helpers = `
 `;
 
 test.skipIf(!process.env.TEST_DATABASE_URL)(
-  "automod blocks or reports what guests and members write, and skips staff",
+  "automod blocks or reports what guests and members write",
   () =>
     withDatabase(`
     ${staffSession}
@@ -103,6 +103,54 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal(backup.tables.automod_rules[0].pattern, "(a+)+$");
     assert.equal(backup.settings.automod_defaults, 1);
     assert.equal((await (await call("/automod/rules/" + rules[0].id, "DELETE")).json()).rules.length, 0);
+  `),
+  60000,
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "skip automod decides which roles and API keys are checked",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    ${helpers}
+    const { hashSecret } = await import("./apps/server/src/secret");
+    const { ownerRoleId, staffRoleId } = await import("./apps/server/src/roles");
+    const perms = async (table, id) =>
+      JSON.parse((await db.query("SELECT permissions FROM " + table + " WHERE id = ?").get(id)).permissions);
+    const role = async (name, permissions) =>
+      (await db.query("INSERT INTO roles (name, permissions) VALUES (?, ?) RETURNING id").get(name, JSON.stringify(permissions))).id;
+    const owner = (await db.query("SELECT user_id FROM user_roles WHERE role_id = ?").get(await ownerRoleId())).user_id;
+    const key = async (secret, permissions) =>
+      (await db.query("INSERT INTO api_keys (user_id, name, key_hash, prefix, permissions) VALUES (?, 'Key', ?, 'uc_', ?) RETURNING id")
+        .get(owner, hashSecret(secret), JSON.stringify(permissions))).id;
+
+    assert.ok((await perms("roles", await ownerRoleId())).includes("skip_automod"));
+    assert.ok((await perms("roles", await staffRoleId())).includes("skip_automod"));
+    assert.ok(!(await perms("roles", await memberRoleId())).includes("skip_automod"));
+
+    const helper = await role("Helper", ["dashboard"]);
+    const staffKey = await key("uc_staffkeystaffkey", ["dashboard"]);
+    const plainKey = await key("uc_plainkeyplainkey", []);
+    await db.exec("DELETE FROM schema_marks WHERE key = 'skip_automod_permission'");
+    await initDb();
+    assert.deepEqual(await perms("roles", helper), ["dashboard", "skip_automod"]);
+    assert.deepEqual(await perms("api_keys", staffKey), ["dashboard", "skip_automod"]);
+    assert.deepEqual(await perms("api_keys", plainKey), []);
+
+    assert.equal((await add({ pattern: "spamword" })).status, 201);
+    const viaKey = async (secret) =>
+      (await app.request("http://localhost/api/v1/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + secret },
+        body: JSON.stringify({ board: board.slug, title: "A spamword here" }),
+      })).status;
+    assert.equal(await viaKey("uc_staffkeystaffkey"), 201);
+    assert.equal(await viaKey("uc_plainkeyplainkey"), 400);
+
+    await setUserRoles(user, [await role("Checked staff", ["dashboard"])]);
+    assert.equal((await post("A spamword here")).status, 400);
+    await setUserRoles(user, [await role("Trusted", ["skip_automod"])]);
+    assert.equal((await post("A spamword here")).status, 201);
   `),
   60000,
 );

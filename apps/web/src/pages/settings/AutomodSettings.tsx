@@ -185,8 +185,8 @@ export function AutomodSettings() {
     <section className="flex flex-col gap-4">
       <SectionHead title="Automod">
         Check what people write before it is posted. Rules are regular expressions and ignore upper
-        and lower case. Blocked messages are never posted, and reported ones appear in Reports. Team
-        members and API keys skip automod.
+        and lower case. Blocked messages are never posted, and reported ones appear in Reports.
+        Roles with the Skip automod permission are not checked.
       </SectionHead>
       <div>
         <Checkbox

@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { db } from "./db";
 import type { AppEnv } from "./middleware";
 import { createReport } from "./reports";
+import { hasPermission } from "./roles";
 
 const DEFAULT_PATTERNS = [
   "\\b(mother)?f+u+c+k+\\w*",
@@ -104,7 +105,7 @@ export async function checkAutomod(
   target: Exclude<AutomodTarget, "all">,
   parts: string[],
 ) {
-  if (c.get("apiKeyId") !== null || c.get("user")?.staff) return null;
+  if (hasPermission(c.get("user")?.permissions, "skip_automod")) return null;
   return matchAutomod(target, parts);
 }
 

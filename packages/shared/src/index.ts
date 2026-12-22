@@ -232,6 +232,7 @@ export const PERMISSIONS = [
   "view_tasks",
   "view_team_notes",
   "skip_cooldowns",
+  "skip_automod",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -343,6 +344,11 @@ export const PERMISSION_META: Record<
   skip_cooldowns: {
     label: "Skip cooldowns",
     description: "Post suggestions and comments without waiting for the cooldown.",
+    group: "Posts",
+  },
+  skip_automod: {
+    label: "Skip automod",
+    description: "Post suggestions and comments without automod checking them.",
     group: "Posts",
   },
 };
