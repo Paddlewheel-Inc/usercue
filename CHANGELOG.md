@@ -11,6 +11,7 @@
 - Automod: check suggestions and comments before they are posted, in Settings, Rules. Add regular expressions that block a message or post it and report it to Reports, and turn on an optional default list for common English swearing, slurs and scams. Roles and API keys with the new Skip automod permission are not checked. Existing roles and keys with Dashboard get it once, and you can change that in Settings, Roles. Everything is off until you add a pattern or turn the list on.
 - The SVG templates in Settings, Branding, now start from the same layout as the default cards. In the post card, a rectangle with `text-anchor` set to `middle` or `end` centres or right-aligns its text.
 - Auto-replies can post under a custom name and picture instead of a team member, without creating an account. In Settings, Auto-replies, choose Custom name under Post as.
+- Editor: link a published changelog update from a suggestion, comment, changelog entry or staff bio. Select Reference an update in the toolbar, next to Reference a suggestion, and search by title.
 - The changelog has a Calendar view next to History. It shows each update on the day it was published, and staff also see scheduled ones. Select an update to open it.
 - Tasks: UserCue can create a linked task when a suggestion becomes planned or in progress. Turn on either in Settings, General, Tasks from suggestions. Both are off by default.
 - Phones: people who open the site in a phone browser see a short note on adding it to their home screen, once. Turn it off in Settings, General, Home screen app.

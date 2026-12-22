@@ -421,7 +421,8 @@
 .rich a {
   @apply text-accent-text underline underline-offset-2;
 }
-.rich a[href^="/post/"] {
+.rich a[href^="/post/"],
+.rich a[href^="/changelog/"] {
   @apply rounded-md bg-accent-soft px-1.5 py-0.5 text-accent-text no-underline;
 }
 .rich img {

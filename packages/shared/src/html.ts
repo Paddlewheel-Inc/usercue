@@ -98,13 +98,13 @@ export function parseRoleMentionIds(html: string): number[] {
   return parseIds(html, "data-mention-role");
 }
 
-export function isPostHref(value: string): boolean {
-  return /^\/(?:p|post)\/\d+$/.test(value.trim());
+export function isInternalHref(value: string): boolean {
+  return /^\/(?:p|post|changelog)\/\d+$/.test(value.trim());
 }
 
 function safeHref(value: string): string | null {
   const v = value.trim();
-  if (isPostHref(v)) return v;
+  if (isInternalHref(v)) return v;
   try {
     const url = new URL(v);
     if (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:") {
@@ -196,7 +196,7 @@ function attrsFor(tag: string, raw: string): string {
     seen.add(name);
     if (tag === "a" && name === "href") {
       const href = safeHref(value);
-      if (href && isPostHref(href)) out += ` href="${escapeAttr(href)}"`;
+      if (href && isInternalHref(href)) out += ` href="${escapeAttr(href)}"`;
       else if (href) {
         out += ` href="${escapeAttr(href)}" target="_blank" rel="nofollow noopener noreferrer"`;
       }

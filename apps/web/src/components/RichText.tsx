@@ -2,7 +2,7 @@ import { linkifyHtml, sanitizeHtml } from "@usercue/shared";
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
-import { excerpt, postIdFromHref, timeAgo } from "../lib/format";
+import { changelogIdFromHref, excerpt, postIdFromHref, timeAgo } from "../lib/format";
 import { usePost } from "../lib/queries";
 import { enhanceVideos } from "./player";
 import { Avatar } from "./ui";
@@ -71,10 +71,11 @@ export function RichText({ html }: { html: string }) {
     const link = (e.target as HTMLElement).closest("a");
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const href = link.getAttribute("href") ?? "";
-    const id = postIdFromHref(href);
-    if (!id) return;
+    const postId = postIdFromHref(href);
+    const entryId = changelogIdFromHref(href);
+    if (!postId && !entryId) return;
     e.preventDefault();
-    navigate(`/post/${id}`);
+    navigate(postId ? `/post/${postId}` : `/changelog/${entryId}`);
   }
 
   return (

@@ -202,7 +202,7 @@ export const LIMITS = {
 export {
   IMAGE_WIDTH,
   isEmptyHtml,
-  isPostHref,
+  isInternalHref,
   mentionChip,
   parseMentionIds,
   parseRoleMentionIds,

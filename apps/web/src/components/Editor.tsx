@@ -25,8 +25,9 @@ import {
 } from "react";
 import { uploadFile } from "../lib/api";
 import { type EmojiMatch, emojiFor, loadEmoji, searchEmoji } from "../lib/emoji";
+import { longDate } from "../lib/format";
 import { bareUrl, hintAtCaret, hintBeforeCaret, hintValid, type LinkHint } from "../lib/linkPrompt";
-import { useMe, usePeople, usePosts } from "../lib/queries";
+import { useChangelog, useMe, usePeople, usePosts } from "../lib/queries";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import {
   At,
@@ -38,6 +39,7 @@ import {
   Hash,
   Heading,
   Highlight,
+  History,
   ImageIcon,
   Italic,
   LinkIcon,
@@ -309,6 +311,7 @@ export function Editor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mention, setMention] = useState<{ query: string; pinned?: boolean } | null>(null);
+  const [updating, setUpdating] = useState(false);
   const [ping, setPing] = useState<{ query: string; pinned?: boolean } | null>(null);
   const [slash, setSlash] = useState<{ query: string; index: number } | null>(null);
   const [emoji, setEmoji] = useState<EmojiMenu | null>(null);
@@ -349,18 +352,19 @@ export function Editor({
   }, []);
 
   useEffect(() => {
-    if (!ping && !mention && !slash) return;
+    if (!ping && !mention && !updating && !slash) return;
     function onPointer(event: Event) {
       const target = event.target as Node | null;
       if (!target) return;
       if (picker.current?.contains(target)) return;
       setPing(null);
       setMention(null);
+      setUpdating(false);
       setSlash(null);
     }
     document.addEventListener("pointerdown", onPointer);
     return () => document.removeEventListener("pointerdown", onPointer);
-  }, [ping, mention, slash]);
+  }, [ping, mention, updating, slash]);
 
   useEffect(() => {
     const el = root.current;
@@ -840,6 +844,12 @@ export function Editor({
     emit();
   }
 
+  function insertUpdateRef(id: number, title: string) {
+    replaceToken(null, `<a href="/changelog/${id}">${escapeHtml(title)}</a>\u00a0`);
+    setUpdating(false);
+    emit();
+  }
+
   function insertPerson(id: number, name: string) {
     replaceToken(readPing(root.current), `${mentionChip(id, name)}\u00a0`);
     setPing(null);
@@ -1035,6 +1045,7 @@ export function Editor({
           onClick={() => {
             remember();
             setMention(null);
+            setUpdating(false);
             setLinking((open) => !open);
           }}
         >
@@ -1048,10 +1059,26 @@ export function Editor({
               remember();
               setLinking(false);
               setPing(null);
+              setUpdating(false);
               setMention({ query: "", pinned: true });
             }}
           >
             <Hash />
+          </Tool>
+        )}
+        {mentions && me?.changelogEnabled && (
+          <Tool
+            label="Reference an update"
+            active={updating}
+            onClick={() => {
+              remember();
+              setLinking(false);
+              setPing(null);
+              setMention(null);
+              setUpdating(true);
+            }}
+          >
+            <History />
           </Tool>
         )}
         {people && (
@@ -1062,6 +1089,7 @@ export function Editor({
               remember();
               setLinking(false);
               setMention(null);
+              setUpdating(false);
               setPing({ query: "", pinned: true });
             }}
           >
@@ -1137,7 +1165,7 @@ export function Editor({
         </div>
       )}
 
-      {(mention || ping || (slash && slashItems.length > 0)) && (
+      {(mention || updating || ping || (slash && slashItems.length > 0)) && (
         <div ref={picker}>
           {mention && (
             <SuggestionPicker
@@ -1148,6 +1176,8 @@ export function Editor({
               onClose={() => setMention(null)}
             />
           )}
+
+          {updating && <UpdatePicker onPick={insertUpdateRef} onClose={() => setUpdating(false)} />}
 
           {ping && (
             <PeoplePicker
@@ -1620,6 +1650,78 @@ export function SuggestionPicker({
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium">{post.title}</span>
                 <span className="block truncate text-[11px] text-faint">{post.authorName}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function UpdatePicker({
+  onPick,
+  onClose,
+}: {
+  onPick: (id: number, title: string) => void;
+  onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const { data: me } = useMe();
+  const { data, isLoading } = useChangelog(true, Boolean(me?.user?.staff));
+  const search = q.trim().toLowerCase();
+  const list = (data?.entries ?? [])
+    .filter(
+      (entry) =>
+        entry.publicationStatus === "published" && entry.title.toLowerCase().includes(search),
+    )
+    .slice(0, 7);
+
+  return (
+    <div className="card overflow-hidden p-1.5">
+      <input
+        className="input h-8"
+        placeholder="Search updates…"
+        value={q}
+        autoFocus
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onClose();
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const first = list[0];
+            if (first) onPick(first.id, first.title);
+          }
+        }}
+      />
+      <ul className="mt-1 max-h-56 overflow-y-auto">
+        {list.length === 0 && (
+          <li className="px-2.5 py-2 text-[12px] text-faint">
+            {isLoading ? "Loading updates…" : "No matching updates"}
+          </li>
+        )}
+        {list.map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              className="flex w-full items-start gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-hover"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onPick(entry.id, entry.title)}
+            >
+              <span className="mt-1 text-faint">
+                <History width={12} height={12} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-medium">{entry.title}</span>
+                {entry.publishedAt !== null && (
+                  <span className="block truncate text-[11px] text-faint">
+                    {longDate(entry.publishedAt)}
+                  </span>
+                )}
               </span>
             </button>
           </li>

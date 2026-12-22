@@ -1,5 +1,5 @@
 import { type ChangelogSection, changelogSectionChip, changelogSectionLabel } from "./changelog";
-import { isPostHref, sanitizeHtml } from "./html";
+import { isInternalHref, sanitizeHtml } from "./html";
 
 export function escapeHtml(value: string): string {
   return value
@@ -14,7 +14,7 @@ const HELD_MARK = /[\uE000\uE001]/;
 
 function linkHref(value: string) {
   if (HELD_MARK.test(value)) return null;
-  if (isPostHref(value)) return value;
+  if (isInternalHref(value)) return value;
   if (/^(?:https?:\/\/|mailto:)\S+$/i.test(value)) return value;
   if (/^[\w-]+(?:\.[\w-]+)+(?:[/?#]\S*)?$/.test(value)) return `https://${value}`;
   return null;

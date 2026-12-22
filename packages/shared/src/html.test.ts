@@ -93,6 +93,22 @@ describe("escaped attribute values", () => {
     expect(sanitizeHtml(once)).toBe(once);
   });
 
+  test("only plain suggestion and update paths stay as internal links", () => {
+    for (const href of ["/post/12", "/changelog/5"]) {
+      expect(sanitizeHtml(`<a href="${href}">x</a>`)).toBe(`<a href="${href}">x</a>`);
+    }
+    for (const href of [
+      "/changelog/5/../../admin",
+      "//changelog/5",
+      "/changelog/5?next=//evil.test",
+      "/changelog/rss",
+      "/changelog/5&quot; onclick=&quot;alert(1)",
+      "/changelog/5&#10;javascript:alert(1)",
+    ]) {
+      expect(sanitizeHtml(`<a href="${href}">x</a>`)).not.toContain("href");
+    }
+  });
+
   test("escaped javascript links are still dropped", () => {
     for (const href of [
       "jav&#x61;script:alert(1)",
