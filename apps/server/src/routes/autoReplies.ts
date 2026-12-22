@@ -6,13 +6,14 @@ import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
 import { hasPermission, parsePermissions, userPermissionsSql } from "../roles";
 import { vValidator } from "../validator";
+import { avatarUrl, botName, nameError } from "./bots";
 
 interface ReplyRow {
   id: number;
   tag_id: number;
   tag_name: string;
   tag_color: string;
-  author_id: number;
+  author_id: number | null;
   author_name: string;
   author_avatar: string | null;
   body: string;
@@ -24,11 +25,13 @@ interface ReplyRow {
 
 const listReplies = db.query<ReplyRow>(
   `SELECT r.id, r.tag_id, t.name AS tag_name, t.color AS tag_color, r.author_id,
-          u.name AS author_name, u.avatar_url AS author_avatar, r.body, r.enabled, r.include_imported, r.created_at,
+          COALESCE(u.name, r.persona_name) AS author_name,
+          COALESCE(u.avatar_url, r.persona_avatar) AS author_avatar,
+          r.body, r.enabled, r.include_imported, r.created_at,
           (SELECT COUNT(*)::int FROM auto_reply_posts ap WHERE ap.reply_id = r.id) AS sent
    FROM auto_replies r
    JOIN tags t ON t.id = r.tag_id
-   JOIN users u ON u.id = r.author_id
+   LEFT JOIN users u ON u.id = r.author_id
    ORDER BY lower(t.name), r.id`,
 );
 const listStaff = db.query<{
@@ -44,17 +47,23 @@ const findTag = db.query<{ id: number; name: string }>("SELECT id, name FROM tag
 const findReply = db.query<{
   id: number;
   tag_id: number;
-  author_id: number;
+  author_id: number | null;
+  persona_name: string;
+  persona_avatar: string;
   body: string;
   enabled: number;
   include_imported: number;
-}>("SELECT id, tag_id, author_id, body, enabled, include_imported FROM auto_replies WHERE id = ?");
+}>(
+  `SELECT id, tag_id, author_id, persona_name, persona_avatar, body, enabled, include_imported
+   FROM auto_replies WHERE id = ?`,
+);
 const insertReply = db.query<{ id: number }>(
-  `INSERT INTO auto_replies (tag_id, author_id, body, enabled, include_imported)
-   VALUES (?, ?, ?, ?, ?) RETURNING id`,
+  `INSERT INTO auto_replies (tag_id, author_id, persona_name, persona_avatar, body, enabled, include_imported)
+   VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 );
 const updateReply = db.query(
-  `UPDATE auto_replies SET tag_id = ?, author_id = ?, body = ?, enabled = ?, include_imported = ?
+  `UPDATE auto_replies SET tag_id = ?, author_id = ?, persona_name = ?, persona_avatar = ?, body = ?, enabled = ?,
+       include_imported = ?
    WHERE id = ?`,
 );
 const deleteReply = db.query("DELETE FROM auto_replies WHERE id = ?");
@@ -64,6 +73,9 @@ const idParam = v.object({
 });
 const positiveId = v.pipe(v.number(), v.integer(), v.minValue(1));
 const replyBody = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LIMITS.comment));
+
+const persona = v.object({ name: botName, avatarUrl: v.optional(avatarUrl, "") });
+type Persona = v.InferOutput<typeof persona>;
 
 const canManage = requirePermission("manage_settings");
 
@@ -91,10 +103,18 @@ async function payload() {
   };
 }
 
-async function validate(input: { tagId: number; authorId: number; body: string }) {
+async function validate(input: {
+  tagId: number;
+  authorId: number | null;
+  persona: Persona | null;
+  body: string;
+}) {
   const tag = await findTag.get(input.tagId);
   if (!tag) return { error: "Unknown tag." } as const;
-  if (!(await staffAccounts()).some((person) => person.id === input.authorId)) {
+  if (input.persona) {
+    const problem = await nameError(input.persona.name, null);
+    if (problem) return { error: problem } as const;
+  } else if (!(await staffAccounts()).some((person) => person.id === input.authorId)) {
     return { error: "Pick an active staff account to post as." } as const;
   }
   const body = sanitizeHtml(input.body);
@@ -113,7 +133,8 @@ export const autoReplies = new Hono<AppEnv>()
       "json",
       v.object({
         tagId: positiveId,
-        authorId: positiveId,
+        authorId: v.optional(positiveId),
+        persona: v.optional(persona),
         body: replyBody,
         enabled: v.optional(v.boolean(), true),
         includeImported: v.optional(v.boolean(), false),
@@ -121,11 +142,17 @@ export const autoReplies = new Hono<AppEnv>()
     ),
     async (c) => {
       const input = c.req.valid("json");
-      const checked = await validate(input);
+      const checked = await validate({
+        ...input,
+        authorId: input.authorId ?? null,
+        persona: input.persona ?? null,
+      });
       if ("error" in checked) return c.json({ error: checked.error }, 400);
       await insertReply.get(
         input.tagId,
-        input.authorId,
+        input.persona ? null : (input.authorId ?? null),
+        input.persona?.name ?? "",
+        input.persona?.avatarUrl ?? "",
         checked.body,
         input.enabled ? 1 : 0,
         input.includeImported ? 1 : 0,
@@ -143,6 +170,7 @@ export const autoReplies = new Hono<AppEnv>()
       v.object({
         tagId: v.optional(positiveId),
         authorId: v.optional(positiveId),
+        persona: v.optional(persona),
         body: v.optional(replyBody),
         enabled: v.optional(v.boolean()),
         includeImported: v.optional(v.boolean()),
@@ -153,9 +181,15 @@ export const autoReplies = new Hono<AppEnv>()
       const patch = c.req.valid("json");
       const current = await findReply.get(id);
       if (!current) return c.json({ error: "Not found" }, 404);
+      const saved = current.persona_name
+        ? { name: current.persona_name, avatarUrl: current.persona_avatar }
+        : null;
+      const nextPersona = patch.persona ?? (patch.authorId ? null : saved);
+      const authorId = nextPersona ? null : (patch.authorId ?? current.author_id);
       const checked = await validate({
         tagId: patch.tagId ?? current.tag_id,
-        authorId: patch.authorId ?? current.author_id,
+        authorId,
+        persona: nextPersona,
         body: patch.body ?? current.body,
       });
       if ("error" in checked) return c.json({ error: checked.error }, 400);
@@ -163,7 +197,9 @@ export const autoReplies = new Hono<AppEnv>()
       const includeImported = patch.includeImported ?? current.include_imported === 1;
       await updateReply.run(
         patch.tagId ?? current.tag_id,
-        patch.authorId ?? current.author_id,
+        authorId,
+        nextPersona?.name ?? "",
+        nextPersona?.avatarUrl ?? "",
         checked.body,
         enabled ? 1 : 0,
         includeImported ? 1 : 0,

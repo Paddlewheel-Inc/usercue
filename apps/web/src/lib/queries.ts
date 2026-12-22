@@ -1177,6 +1177,9 @@ export function useSaveSettings() {
       captchaClear?: "recaptcha" | "hcaptcha";
       analyticsEnabled?: boolean;
       analyticsId?: string;
+      installPrompt?: boolean;
+      taskOnPlanned?: boolean;
+      taskOnProgress?: boolean;
     }) => unwrap(api.settings.$patch({ json })),
     onSuccess: (data, json) => {
       qc.setQueryData(["settings"], data);
@@ -1420,7 +1423,7 @@ export function useCreateRole() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (json: { name: string; permissions: Permission[] }) =>
-      unwrap(api.settings.roles.$post({ json })),
+      withStepUp(() => unwrap(api.settings.roles.$post({ json }))),
     onSuccess: (data) => qc.setQueryData(["settings-roles"], data),
   });
 }
@@ -1436,7 +1439,10 @@ export function useUpdateRole() {
       name?: string;
       permissions?: Permission[];
       iconUrl?: string;
-    }) => unwrap(api.settings.roles[":id"].$patch({ param: { id: String(id) }, json })),
+    }) =>
+      withStepUp(() =>
+        unwrap(api.settings.roles[":id"].$patch({ param: { id: String(id) }, json })),
+      ),
     onSuccess: (data) => {
       qc.setQueryData(["settings-roles"], data);
       qc.invalidateQueries({ queryKey: ["posts"] });
@@ -1460,7 +1466,7 @@ export function useDeleteRole() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) =>
-      unwrap(api.settings.roles[":id"].$delete({ param: { id: String(id) } })),
+      withStepUp(() => unwrap(api.settings.roles[":id"].$delete({ param: { id: String(id) } }))),
     onSuccess: (data) => qc.setQueryData(["settings-roles"], data),
   });
 }

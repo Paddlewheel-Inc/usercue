@@ -8,8 +8,9 @@ import {
   markdownToHtml,
 } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BotBadge } from "../components/BotBadge";
+import { ChangelogCalendar } from "../components/ChangelogCalendar";
 import { Editor, SuggestionPicker } from "../components/Editor";
 import { ChevronLeft, Close, Comment, Hash, Pencil, Plus, Trash } from "../components/icons";
 import { OAuthButtons } from "../components/OAuthButtons";
@@ -71,6 +72,8 @@ function ChangelogList() {
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
   const { data, isLoading, isError } = useChangelog(Boolean(me?.changelogEnabled || staff), staff);
   const [composing, setComposing] = useState(false);
+  const [, navigate] = useLocation();
+  const calendar = new URLSearchParams(useSearch()).get("view") === "calendar";
   const [view, setView] = useState<ChangelogPublicationStatus>("published");
   const available = Boolean(me?.changelogEnabled || staff);
   usePageTitle([available ? "Changelog" : "Changelog isn't available"]);
@@ -114,7 +117,25 @@ function ChangelogList() {
             )}
           </p>
         )}
-        {staff && (
+        <div className="flex w-fit rounded-full bg-hover/80 p-0.5">
+          {[
+            { label: "History", on: !calendar, href: "/changelog" },
+            { label: "Calendar", on: calendar, href: "/changelog?view=calendar" },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              aria-pressed={item.on}
+              onClick={() => navigate(item.href, { replace: true })}
+              className={`h-8 rounded-full px-3.5 text-[13px] transition-colors ${
+                item.on ? "bg-surface text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {staff && !calendar && (
           <nav className="flex flex-wrap gap-1" aria-label="Changelog publication status">
             {(["published", "draft", "scheduled"] as const).map((item) => (
               <button
@@ -135,7 +156,11 @@ function ChangelogList() {
         {composing && <EntryForm onDone={() => setComposing(false)} />}
       </header>
 
-      {isLoading || !data ? null : entries.length === 0 ? (
+      {isLoading || !data ? null : calendar ? (
+        <ChangelogCalendar
+          entries={data.entries.filter((entry) => entry.publicationStatus !== "draft")}
+        />
+      ) : entries.length === 0 ? (
         <Empty
           title={
             staff && view === "draft"

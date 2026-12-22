@@ -108,6 +108,9 @@ export interface WorkspaceRow {
   onboarding_pending: number;
   visitor_guide: number;
   online_indicators: number;
+  install_prompt: number;
+  task_on_planned: number;
+  task_on_progress: number;
 }
 
 export interface WorkspaceExtras {
@@ -141,6 +144,9 @@ export interface WorkspaceExtras {
   captchaSetup?: boolean;
   analyticsEnabled?: boolean;
   analyticsId?: string;
+  installPrompt?: boolean;
+  taskOnPlanned?: boolean;
+  taskOnProgress?: boolean;
   captchaProvider?: string;
   recaptchaSiteKey?: string;
   recaptchaSecret?: string;
@@ -310,6 +316,9 @@ const empty: WorkspaceRow = {
   onboarding_pending: 0,
   visitor_guide: 0,
   online_indicators: 1,
+  install_prompt: 1,
+  task_on_planned: 0,
+  task_on_progress: 0,
 };
 
 function urlOrigin(value: string): string {
@@ -422,6 +431,9 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
     columns.analytics_enabled = flag(patch.analyticsEnabled);
   if (patch.analyticsId !== undefined)
     columns.analytics_id = patch.analyticsId.trim().toUpperCase();
+  if (patch.installPrompt !== undefined) columns.install_prompt = flag(patch.installPrompt);
+  if (patch.taskOnPlanned !== undefined) columns.task_on_planned = flag(patch.taskOnPlanned);
+  if (patch.taskOnProgress !== undefined) columns.task_on_progress = flag(patch.taskOnProgress);
 
   await updateColumns(columns);
 }

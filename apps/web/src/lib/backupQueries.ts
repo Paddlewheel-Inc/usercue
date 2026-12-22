@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, restoreBackup, unwrap } from "./api";
+import { withStepUp } from "./stepUp";
 
 export const useBackupStatus = () =>
   useQuery({
@@ -10,7 +11,13 @@ export const useBackupStatus = () =>
 export const useRestoreBackup = () =>
   useMutation({
     mutationFn: ({ file, replace }: { file: File; replace: boolean }) =>
-      restoreBackup(file, replace),
+      withStepUp(() => restoreBackup(file, replace)),
+  });
+
+export const useDownloadBackup = () =>
+  useMutation({
+    mutationFn: (_href: string) => withStepUp(() => unwrap(api.backup["download-check"].$post())),
+    onSuccess: (_data, href) => window.location.assign(href),
   });
 
 export const useEmailSetupLinks = () => {

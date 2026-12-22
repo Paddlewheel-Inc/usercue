@@ -1,5 +1,5 @@
-import { LIMITS, tagColorHex } from "@usercue/shared";
-import { type FormEvent, useState } from "react";
+import { BOT_LIMITS, LIMITS, tagColorHex } from "@usercue/shared";
+import { type FormEvent, useRef, useState } from "react";
 import { Editor } from "../../components/Editor";
 import { Plus, Trash } from "../../components/icons";
 import { RichText } from "../../components/RichText";
@@ -7,6 +7,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
 import { SettingsText } from "../../components/SettingsText";
 import { Avatar, Checkbox, ErrorText } from "../../components/ui";
+import { UPLOAD_FAILED, uploadImage } from "../../lib/api";
 import {
   type AutoReplyDraft,
   useAutoReplies,
@@ -18,6 +19,9 @@ import { useMe, useTags } from "../../lib/queries";
 
 type Tag = { id: number; name: string; color: string };
 type Author = { id: number; name: string; avatarUrl: string | null };
+type Persona = { name: string; avatarUrl: string };
+
+const CUSTOM = "custom";
 
 function ReplyForm({
   initial,
@@ -39,12 +43,20 @@ function ReplyForm({
   onCancel?: () => void;
 }) {
   const [tagId, setTagId] = useState(initial.tagId ? String(initial.tagId) : "");
-  const [authorId, setAuthorId] = useState(initial.authorId ? String(initial.authorId) : "");
+  const [authorId, setAuthorId] = useState(
+    initial.persona ? CUSTOM : initial.authorId ? String(initial.authorId) : "",
+  );
+  const [persona, setPersona] = useState<Persona>(initial.persona ?? { name: "", avatarUrl: "" });
+  const custom = authorId === CUSTOM;
   const [body, setBody] = useState(initial.body);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    onSubmit({ tagId: Number(tagId), authorId: Number(authorId), body });
+    onSubmit({
+      tagId: Number(tagId),
+      ...(custom ? { persona } : { authorId: Number(authorId) }),
+      body,
+    });
   }
 
   return (
@@ -74,6 +86,7 @@ function ReplyForm({
           onChange={setAuthorId}
           options={[
             { value: "", label: "Post as" },
+            { value: CUSTOM, label: "Custom name" },
             ...authors.map((person) => ({
               value: String(person.id),
               label: person.name,
@@ -82,6 +95,7 @@ function ReplyForm({
           ]}
         />
       </div>
+      {custom && <PersonaFields persona={persona} onChange={setPersona} />}
       <div className="rounded-2xl bg-hover/60 px-3 pt-2.5 pb-2 transition-colors focus-within:bg-hover">
         <Editor
           value={body}
@@ -101,13 +115,87 @@ function ReplyForm({
         <button
           type="submit"
           className="btn-primary h-8 px-3"
-          disabled={pending || !tagId || !authorId}
+          disabled={pending || !tagId || !authorId || (custom && !persona.name.trim())}
         >
           {!onCancel && <Plus width={12} height={12} />}
           {submitLabel}
         </button>
       </div>
     </form>
+  );
+}
+
+function PersonaFields({
+  persona,
+  onChange,
+}: {
+  persona: Persona;
+  onChange: (persona: Persona) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  async function pick(file: File) {
+    setUploading(true);
+    setError(null);
+    try {
+      onChange({ ...persona, avatarUrl: await uploadImage(file) });
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error(UPLOAD_FAILED));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Avatar name={persona.name.trim() || "Team"} src={persona.avatarUrl || null} size="md" />
+        <input
+          className="input min-w-40 flex-1"
+          value={persona.name}
+          onChange={(e) => onChange({ ...persona, name: e.target.value })}
+          maxLength={BOT_LIMITS.name}
+          placeholder="e.g. Support team"
+          aria-label="Name shown on the reply"
+          autoComplete="off"
+        />
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/svg+xml"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void pick(file);
+            e.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={uploading}
+          onClick={() => input.current?.click()}
+        >
+          {uploading ? "Uploading…" : persona.avatarUrl ? "Change picture" : "Add picture"}
+        </button>
+        {persona.avatarUrl && (
+          <button
+            type="button"
+            className="btn-quiet"
+            disabled={uploading}
+            onClick={() => onChange({ ...persona, avatarUrl: "" })}
+          >
+            Remove
+          </button>
+        )}
+      </div>
+      <p className="px-1 text-[11px] text-faint">
+        No account is created. The name can't match a staff member or a bot.
+      </p>
+      <ErrorText error={error} />
+    </div>
   );
 }
 
@@ -128,9 +216,10 @@ export function AutoReplySettings() {
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
         <SectionHead title="Auto-replies">
-          Post a reply as a team member when a suggestion gets a tag, either when it is created or
-          when the tag is added later. Each reply is posted once per suggestion. Imported posts only
-          get a reply when you turn that on for it, and their authors are notified like anyone else.
+          Post a reply as a team member, or under a custom name, when a suggestion gets a tag,
+          either when it is created or when the tag is added later. Each reply is posted once per
+          suggestion. Imported posts only get a reply when you turn that on for it, and their
+          authors are notified like anyone else.
         </SectionHead>
         {!tagList ? (
           <ErrorText error={tagsError} />
@@ -165,7 +254,18 @@ export function AutoReplySettings() {
               editing === reply.id ? (
                 <li key={reply.id} className="border-b py-4 last:border-0">
                   <ReplyForm
-                    initial={{ tagId: reply.tag.id, authorId: reply.author.id, body: reply.body }}
+                    initial={{
+                      tagId: reply.tag.id,
+                      body: reply.body,
+                      ...(reply.author.id === null
+                        ? {
+                            persona: {
+                              name: reply.author.name,
+                              avatarUrl: reply.author.avatarUrl ?? "",
+                            },
+                          }
+                        : { authorId: reply.author.id }),
+                    }}
                     tags={tags}
                     authors={authors}
                     submitLabel="Save"

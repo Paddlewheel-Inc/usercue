@@ -4,6 +4,11 @@ export const EXTRA_CONFIRMATIONS = [
   "merge_posts",
   "suspend_user",
   "delete_user",
+  "invite_staff",
+  "edit_roles",
+  "download_backup",
+  "restore_backup",
+  "maintenance",
 ] as const;
 
 export type ExtraConfirmation = (typeof EXTRA_CONFIRMATIONS)[number];
@@ -14,6 +19,11 @@ export const EXTRA_CONFIRMATION_LABELS: Record<ExtraConfirmation, string> = {
   merge_posts: "Merging posts",
   suspend_user: "Suspending or restoring someone",
   delete_user: "Deleting a user",
+  invite_staff: "Inviting staff by email",
+  edit_roles: "Creating, editing or deleting a role",
+  download_backup: "Downloading a backup",
+  restore_backup: "Restoring a backup",
+  maintenance: "Turning maintenance mode on or off",
 };
 
 export function readExtraConfirmations(value: unknown): ExtraConfirmation[] {

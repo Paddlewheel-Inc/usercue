@@ -5,7 +5,8 @@ const KEY = ["auto-replies"] as const;
 
 export interface AutoReplyDraft {
   tagId: number;
-  authorId: number;
+  authorId?: number;
+  persona?: { name: string; avatarUrl: string };
   body: string;
   enabled?: boolean;
   includeImported?: boolean;

@@ -22,6 +22,7 @@ import {
 import { type Context, Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
+import { automodRefusal, checkAutomod, reportAutomod } from "../automod";
 import { runAutoReplies } from "../autoreplies";
 import {
   fieldValuesSql,
@@ -84,11 +85,13 @@ import {
 } from "../visibility";
 import { changeVote, toggleVote, votedSql } from "../voting";
 import { emitWebhook, webhookPost } from "../webhooks";
+import { createPostTask } from "../work";
 import { findPrivateStatus, findPublicStatus, findWorkflowStatus, workflowFor } from "../workflow";
 import {
   assignmentMode,
   changelogFlags,
   customerTagMode,
+  getWorkspace,
   guestsAllowed,
   listAssignableStaff,
   pickNextAssignee,
@@ -368,7 +371,7 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
   ORDER BY guest, name
   LIMIT 100`);
 
-type CommentListRow = CommentRow & {
+export type CommentListRow = CommentRow & {
   edited_at: number | null;
   author_avatar: string | null;
   author_kind: string | null;
@@ -376,8 +379,8 @@ type CommentListRow = CommentRow & {
   author_role_perms: string | null;
 };
 
-const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
-          u.avatar_url AS author_avatar, u.kind AS author_kind,
+export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
+          COALESCE(NULLIF(c.author_avatar, ''), u.avatar_url) AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
    FROM comments c
@@ -593,7 +596,7 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
   };
 };
 
-const serializeComment = (row: CommentListRow) => ({
+export const serializeComment = (row: CommentListRow) => ({
   id: row.id,
   parentId: row.parent_id,
   authorName: row.author_name,
@@ -752,6 +755,18 @@ async function moveStatus(
     if (next) await setAssignee.run(next.id, id);
   }
   return shipped || noticed;
+}
+
+async function createStatusTask(c: Context<AppEnv>, id: number, status: string) {
+  const actor = c.get("user");
+  if (!actor) return;
+  const category = (await findWorkflowStatus.get(status))?.category;
+  const workspace = await getWorkspace();
+  if (category === "planned" && workspace.task_on_planned === 1) {
+    await createPostTask(id, "todo", actor);
+  } else if (category === "in_progress" && workspace.task_on_progress === 1) {
+    await createPostTask(id, "in_progress", actor);
+  }
 }
 
 function announceStatusMove(
@@ -960,6 +975,14 @@ export const posts = new Hono<AppEnv>()
       if (unmet) return c.json({ error: unmet }, 400);
     }
 
+    const flagged = await checkAutomod(c, "posts", [
+      prepared.title,
+      finalBody,
+      author,
+      ...prepared.values.map((item) => item.value),
+    ]);
+    if (flagged?.action === "block") return automodRefusal(c);
+
     const cooldown = await cooldownFor(c, "post");
     const created = await db.transaction(async () => {
       const wait = await claimCooldown(cooldown);
@@ -982,6 +1005,7 @@ export const posts = new Hono<AppEnv>()
     });
     if (created && "wait" in created) return cooldownRefusal(c, "post", created.wait);
     if (!created) return c.json({ error: "Could not create post" }, 500);
+    if (flagged) await reportAutomod(created.id, null, flagged);
 
     const post = await getPost.get({
       ...viewerParams({ ...viewer, staff: true }),
@@ -1108,6 +1132,9 @@ export const posts = new Hono<AppEnv>()
         return c.json({ error: "Write something in the comment first." }, 400);
       }
 
+      const flagged = await checkAutomod(c, "comments", [clean, author]);
+      if (flagged?.action === "block") return automodRefusal(c);
+
       const cooldown = await cooldownFor(c, "comment");
       const mode = status === undefined ? "off" : await assignmentMode();
       const result = await db.transaction(async () => {
@@ -1135,12 +1162,14 @@ export const posts = new Hono<AppEnv>()
           assigning: false,
           path: `/post/${id}#comment-${added.row.id}`,
         });
+        await createStatusTask(c, id, status);
         return { added, previous: current, notified };
       });
       const { added, previous, notified } = result;
       if (added.wait > 0) return cooldownRefusal(c, "comment", added.wait);
       const row = added.row;
       if (!row) return c.json({ error: "Could not create comment" }, 500);
+      if (flagged) await reportAutomod(id, row.id, flagged);
       await autoFollow(id, team?.id ?? null, "comment");
       const origin = publicOrigin(c);
       if (previous !== null) {
@@ -1248,7 +1277,11 @@ export const posts = new Hono<AppEnv>()
         return c.json({ error: "Write something in the comment first." }, 400);
       }
 
+      const flagged = await checkAutomod(c, "comments", [clean]);
+      if (flagged?.action === "block") return automodRefusal(c);
+
       const edit = await editComment(commentId, clean, { id: user.id, name: user.name });
+      if (edit && flagged) await reportAutomod(id, commentId, flagged);
       const updated = await getComment.get(commentId);
       if (!updated) return c.json({ error: "Not found" }, 404);
       const meta = edit ? await findPostMeta.get(id) : undefined;
@@ -1381,6 +1414,8 @@ export const posts = new Hono<AppEnv>()
           );
           if (unmet) return c.json({ error: unmet }, 400);
         }
+        const flagged = await checkAutomod(c, "posts", [title, body ?? own.body]);
+        if (flagged?.action === "block") return automodRefusal(c);
         const before = await db.transaction(async () => {
           const changed = await recordPostEdit(
             id,
@@ -1397,6 +1432,7 @@ export const posts = new Hono<AppEnv>()
           user: user.id,
         });
         if (!post) return c.json({ error: "Not found" }, 404);
+        if (before && flagged) await reportAutomod(id, null, flagged);
         if (before) await announcePostEdit(c, post, before);
         return c.json(serialize(post, viewerOf(c)));
       }
@@ -1473,6 +1509,9 @@ export const posts = new Hono<AppEnv>()
         }
         if (mode !== "off" && patch.assigneeId !== undefined) {
           await setAssignee.run(patch.assigneeId, id);
+        }
+        if (patch.status && patch.status !== status.status) {
+          await createStatusTask(c, id, patch.status);
         }
         if (tagIds !== undefined) {
           await clearPostTags.run(id);

@@ -359,6 +359,9 @@ async function snapshot(origin: string, includeStaff: boolean) {
     changelogEnabled: workspace.changelog_enabled === 1,
     changelogComments: workspace.changelog_comments === 1,
     changelogReactions: workspace.changelog_reactions === 1,
+    installPrompt: workspace.install_prompt === 1,
+    taskOnPlanned: workspace.task_on_planned === 1,
+    taskOnProgress: workspace.task_on_progress === 1,
     changelogRssUrl: workspace.changelog_enabled === 1 ? `${origin}/api/changelog/rss` : null,
     assignmentMode: parseAssignmentMode(workspace.assignment_mode),
     accent: parseAccent(workspace.accent),
@@ -915,6 +918,9 @@ export const settings = new Hono<AppEnv>()
         captchaClear: v.optional(v.picklist(CAPTCHA_KEYED_PROVIDERS)),
         analyticsEnabled: v.optional(v.boolean()),
         analyticsId: v.optional(v.pipe(v.string(), v.trim(), v.regex(MEASUREMENT_ID))),
+        installPrompt: v.optional(v.boolean()),
+        taskOnPlanned: v.optional(v.boolean()),
+        taskOnProgress: v.optional(v.boolean()),
       }),
     ),
     async (c) => {
@@ -1301,6 +1307,8 @@ export const settings = new Hono<AppEnv>()
       }
       const iconProblem = await roleIconError(iconUrl ?? "");
       if (iconProblem) return c.json({ error: iconProblem }, 400);
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       const row = await insertRole.get(name, encodePermissions(permissions), iconUrl ?? "");
       if (!row) return c.json({ error: "Could not create the role." }, 500);
       await recordAudit(c, "role.created", `Created role “${name}”`);
@@ -1389,6 +1397,8 @@ export const settings = new Hono<AppEnv>()
         const iconProblem = await roleIconError(iconUrl);
         if (iconProblem) return c.json({ error: iconProblem }, 400);
       }
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
@@ -1418,6 +1428,8 @@ export const settings = new Hono<AppEnv>()
       if ((await countRoleUsers(id)) > 0) {
         return c.json({ error: "Reassign users before deleting this role." }, 400);
       }
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       await deleteRole.run(id);
       await recordAudit(c, "role.deleted", `Deleted role “${role.name}”`);
       return c.json(await rolesPayload());
@@ -1449,6 +1461,8 @@ export const settings = new Hono<AppEnv>()
           return c.json({ error: "That email already has a staff account." }, 409);
         }
       }
+      const stale = await optionalStepUpError(c, "invite_staff");
+      if (stale) return stale;
       if (await needsOwnerApproval(c.get("user"))) {
         return c.json(await queueInvite(c, email), 202);
       }

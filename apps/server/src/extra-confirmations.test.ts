@@ -98,7 +98,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       staffSession +
         helpers +
         `
-    const all = ["delete_post", "delete_comment", "merge_posts", "suspend_user", "delete_user"];
+    const all = ["delete_post", "delete_comment", "merge_posts", "suspend_user", "delete_user", "invite_staff", "edit_roles", "download_backup", "restore_backup", "maintenance"];
     const create = await send("/api/settings/api-keys", headers, "POST", { name: "Automation", permissions: ["dashboard", "delete_posts", "manage_posts"] });
     assert.equal(create.status, 201, await create.clone().text());
     const keyHeaders = { ...json, Authorization: "Bearer " + (await create.json()).key };
@@ -155,6 +155,43 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           done: async () => (await db.query("SELECT suspended FROM users WHERE id = ?").get(person.id)).suspended === 1,
         };
       },
+      create_role: async () => {
+        const name = "Role " + crypto.randomUUID().slice(0, 6);
+        return {
+          run: () => send("/api/settings/roles", headers, "POST", { name }),
+          done: async () => Boolean(await db.query("SELECT 1 AS found FROM roles WHERE name = ?").get(name)),
+        };
+      },
+      update_role: async () => {
+        const { id } = await db.query("INSERT INTO roles (name) VALUES (?) RETURNING id").get("Old " + crypto.randomUUID().slice(0, 6));
+        return {
+          run: () => send("/api/settings/roles/" + id, headers, "PATCH", { permissions: ["view_tasks"] }),
+          done: async () => (await db.query("SELECT permissions FROM roles WHERE id = ?").get(id)).permissions.includes("view_tasks"),
+        };
+      },
+      delete_role: async () => {
+        const { id } = await db.query("INSERT INTO roles (name) VALUES (?) RETURNING id").get("Gone " + crypto.randomUUID().slice(0, 6));
+        return { run: () => send("/api/settings/roles/" + id, headers, "DELETE"), done: async () => !(await exists("roles", id)) };
+      },
+      invite_staff: async () => {
+        const email = crypto.randomUUID().slice(0, 8) + "@example.test";
+        return {
+          run: () => send("/api/settings/invites", headers, "POST", { email }),
+          done: async () => Boolean(await db.query("SELECT 1 AS found FROM invites WHERE email = ?").get(email)),
+        };
+      },
+      download_backup: async () => {
+        const count = async () => (await db.query("SELECT COUNT(*)::int AS n FROM audit_log WHERE action = 'backup.downloaded'").get()).n;
+        const before = await count();
+        return { run: () => send("/api/backup", headers, "GET"), done: async () => (await count()) > before };
+      },
+      maintenance: async () => {
+        const enabled = !(await (await send("/api/maintenance", headers, "GET")).json()).enabled;
+        return {
+          run: () => send("/api/maintenance", headers, "PUT", { enabled, reason: "" }),
+          done: async () => (await (await send("/api/maintenance", headers, "GET")).json()).enabled === enabled,
+        };
+      },
       wipe_board: async () => {
         const id = await addPost();
         return { run: () => send("/api/boards/" + board.slug + "/wipe", headers, "POST", { confirm: board.slug }), done: async () => !(await exists("posts", id)) };
@@ -170,6 +207,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       await allowed(await action.run());
       assert.equal(await action.done(), true, name + " did not run after a confirmation");
     }
+
+    await stale();
+    await refused(await send("/api/backup/download-check", headers, "POST"));
+    await refused(await send("/api/backup/restore?replace=true", headers, "POST", {}));
+    await fresh();
+    await allowed(await send("/api/backup/download-check", headers, "POST"));
+    assert.equal((await send("/api/backup/restore?replace=true", headers, "POST", {})).status, 400);
+    await db.exec("UPDATE workspace SET maintenance_mode = 0");
 
     await db.query("UPDATE sessions SET confirmed_at = ?").run(now() - 9 * 60);
     const withinWindow = await actions.delete_post();

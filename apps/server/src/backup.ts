@@ -41,6 +41,7 @@ export const BACKUP_TABLES = [
   "board_fields",
   "tags",
   "suggestion_rules",
+  "automod_rules",
   "posts",
   "post_view_roles",
   "post_field_values",

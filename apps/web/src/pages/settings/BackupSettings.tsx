@@ -3,6 +3,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, ErrorText } from "../../components/ui";
 import {
   useBackupStatus,
+  useDownloadBackup,
   useEmailSetupLinks,
   useRestoreBackup,
   useSetupLinks,
@@ -29,6 +30,7 @@ function megabytes(bytes: number) {
 
 export function BackupSettings() {
   const { data: status, isLoading, error } = useBackupStatus();
+  const download = useDownloadBackup();
   const [withUploads, setWithUploads] = useState(false);
 
   if (isLoading) return <p className="py-4 text-[12px] text-muted">Loading…</p>;
@@ -65,10 +67,16 @@ export function BackupSettings() {
           backup is then a zip file.
         </Checkbox>
         <div>
-          <a href={href} className="btn-primary inline-flex h-9 items-center" download>
+          <button
+            type="button"
+            className="btn-primary h-9"
+            disabled={download.isPending}
+            onClick={() => download.mutate(href)}
+          >
             Download backup
-          </a>
+          </button>
         </div>
+        <ErrorText error={download.error} />
       </section>
       <RestoreBackup empty={status.empty} counts={status.counts} />
     </div>

@@ -34,6 +34,7 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |
 | `GET /api/v1/posts/similar?q=` | none | Posts that look like the text you pass. |
 | `GET /api/v1/changelog` | none | Published changelog entries. |
+| `GET /api/v1/comments` | none | Comments across every post the key can see, oldest first. Filters: `postId`, `authorId`, and `since` (Unix seconds, comments from then on). `limit` defaults to 200 and accepts 1 to 200. `offset` starts at zero. Each comment has the same fields as in `GET /api/v1/posts/:id`, plus `postId`. |
 | `GET /api/v1/tasks` | `dashboard` | Staff-only tasks. Filters: `person` (`me`, `none`, or an ID), `status` (including `open`), `priority`, `q` (task or parent title), `title` (the task's own title, exact matches first), and `subtasks=false` (top-level only). `limit` defaults to 200 and accepts 1–200. `offset` starts at zero. `/tasks/counts` returns total, open, overdue, and blocked counts for the same filters. |
 | `POST /api/v1/tasks` | `dashboard` | Create a task. `PATCH /api/v1/tasks/:id` changes status, priority, manager, due date, or blocked reason. `PUT /api/v1/tasks/:id/blockers/:blockerId` marks a task as waiting on another. `PUT /api/v1/tasks/:id/members/:userId` adds a member. |
 | `GET/POST /api/v1/integrations/webhooks` | `manage_settings` | List or create webhooks. |
@@ -56,6 +57,25 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 Workflow statuses (`POST /api/v1/workflow` and `PATCH /api/v1/workflow/:id`) take a built-in icon name, or the URL of an icon from the workspace's icon library (Settings → Icons), such as `/api/uploads/abc123.png`. `GET /api/v1/boards` includes each board's `icon`, which is a built-in icon name, a library icon URL, or an empty string.
 
 Statuses also take `roadmap` (`true` or `false`), which shows the status as a column on the public roadmap, and `description`, up to 80 characters shown under its name there. An empty description uses the default for its stage. Statuses in the planned, in progress, and complete stages are on the roadmap until you change that, and private statuses never are. `GET /api/v1/workflow/roadmap` returns the roadmap page's `title`, `intro`, and whether either was changed (`custom`). `PUT /api/v1/workflow/roadmap` with `manage_settings` sets `{ "title": "What's next", "intro": "" }`; empty values go back to the defaults.
+
+## Settings and workspace areas
+
+Keys with the right permission can read and change these areas, the same as the screens in Settings.
+
+| Endpoint | Permission | What it does |
+| --- | --- | --- |
+| `/api/v1/auto-replies` | `manage_settings` | List, create, change and delete auto-replies. Send `authorId` for a team member, or `persona` with `name` and `avatarUrl` for a custom name. |
+| `/api/v1/automod` | `manage_settings` | Automod patterns. `PATCH` with `defaults` turns the default list on or off, and `/rules` creates, changes and deletes patterns. |
+| `/api/v1/rules` | none to read, `manage_settings` to change | The rules people agree to before posting. |
+| `/api/v1/links` | `manage_settings` | Header and footer links. `GET /api/v1/links/manage` includes the hidden ones. |
+| `/api/v1/icons` | `dashboard` to read, `manage_settings`, `manage_boards` or `manage_roles` to change | The workspace's icon library. |
+| `/api/v1/customize` | `manage_branding` | Branding, custom CSS, seasonal theme and error pages. |
+| `/api/v1/community` | `manage_settings` | Community settings. |
+| `/api/v1/maintenance` | `manage_maintenance` | Read and turn maintenance mode on or off. |
+| `/api/v1/team-board` | `dashboard` | The team board. |
+| `/api/v1/settings/email-policy`, `/email-templates`, `/post-card`, `/discord-embeds` | `manage_settings`, or `manage_branding` for the post card | Email rules and templates, the link preview card, and Discord message layouts. |
+
+A few areas stay in the app on purpose, because they handle credentials or sign-in: sign-in, two-factor and passkeys, account deletion, security settings, API keys, email-in (IMAP) settings, GitHub, Linear, Jira, project management and Discord role connections, and server updates. Manage those from a staff session.
 
 ## Post forms
 

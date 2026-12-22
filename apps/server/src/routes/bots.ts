@@ -143,7 +143,7 @@ const description = v.pipe(
   v.transform(normalizeBio),
   v.maxLength(BIO_LIMIT, BIO_TOO_LONG),
 );
-const avatarUrl = v.pipe(
+export const avatarUrl = v.pipe(
   v.string(),
   v.trim(),
   v.maxLength(200),
@@ -152,7 +152,7 @@ const avatarUrl = v.pipe(
     "Upload a JPEG, PNG, or SVG image.",
   ),
 );
-const botName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(BOT_LIMITS.name));
+export const botName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(BOT_LIMITS.name));
 const roleIds = v.pipe(
   v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
   v.maxLength(50),
@@ -247,7 +247,7 @@ async function checkRoles(actor: SessionUser, ids: number[]): Promise<RoleCheck>
   return { ok: true, roles: found };
 }
 
-async function nameError(name: string, id: number | null) {
+export async function nameError(name: string, id: number | null) {
   const taken = await takenName.get({ name, id });
   if (!taken) return null;
   return taken.kind === "bot"

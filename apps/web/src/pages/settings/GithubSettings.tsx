@@ -94,6 +94,13 @@ export function GithubSettings() {
               className="btn-quiet h-8 px-3"
               disabled={removeSecret.isPending}
               onClick={() => {
+                if (
+                  !confirm(
+                    "Turn off automatic updates? The current GitHub webhook stops working straight away.",
+                  )
+                ) {
+                  return;
+                }
                 createSecret.reset();
                 removeSecret.mutate(undefined, {
                   onError: (cause) => toast({ message: cause.message, tone: "error" }),

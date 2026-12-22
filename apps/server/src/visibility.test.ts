@@ -290,3 +290,46 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "the comments list only returns comments on posts the key can see",
+  () =>
+    withDatabase(
+      fixture +
+        `
+  const posts = { publicPost, staffPost, rolePost, secretPost, membersPost };
+  for (const [kind, id] of Object.entries(posts)) {
+    const res = await send("POST", "/api/posts/" + id + "/comments", headers, { body: "<p>Note on " + kind + "</p>" });
+    assert.equal(res.status, 201, kind);
+  }
+  const viewers = {
+    memberKey: { h: await apiKey(member.id, []), sees: [publicPost, membersPost] },
+    insiderKey: { h: await apiKey(insider.id, []), sees: [publicPost, rolePost, secretPost, membersPost] },
+    outsiderKey: { h: await apiKey(outsider.id, []), sees: [publicPost, membersPost] },
+    staffKeyNoDashboard: { h: await apiKey(staffUser, ["manage_posts"]), sees: [publicPost, membersPost] },
+    staffKey: { h: await apiKey(staffUser, ["dashboard"]), sees: Object.values(posts) },
+  };
+  assert.equal((await get("/api/v1/comments", guest)).status, 401);
+  for (const [name, viewer] of Object.entries(viewers)) {
+    const list = await get("/api/v1/comments", viewer.h);
+    assert.equal(list.status, 200, name);
+    assert.deepEqual(list.body.map((c) => c.postId).sort(), [...viewer.sees].sort(), name);
+    for (const id of Object.values(posts)) {
+      const one = await get("/api/v1/comments?postId=" + id, viewer.h);
+      assert.equal(one.body.length, viewer.sees.includes(id) ? 1 : 0, name + " post " + id);
+    }
+  }
+
+  const all = (await get("/api/v1/comments", viewers.staffKey.h)).body;
+  assert.equal((await get("/api/v1/comments?limit=2", viewers.staffKey.h)).body.length, 2);
+  assert.deepEqual(
+    (await get("/api/v1/comments?limit=2&offset=2", viewers.staffKey.h)).body.map((c) => c.id),
+    all.slice(2, 4).map((c) => c.id),
+  );
+  assert.equal((await get("/api/v1/comments?authorId=" + staffUser, viewers.staffKey.h)).body.length, 5);
+  assert.equal((await get("/api/v1/comments?authorId=" + member.id, viewers.staffKey.h)).body.length, 0);
+  assert.equal((await get("/api/v1/comments?since=" + (Math.floor(Date.now() / 1000) + 3600), viewers.staffKey.h)).body.length, 0);
+  assert.equal((await get("/api/v1/comments?limit=0", viewers.staffKey.h)).status, 400);
+  `,
+    ),
+);

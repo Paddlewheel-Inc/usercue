@@ -150,6 +150,7 @@ export const auth = new Hono<AppEnv>()
       triageBoards: user?.staff ? await triageBoardSlugs(workspace) : [],
       captcha: await captchaSettings(workspace),
       analyticsId: await analyticsMeasurementId(workspace),
+      installPrompt: workspace.install_prompt === 1,
       accent: await workspaceAccent(workspace),
       logoUrl: logos.light,
       logoDarkUrl: logos.dark,

@@ -1,4 +1,10 @@
-import { isDateOnly, isOpenTask, type TaskPriority, type TaskStatus } from "@usercue/shared";
+import {
+  isDateOnly,
+  isOpenTask,
+  type TaskPriority,
+  type TaskStatus,
+  WORK_LIMITS,
+} from "@usercue/shared";
 import * as v from "valibot";
 import { db } from "./db";
 import { addNotification } from "./inbox";
@@ -157,6 +163,39 @@ export async function notifyUsers(
       path: notice.path,
     });
   }
+}
+
+const lockPost = db.query<{ title: string; assignee_id: number | null }>(
+  "SELECT title, assignee_id FROM posts WHERE id = ? FOR UPDATE",
+);
+const findLinkedTask = db.query<{ task_id: number }>(
+  "SELECT task_id FROM task_posts WHERE post_id = ? LIMIT 1",
+);
+const insertPostTask = db.query<{ id: number }>(
+  `INSERT INTO tasks (title, status, manager_id, creator_id, creator_name)
+   VALUES (?, ?, ?, ?, ?) RETURNING id`,
+);
+const linkPostTask = db.query("INSERT INTO task_posts (task_id, post_id) VALUES (?, ?)");
+
+export async function createPostTask(
+  postId: number,
+  status: "todo" | "in_progress",
+  actor: SessionUser,
+) {
+  const post = await lockPost.get(postId);
+  if (!post || (await findLinkedTask.get(postId))) return;
+  const managerId =
+    post.assignee_id && (await isAssignableStaff(post.assignee_id)) ? post.assignee_id : null;
+  const title = clip(post.title, WORK_LIMITS.taskTitle);
+  const task = await insertPostTask.get(title, status, managerId, actor.id, actor.name);
+  if (!task) return;
+  await linkPostTask.run(task.id, postId);
+  await notifyUsers([managerId], actor, {
+    kind: "task",
+    action: "made you the manager of",
+    title,
+    path: `/admin/tasks/${task.id}`,
+  });
 }
 
 export interface LinkedPostRow {
