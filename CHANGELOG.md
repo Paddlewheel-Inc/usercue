@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.10.0]
+
 - Turning off the GitHub webhook and revoking a staff invite now ask first.
 - The box at the top of the feedback board now has a plus button on its right that opens the new suggestion form, so it is easier to see where to post.
 - API: `GET /api/v1/comments` lists comments across all posts the key can see, with `postId`, `authorId` and `since` filters and `limit` and `offset` paging, so you no longer need one request per post. See the API guide.
