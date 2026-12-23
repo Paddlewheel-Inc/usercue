@@ -276,3 +276,32 @@ run("suspending or deleting a bot stops its keys", () =>
   `,
   ),
 );
+
+run("regenerating a bot key replaces its secret and keeps the rest", () =>
+  withDatabase(
+    staffSession +
+      helpers +
+      `
+    const bot = await makeBot("Relay");
+    const other = await makeBot("Other");
+    const created = await makeKey(bot.id, { expiry: "30d" });
+    const path = (botId) => "/api/settings/bots/" + botId + "/keys/" + created.id + "/regenerate";
+    const status = async (key) => (await app.request("/api/v1/me", { headers: bearer(key) })).status;
+    assert.equal((await call(path(other.id), "POST")).status, 404);
+    assert.equal((await app.request("/api/v1" + path(bot.id).slice(4), { method: "POST", headers: bearer(created.key) })).status, 403);
+    const guest = await call(path(bot.id), "POST", undefined, { "Content-Type": "application/json" });
+    assert.ok([401, 403].includes(guest.status));
+    assert.equal(await status(created.key), 200);
+
+    const res = await call(path(bot.id), "POST");
+    assert.equal(res.status, 200, await res.clone().text());
+    const next = await res.json();
+    assert.equal(next.id, created.id);
+    assert.equal(next.expiresAt, created.expiresAt);
+    assert.equal(await status(created.key), 401);
+    assert.equal(await status(next.key), 200);
+    const audit = await db.query("SELECT action FROM audit_log WHERE action = 'bot.key_regenerated'").all();
+    assert.equal(audit.length, 1);
+  `,
+  ),
+);

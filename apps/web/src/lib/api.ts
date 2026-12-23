@@ -77,6 +77,8 @@ export const apiKeys = {
         json,
       }),
     ),
+  regenerate: (id: number) =>
+    unwrap(api.settings["api-keys"][":id"].regenerate.$post({ param: { id: String(id) } })),
   revoke: (id: number) =>
     unwrap(api.settings["api-keys"][":id"].$delete({ param: { id: String(id) } })),
 };

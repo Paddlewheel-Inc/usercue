@@ -12,7 +12,14 @@ import { BotBadge } from "../../components/BotBadge";
 import { Plus, Trash } from "../../components/icons";
 import { SectionHead } from "../../components/SectionHead";
 import { Select } from "../../components/Select";
-import { Avatar, Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
+import {
+  Avatar,
+  Checkbox,
+  CopyField,
+  ErrorText,
+  scrollToCentre,
+  useToast,
+} from "../../components/ui";
 import { UPLOAD_FAILED, uploadImage } from "../../lib/api";
 import {
   type Bot,
@@ -21,6 +28,7 @@ import {
   useCreateBot,
   useCreateBotKey,
   useDeleteBot,
+  useRegenerateBotKey,
   useRevokeBotKey,
   useUpdateBot,
 } from "../../lib/botQueries";
@@ -455,6 +463,7 @@ function EditBot({ bot, roles, onDone }: { bot: Bot; roles: BotRole[]; onDone: (
 
 function BotKeys({ bot }: { bot: Bot }) {
   const create = useCreateBotKey();
+  const regenerate = useRegenerateBotKey();
   const revoke = useRevokeBotKey();
   const toast = useToast();
   const [name, setName] = useState("");
@@ -477,6 +486,20 @@ function BotKeys({ bot }: { bot: Bot }) {
     );
   }
 
+  function regenerateKey(keyId: number, keyName: string) {
+    if (!confirm(`Regenerate “${keyName}”? The current key stops working straight away.`)) return;
+    regenerate.mutate(
+      { id: bot.id, keyId },
+      {
+        onSuccess: (result) => {
+          setCreated({ name: result.name, value: result.key });
+          regenerate.reset();
+        },
+        onError: (cause) => toast({ message: cause.message, tone: "error" }),
+      },
+    );
+  }
+
   function revokeKey(keyId: number, keyName: string) {
     if (!confirm(`Revoke “${keyName}”? Anything using this key stops working.`)) return;
     revoke.mutate(
@@ -491,7 +514,11 @@ function BotKeys({ bot }: { bot: Bot }) {
   return (
     <div className="flex flex-col gap-4 sm:pl-11">
       {created && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-accent-soft p-4">
+        <div
+          key={created.value}
+          ref={scrollToCentre}
+          className="flex flex-col gap-3 rounded-2xl bg-accent-soft p-4"
+        >
           <div className="flex items-start gap-2.5">
             <div className="min-w-0 flex-1">
               <h3 className="text-[13px] font-medium">{created.name} is ready</h3>
@@ -512,7 +539,7 @@ function BotKeys({ bot }: { bot: Bot }) {
           {bot.keys.map((key) => (
             <li
               key={key.id}
-              className="flex min-w-0 items-start gap-3 rounded-xl bg-hover/40 px-3 py-2"
+              className="flex min-w-0 flex-col gap-1 rounded-xl bg-hover/40 px-3 py-2 sm:flex-row sm:items-start sm:gap-3"
             >
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2">
@@ -534,14 +561,26 @@ function BotKeys({ bot }: { bot: Bot }) {
                   {key.allowedIps.length > 0 && ` · only from ${key.allowedIps.join(", ")}`}
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn-quiet h-7 shrink-0 px-2.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
-                disabled={revoke.isPending}
-                onClick={() => revokeKey(key.id, key.name)}
-              >
-                Revoke
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {!key.expired && (
+                  <button
+                    type="button"
+                    className="btn-quiet h-7 px-2.5"
+                    disabled={regenerate.isPending}
+                    onClick={() => regenerateKey(key.id, key.name)}
+                  >
+                    Regenerate
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-quiet h-7 px-2.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+                  disabled={revoke.isPending}
+                  onClick={() => revokeKey(key.id, key.name)}
+                >
+                  Revoke
+                </button>
+              </div>
             </li>
           ))}
         </ul>

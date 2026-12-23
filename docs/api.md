@@ -10,6 +10,8 @@ Keys can be set to expire after 7 days, 30 days, 90 days, or a year, or to never
 
 A key can also be limited to IP addresses or CIDR ranges, IPv4 or IPv6 (for example `203.0.113.7`, `10.0.0.0/8`, or `2001:db8::/32`). Add them under **Allowed IP addresses** when you create or edit the key, or send `allowedIps` to `POST /api/settings/api-keys` or `PATCH /api/settings/api-keys/:id`. Requests from any other address return `403`. An empty list allows any address. Behind a reverse proxy, the address comes from `X-Forwarded-For` only when the proxy is listed in `TRUSTED_PROXY_IPS`, the same rule rate limits use.
 
+To replace a key's secret, select **Regenerate** on it or send `POST /api/settings/api-keys/:id/regenerate`. The response has the new `key` once, and the old one stops working straight away. The name, permissions, expiry and allowed addresses stay the same. You can only regenerate your own keys, and an expired key returns `404`.
+
 Scoped and expiring keys can perform their assigned operations until expiry. Manage credentials from a staff session or with a non-expiring key that has all of its owner's permissions.
 
 ## Useful endpoints
@@ -134,6 +136,7 @@ Posts and comments have `authorKind`: `person`, `bot`, or `guest`. `GET /api/v1/
 | `PATCH /api/settings/bots/:id` | `manage_bots` | Change `name`, `avatarUrl`, `description`, `roleIds` or `suspended`. |
 | `DELETE /api/settings/bots/:id` | `manage_bots` | Delete the bot and its keys. Its posts and comments stay. |
 | `POST /api/settings/bots/:id/keys` | `manage_bots` | Make a key with `name`, `expiry` and `allowedIps`. The key is returned once. A bot can have up to 20 keys. |
+| `POST /api/settings/bots/:id/keys/:keyId/regenerate` | `manage_bots` | Replace the key's secret and keep its name, expiry and allowed addresses. The old secret stops working. The new key is returned once. An expired key returns `404`. |
 | `DELETE /api/settings/bots/:id/keys/:keyId` | `manage_bots` | Revoke one of the bot's keys. |
 
 ## Warnings

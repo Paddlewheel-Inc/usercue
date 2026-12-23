@@ -107,6 +107,15 @@ export function useUpdateApiKey() {
   });
 }
 
+export function useRegenerateApiKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => withStepUp(() => apiKeys.regenerate(id)),
+    gcTime: 0,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
+  });
+}
+
 export function useRevokeApiKey() {
   const qc = useQueryClient();
   return useMutation({

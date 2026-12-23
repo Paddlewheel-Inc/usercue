@@ -12,6 +12,7 @@
 - The SVG templates in Settings, Branding, now start from the same layout as the default cards. In the post card, a rectangle with `text-anchor` set to `middle` or `end` centres or right-aligns its text.
 - Auto-replies can post under a custom name and picture instead of a team member, without creating an account. In Settings, Auto-replies, choose Custom name under Post as.
 - Editor: link a published changelog update from a suggestion, comment, changelog entry or staff bio. Select Reference an update in the toolbar, next to Reference a suggestion, and search by title.
+- API keys: select Regenerate on a key in Settings, API keys, or on a bot's key in Settings, Bots, to get a new secret without setting the key up again. The old one stops working straight away, and the name, permissions, expiry and allowed addresses stay the same. It asks you to confirm it's you, and you can only regenerate your own keys and those of bots you manage.
 - The changelog has a Calendar view next to History. It shows each update on the day it was published, and staff also see scheduled ones. Select an update to open it.
 - Tasks: UserCue can create a linked task when a suggestion becomes planned or in progress. Turn on either in Settings, General, Tasks from suggestions. Both are off by default.
 - Phones: people who open the site in a phone browser see a short note on adding it to their home screen, once. Turn it off in Settings, General, Home screen app.

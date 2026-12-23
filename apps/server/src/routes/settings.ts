@@ -98,6 +98,8 @@ export const allowedIpsInput = v.pipe(
 );
 export const ipRuleError = (value: string) =>
   `“${value}” is not an IP address or CIDR range, like 203.0.113.7 or 2001:db8::/32.`;
+export const KEY_NOT_REGENERATED =
+  "This key has expired or no longer exists. Create a new key instead.";
 const countEnabledProviders = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_providers WHERE enabled = 1",
 );
@@ -148,6 +150,15 @@ const updateApiKey = db.query<ApiKeyRow>(
        allowed_ips = COALESCE(?::text, allowed_ips),
        last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ? AND user_id = ?
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
+             allowed_ips`,
+);
+const regenerateApiKey = db.query<ApiKeyRow>(
+  `UPDATE api_keys
+   SET key_hash = ?, last_used_at = NULL,
+       last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE id = ? AND user_id = ?
+     AND (expires_at IS NULL OR expires_at > EXTRACT(EPOCH FROM NOW())::BIGINT)
    RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
              allowed_ips`,
 );
@@ -811,6 +822,39 @@ export const settings = new Hono<AppEnv>()
       if (!row) return c.json({ error: "API key not found" }, 404);
       await recordAudit(c, "api_key.updated", `Updated API key “${row.name}”`);
       return c.json(serializeApiKey(row, { name: user.name, avatarUrl: user.avatarUrl }, true));
+    },
+  )
+
+  .post(
+    "/api-keys/:id/regenerate",
+    requireTeam,
+    requireKeyAdmin,
+    vValidator(
+      "param",
+      v.object({
+        id: v.pipe(
+          v.string(),
+          v.transform(Number),
+          v.integer(),
+          v.minValue(1),
+          v.maxValue(Number.MAX_SAFE_INTEGER),
+        ),
+      }),
+    ),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+      const stale = await stepUpError(c);
+      if (stale) return stale;
+      const key = `uc_${randomToken(32)}`;
+      const row = await regenerateApiKey.get(hashSecret(key), c.req.valid("param").id, user.id);
+      if (!row) return c.json({ error: KEY_NOT_REGENERATED }, 404);
+      await recordAudit(c, "api_key.regenerated", `Regenerated API key “${row.name}”`);
+      return c.json({
+        ...serializeApiKey(row, { name: user.name, avatarUrl: user.avatarUrl }, true),
+        key,
+      });
     },
   )
 
