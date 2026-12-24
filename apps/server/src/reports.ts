@@ -61,10 +61,7 @@ const listModerators = db.query<{ id: number }>(
 );
 
 export type CreateResult =
-  | { kind: "created"; id: number }
-  | { kind: "missing" }
-  | { kind: "own" }
-  | { kind: "duplicate" };
+  { kind: "created"; id: number } | { kind: "missing" } | { kind: "own" } | { kind: "duplicate" };
 
 export async function findTarget(target: ReportTarget): Promise<TargetRow | undefined> {
   return target.commentId
