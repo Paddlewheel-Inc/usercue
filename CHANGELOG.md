@@ -14,6 +14,7 @@
 - Editor: link a published changelog update from a suggestion, comment, changelog entry or staff bio. Select Reference an update in the toolbar, next to Reference a suggestion, and search by title.
 - API keys: select Regenerate on a key in Settings, API keys, or on a bot's key in Settings, Bots, to get a new secret without setting the key up again. The old one stops working straight away, and the name, permissions, expiry and allowed addresses stay the same. It asks you to confirm it's you, and you can only regenerate your own keys and those of bots you manage.
 - Branding: a custom browser icon no longer flashes the UserCue icon first when you refresh a page.
+- Branding: Download template under Link preview now saves the SVG in every browser. Some browsers saved a web page with an SVG name instead.
 - The changelog has a Calendar view next to History. It shows each update on the day it was published, and staff also see scheduled ones. Select an update to open it.
 - Tasks: UserCue can create a linked task when a suggestion becomes planned or in progress. Turn on either in Settings, General, Tasks from suggestions. Both are off by default.
 - Phones: people who open the site in a phone browser see a short note on adding it to their home screen, once. Turn it off in Settings, General, Home screen app.
