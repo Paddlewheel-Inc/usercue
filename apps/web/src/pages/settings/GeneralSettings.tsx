@@ -115,9 +115,50 @@ export function GeneralSettings() {
         <ErrorText error={save.error} />
       </section>
 
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Tasks from suggestions</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Create a linked task when a suggestion moves. The person assigned to the suggestion
+            manages it. Suggestions that already have a task don't get another.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.taskOnPlanned}
+          disabled={save.isPending}
+          onChange={(taskOnPlanned) => save.mutate({ taskOnPlanned })}
+        >
+          When it becomes planned
+        </Checkbox>
+        <Checkbox
+          checked={data.taskOnProgress}
+          disabled={save.isPending}
+          onChange={(taskOnProgress) => save.mutate({ taskOnProgress })}
+        >
+          When it becomes in progress
+        </Checkbox>
+      </section>
+
       <TriageSettings />
 
       <VotingSettings />
+
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Home screen app</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            People on a phone see a short note on how to add this site to their home screen. It goes
+            away for good once they close it.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.installPrompt}
+          disabled={save.isPending}
+          onChange={(installPrompt) => save.mutate({ installPrompt })}
+        >
+          Suggest adding the site to the home screen
+        </Checkbox>
+      </section>
 
       <UploadSettings />
     </div>

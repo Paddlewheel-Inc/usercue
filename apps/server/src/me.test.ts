@@ -28,7 +28,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       customerTags: false, customerTagsRequired: false, changelogEnabled: false, staffPageEnabled: false,
       liveUpdates: true, uploadLimits: { imageBytes: 1500000, videoBytes: 32000000 }, assignmentMode: "off",
       aiEnabled: false, triageBoards: [], captcha: captcha(null, false, false), analyticsId: null,
-      accent: "pink", logoUrl: null, logoDarkUrl: null, siteName: "UserCue", faviconUrl: "/usercue.svg",
+      installPrompt: true, accent: "pink", logoUrl: null, logoDarkUrl: null, siteName: "UserCue", faviconUrl: "/usercue.svg",
       hideBranding: false,
       errorPages: { notFound: { enabled: false, title: "", message: "" }, error: { title: "", message: "" } },
       customCss: null, season: { theme: "off", hats: true, effects: true }, recapEnabled: true,
@@ -66,7 +66,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       customerTags: true, customerTagsRequired: true, changelogEnabled: true, staffPageEnabled: true,
       liveUpdates: true, uploadLimits: { imageBytes: 3000000, videoBytes: 100000000 }, assignmentMode: "auto",
       aiEnabled: false, triageBoards: [], captcha: captcha("altcha", true, true), analyticsId: "G-TEST123",
-      accent: "#aabbcc", logoUrl: "https://cdn.example.test/logo.png", logoDarkUrl: null,
+      installPrompt: true, accent: "#aabbcc", logoUrl: "https://cdn.example.test/logo.png", logoDarkUrl: null,
       siteName: "Acme feedback", faviconUrl: "https://cdn.example.test/icon.png", hideBranding: true,
       errorPages: {
         notFound: { enabled: true, title: "Lost", message: "Nothing here" },

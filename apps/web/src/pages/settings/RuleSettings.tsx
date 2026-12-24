@@ -14,6 +14,7 @@ import {
   useTags,
   useUpdateRule,
 } from "../../lib/queries";
+import { AutomodSettings } from "./AutomodSettings";
 
 type Tag = { id: number; name: string; color: string };
 type BoardRef = { id: number; name: string };
@@ -274,6 +275,8 @@ export function RuleSettings() {
         )}
         <ErrorText error={remove.error} />
       </section>
+
+      <AutomodSettings />
     </div>
   );
 }

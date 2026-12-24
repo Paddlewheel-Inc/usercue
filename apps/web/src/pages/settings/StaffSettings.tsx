@@ -163,7 +163,11 @@ export function StaffSettings() {
                 <button
                   type="button"
                   className="btn-quiet h-7 px-2.5"
-                  onClick={() => revoke.mutate(row.id)}
+                  onClick={() => {
+                    if (confirm(`Revoke the invite for ${row.email}? Their link stops working.`)) {
+                      revoke.mutate(row.id);
+                    }
+                  }}
                 >
                   Revoke
                 </button>

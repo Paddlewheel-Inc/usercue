@@ -77,6 +77,8 @@ export const apiKeys = {
         json,
       }),
     ),
+  regenerate: (id: number) =>
+    unwrap(api.settings["api-keys"][":id"].regenerate.$post({ param: { id: String(id) } })),
   revoke: (id: number) =>
     unwrap(api.settings["api-keys"][":id"].$delete({ param: { id: String(id) } })),
 };
@@ -123,11 +125,18 @@ export async function restoreBackup(file: File, replace: boolean) {
   const body = (await res.json().catch(() => null)) as {
     ok?: boolean;
     error?: string;
+    code?: string;
+    method?: string;
     rows?: Record<string, number>;
     uploads?: number;
   } | null;
   if (!res.ok || !body?.ok) {
-    throw new ApiError(body?.error ?? "Could not restore the backup", res.status);
+    throw new ApiError(
+      body?.error ?? "Could not restore the backup",
+      res.status,
+      body?.code,
+      body?.method,
+    );
   }
   return { rows: body.rows ?? {}, uploads: body.uploads ?? 0 };
 }

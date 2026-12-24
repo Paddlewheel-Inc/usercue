@@ -1,4 +1,5 @@
 import { type BoardVisibility, LIMITS, stripHtml } from "@usercue/shared";
+import { matchAutomod, reportAutomod } from "./automod";
 import { db } from "./db";
 import { inboundAllowList, recipientAllowed } from "./inboundfilter";
 import { createIntakePost } from "./intake";
@@ -183,6 +184,11 @@ export async function ingest(received: ReceivedEmail): Promise<InboundActivity> 
   const title = cleanSubject(email.subject ?? "");
   const authorName = clip(sender.name, LIMITS.name);
 
+  const match = await matchAutomod("posts", [title, body, authorName]);
+  if (match?.action === "block") {
+    return outcome(false, `Ignored a message from ${sender.email}: blocked by automod.`);
+  }
+
   const id = await createIntakePost({
     boardId: board.id,
     title,
@@ -191,6 +197,8 @@ export async function ingest(received: ReceivedEmail): Promise<InboundActivity> 
     authorId: null,
     voterId: `email:${hashSecret(sender.email).slice(0, 32)}`,
   });
+
+  if (match) await reportAutomod(id, null, match);
 
   const created = outcome(true, `Created request #${id} on ${board.name} from ${sender.email}.`);
   const origin = jobOrigin();

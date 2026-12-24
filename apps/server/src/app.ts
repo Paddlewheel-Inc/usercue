@@ -17,6 +17,7 @@ import { account } from "./routes/account";
 import { ai } from "./routes/ai";
 import { appAuth, appSignInSettingsRoutes, ssoPages } from "./routes/appSignIn";
 import { auth } from "./routes/auth";
+import { automod } from "./routes/automod";
 import { autoReplies } from "./routes/autoReplies";
 import { backup } from "./routes/backup";
 import { boardForms } from "./routes/boardForms";
@@ -25,6 +26,7 @@ import { bots } from "./routes/bots";
 import { captcha } from "./routes/captcha";
 import { changelog } from "./routes/changelog";
 import { changelogSubscribers } from "./routes/changelogSubscribers";
+import { comments } from "./routes/comments";
 import { community } from "./routes/community";
 import { customize } from "./routes/customize";
 import { discordEmbeds } from "./routes/discordEmbeds";
@@ -97,15 +99,29 @@ const publicApi = new Hono<AppEnv>()
   .route("/posts", follows)
   .route("/posts", postVisibility)
   .route("/posts", posts)
+  .route("/comments", comments)
   .route("/tags", tags)
   .route("/settings", health)
   .route("/settings/app-sign-in", appSignInSettingsRoutes)
   .route("/settings/bots", bots)
   .route("/settings", warnings)
+  .route("/settings", emailPolicy)
+  .route("/settings", emailTemplates)
+  .route("/settings", postCard)
+  .route("/settings", discordEmbeds)
   .route("/settings", settings)
   .route("/integrations", integrations)
   .route("/changelog", changelog)
   .route("/tasks", tasks)
+  .route("/team-board", teamBoard)
+  .route("/auto-replies", autoReplies)
+  .route("/rules", rules)
+  .route("/automod", automod)
+  .route("/links", links)
+  .route("/icons", icons)
+  .route("/customize", customize)
+  .route("/community", community)
+  .route("/maintenance", maintenance)
   .route("/staff-page", staffPage)
   .route("/auth", oauthProviders)
   .route("/backup", backup)
@@ -174,6 +190,7 @@ const api = new Hono<AppEnv>()
   .route("/tags", tags)
   .route("/auto-replies", autoReplies)
   .route("/rules", rules)
+  .route("/automod", automod)
   .route("/staff-page", staffPage)
   .route("/recap", recap)
   .route("/uploads", uploads)

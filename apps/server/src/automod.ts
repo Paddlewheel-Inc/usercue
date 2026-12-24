@@ -1,0 +1,131 @@
+import { type AutomodAction, type AutomodTarget, stripHtml } from "@usercue/shared";
+import type { Context } from "hono";
+import { db } from "./db";
+import type { AppEnv } from "./middleware";
+import { createReport } from "./reports";
+import { hasPermission } from "./roles";
+
+const DEFAULT_PATTERNS = [
+  "\\b(mother)?f+u+c+k+\\w*",
+  "\\b(bull)?s+h+i+t+(s|ty|ter|head|heads)?\\b",
+  "\\bb+i+t+c+h+(es|y)?\\b",
+  "\\bcunts?\\b",
+  "\\b(ass|arse)holes?\\b",
+  "\\bwank(er|ers|ing)?\\b",
+  "\\bdickheads?\\b",
+  "\\bn+i+g+g+(e+r+|a+)s?\\b",
+  "\\bfag+ots?\\b",
+  "\\bretard(s|ed)?\\b",
+  "\\bkikes?\\b",
+  "\\btrann(y|ies)\\b",
+  "\\b(kill yourself|kys)\\b",
+  "\\bfree (discord )?nitro\\b",
+];
+
+interface StoredRule {
+  pattern: string;
+  action: AutomodAction;
+}
+
+const enabledRules = db.query<StoredRule>(
+  `SELECT pattern, action FROM automod_rules
+   WHERE enabled = 1 AND applies_to IN ('all', ?) ORDER BY id`,
+);
+const defaultsOn = db.query<{ automod_defaults: number }>(
+  "SELECT automod_defaults FROM workspace WHERE id = 1",
+);
+const matchRules = db.query<StoredRule>(
+  `SELECT r.pattern, r.action
+   FROM jsonb_to_recordset($rules::text::jsonb) AS r(pattern text, expression text, action text)
+   WHERE $text::text ~* r.expression
+   ORDER BY r.action = 'block' DESC
+   LIMIT 1`,
+);
+const tryPattern = db.query<{ empty: boolean }>("SELECT '' ~* ?::text AS empty");
+
+const HIDDEN = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
+
+// Postgres runs the match because a statement timeout can stop a slow pattern. It spells \b as \y.
+const toExpression = (pattern: string) =>
+  pattern.replace(/\\([\s\S])/g, (match, char: string) =>
+    char === "b" ? "\\y" : char === "B" ? "\\Y" : match,
+  );
+
+const limited = <T>(run: () => Promise<T>) =>
+  db.transaction(async () => {
+    await db.exec("SET LOCAL statement_timeout = '500ms'");
+    return run();
+  });
+
+const unwrapPattern = (value: string) => /^\/(.+)\/[a-z]*$/s.exec(value)?.[1] ?? value;
+
+export async function readPattern(value: string) {
+  const pattern = unwrapPattern(value.trim());
+  try {
+    const row = await limited(() => tryPattern.get(toExpression(pattern)));
+    if (row?.empty) return { error: "That pattern matches everything. Make it more specific." };
+  } catch {
+    return { error: "That pattern isn't valid. Check its brackets and symbols, then try again." };
+  }
+  return { pattern };
+}
+
+const linkTargets = (html: string) =>
+  [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
+
+export async function matchAutomod(target: Exclude<AutomodTarget, "all">, parts: string[]) {
+  const rules = await enabledRules.all(target);
+  if ((await defaultsOn.get())?.automod_defaults === 1) {
+    rules.push(...DEFAULT_PATTERNS.map((pattern) => ({ pattern, action: "block" as const })));
+  }
+  if (!rules.length) return null;
+  const text = parts
+    .flatMap((part) => [stripHtml(part), ...linkTargets(part)])
+    .join("\n")
+    .normalize("NFKC")
+    .replace(HIDDEN, "");
+  try {
+    const match = await limited(() =>
+      matchRules.get({
+        rules: JSON.stringify(
+          rules.map((rule) => ({ ...rule, expression: toExpression(rule.pattern) })),
+        ),
+        text,
+      }),
+    );
+    return match ?? null;
+  } catch (error) {
+    console.error("automod check failed", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+export async function checkAutomod(
+  c: Context<AppEnv>,
+  target: Exclude<AutomodTarget, "all">,
+  parts: string[],
+) {
+  if (hasPermission(c.get("user")?.permissions, "skip_automod")) return null;
+  return matchAutomod(target, parts);
+}
+
+export const automodRefusal = (c: Context<AppEnv>) =>
+  c.json(
+    {
+      error:
+        "This wasn't posted because it contains something this workspace doesn't allow. Edit it and try again.",
+    },
+    400,
+  );
+
+export async function reportAutomod(postId: number, commentId: number | null, match: StoredRule) {
+  await createReport({
+    postId,
+    commentId,
+    reporterKey: "automod",
+    reporterId: null,
+    reporterName: "Automod",
+    reason: "inappropriate",
+    details: `Matched ${match.pattern}`,
+  });
+}

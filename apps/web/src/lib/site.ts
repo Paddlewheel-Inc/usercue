@@ -4,4 +4,7 @@ export function applyFavicon(faviconUrl: string) {
     icon.removeAttribute("type");
     icon.href = faviconUrl;
   }
+  try {
+    localStorage.setItem("usercue-favicon", faviconUrl);
+  } catch {}
 }

@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [1.10.0]
+
+- Turning off the GitHub webhook and revoking a staff invite now ask first.
+- The box at the top of the feedback board now has a plus button on its right that opens the new suggestion form, so it is easier to see where to post.
+- API: `GET /api/v1/comments` lists comments across all posts the key can see, with `postId`, `authorId` and `since` filters and `limit` and `offset` paging, so you no longer need one request per post. See the API guide.
+- API keys can now manage more of the workspace: auto-replies, suggestion rules, automod, links, the icon library, branding, community settings, maintenance mode, the team board, and the email policy, email template, link preview card and Discord message settings. Each needs the same permission as its screen in Settings. See Settings and workspace areas in the API guide.
+- Automod: check suggestions and comments before they are posted, in Settings, Rules. Add regular expressions that block a message or post it and report it to Reports, and turn on an optional default list for common English swearing, slurs and scams. Roles and API keys with the new Skip automod permission are not checked. Existing roles and keys with Dashboard get it once, and you can change that in Settings, Roles. Everything is off until you add a pattern or turn the list on.
+- The SVG templates in Settings, Branding, now start from the same layout as the default cards. In the post card, a rectangle with `text-anchor` set to `middle` or `end` centres or right-aligns its text.
+- Auto-replies can post under a custom name and picture instead of a team member, without creating an account. In Settings, Auto-replies, choose Custom name under Post as.
+- Editor: link a published changelog update from a suggestion, comment, changelog entry or staff bio. Select Reference an update in the toolbar, next to Reference a suggestion, and search by title.
+- API keys: select Regenerate on a key in Settings, API keys, or on a bot's key in Settings, Bots, to get a new secret without setting the key up again. The old one stops working straight away, and the name, permissions, expiry and allowed addresses stay the same. It asks you to confirm it's you, and you can only regenerate your own keys and those of bots you manage.
+- Branding: a custom browser icon no longer flashes the UserCue icon first when you refresh a page.
+- Branding: Download template under Link preview now saves the SVG in every browser. Some browsers saved a web page with an SVG name instead.
+- The changelog has a Calendar view next to History. It shows each update on the day it was published, and staff also see scheduled ones. Select an update to open it.
+- Tasks: UserCue can create a linked task when a suggestion becomes planned or in progress. Turn on either in Settings, General, Tasks from suggestions. Both are off by default.
+- Phones: people who open the site in a phone browser see a short note on adding it to their home screen, once. Turn it off in Settings, General, Home screen app.
+- Security: owners can pick five more actions that ask staff to confirm it's them, in Settings, Security: inviting staff by email, changing roles, downloading a backup, restoring a backup, and turning maintenance mode on or off. All are off by default.
+
 ## [1.9.0]
 
 - Admin commands: locked out of your own install? Run `sudo usercue help` on the server to list accounts, print a password reset link or set a new password, turn off two-factor, sign someone out, make someone an owner, or suspend and unsuspend accounts. It works without email set up. Each change shows in the audit log as Server console. Existing installs get the command with their next update. See Admin commands in the self-hosting docs.

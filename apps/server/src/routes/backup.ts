@@ -29,6 +29,7 @@ import {
   setupLinks,
 } from "../restoreAccess";
 import { hasOwnerRole } from "../roles";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
   extractZipEntry,
@@ -65,11 +66,18 @@ export const backup = new Hono<AppEnv>()
     });
   })
 
+  .post("/download-check", requireOwner, async (c) => {
+    const stale = await optionalStepUpError(c, "download_backup");
+    return stale ?? c.json({ ok: true as const });
+  })
+
   .get(
     "/",
     requireOwner,
     vValidator("query", v.object({ uploads: v.optional(v.picklist(["true", "false"]), "false") })),
     async (c) => {
+      const stale = await optionalStepUpError(c, "download_backup");
+      if (stale) return stale;
       const withUploads = c.req.valid("query").uploads === "true";
       const { document, files, release } = await exportBackup(withUploads);
       try {
@@ -109,6 +117,8 @@ export const backup = new Hono<AppEnv>()
     async (c) => {
       const user = c.get("user");
       if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const stale = await optionalStepUpError(c, "restore_backup");
+      if (stale) return stale;
       const max = env.restoreMaxBytes;
       const declared = Number(c.req.header("content-length") ?? "0");
       if (declared > max) return c.json({ error: tooLarge(max) }, 413);

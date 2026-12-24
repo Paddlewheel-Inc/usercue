@@ -5,6 +5,7 @@ import { Analytics } from "./components/Analytics";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { CookieNotice } from "./components/CookieNotice";
 import { ExternalLinkNotice } from "./components/ExternalLinkNotice";
+import { InstallPrompt } from "./components/InstallPrompt";
 import { MaintenancePage } from "./components/Maintenance";
 import { PublicLayout } from "./components/PublicLayout";
 import { StepUpDialog } from "./components/StepUpDialog";
@@ -390,6 +391,7 @@ export function App() {
       <StepUpDialog />
       <ConfirmDialog />
       <CookieNotice />
+      <InstallPrompt />
       <ExternalLinkNotice />
     </>
   );

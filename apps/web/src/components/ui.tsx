@@ -431,6 +431,10 @@ export function LoadError({
   );
 }
 
+export function scrollToCentre(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "center" });
+}
+
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? (
     <p role="alert" className="text-xs text-rose-500">

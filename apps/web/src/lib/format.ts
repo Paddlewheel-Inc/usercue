@@ -48,15 +48,19 @@ export function excerpt(text: string, max = 96): string {
 }
 
 const POST_HREF = /^\/(?:p|post)\/(\d+)$/;
+const CHANGELOG_HREF = /^\/changelog\/(\d+)$/;
 
-export function postIdFromHref(href: string): number | undefined {
+export const postIdFromHref = (href: string) => idFromHref(href, POST_HREF);
+export const changelogIdFromHref = (href: string) => idFromHref(href, CHANGELOG_HREF);
+
+function idFromHref(href: string, pattern: RegExp): number | undefined {
   const path = href.trim();
-  const local = POST_HREF.exec(path);
+  const local = pattern.exec(path);
   if (local) return Number(local[1]);
   try {
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin) return undefined;
-    const match = POST_HREF.exec(url.pathname);
+    const match = pattern.exec(url.pathname);
     return match ? Number(match[1]) : undefined;
   } catch {
     return undefined;

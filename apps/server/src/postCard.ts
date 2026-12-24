@@ -13,19 +13,23 @@ const VARIABLES = {
   site: { size: 32, weight: 600 },
 };
 
+const ALIGN: Record<string, string> = { middle: "center", end: "flex-end" };
+
 type Variable = keyof typeof VARIABLES;
 export type PostCardValues = Record<Variable, string>;
 type Fonts = Parameters<typeof satori>[1]["fonts"];
 
 export const STARTER_POST_CARD = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#141210"/>
-  <rect x="64" y="64" width="12" height="40" fill="#ff2b87"/>
-  <rect id="status" x="92" y="66" width="400" height="40" fill="#ff2b87"/>
-  <rect id="board" x="736" y="66" width="400" height="40" fill="#a8a29e"/>
-  <rect id="title" x="64" y="160" width="1072" height="160" fill="#f5f3f0"/>
-  <rect id="description" x="64" y="350" width="1072" height="130" fill="#b8b2ac"/>
-  <rect id="author" x="64" y="526" width="520" height="40" fill="#a8a29e"/>
-  <rect id="site" x="736" y="526" width="400" height="44" fill="#f5f3f0"/>
+  <rect x="64" y="64" width="200" height="50" rx="25" fill="#ff2b87"/>
+  <rect id="status" x="76" y="73" width="176" height="33" text-anchor="middle" fill="#ffffff"/>
+  <rect id="board" x="280" y="73" width="856" height="33" fill="#a8a29e"/>
+  <rect id="title" x="64" y="154" width="1072" height="156" fill="#f5f3f0"/>
+  <rect id="description" x="64" y="332" width="1072" height="110" fill="#b8b2ac"/>
+  <text x="64" y="555" font-family="Geist" font-size="28" fill="#a8a29e">by</text>
+  <rect id="author" x="104" y="529" width="480" height="36" fill="#a8a29e"/>
+  <rect id="site" x="600" y="527" width="486" height="40" text-anchor="end" fill="#f5f3f0"/>
+  <rect x="1100" y="528" width="36" height="36" rx="9" fill="#ff2b87"/>
 </svg>
 `;
 
@@ -55,12 +59,14 @@ async function textBox(tag: string, name: Variable, value: string, fonts: Fonts,
   if (!(width > 0 && height > 0 && width <= 2400 && height <= 1260)) return tag;
   const { size, weight } = VARIABLES[name];
   const fill = attribute(tag, "fill");
+  const align = ALIGN[attribute(tag, "text-anchor") ?? ""] ?? "flex-start";
   const box = await satori(
     {
       type: "div",
       props: {
         style: {
           display: "flex",
+          justifyContent: align,
           width,
           height,
           overflow: "hidden",

@@ -17,6 +17,7 @@ import { Hono } from "hono";
 import { etag } from "hono/etag";
 import * as v from "valibot";
 import { announceChangelog, refreshChangelog } from "../announce";
+import { automodRefusal, checkAutomod } from "../automod";
 import { claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { db } from "../db";
 import { forgetPublishedUpdates } from "../embed";
@@ -837,6 +838,8 @@ export const changelog = new Hono<AppEnv>()
         return c.json({ error: "Not found" }, 404);
       const clean = cleanBody(c.req.valid("json").body);
       if (!clean) return c.json({ error: "Comment cannot be empty" }, 400);
+      if ((await checkAutomod(c, "comments", [clean]))?.action === "block")
+        return automodRefusal(c);
       const cooldown = await cooldownFor(c, "comment");
       const created = await db.transaction(async () => {
         const wait = await claimCooldown(cooldown);

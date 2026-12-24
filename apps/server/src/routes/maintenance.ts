@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { maintenanceState, saveMaintenance } from "../maintenance";
 import { type AppEnv, requirePermission } from "../middleware";
+import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 
 const canManage = requirePermission("manage_maintenance");
@@ -24,6 +25,10 @@ export const maintenance = new Hono<AppEnv>()
     async (c) => {
       const { enabled, reason } = c.req.valid("json");
       const before = await maintenanceState();
+      if (enabled !== before.enabled) {
+        const stale = await optionalStepUpError(c, "maintenance");
+        if (stale) return stale;
+      }
       await saveMaintenance(enabled, reason, c.get("user")?.id ?? null);
       if (enabled && !before.enabled) {
         await recordAudit(

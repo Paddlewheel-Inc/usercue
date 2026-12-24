@@ -29,6 +29,7 @@ import { isEmbedded } from "../lib/visitor";
 import { type Answers, answersPayload, FieldInput, missingAnswers } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
 import { Editor } from "./Editor";
+import { Plus } from "./icons";
 import { OAuthButtons } from "./OAuthButtons";
 import { SimilarPosts } from "./SimilarPosts";
 import { Checkbox, ErrorText } from "./ui";
@@ -265,32 +266,44 @@ function BoardPostForm({
 
   return (
     <form onSubmit={submit} className="card overflow-hidden">
-      {formMode ? (
-        open ? (
-          <div className="flex h-12 items-center px-4 text-[13px] font-medium">
-            New post in {form?.boardName}
-          </div>
+      <div className="flex items-center">
+        {formMode ? (
+          open ? (
+            <div className="flex h-12 flex-1 items-center px-4 text-[13px] font-medium">
+              New post in {form?.boardName}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="flex h-12 min-w-0 flex-1 items-center px-4 text-left text-[13px] text-faint"
+              onClick={() => setOpen(true)}
+            >
+              Share an idea or report a problem…
+            </button>
+          )
         ) : (
+          <input
+            className="h-12 min-w-0 flex-1 bg-transparent px-4 text-[13px] outline-none placeholder:text-faint"
+            placeholder="Share an idea or report a problem…"
+            aria-label="Post title"
+            value={title}
+            maxLength={LIMITS.title}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+        )}
+        {!open && (
           <button
             type="button"
-            className="flex h-12 w-full items-center px-4 text-left text-[13px] text-faint"
+            aria-label="New suggestion"
+            className="btn-primary mr-2 w-8 shrink-0 px-0"
             onClick={() => setOpen(true)}
           >
-            Share an idea or report a problem…
+            <Plus />
           </button>
-        )
-      ) : (
-        <input
-          className="h-12 w-full bg-transparent px-4 text-[13px] outline-none placeholder:text-faint"
-          placeholder="Share an idea or report a problem…"
-          aria-label="Post title"
-          value={title}
-          maxLength={LIMITS.title}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-      )}
+        )}
+      </div>
       {!open && postedId !== null && (
         <p role="status" className="flex items-center gap-2 px-4 pb-3 text-[12px] text-muted">
           Posted.

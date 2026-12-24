@@ -98,6 +98,8 @@ export const allowedIpsInput = v.pipe(
 );
 export const ipRuleError = (value: string) =>
   `“${value}” is not an IP address or CIDR range, like 203.0.113.7 or 2001:db8::/32.`;
+export const KEY_NOT_REGENERATED =
+  "This key has expired or no longer exists. Create a new key instead.";
 const countEnabledProviders = db.query<{ n: number }>(
   "SELECT COUNT(*)::int AS n FROM oauth_providers WHERE enabled = 1",
 );
@@ -148,6 +150,15 @@ const updateApiKey = db.query<ApiKeyRow>(
        allowed_ips = COALESCE(?::text, allowed_ips),
        last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
    WHERE id = ? AND user_id = ?
+   RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
+             allowed_ips`,
+);
+const regenerateApiKey = db.query<ApiKeyRow>(
+  `UPDATE api_keys
+   SET key_hash = ?, last_used_at = NULL,
+       last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE id = ? AND user_id = ?
+     AND (expires_at IS NULL OR expires_at > EXTRACT(EPOCH FROM NOW())::BIGINT)
    RETURNING id, user_id, name, permissions, created_at, last_modified_at, last_used_at, expires_at,
              allowed_ips`,
 );
@@ -359,6 +370,9 @@ async function snapshot(origin: string, includeStaff: boolean) {
     changelogEnabled: workspace.changelog_enabled === 1,
     changelogComments: workspace.changelog_comments === 1,
     changelogReactions: workspace.changelog_reactions === 1,
+    installPrompt: workspace.install_prompt === 1,
+    taskOnPlanned: workspace.task_on_planned === 1,
+    taskOnProgress: workspace.task_on_progress === 1,
     changelogRssUrl: workspace.changelog_enabled === 1 ? `${origin}/api/changelog/rss` : null,
     assignmentMode: parseAssignmentMode(workspace.assignment_mode),
     accent: parseAccent(workspace.accent),
@@ -811,6 +825,39 @@ export const settings = new Hono<AppEnv>()
     },
   )
 
+  .post(
+    "/api-keys/:id/regenerate",
+    requireTeam,
+    requireKeyAdmin,
+    vValidator(
+      "param",
+      v.object({
+        id: v.pipe(
+          v.string(),
+          v.transform(Number),
+          v.integer(),
+          v.minValue(1),
+          v.maxValue(Number.MAX_SAFE_INTEGER),
+        ),
+      }),
+    ),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      if (user.suspended) return c.json({ error: "Your account has been suspended." }, 403);
+      const stale = await stepUpError(c);
+      if (stale) return stale;
+      const key = `uc_${randomToken(32)}`;
+      const row = await regenerateApiKey.get(hashSecret(key), c.req.valid("param").id, user.id);
+      if (!row) return c.json({ error: KEY_NOT_REGENERATED }, 404);
+      await recordAudit(c, "api_key.regenerated", `Regenerated API key “${row.name}”`);
+      return c.json({
+        ...serializeApiKey(row, { name: user.name, avatarUrl: user.avatarUrl }, true),
+        key,
+      });
+    },
+  )
+
   .delete(
     "/api-keys/:id",
     requireTeam,
@@ -915,6 +962,9 @@ export const settings = new Hono<AppEnv>()
         captchaClear: v.optional(v.picklist(CAPTCHA_KEYED_PROVIDERS)),
         analyticsEnabled: v.optional(v.boolean()),
         analyticsId: v.optional(v.pipe(v.string(), v.trim(), v.regex(MEASUREMENT_ID))),
+        installPrompt: v.optional(v.boolean()),
+        taskOnPlanned: v.optional(v.boolean()),
+        taskOnProgress: v.optional(v.boolean()),
       }),
     ),
     async (c) => {
@@ -1301,6 +1351,8 @@ export const settings = new Hono<AppEnv>()
       }
       const iconProblem = await roleIconError(iconUrl ?? "");
       if (iconProblem) return c.json({ error: iconProblem }, 400);
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       const row = await insertRole.get(name, encodePermissions(permissions), iconUrl ?? "");
       if (!row) return c.json({ error: "Could not create the role." }, 500);
       await recordAudit(c, "role.created", `Created role “${name}”`);
@@ -1389,6 +1441,8 @@ export const settings = new Hono<AppEnv>()
         const iconProblem = await roleIconError(iconUrl);
         if (iconProblem) return c.json({ error: iconProblem }, 400);
       }
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       const grantsStaff =
         permissions.includes("dashboard") &&
         !parsePermissions(role.permissions).includes("dashboard");
@@ -1418,6 +1472,8 @@ export const settings = new Hono<AppEnv>()
       if ((await countRoleUsers(id)) > 0) {
         return c.json({ error: "Reassign users before deleting this role." }, 400);
       }
+      const stale = await optionalStepUpError(c, "edit_roles");
+      if (stale) return stale;
       await deleteRole.run(id);
       await recordAudit(c, "role.deleted", `Deleted role “${role.name}”`);
       return c.json(await rolesPayload());
@@ -1449,6 +1505,8 @@ export const settings = new Hono<AppEnv>()
           return c.json({ error: "That email already has a staff account." }, 409);
         }
       }
+      const stale = await optionalStepUpError(c, "invite_staff");
+      if (stale) return stale;
       if (await needsOwnerApproval(c.get("user"))) {
         return c.json(await queueInvite(c, email), 202);
       }

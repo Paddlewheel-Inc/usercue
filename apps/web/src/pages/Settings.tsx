@@ -69,7 +69,15 @@ import { PostCardTemplate } from "../components/PostCardTemplate";
 import { SectionHead } from "../components/SectionHead";
 import { Select } from "../components/Select";
 import { SettingsText } from "../components/SettingsText";
-import { Avatar, Checkbox, CopyField, ErrorText, RoleStack, useToast } from "../components/ui";
+import {
+  Avatar,
+  Checkbox,
+  CopyField,
+  ErrorText,
+  RoleStack,
+  scrollToCentre,
+  useToast,
+} from "../components/ui";
 import { WarnDialog, WarningHistory } from "../components/WarnDialog";
 import { type ApiKey, UPLOAD_FAILED, uploadImage } from "../lib/api";
 import { copyText } from "../lib/clipboard";
@@ -100,6 +108,7 @@ import {
   useDeleteWorkspaceUser,
   useMe,
   useProviders,
+  useRegenerateApiKey,
   useReorderRoles,
   useRevokeApiKey,
   useRoles,
@@ -469,6 +478,7 @@ function ApiKeysSettings() {
   const { data: keys, isLoading, error } = useApiKeys();
   const create = useCreateApiKey();
   const updateKey = useUpdateApiKey();
+  const regenerate = useRegenerateApiKey();
   const revoke = useRevokeApiKey();
   const toast = useToast();
   const { data: me } = useMe();
@@ -547,6 +557,17 @@ function ApiKeysSettings() {
     } else {
       toast({ message: "Could not copy the API key. Select and copy it manually.", tone: "error" });
     }
+  }
+
+  function regenerateKey(id: number, keyName: string) {
+    if (!confirm(`Regenerate “${keyName}”? The current key stops working straight away.`)) return;
+    regenerate.mutate(id, {
+      onSuccess: (result) => {
+        setCreatedKey({ name: result.name, value: result.key });
+        regenerate.reset();
+      },
+      onError: (cause) => toast({ message: cause.message, tone: "error" }),
+    });
   }
 
   function revokeKey(id: number, keyName: string) {
@@ -642,7 +663,11 @@ function ApiKeysSettings() {
       </section>
 
       {createdKey && (
-        <section className="flex flex-col gap-3 rounded-2xl bg-accent-soft p-4">
+        <section
+          key={createdKey.value}
+          ref={scrollToCentre}
+          className="flex flex-col gap-3 rounded-2xl bg-accent-soft p-4"
+        >
           <div className="flex items-start gap-2.5">
             <div className="min-w-0 flex-1">
               <h2 className="text-[13px] font-medium">{createdKey.name} is ready</h2>
@@ -698,7 +723,7 @@ function ApiKeysSettings() {
                 key={key.id}
                 className="flex min-w-0 flex-col gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-hover/40"
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 flex-wrap items-start gap-3 sm:flex-nowrap">
                   <span className="pt-0.5">
                     <Avatar name={key.createdBy.name} src={key.createdBy.avatarUrl} size="md" />
                   </span>
@@ -768,7 +793,7 @@ function ApiKeysSettings() {
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex w-full shrink-0 items-center gap-1 pl-9 sm:w-auto sm:pl-0">
                     {key.ownerId === me?.user?.id && (
                       <button
                         type="button"
@@ -781,6 +806,16 @@ function ApiKeysSettings() {
                         }
                       >
                         {editingKeyId === key.id ? "Cancel" : "Edit"}
+                      </button>
+                    )}
+                    {key.ownerId === me?.user?.id && !key.expired && (
+                      <button
+                        type="button"
+                        className="btn-quiet h-7 px-2.5"
+                        disabled={regenerate.isPending}
+                        onClick={() => regenerateKey(key.id, key.name)}
+                      >
+                        Regenerate
                       </button>
                     )}
                     {key.canRevoke && (

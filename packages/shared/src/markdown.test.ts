@@ -38,6 +38,12 @@ describe("changelog markdown", () => {
     expect(html).toBe("<h2>Highlights</h2><ul><li>one</li><li>two</li></ul>");
   });
 
+  test("links to other updates keep their path", () => {
+    expect(markdownToHtml("[Dark mode](/changelog/5)", options)).toBe(
+      '<a href="/changelog/5">Dark mode</a>',
+    );
+  });
+
   test("unsafe markup is neutralised", () => {
     const html = markdownToHtml("<script>alert(1)</script> [x](javascript:alert(1))", options);
     expect(html).not.toContain("<script");

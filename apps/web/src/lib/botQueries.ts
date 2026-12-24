@@ -70,6 +70,22 @@ export function useCreateBotKey() {
   });
 }
 
+export function useRegenerateBotKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, keyId }: { id: number; keyId: number }) =>
+      withStepUp(() =>
+        unwrap(
+          api.settings.bots[":id"].keys[":keyId"].regenerate.$post({
+            param: { id: String(id), keyId: String(keyId) },
+          }),
+        ),
+      ),
+    gcTime: 0,
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export function useRevokeBotKey() {
   const qc = useQueryClient();
   return useMutation({

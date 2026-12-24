@@ -38,7 +38,7 @@ import { stepUpError } from "../two-factor";
 import { copyUserName } from "../userNames";
 import { vValidator } from "../validator";
 import { userStaffSql } from "../visibility";
-import { allowedIpsInput, ipRuleError, manageAccounts } from "./settings";
+import { allowedIpsInput, ipRuleError, KEY_NOT_REGENERATED, manageAccounts } from "./settings";
 
 interface BotRow {
   id: number;
@@ -118,6 +118,14 @@ const insertKey = db.query<BotKeyRow>(
    VALUES (?, ?, ?, '', ?, ?::bigint, ?)
    RETURNING id, user_id, name, created_at, last_used_at, expires_at, allowed_ips`,
 );
+const regenerateKey = db.query<BotKeyRow>(
+  `UPDATE api_keys
+   SET key_hash = ?, last_used_at = NULL,
+       last_modified_at = EXTRACT(EPOCH FROM NOW())::BIGINT
+   WHERE id = ? AND user_id = ?
+     AND (expires_at IS NULL OR expires_at > EXTRACT(EPOCH FROM NOW())::BIGINT)
+   RETURNING id, user_id, name, created_at, last_used_at, expires_at, allowed_ips`,
+);
 const deleteKey = db.query<{ name: string }>(
   "DELETE FROM api_keys WHERE id = ? AND user_id = ? RETURNING name",
 );
@@ -143,7 +151,7 @@ const description = v.pipe(
   v.transform(normalizeBio),
   v.maxLength(BIO_LIMIT, BIO_TOO_LONG),
 );
-const avatarUrl = v.pipe(
+export const avatarUrl = v.pipe(
   v.string(),
   v.trim(),
   v.maxLength(200),
@@ -152,7 +160,7 @@ const avatarUrl = v.pipe(
     "Upload a JPEG, PNG, or SVG image.",
   ),
 );
-const botName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(BOT_LIMITS.name));
+export const botName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(BOT_LIMITS.name));
 const roleIds = v.pipe(
   v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
   v.maxLength(50),
@@ -247,7 +255,7 @@ async function checkRoles(actor: SessionUser, ids: number[]): Promise<RoleCheck>
   return { ok: true, roles: found };
 }
 
-async function nameError(name: string, id: number | null) {
+export async function nameError(name: string, id: number | null) {
   const taken = await takenName.get({ name, id });
   if (!taken) return null;
   return taken.kind === "bot"
@@ -443,6 +451,30 @@ export const bots = new Hono<AppEnv>()
         `Created key “${name}” for bot “${bot.name}” (${API_KEY_EXPIRY_LABELS[expiry].toLowerCase()})`,
       );
       return c.json({ ...serializeKey(row), key }, 201);
+    },
+  )
+
+  .post(
+    "/:id/keys/:keyId/regenerate",
+    requireKeyAdmin,
+    manageAccounts("manage_bots"),
+    vValidator("param", keyParam),
+    async (c) => {
+      const { id, keyId } = c.req.valid("param");
+      const loaded = await loadBot(c.get("user"), id);
+      if (!loaded.ok) return c.json({ error: loaded.error }, loaded.status);
+      const { bot } = loaded;
+      const stale = await stepUpError(c);
+      if (stale) return stale;
+      const key = `uc_${randomToken(32)}`;
+      const row = await regenerateKey.get(hashSecret(key), keyId, bot.id);
+      if (!row) return c.json({ error: KEY_NOT_REGENERATED }, 404);
+      await recordAudit(
+        c,
+        "bot.key_regenerated",
+        `Regenerated key “${row.name}” for bot “${bot.name}”`,
+      );
+      return c.json({ ...serializeKey(row), key });
     },
   )
 
