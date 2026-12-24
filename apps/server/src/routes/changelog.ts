@@ -838,7 +838,8 @@ export const changelog = new Hono<AppEnv>()
         return c.json({ error: "Not found" }, 404);
       const clean = cleanBody(c.req.valid("json").body);
       if (!clean) return c.json({ error: "Comment cannot be empty" }, 400);
-      if (await checkAutomod(c, "comments", [clean])) return automodRefusal(c);
+      if ((await checkAutomod(c, "comments", [clean]))?.action === "block")
+        return automodRefusal(c);
       const cooldown = await cooldownFor(c, "comment");
       const created = await db.transaction(async () => {
         const wait = await claimCooldown(cooldown);

@@ -60,6 +60,8 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const entry = (await db.query("INSERT INTO changelog_entries (title,author_name,published_at) VALUES ('v1','Staff',1) RETURNING id").get()).id;
     assert.equal((await call("/changelog/" + entry + "/comments", "POST", { body: "<p>spamword</p>" }, member)).status, 400);
     assert.equal((await call("/changelog/" + entry + "/comments", "POST", { body: "<p>Nice</p>" }, member)).status, 201);
+    const reportOnly = await call("/changelog/" + entry + "/comments", "POST", { body: '<p><a href="https://dodgy.example/x">Look</a></p>' }, member);
+    assert.equal(reportOnly.status, 201);
 
     const mail = await ingest({ from: "Ana <ana@example.test>", to: [], subject: "spamword", text: "Hi" });
     assert.equal(mail.ok, false);
