@@ -12,21 +12,21 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@hono/bun": "^1.0.1",
-    "@hono/valibot-validator": "^0.6.2",
+    "@hono/bun": "^1.0.2",
+    "@hono/valibot-validator": "^0.6.3",
     "@resvg/resvg-js": "^2.6.2",
-    "@simplewebauthn/server": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
-    "hono": "^5.0.0",
-    "imapflow": "^2.12.2",
-    "mailparser": "^3.15.2",
+    "hono": "^5.0.4",
+    "imapflow": "^2.15.1",
+    "mailparser": "^3.15.7",
     "nodemailer": "^10.6.5",
-    "satori": "^0.64.3",
+    "satori": "^0.67.1",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "~1.4.5",
     "@types/nodemailer": "^8.0.2"
   }
 }

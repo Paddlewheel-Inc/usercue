@@ -8,13 +8,7 @@ import type {
 import { timeZoneLabel } from "./timeZones";
 
 export type ProgressPhase =
-  | "waiting"
-  | "downloading"
-  | "updating"
-  | "done"
-  | "failed"
-  | "refused"
-  | "slow";
+  "waiting" | "downloading" | "updating" | "done" | "failed" | "refused" | "slow";
 
 export type ProgressStep = { label: string; state: "done" | "current" | "upcoming" };
 

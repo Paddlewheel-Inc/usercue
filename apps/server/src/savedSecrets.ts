@@ -3,12 +3,7 @@ import { db } from "./db";
 import { currentKey, decryptWith, encryptWith, keySource } from "./secret";
 
 export type SettingsPage =
-  | "notifications"
-  | "integrations"
-  | "project-management"
-  | "auth"
-  | "captchas"
-  | "security";
+  "notifications" | "integrations" | "project-management" | "auth" | "captchas" | "security";
 
 export interface CipherColumn {
   table:

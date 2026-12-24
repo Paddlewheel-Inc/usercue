@@ -412,8 +412,7 @@ function Event({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 }
 
 type ActivitySegment =
-  | { kind: "item"; item: TaskActivity }
-  | { kind: "run"; items: TaskActivity[] };
+  { kind: "item"; item: TaskActivity } | { kind: "run"; items: TaskActivity[] };
 
 const COLLAPSE_FROM = 3;
 const KEEP_LATEST = 2;
