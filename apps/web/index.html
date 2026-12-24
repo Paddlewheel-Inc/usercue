@@ -53,6 +53,16 @@
       } catch {}
     </script>
     <link rel="icon" href="/usercue.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var favicon = localStorage.getItem("usercue-favicon");
+        var icon = document.querySelector('link[rel="icon"]');
+        if (icon && favicon && favicon !== icon.getAttribute("href")) {
+          icon.removeAttribute("type");
+          icon.href = favicon;
+        }
+      } catch {}
+    </script>
     <link rel="apple-touch-icon" href="/api/customize/app-icon/180.png" />
     <link rel="manifest" href="/api/customize/manifest.webmanifest" />
   </head>
