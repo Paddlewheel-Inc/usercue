@@ -16,7 +16,7 @@
     "altcha": "^3.9.1",
     "gemoji": "^8.1.0",
     "hash-wasm": "^4.13.0",
-    "hono": "^5.0.4",
+    "hono": "^5.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-google-recaptcha": "^3.1.0",
@@ -25,12 +25,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/bun": "~1.4.5",
+    "@types/bun": "~1.5.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.0",
     "@types/react-google-recaptcha": "^2.1.9",
     "@usercue/server": "workspace:*",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0"
