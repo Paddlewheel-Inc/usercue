@@ -196,9 +196,11 @@ function UnbrandedFooter() {
           <li>
             <FooterLink href="/">Feedback</FooterLink>
           </li>
-          <li>
-            <FooterLink href="/roadmap">Roadmap</FooterLink>
-          </li>
+          {me?.roadmapEnabled && (
+            <li>
+              <FooterLink href="/roadmap">Roadmap</FooterLink>
+            </li>
+          )}
           {me?.changelogEnabled && (
             <li>
               <FooterLink href="/changelog">Changelog</FooterLink>
@@ -242,7 +244,9 @@ function Footer() {
             <Logo brand wordmark={false} />
           </Link>
           <p className="text-[13px] leading-5 text-muted">
-            Suggestions, votes, and a public roadmap.
+            {me?.roadmapEnabled === false
+              ? "Suggestions, votes, and updates."
+              : "Suggestions, votes, and a public roadmap."}
           </p>
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted">
             a
@@ -280,9 +284,11 @@ function Footer() {
           <li>
             <FooterLink href="/">Feedback</FooterLink>
           </li>
-          <li>
-            <FooterLink href="/roadmap">Roadmap</FooterLink>
-          </li>
+          {me?.roadmapEnabled && (
+            <li>
+              <FooterLink href="/roadmap">Roadmap</FooterLink>
+            </li>
+          )}
           {me?.changelogEnabled && (
             <li>
               <FooterLink href="/changelog">Changelog</FooterLink>
@@ -461,6 +467,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
   }, [location]);
 
   const showChangelog = Boolean(me?.changelogEnabled || me?.user?.staff);
+  const showRoadmap = Boolean(me?.roadmapEnabled || me?.user?.staff);
   const seasonal = useSeasonState();
 
   return (
@@ -482,7 +489,7 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
             </Link>
             <nav className="hidden items-center gap-1 sm:flex">
               <NavLink href="/">Feedback</NavLink>
-              <NavLink href="/roadmap">Roadmap</NavLink>
+              {showRoadmap && <NavLink href="/roadmap">Roadmap</NavLink>}
               {showChangelog && <NavLink href="/changelog">Changelog</NavLink>}
               {me?.staffPageEnabled && <NavLink href="/staff">Staff</NavLink>}
               <CustomNavLinks />
@@ -517,9 +524,11 @@ export function PublicLayout({ children, wide = false }: { children: ReactNode; 
               <NavLink href="/" className="h-9 text-[14px]">
                 Feedback
               </NavLink>
-              <NavLink href="/roadmap" className="h-9 text-[14px]">
-                Roadmap
-              </NavLink>
+              {showRoadmap && (
+                <NavLink href="/roadmap" className="h-9 text-[14px]">
+                  Roadmap
+                </NavLink>
+              )}
               {showChangelog && (
                 <NavLink href="/changelog" className="h-9 text-[14px]">
                   Changelog

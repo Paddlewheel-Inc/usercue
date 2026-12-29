@@ -1195,6 +1195,7 @@ export function useSaveSettings() {
       analyticsEnabled?: boolean;
       analyticsId?: string;
       installPrompt?: boolean;
+      roadmapEnabled?: boolean;
       taskOnPlanned?: boolean;
       taskOnProgress?: boolean;
     }) => unwrap(api.settings.$patch({ json })),

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Boards: change their order with the arrows next to each board in the workspace sidebar.
+- Roadmap: hide it from everyone except staff by clearing Show the roadmap in Settings, General. Suggestions and their statuses stay visible on the boards.
 - The browser tab no longer shows "UserCue" before your site's name when you refresh a page.
 - Automod: one slow pattern no longer lets a message through without the other patterns being checked. A pattern that matches most ordinary messages is now refused.
 

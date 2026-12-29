@@ -80,3 +80,25 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
   `,
     ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("a hidden roadmap is refused to visitors only", () =>
+  withDatabase(
+    `${staffSession}${helpers}
+    import { routeTitle } from "./apps/server/src/og";
+    const member = await person("Member");
+    const me = async (h = {}) => (await (await send("/api/auth/me", h)).json()).roadmapEnabled;
+    assert.equal((await send("/api/workflow/roadmap", {})).status, 200);
+    assert.equal(await me(), true);
+
+    assert.equal((await send("/api/settings", member.headers, "PATCH", { roadmapEnabled: false })).status, 403);
+    const saved = await send("/api/settings", headers, "PATCH", { roadmapEnabled: false });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).roadmapEnabled, false);
+    assert.equal(await me(), false);
+    assert.equal((await send("/api/workflow/roadmap", {})).status, 404);
+    assert.equal((await send("/api/workflow/roadmap", member.headers)).status, 404);
+    assert.equal((await send("/api/workflow/roadmap", headers)).status, 200);
+    assert.equal(await routeTitle("/roadmap"), null);
+  `,
+  ),
+);
