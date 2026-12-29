@@ -4,6 +4,7 @@
 
 - Comments: staff with Edit posts can lock comments on a suggestion from its More actions menu. To lock every closed suggestion, turn on Lock comments when a suggestion is closed in Settings, Community. It is off by default.
 - Comments: pin one comment on a suggestion to show it above the others, for example an official answer or a workaround.
+- Export: download the suggestions that match your filters as a CSV file with Export CSV, above the workspace's Requests list. It has no email addresses.
 - Changelog: search updates by title and text, and show only the ones with New, Changed, Fixed or Removed notes. The search is kept in the address, so you can share it.
 - Boards: change their order with the arrows next to each board in the workspace sidebar.
 - Roadmap: hide it from everyone except staff by clearing Show the roadmap in Settings, General. Suggestions and their statuses stay visible on the boards.

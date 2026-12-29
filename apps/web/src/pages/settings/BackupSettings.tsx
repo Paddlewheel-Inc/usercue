@@ -8,6 +8,7 @@ import {
   useRestoreBackup,
   useSetupLinks,
 } from "../../lib/backupQueries";
+import { downloadCsv } from "../../lib/csv";
 
 const COUNT_LABELS: Record<string, [string, string]> = {
   posts: ["request", "requests"],
@@ -159,21 +160,6 @@ function RestoreBackup({ empty, counts }: { empty: boolean; counts: Record<strin
       </div>
     </form>
   );
-}
-
-function csvCell(raw: string) {
-  const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
-function downloadCsv(name: string, rows: string[][]) {
-  const text = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 function RestoredAccounts({

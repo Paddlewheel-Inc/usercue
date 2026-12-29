@@ -30,8 +30,11 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { Avatar, Empty, RoleStack, useToast } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
+import { api, unwrap } from "../lib/api";
 import { useReportCount } from "../lib/communityQueries";
+import { downloadCsv } from "../lib/csv";
 import { useSiteLinks } from "../lib/customize";
+import { collectPosts, postRows } from "../lib/exportPosts";
 import {
   can,
   useAuth,
@@ -576,11 +579,10 @@ function BoardsNav({
 function RequestList({ filter, selected }: { filter: Filter; selected?: number }) {
   const [, navigate] = useLocation();
   const q = useDebouncedValue(filter.q?.trim() ?? "", 250);
-  const page = usePostPages({
-    ...filter,
-    sort: filter.sort ?? "new",
-    q: q || undefined,
-  });
+  const query = { ...filter, sort: filter.sort ?? "new", q: q || undefined };
+  const page = usePostPages(query);
+  const { data: me } = useMe();
+  const canEdit = can(me, "manage_posts");
   const { data: posts, isLoading } = page;
   const { data: counts } = useCounts(filter.board);
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
@@ -616,6 +618,11 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
       <div className="max-h-[55dvh] shrink-0 overflow-y-auto px-4 pb-3">
         <RequestFilters filter={filter} onChange={change} />
       </div>
+      {canEdit && (
+        <div className="flex shrink-0 items-center gap-1 px-4 pb-2">
+          <ExportButton filter={query} disabled={!posts?.length} />
+        </div>
+      )}
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">
         {posts?.map((post, i) => (
           <PostRow
@@ -631,6 +638,42 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
         {!isLoading && posts?.length === 0 && <Empty title="No requests" />}
       </div>
     </section>
+  );
+}
+
+function ExportButton({ filter, disabled }: { filter: Filter; disabled: boolean }) {
+  const { all } = useWorkflow();
+  const toast = useToast();
+  const [count, setCount] = useState<number | null>(null);
+
+  async function save() {
+    setCount(0);
+    try {
+      const posts = await collectPosts(
+        (page) => unwrap(api.posts.$get({ query: { ...filter, ...page, sort: "new" } })),
+        setCount,
+      );
+      const statusName = (id: string) => all.find((status) => status.id === id)?.name ?? id;
+      downloadCsv("suggestions.csv", postRows(posts, statusName, window.location.origin));
+    } catch (error) {
+      toast({
+        message: error instanceof Error ? error.message : "Couldn't export the suggestions.",
+        tone: "error",
+      });
+    } finally {
+      setCount(null);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="btn-quiet h-7 px-2.5"
+      disabled={disabled || count !== null}
+      onClick={save}
+    >
+      {count === null ? "Export CSV" : `Exporting ${count}…`}
+    </button>
   );
 }
 
