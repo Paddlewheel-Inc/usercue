@@ -33,6 +33,7 @@ import {
   visibleAnswers,
 } from "../boardForm";
 import { checkCaptcha } from "../captcha";
+import { type CommentLock, commentLock, commentLockSql } from "../commentLock";
 import { type Cooldown, claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { type CommentRow, db, type PostRow } from "../db";
 import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
@@ -245,6 +246,7 @@ const POST_COLUMNS = `
   p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at, p.edited_at,
   p.assignee_id, p.pinned_at, p.archived_at,
   p.visibility, p.private_status, b.visibility AS board_visibility,
+  ${commentLockSql("p")} AS comment_lock,
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', vr.id, 'name', vr.name) ORDER BY vr.position, vr.id)
     FROM post_view_roles pvr JOIN roles vr ON vr.id = pvr.role_id
@@ -271,6 +273,7 @@ type PostListRow = PostRow & {
   edited_at: number | null;
   pinned_at: number | null;
   archived_at: number | null;
+  comment_lock: CommentLock;
   visibility: string;
   private_status: string | null;
   board_visibility: string;
@@ -373,13 +376,14 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
 
 export type CommentListRow = CommentRow & {
   edited_at: number | null;
+  pinned_at: number | null;
   author_avatar: string | null;
   author_kind: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
 };
 
-export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
+export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at, c.pinned_at,
           COALESCE(NULLIF(c.author_avatar, ''), u.avatar_url) AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
@@ -459,7 +463,7 @@ const listVoters = db.query<{ name: string; avatar_url: string | null }>(
 const insertComment = db.query<CommentListRow>(
   `INSERT INTO comments (post_id, parent_id, author_name, body, is_team, author_id)
    VALUES (?, ?, ?, ?, ?, ?)
-   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at,
+   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at, pinned_at,
      CAST(NULL AS TEXT) AS author_avatar,
      CAST(NULL AS TEXT) AS author_kind,
      CAST(NULL AS TEXT) AS author_roles,
@@ -565,6 +569,7 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     pinned: row.pinned_at !== null,
     archived: row.archived_at !== null,
+    commentLock: row.comment_lock ?? null,
     voteCount: row.vote_count,
     commentCount: row.comment_count,
     createdAt: row.created_at,
@@ -608,6 +613,7 @@ export const serializeComment = (row: CommentListRow) => ({
   isTeam: row.is_team === 1,
   createdAt: row.created_at,
   editedAt: row.edited_at ?? null,
+  pinned: row.pinned_at != null,
 });
 
 function readTags(value: unknown): { id: number; name: string; color: string }[] {
@@ -1109,6 +1115,9 @@ export const posts = new Hono<AppEnv>()
       const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
       if (captchaFailure) return captchaFailure;
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
+      if ((await commentLock(id)) && !hasPermission(c.get("user")?.permissions, "manage_posts")) {
+        return c.json({ error: "Comments on this suggestion are locked." }, 403);
+      }
 
       let replyTo: number | null = null;
       if (parentId) {

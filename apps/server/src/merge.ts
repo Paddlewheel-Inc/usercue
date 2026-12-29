@@ -93,6 +93,11 @@ const recount = db.query(
        comment_count = (SELECT COUNT(*)::int FROM comments WHERE post_id = $id)
    WHERE id = $id`,
 );
+const dropSourcePin = db.query(
+  `UPDATE comments SET pinned_at = NULL
+   WHERE post_id = $source
+     AND EXISTS (SELECT 1 FROM comments WHERE post_id = $target AND pinned_at IS NOT NULL)`,
+);
 const findRedirect = db.query<{ to_id: number }>(
   "SELECT to_id FROM post_redirects WHERE from_id = ?",
 );
@@ -110,6 +115,7 @@ export function mergePosts(sourceId: number, targetId: number, approved: string[
     await deleteDuplicateReplies.run({ source: sourceId, target: targetId });
     await adoptReplyComments.run({ source: sourceId, target: targetId });
     await copyAutoReplies.run(targetId, sourceId);
+    await dropSourcePin.run({ source: sourceId, target: targetId });
     await moveComments.run(targetId, sourceId);
     await moveNotes.run(targetId, sourceId);
     await moveEntries.run(targetId, sourceId);

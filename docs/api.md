@@ -30,6 +30,8 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `DELETE /api/v1/posts/:id` | `delete_posts` | Delete a post and its comments. Add `?reason=` (up to 500 characters) to send the author a private message explaining why, unless you wrote the post. The response has `messaged: true` when a message was sent. `DELETE /api/v1/posts/:id/comments/:commentId` deletes one comment. |
 | `POST /api/v1/posts/:id/pin` | `manage_posts` | Pin or unpin with `{ "pinned": true }`. A board holds up to five pinned posts. |
 | `POST /api/v1/posts/:id/archive` | `manage_posts` | Archive or restore with `{ "archived": true }`. Archived posts keep their links. |
+| `POST /api/v1/posts/:id/lock` | `manage_posts` | Lock or unlock comments with `{ "locked": true }`. While locked, keys without `manage_posts` get `403` when they comment. Posts have `commentLock`: `staff`, `closed` (locked by the closed suggestions setting), or `null`. |
+| `POST /api/v1/posts/:id/comments/:commentId/pin` | `manage_posts` | Pin or unpin a comment with `{ "pinned": true }`. A post has one pinned comment, so pinning another replaces it. |
 | `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |
 | `PUT /api/v1/boards/order` | `manage_boards` | Reorder boards with `{ "ids": [2, 1, 3] }`. Send every board the key can see exactly once. |
 | `GET /api/v1/posts/:id/follow` | none | Whether the key's owner follows the post. |

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Comments: staff with Edit posts can lock comments on a suggestion from its More actions menu. To lock every closed suggestion, turn on Lock comments when a suggestion is closed in Settings, Community. It is off by default.
+- Comments: pin one comment on a suggestion to show it above the others, for example an official answer or a workaround.
 - Boards: change their order with the arrows next to each board in the workspace sidebar.
 - Roadmap: hide it from everyone except staff by clearing Show the roadmap in Settings, General. Suggestions and their statuses stay visible on the boards.
 - The browser tab no longer shows "UserCue" before your site's name when you refresh a page.
