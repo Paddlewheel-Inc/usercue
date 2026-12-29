@@ -41,7 +41,21 @@ const matchRules = db.query<StoredRule>(
    ORDER BY r.action = 'block' DESC
    LIMIT 1`,
 );
-const tryPattern = db.query<{ empty: boolean }>("SELECT '' ~* ?::text AS empty");
+const tryPattern = db.query<{ broad: boolean }>(
+  `SELECT '' ~* $pattern::text OR (
+     SELECT COUNT(*) FROM jsonb_array_elements_text($samples::text::jsonb) AS sample(message)
+     WHERE sample.message ~* $pattern::text
+   ) >= 3 AS broad`,
+);
+
+const ORDINARY_MESSAGES = JSON.stringify([
+  "Add a dark theme to the settings page",
+  "The search box is slow on my phone",
+  "Thanks, this works well for our team",
+  "Could you sort comments by newest first",
+  "Login button does nothing when I click it",
+  "Please let us export our data as a file",
+]);
 
 const HIDDEN = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
 
@@ -51,9 +65,9 @@ const toExpression = (pattern: string) =>
     char === "b" ? "\\y" : char === "B" ? "\\Y" : match,
   );
 
-const limited = <T>(run: () => Promise<T>) =>
+const limited = <T>(run: () => Promise<T>, milliseconds = 500) =>
   db.transaction(async () => {
-    await db.exec("SET LOCAL statement_timeout = '500ms'");
+    await db.exec(`SET LOCAL statement_timeout = ${milliseconds}`);
     return run();
   });
 
@@ -62,8 +76,10 @@ const unwrapPattern = (value: string) => /^\/(.+)\/[a-z]*$/s.exec(value)?.[1] ??
 export async function readPattern(value: string) {
   const pattern = unwrapPattern(value.trim());
   try {
-    const row = await limited(() => tryPattern.get(toExpression(pattern)));
-    if (row?.empty) return { error: "That pattern matches everything. Make it more specific." };
+    const row = await limited(() =>
+      tryPattern.get({ pattern: toExpression(pattern), samples: ORDINARY_MESSAGES }),
+    );
+    if (row?.broad) return { error: "That pattern matches most messages. Make it more specific." };
   } catch {
     return { error: "That pattern isn't valid. Check its brackets and symbols, then try again." };
   }
@@ -72,6 +88,36 @@ export async function readPattern(value: string) {
 
 const linkTargets = (html: string) =>
   [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
+
+const findMatch = (rules: StoredRule[], text: string, milliseconds?: number) =>
+  limited(
+    () =>
+      matchRules.get({
+        rules: JSON.stringify(
+          rules.map((rule) => ({ ...rule, expression: toExpression(rule.pattern) })),
+        ),
+        text,
+      }),
+    milliseconds,
+  );
+
+async function matchOneByOne(rules: StoredRule[], text: string) {
+  const blockFirst = rules.toSorted(
+    (a, b) => Number(b.action === "block") - Number(a.action === "block"),
+  );
+  for (const rule of blockFirst) {
+    try {
+      const match = await findMatch([rule], text, 50);
+      if (match) return match;
+    } catch (error) {
+      console.error(
+        `automod skipped the pattern ${rule.pattern}`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+  return null;
+}
 
 export async function matchAutomod(target: Exclude<AutomodTarget, "all">, parts: string[]) {
   const rules = await enabledRules.all(target);
@@ -85,18 +131,9 @@ export async function matchAutomod(target: Exclude<AutomodTarget, "all">, parts:
     .normalize("NFKC")
     .replace(HIDDEN, "");
   try {
-    const match = await limited(() =>
-      matchRules.get({
-        rules: JSON.stringify(
-          rules.map((rule) => ({ ...rule, expression: toExpression(rule.pattern) })),
-        ),
-        text,
-      }),
-    );
-    return match ?? null;
-  } catch (error) {
-    console.error("automod check failed", error instanceof Error ? error.message : error);
-    return null;
+    return (await findMatch(rules, text)) ?? null;
+  } catch {
+    return matchOneByOne(rules, text);
   }
 }
 

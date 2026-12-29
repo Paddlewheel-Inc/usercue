@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Automod: one slow pattern no longer lets a message through without the other patterns being checked. A pattern that matches most ordinary messages is now refused.
+
 ## [1.10.0]
 
 - Turning off the GitHub webhook and revoking a staff invite now ask first.
