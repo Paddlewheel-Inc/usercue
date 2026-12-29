@@ -13,6 +13,9 @@ const copyTags = db.query(
    SELECT ?::int, tag_id FROM post_tags WHERE post_id = ?
    ON CONFLICT DO NOTHING`,
 );
+const addTag = db.query(
+  "INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+);
 const copyFollowers = db.query(
   `INSERT INTO post_followers (post_id, user_id, following, source, created_at)
    SELECT ?::int, user_id, following, source, created_at FROM post_followers WHERE post_id = ?
@@ -102,14 +105,20 @@ const findRedirect = db.query<{ to_id: number }>(
   "SELECT to_id FROM post_redirects WHERE from_id = ?",
 );
 
-export function mergePosts(sourceId: number, targetId: number, approved: string[] = []) {
+export function mergePosts(
+  sourceId: number,
+  targetId: number,
+  approved: string[] = [],
+  tagIds?: number[],
+) {
   return db.transaction(async () => {
     if ((await lockPosts.all(sourceId, targetId)).length !== 2) return false;
     const conflicts = await mergeAnswers(sourceId, targetId, approved);
     if (conflicts) return conflicts;
     await copyTasks.run(targetId, sourceId);
     await copyVotes.run({ source: sourceId, target: targetId });
-    await copyTags.run(targetId, sourceId);
+    if (tagIds) for (const tagId of tagIds) await addTag.run(targetId, tagId);
+    else await copyTags.run(targetId, sourceId);
     await copyFollowers.run(targetId, sourceId);
     await reparentDuplicateReplies.run({ source: sourceId, target: targetId });
     await deleteDuplicateReplies.run({ source: sourceId, target: targetId });

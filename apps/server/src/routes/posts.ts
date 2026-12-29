@@ -70,6 +70,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { queueShipped } from "../shipping";
+import { tagIdsForBoard, tagProblem } from "../tagBoards";
 import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
@@ -711,7 +712,7 @@ const setPrivateStatus = db.query("UPDATE posts SET private_status = ? WHERE id 
 const setAssignee = db.query("UPDATE posts SET assignee_id = ? WHERE id = ?");
 const clearArchive = db.query("UPDATE posts SET archived_at = NULL WHERE id = ?");
 const setBoard = db.query("UPDATE posts SET board_id = ? WHERE id = ?");
-const listTagIds = db.query<{ id: number }>("SELECT id FROM tags");
+const boardOf = db.query<{ id: number }>("SELECT board_id AS id FROM posts WHERE id = ?");
 const clearPostTags = db.query("DELETE FROM post_tags WHERE post_id = ?");
 const insertPostTag = db.query("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)");
 
@@ -936,16 +937,14 @@ export const posts = new Hono<AppEnv>()
     const tags = await customerTagMode();
     const tagIds = tags.allowed ? [...new Set(rawTagIds ?? [])] : [];
     if (tagIds.length > 8) return c.json({ error: "A suggestion can have up to 8 tags." }, 400);
-    if (tags.required && tagIds.length === 0) return c.json({ error: "Choose a tag." }, 400);
-    if (tagIds.length) {
-      const known = new Set((await listTagIds.all()).map((tag) => tag.id));
-      if (tagIds.some((tagId) => !known.has(tagId))) {
-        return c.json({ error: "Unknown tag." }, 400);
-      }
-    }
 
     const form = (await canViewBoard(viewer, board)) ? await loadBoardForm(board) : null;
     if (!form) return c.json({ error: "Board not found" }, 404);
+    if (tags.required && !tagIds.length && (await tagIdsForBoard(form.boardId)).size) {
+      return c.json({ error: "Choose a tag." }, 400);
+    }
+    const badTag = tagIds.length ? await tagProblem(tagIds, form.boardId) : null;
+    if (badTag) return c.json({ error: badTag }, 400);
     if (visibility !== "public" && !hasPermission(team?.permissions, "manage_posts")) {
       return c.json({ error: "You need the Edit posts permission to make a private post." }, 403);
     }
@@ -1484,10 +1483,8 @@ export const posts = new Hono<AppEnv>()
       const tagIds = patch.tagIds === undefined ? undefined : [...new Set(patch.tagIds)];
       if (tagIds !== undefined) {
         if (tagIds.length > 8) return c.json({ error: "A suggestion can have up to 8 tags." }, 400);
-        const known = new Set((await listTagIds.all()).map((tag) => tag.id));
-        if (tagIds.some((tagId) => !known.has(tagId))) {
-          return c.json({ error: "Unknown tag." }, 400);
-        }
+        const badTag = await tagProblem(tagIds, boardId ?? (await boardOf.get(id))?.id ?? 0, id);
+        if (badTag) return c.json({ error: badTag }, 400);
       }
 
       const actor = c.get("user");

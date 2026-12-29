@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
 import { type AppEnv, requirePermission, requireTeam } from "../middleware";
+import { tagsOnlyOnBoard } from "../tagBoards";
 import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
@@ -227,6 +228,15 @@ export const boards = new Hono<AppEnv>()
       const stale = await stepUpError(c);
       if (stale) return stale;
       const { slug } = c.req.valid("param");
+      const tags = await tagsOnlyOnBoard(slug);
+      if (tags.length) {
+        return c.json(
+          {
+            error: `Some tags are only used on this board: ${tags.join(", ")}. Change their boards in Settings, Tags first.`,
+          },
+          400,
+        );
+      }
       const board = await deleteBoard.get(slug);
       if (!board) return c.json({ error: "Board not found" }, 404);
       return c.json({ ok: true });

@@ -184,7 +184,7 @@ export function Select<T extends string>({
               </button>
             ))}
           </div>,
-          document.body,
+          trigger.current?.closest("dialog") ?? document.body,
         )}
     </>
   );

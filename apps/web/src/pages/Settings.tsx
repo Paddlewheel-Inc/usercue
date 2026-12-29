@@ -98,6 +98,7 @@ import {
   type AuthProvider,
   can,
   useApiKeys,
+  useBoards,
   useClearUserBio,
   useCreateApiKey,
   useCreateRole,
@@ -2396,6 +2397,7 @@ function TagsSettings() {
             }
             onRename={(next) => update.mutate({ id: tag.id, name: next })}
             onColor={(next) => update.mutate({ id: tag.id, color: next })}
+            onBoards={(boardIds) => update.mutate({ id: tag.id, boardIds })}
             onDelete={() => {
               if (confirm(`Delete the “${tag.name}” tag? It will come off every suggestion.`)) {
                 remove.mutate(tag.id);
@@ -2446,18 +2448,22 @@ function TagRow({
   error,
   onRename,
   onColor,
+  onBoards,
   onDelete,
 }: {
-  tag: { id: number; name: string; color: string };
+  tag: { id: number; name: string; color: string; boardIds: number[] };
   pending: boolean;
   error: Error | null;
   onRename: (name: string) => void;
   onColor: (color: TagColor) => void;
+  onBoards: (boardIds: number[]) => void;
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(tag.name);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"colour" | "boards" | null>(null);
+  const { data: boards = [] } = useBoards();
+  const limited = tag.boardIds.length > 0;
   const done = useRef(false);
 
   function save() {
@@ -2516,8 +2522,18 @@ function TagRow({
         <button
           type="button"
           className="btn-quiet h-7 px-2.5"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open === "boards"}
+          onClick={() => setOpen((value) => (value === "boards" ? null : "boards"))}
+        >
+          {limited
+            ? `${tag.boardIds.length} ${tag.boardIds.length === 1 ? "board" : "boards"}`
+            : "Every board"}
+        </button>
+        <button
+          type="button"
+          className="btn-quiet h-7 px-2.5"
+          aria-expanded={open === "colour"}
+          onClick={() => setOpen((value) => (value === "colour" ? null : "colour"))}
         >
           Colour
         </button>
@@ -2531,7 +2547,33 @@ function TagRow({
           <Trash width={13} height={13} />
         </button>
       </div>
-      {open && <ColorSwatches value={tag.color} onChange={onColor} />}
+      {open === "colour" && <ColorSwatches value={tag.color} onChange={onColor} />}
+      {open === "boards" && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] text-muted">
+            Choose the boards this tag can be used on. Suggestions that already have it keep it.
+          </p>
+          <Checkbox checked={!limited} disabled={pending || !limited} onChange={() => onBoards([])}>
+            Every board
+          </Checkbox>
+          {boards.map((board) => (
+            <Checkbox
+              key={board.id}
+              checked={tag.boardIds.includes(board.id)}
+              disabled={pending}
+              onChange={(on) =>
+                onBoards(
+                  on
+                    ? [...tag.boardIds, board.id]
+                    : tag.boardIds.filter((boardId) => boardId !== board.id),
+                )
+              }
+            >
+              {board.name}
+            </Checkbox>
+          ))}
+        </div>
+      )}
       {error && <ErrorText error={error} />}
     </div>
   );

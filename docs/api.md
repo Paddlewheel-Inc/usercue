@@ -34,6 +34,7 @@ Scoped and expiring keys can perform their assigned operations until expiry. Man
 | `POST /api/v1/posts/:id/comments/:commentId/pin` | `manage_posts` | Pin or unpin a comment with `{ "pinned": true }`. A post has one pinned comment, so pinning another replaces it. |
 | `PUT /api/v1/boards/:slug/guidelines` | `manage_boards` | Set the board's posting guidelines with `{ "guidelines": "Markdown" }`. `GET /api/v1/boards` returns them. |
 | `PUT /api/v1/boards/order` | `manage_boards` | Reorder boards with `{ "ids": [2, 1, 3] }`. Send every board the key can see exactly once. |
+| `POST /api/v1/tags` | `manage_posts` or `manage_settings` | Create a tag with `name`, `color`, and optional `boardIds`, the boards it can be used on. Leave `boardIds` empty for every board. `PATCH /api/v1/tags/:id` changes any of them. |
 | `GET /api/v1/posts/:id/follow` | none | Whether the key's owner follows the post. |
 | `POST /api/v1/posts/:id/follow` | none | Follow a post as the key's owner. `DELETE` unfollows it. Followers get status changes, team replies, and shipped notices. |
 | `POST /api/v1/posts/:id/merge` | `manage_posts` | Merge into `{ "targetId": 12 }`. Votes, comments, tags, and linked tasks move over. |

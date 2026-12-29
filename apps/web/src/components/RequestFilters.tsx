@@ -128,7 +128,7 @@ export function RequestFilters({ filter, onChange }: { filter: Filter; onChange:
         </button>
       </div>
 
-      <TagFilter filter={filter} onChange={onChange} scroll />
+      <TagFilter filter={filter} onChange={onChange} board={filter.board} scroll />
 
       {open && (
         <div

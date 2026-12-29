@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { AiError, draftChangelog, suggestTags, summarizeThread } from "../ai";
 import { db } from "../db";
 import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middleware";
+import { tagFitsBoardSql } from "../tagBoards";
 import { vValidator } from "../validator";
 
 const MAX_DRAFT_POSTS = 10;
@@ -11,12 +12,13 @@ interface PostRow {
   id: number;
   title: string;
   body: string;
+  board_id: number;
   board_name: string;
   vote_count: number;
 }
 
 const findPost = db.query<PostRow>(
-  `SELECT p.id, p.title, p.body, p.vote_count, b.name AS board_name
+  `SELECT p.id, p.title, p.body, p.vote_count, p.board_id, b.name AS board_name
    FROM posts p
    JOIN boards b ON b.id = p.board_id
    WHERE p.id = ?`,
@@ -24,7 +26,9 @@ const findPost = db.query<PostRow>(
 const listComments = db.query<{ author_name: string; body: string; is_team: number }>(
   "SELECT author_name, body, is_team FROM comments WHERE post_id = ? ORDER BY created_at, id",
 );
-const listTags = db.query<{ id: number; name: string }>("SELECT id, name FROM tags ORDER BY name");
+const listTags = db.query<{ id: number; name: string }>(
+  `SELECT t.id, t.name FROM tags t WHERE ${tagFitsBoardSql("t.id", "$board::int")} ORDER BY t.name`,
+);
 
 const postBody = v.object({ postId: v.pipe(v.number(), v.integer(), v.minValue(1)) });
 const draftBody = v.object({
@@ -73,7 +77,9 @@ export const ai = new Hono<AppEnv>()
     const post = await findPost.get(c.req.valid("json").postId);
     if (!post) return c.json({ error: "Not found" }, 404);
     try {
-      return c.json({ tagIds: await suggestTags(toThreadPost(post), await listTags.all()) });
+      return c.json({
+        tagIds: await suggestTags(toThreadPost(post), await listTags.all({ board: post.board_id })),
+      });
     } catch (error) {
       if (error instanceof AiError) return c.json({ error: error.message }, error.status);
       throw error;

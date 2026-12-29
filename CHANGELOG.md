@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Tags: limit a tag to certain boards in Settings, Tags. When a suggestion moves or merges into a board that doesn't use one of its tags, UserCue asks whether to keep, replace or remove it. Existing tags stay on every board until you change them.
 - Comments: staff with Edit posts can lock comments on a suggestion from its More actions menu. To lock every closed suggestion, turn on Lock comments when a suggestion is closed in Settings, Community. It is off by default.
 - Comments: pin one comment on a suggestion to show it above the others, for example an official answer or a workaround.
 - Export: download the suggestions that match your filters as a CSV file with Export CSV, above the workspace's Requests list. It has no email addresses.

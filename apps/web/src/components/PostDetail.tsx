@@ -26,6 +26,7 @@ import {
   useUpdatePost,
   useVote,
 } from "../lib/queries";
+import { strayTags, tagFits } from "../lib/tagBoards";
 import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { useTaskStaff } from "../lib/workQueries";
@@ -40,6 +41,7 @@ import { Archive, Check, Flag, Lock, More, Pencil, Pin, Plus, Trash } from "./ic
 import { LinkPreviewDialog } from "./LinkPreviewDialog";
 import { MergePanel } from "./MergeDialog";
 import { DeletePostDialog, MessageDialog } from "./MessageDialog";
+import { MoveTagsDialog } from "./MoveTagsDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { CardRow } from "./PostCard";
 import { PostDevelopment, PostValidation } from "./PostGithub";
@@ -226,6 +228,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
             <PostTags
               tags={post.tags}
+              board={post.board}
               canTriage={canEdit}
               onChange={(tagIds) => update.mutate({ tagIds })}
             />
@@ -446,6 +449,9 @@ function Properties({
   const update = useUpdatePost(post.id);
   const { data: me } = useMe();
   const { data: boards = [] } = useBoards();
+  const { data: tags = [] } = useTags(canEdit);
+  const tagIds = post.tags.map((tag) => tag.id);
+  const [movingTo, setMovingTo] = useState<{ id: number; slug: string; name: string } | null>(null);
   const { statuses, privateStatuses } = useWorkflow();
   const { scoring } = useTriageAccess(post);
   const mode = me?.assignmentMode ?? "off";
@@ -511,9 +517,27 @@ function Properties({
             disabled={!canEdit}
             value={post.board}
             options={boards.map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={(board) => update.mutate({ board })}
+            onChange={(slug) => {
+              const board = boards.find((item) => item.slug === slug);
+              if (!board || slug === post.board) return;
+              if (strayTags(tagIds, tags, board.id).length) setMovingTo(board);
+              else update.mutate({ board: slug });
+            }}
           />
         </PropertyRow>
+      )}
+      {movingTo && (
+        <MoveTagsDialog
+          stray={strayTags(tagIds, tags, movingTo.id)}
+          tags={tags}
+          board={movingTo}
+          action="Move"
+          onClose={() => setMovingTo(null)}
+          onConfirm={(change) => {
+            update.mutate({ board: movingTo.slug, tagIds: change(tagIds) });
+            setMovingTo(null);
+          }}
+        />
       )}
       {mode !== "off" && (
         <PropertyRow label="Assignee">
@@ -1242,14 +1266,21 @@ function CommentAction({
 
 function PostTags({
   tags,
+  board,
   canTriage,
   onChange,
 }: {
   tags: { id: number; name: string; color: string }[];
+  board: string;
   canTriage: boolean;
   onChange: (tagIds: number[]) => void;
 }) {
-  const { data: allTags = [] } = useTags(canTriage);
+  const { data: everyTag = [] } = useTags(canTriage);
+  const { data: boards = [] } = useBoards();
+  const boardId = boards.find((item) => item.slug === board)?.id;
+  const allTags = everyTag.filter(
+    (tag) => tagFits(tag, boardId) || tags.some((item) => item.id === tag.id),
+  );
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 

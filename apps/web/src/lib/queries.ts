@@ -306,7 +306,7 @@ export function useMergeHistory(postId: number) {
 export function useMergePost(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: (json: { targetId: number; approved?: string[] }) =>
+    mutationFn: (json: { targetId: number; approved?: string[]; tagIds?: number[] }) =>
       withStepUp(async () => {
         const response = await api.posts[":id"].merge.$post({
           param: { id: String(postId) },
@@ -884,7 +884,8 @@ export function useTags(enabled = true) {
 export function useCreateTag() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; color: TagColor }) => unwrap(api.tags.$post({ json: body })),
+    mutationFn: (body: { name: string; color: TagColor; boardIds?: number[] }) =>
+      unwrap(api.tags.$post({ json: body })),
     onSuccess: () => refreshTags(qc),
   });
 }
@@ -892,8 +893,15 @@ export function useCreateTag() {
 export function useUpdateTag() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...patch }: { id: number; name?: string; color?: TagColor }) =>
-      unwrap(api.tags[":id"].$patch({ param: { id: String(id) }, json: patch })),
+    mutationFn: ({
+      id,
+      ...patch
+    }: {
+      id: number;
+      name?: string;
+      color?: TagColor;
+      boardIds?: number[];
+    }) => unwrap(api.tags[":id"].$patch({ param: { id: String(id) }, json: patch })),
     onSuccess: () => refreshTags(qc),
   });
 }

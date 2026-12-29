@@ -1608,6 +1608,12 @@ const MIGRATE = `
   ALTER TABLE workspace ADD COLUMN IF NOT EXISTS lock_closed_comments INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_locked INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE comments ADD COLUMN IF NOT EXISTS pinned_at BIGINT;
+  CREATE TABLE IF NOT EXISTS tag_boards (
+    tag_id   INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    PRIMARY KEY (tag_id, board_id)
+  );
+  CREATE INDEX IF NOT EXISTS tag_boards_board ON tag_boards(board_id);
   ALTER TABLE auto_replies ALTER COLUMN author_id DROP NOT NULL;
   ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS persona_name TEXT NOT NULL DEFAULT '';
   ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS persona_avatar TEXT NOT NULL DEFAULT '';
