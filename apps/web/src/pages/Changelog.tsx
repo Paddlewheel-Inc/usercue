@@ -1,6 +1,7 @@
 import {
   CHANGELOG_LIMITS,
   CHANGELOG_REACTIONS,
+  CHANGELOG_SECTIONS,
   type ChangelogPublicationStatus,
   type ChangelogReaction,
   isEmptyHtml,
@@ -12,7 +13,16 @@ import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BotBadge } from "../components/BotBadge";
 import { ChangelogCalendar } from "../components/ChangelogCalendar";
 import { Editor, SuggestionPicker } from "../components/Editor";
-import { ChevronLeft, Close, Comment, Hash, Pencil, Plus, Trash } from "../components/icons";
+import {
+  ChevronLeft,
+  Close,
+  Comment,
+  Hash,
+  Pencil,
+  Plus,
+  Search,
+  Trash,
+} from "../components/icons";
 import { OAuthButtons } from "../components/OAuthButtons";
 import { PostLink, RichText } from "../components/RichText";
 import { Select } from "../components/Select";
@@ -34,6 +44,7 @@ import {
   UPLOAD_FAILED,
   uploadImage,
 } from "../lib/api";
+import { matchesUpdate, readSection } from "../lib/changelogSearch";
 import { dateTimeLabel, longDate, timeAgo } from "../lib/format";
 import {
   type ChangelogDraft,
@@ -72,14 +83,25 @@ function ChangelogList() {
   const staff = Boolean(me?.user?.staff && !me.user.suspended);
   const { data, isLoading, isError } = useChangelog(Boolean(me?.changelogEnabled || staff), staff);
   const [composing, setComposing] = useState(false);
-  const [, navigate] = useLocation();
-  const calendar = new URLSearchParams(useSearch()).get("view") === "calendar";
+  const [location, navigate] = useLocation();
+  const query = new URLSearchParams(useSearch());
+  const calendar = query.get("view") === "calendar";
+  const search = query.get("q") ?? "";
+  const section = readSection(query.get("type"));
   const [view, setView] = useState<ChangelogPublicationStatus>("published");
   const available = Boolean(me?.changelogEnabled || staff);
   usePageTitle([available ? "Changelog" : "Changelog isn't available"]);
-  const entries = (data?.entries ?? []).filter(
+  const listed = (data?.entries ?? []).filter(
     (entry) => entry.publicationStatus === (staff ? view : "published"),
   );
+  const entries = listed.filter((entry) => matchesUpdate(entry, search, section));
+
+  function show(patch: { q?: string; type?: string; view?: string }) {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(patch)) if (value) next.set(key, value);
+    const text = next.toString();
+    navigate(`${location}${text ? `?${text}` : ""}`, { replace: true });
+  }
 
   if (!me?.changelogEnabled && !staff) {
     return <Empty title="Changelog isn't available" />;
@@ -119,14 +141,14 @@ function ChangelogList() {
         )}
         <div className="flex w-fit rounded-full bg-hover/80 p-0.5">
           {[
-            { label: "History", on: !calendar, href: "/changelog" },
-            { label: "Calendar", on: calendar, href: "/changelog?view=calendar" },
+            { label: "History", on: !calendar, view: undefined },
+            { label: "Calendar", on: calendar, view: "calendar" },
           ].map((item) => (
             <button
               key={item.label}
               type="button"
               aria-pressed={item.on}
-              onClick={() => navigate(item.href, { replace: true })}
+              onClick={() => show({ view: item.view })}
               className={`h-8 rounded-full px-3.5 text-[13px] transition-colors ${
                 item.on ? "bg-surface text-fg" : "text-muted hover:text-fg"
               }`}
@@ -153,6 +175,39 @@ function ChangelogList() {
             ))}
           </nav>
         )}
+        {!calendar && listed.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-52 flex-1">
+              <Search className="absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
+              <input
+                className="input pl-9"
+                placeholder="Search updates"
+                aria-label="Search updates"
+                value={search}
+                onChange={(e) => show({ q: e.target.value, type: section?.toLowerCase() })}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {CHANGELOG_SECTIONS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={section === item}
+                  onClick={() =>
+                    show({ q: search, type: section === item ? undefined : item.toLowerCase() })
+                  }
+                  className={`h-8 rounded-full px-3 text-[13px] transition-colors ${
+                    section === item
+                      ? "bg-accent-soft text-accent-text"
+                      : "text-muted hover:bg-hover hover:text-fg"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {composing && <EntryForm onDone={() => setComposing(false)} />}
       </header>
 
@@ -160,6 +215,17 @@ function ChangelogList() {
         <ChangelogCalendar
           entries={data.entries.filter((entry) => entry.publicationStatus !== "draft")}
         />
+      ) : entries.length === 0 && listed.length > 0 ? (
+        <Empty title="No matches">
+          Try a different search or type.{" "}
+          <button
+            type="button"
+            onClick={() => show({})}
+            className="font-medium text-fg underline-offset-2 hover:underline"
+          >
+            Clear search
+          </button>
+        </Empty>
       ) : entries.length === 0 ? (
         <Empty
           title={
