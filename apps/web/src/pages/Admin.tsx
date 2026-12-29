@@ -1,6 +1,7 @@
 import type { IconChoice } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
+import { BulkActions } from "../components/BulkActions";
 import { IconPreview } from "../components/CustomIcons";
 import {
   Archive,
@@ -27,10 +28,11 @@ import { PostRow } from "../components/PostRow";
 import { Logo } from "../components/PublicLayout";
 import { RequestFilters, RequestSort } from "../components/RequestFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Avatar, Empty, RoleStack, useToast } from "../components/ui";
+import { Avatar, Checkbox, Empty, RoleStack, useToast } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
-import { api, unwrap } from "../lib/api";
+import { api, type Post, unwrap } from "../lib/api";
+import { BULK_LIMIT } from "../lib/bulkPosts";
 import { useReportCount } from "../lib/communityQueries";
 import { downloadCsv } from "../lib/csv";
 import { useSiteLinks } from "../lib/customize";
@@ -583,6 +585,8 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
   const page = usePostPages(query);
   const { data: me } = useMe();
   const canEdit = can(me, "manage_posts");
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Post[]>([]);
   const { data: posts, isLoading } = page;
   const { data: counts } = useCounts(filter.board);
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
@@ -591,6 +595,12 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
     : filter.status
       ? counts?.[filter.status]
       : total;
+
+  const filterKey = filterQuery(filter);
+
+  useEffect(() => {
+    setPicked([]);
+  }, [filterKey]);
 
   function change(patch: Partial<Filter>) {
     navigate(href({ ...filter, ...patch }, selected), { replace: true });
@@ -618,22 +628,63 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
       <div className="max-h-[55dvh] shrink-0 overflow-y-auto px-4 pb-3">
         <RequestFilters filter={filter} onChange={change} />
       </div>
-      {canEdit && (
+      {(canEdit || can(me, "change_post_status")) && (
         <div className="flex shrink-0 items-center gap-1 px-4 pb-2">
-          <ExportButton filter={query} disabled={!posts?.length} />
+          <button
+            type="button"
+            className="btn-quiet h-7 px-2.5"
+            aria-pressed={selecting}
+            disabled={!selecting && !posts?.length}
+            onClick={() => {
+              setSelecting(!selecting);
+              setPicked([]);
+            }}
+          >
+            {selecting ? "Done" : "Select"}
+          </button>
+          {selecting ? (
+            <button
+              type="button"
+              className="btn-quiet h-7 px-2.5"
+              onClick={() => setPicked(picked.length ? [] : (posts ?? []).slice(0, BULK_LIMIT))}
+            >
+              {picked.length ? "Clear" : "Select all"}
+            </button>
+          ) : (
+            canEdit && <ExportButton filter={query} disabled={!posts?.length} />
+          )}
         </div>
       )}
+      {selecting && <BulkActions picked={picked} onPick={setPicked} />}
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">
-        {posts?.map((post, i) => (
-          <PostRow
-            key={post.id}
-            post={post}
-            href={href(filter, post.id)}
-            active={post.id === selected}
-            compact
-            index={i}
-          />
-        ))}
+        {posts?.map((post, i) => {
+          const row = (
+            <PostRow
+              key={post.id}
+              post={post}
+              href={href(filter, post.id)}
+              active={post.id === selected}
+              compact
+              index={i}
+            />
+          );
+          if (!selecting) return row;
+          const on = picked.some((item) => item.id === post.id);
+          return (
+            <div key={post.id} className="flex items-center gap-1 pl-1.5">
+              <Checkbox
+                checked={on}
+                disabled={!on && picked.length >= BULK_LIMIT}
+                onChange={() =>
+                  setPicked(on ? picked.filter((item) => item.id !== post.id) : [...picked, post])
+                }
+              >
+                <span className="sr-only">Select {post.title}</span>
+              </Checkbox>
+              <div className="min-w-0 flex-1">{row}</div>
+            </div>
+          );
+        })}
         <LoadMore page={page} />
         {!isLoading && posts?.length === 0 && <Empty title="No requests" />}
       </div>

@@ -35,6 +35,7 @@ import {
   type PostDetail,
   unwrap,
 } from "./api";
+import { updateEach } from "./bulkPosts";
 import { clearAllDrafts } from "./drafts";
 import { type CachedRows, mapRows, usePagedList } from "./pagination";
 import { withStepUp } from "./stepUp";
@@ -578,6 +579,41 @@ export function useUpdatePost(id: number) {
       if (patch.status) {
         window.setTimeout(() => qc.invalidateQueries({ queryKey: ["post-card", id] }), 3000);
       }
+    },
+  });
+}
+
+export function useUpdatePosts() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: ({
+      posts,
+      patchFor,
+      onProgress,
+    }: {
+      posts: Post[];
+      patchFor: (tagIds: number[]) => {
+        board?: string;
+        status?: Status;
+        assigneeId?: number | null;
+        tagIds?: number[];
+      };
+      onProgress: (done: number) => void;
+    }) =>
+      updateEach(
+        posts,
+        async ({ id }) => {
+          const param = { id: String(id) };
+          const current = await unwrap(api.posts[":id"].$get({ param }));
+          const json = patchFor(current.tags.map((tag) => tag.id));
+          await unwrap(api.posts[":id"].$patch({ param, json }));
+        },
+        onProgress,
+      ),
+    onSettled: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["triage"] });
     },
   });
 }

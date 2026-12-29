@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Bulk actions: select up to 50 suggestions in the workspace's Requests list and change their status, assignee, board or tags in one go. If some can't be changed, they stay selected and you see why.
 - Follow a board: select Follow board above the list to get a notification in UserCue for each new suggestion on it. No emails are sent.
 - Tags: limit a tag to certain boards in Settings, Tags. When a suggestion moves or merges into a board that doesn't use one of its tags, UserCue asks whether to keep, replace or remove it. Existing tags stay on every board until you change them.
 - Comments: staff with Edit posts can lock comments on a suggestion from its More actions menu. To lock every closed suggestion, turn on Lock comments when a suggestion is closed in Settings, Community. It is off by default.
