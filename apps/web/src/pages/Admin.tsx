@@ -5,6 +5,7 @@ import { IconPreview } from "../components/CustomIcons";
 import {
   Archive,
   ArrowUpRight,
+  ChevronDown,
   Flag,
   Gear,
   Heart,
@@ -43,8 +44,10 @@ import {
   usePost,
   usePostPages,
   useRenameBoard,
+  useReorderBoards,
   useSavedViews,
 } from "../lib/queries";
+import { moveItem } from "../lib/reorder";
 import { useApprovalCount } from "../lib/securityQueries";
 import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
@@ -348,11 +351,15 @@ function BoardRow({
   active,
   href,
   canRename,
+  onMoveUp,
+  onMoveDown,
 }: {
   board: { slug: string; name: string; icon?: string; visibility?: string };
   active: boolean;
   href: string;
   canRename: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
   const rename = useRenameBoard();
   const remove = useDeleteBoard();
@@ -439,6 +446,21 @@ function BoardRow({
               : "text-faint pointer-fine:opacity-0 group-hover:opacity-100"
           }`}
         >
+          {[
+            { label: `Move ${board.name} up`, move: onMoveUp, icon: "rotate-180" },
+            { label: `Move ${board.name} down`, move: onMoveDown, icon: "" },
+          ].map(({ label, move, icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              className="inline-flex h-6 w-4 items-center justify-center rounded-full hover:bg-hover hover:text-fg disabled:opacity-30"
+              disabled={!move}
+              onClick={move}
+            >
+              <ChevronDown width={12} height={12} className={icon} />
+            </button>
+          ))}
           <button
             type="button"
             aria-label={`Rename ${board.name}`}
@@ -477,15 +499,26 @@ function BoardsNav({
   muted = false,
 }: {
   filter: Filter;
-  boards: { slug: string; name: string; icon?: string; visibility?: string }[];
+  boards: { id: number; slug: string; name: string; icon?: string; visibility?: string }[];
   muted?: boolean;
 }) {
   const { data: me } = useMe();
   const create = useCreateBoard();
+  const reorder = useReorderBoards();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const allowCreate = can(me, "manage_boards");
+
+  function move(index: number, delta: number) {
+    if (reorder.isPending || !boards[index + delta]) return undefined;
+    return () =>
+      moveItem(boards, index, delta, (ids) =>
+        reorder.mutate(ids, {
+          onError: (error) => toast({ message: error.message, tone: "error" }),
+        }),
+      );
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -500,13 +533,15 @@ function BoardsNav({
 
   return (
     <Section title="Boards">
-      {boards.map((b) => (
+      {boards.map((b, index) => (
         <BoardRow
           key={b.slug}
           board={b}
           active={!muted && filter.board === b.slug}
           href={href({ ...filter, board: b.slug })}
           canRename={allowCreate}
+          onMoveUp={move(index, -1)}
+          onMoveDown={move(index, 1)}
         />
       ))}
       {allowCreate && adding ? (

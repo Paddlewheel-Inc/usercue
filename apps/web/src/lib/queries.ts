@@ -808,6 +808,14 @@ export function useRenameBoard() {
   });
 }
 
+export function useReorderBoards() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => unwrap(api.boards.order.$put({ json: { ids } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["boards"] }),
+  });
+}
+
 export function useDeleteBoard() {
   const qc = useQueryClient();
   return useMutation({

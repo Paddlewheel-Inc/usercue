@@ -697,10 +697,10 @@ export async function notifyVotersEnabled(): Promise<boolean> {
 }
 
 const listTriageBoards = db.query<{ slug: string }>(
-  "SELECT slug FROM boards WHERE triage = 1 ORDER BY id",
+  "SELECT slug FROM boards WHERE triage = 1 ORDER BY position, id",
 );
 const listAllBoards = db.query<{ slug: string; name: string; triage: number }>(
-  "SELECT slug, name, triage FROM boards ORDER BY id",
+  "SELECT slug, name, triage FROM boards ORDER BY position, id",
 );
 const postTriage = db.query<{ triage: number }>(
   "SELECT b.triage FROM posts p JOIN boards b ON b.id = p.board_id WHERE p.id = ?",

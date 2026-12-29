@@ -123,6 +123,7 @@ import {
   useUpdateWorkspaceUser,
   useWorkspaceUsers,
 } from "../lib/queries";
+import { moveItem } from "../lib/reorder";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
 import { canOpenSettingsPage, SETTINGS_PAGES, type SettingsPageId } from "../lib/settingsPages";
 import { usePageTitle } from "../lib/title";
@@ -1942,21 +1943,6 @@ function UserMore({
   );
 }
 
-function moveRole(
-  roles: { id: number }[],
-  index: number,
-  delta: number,
-  save: (ids: number[]) => void,
-) {
-  const next = index + delta;
-  if (next < 0 || next >= roles.length) return;
-  const ids = roles.map((role) => role.id);
-  const [id] = ids.splice(index, 1);
-  if (id === undefined) return;
-  ids.splice(next, 0, id);
-  save(ids);
-}
-
 function RolesSettings() {
   const { data, isLoading, error } = useRoles();
   const create = useCreateRole();
@@ -2025,7 +2011,7 @@ function RolesSettings() {
                       aria-label={`Move ${role.name} up`}
                       className="inline-flex size-4 items-center justify-center text-faint hover:text-fg disabled:opacity-30"
                       disabled={index === 0 || reorder.isPending}
-                      onClick={() => moveRole(data.roles, index, -1, (ids) => reorder.mutate(ids))}
+                      onClick={() => moveItem(data.roles, index, -1, (ids) => reorder.mutate(ids))}
                     >
                       <ChevronDown width={12} height={12} className="rotate-180" />
                     </button>
@@ -2034,7 +2020,7 @@ function RolesSettings() {
                       aria-label={`Move ${role.name} down`}
                       className="inline-flex size-4 items-center justify-center text-faint hover:text-fg disabled:opacity-30"
                       disabled={index === data.roles.length - 1 || reorder.isPending}
-                      onClick={() => moveRole(data.roles, index, 1, (ids) => reorder.mutate(ids))}
+                      onClick={() => moveItem(data.roles, index, 1, (ids) => reorder.mutate(ids))}
                     >
                       <ChevronDown width={12} height={12} />
                     </button>
