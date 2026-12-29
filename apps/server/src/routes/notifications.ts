@@ -51,6 +51,7 @@ const KINDS = [
   "task",
   "status",
   "comment",
+  "post",
   "report",
   "testing",
   "approval",

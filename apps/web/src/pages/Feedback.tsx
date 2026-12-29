@@ -2,6 +2,7 @@ import { type IconChoice, isDateOnly, SORTS, type Sort, STAFF_SORTS } from "@use
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { BoardGuidelines } from "../components/BoardGuidelines";
+import { FollowBoardButton } from "../components/FollowButton";
 import { Lock, Search } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
 import { NewAccountNote } from "../components/NewAccountNote";
@@ -13,7 +14,7 @@ import { Empty } from "../components/ui";
 import { VisitorGuide } from "../components/VisitorGuide";
 import { VoteBudget } from "../components/VoteBudget";
 import { WorkflowGlyph } from "../components/WorkflowIcon";
-import { useBoards, useCounts, usePostPages } from "../lib/queries";
+import { useBoards, useCounts, useMe, usePostPages } from "../lib/queries";
 import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { useWorkflow } from "../lib/workflow";
@@ -74,6 +75,7 @@ export function Feedback() {
   const { statuses } = useWorkflow();
   const params = useParams<{ board?: string }>();
   const { data: boards = [], isPending: boardsPending } = useBoards();
+  const { data: me } = useMe();
   const [location, navigate] = useLocation();
   const rawSearch = useSearch();
   const query = new URLSearchParams(rawSearch);
@@ -232,6 +234,11 @@ export function Feedback() {
             >
               Clear
             </button>
+          )}
+          {me?.user && current && (
+            <span className="ml-auto">
+              <FollowBoardButton board={current} />
+            </span>
           )}
         </div>
         {showExtras && (

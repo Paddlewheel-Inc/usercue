@@ -22,3 +22,12 @@ export function useSetFollow(id: number) {
     onSuccess: (data) => qc.setQueryData(followKey(id), data),
   });
 }
+
+export function useFollowBoard(slug: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (following: boolean) =>
+      unwrap(api.boards[":slug"].follow.$put({ param: { slug }, json: { following } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["boards"] }),
+  });
+}

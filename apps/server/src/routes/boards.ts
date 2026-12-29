@@ -3,13 +3,15 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
-import { type AppEnv, requirePermission, requireTeam } from "../middleware";
+import { followBoard } from "../followers";
+import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
 import { tagsOnlyOnBoard } from "../tagBoards";
 import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
   boardRoleMap,
   boardVisibleSql,
+  canViewBoard,
   isBoardVisibility,
   knownRoles,
   saveBoardVisibility,
@@ -17,8 +19,13 @@ import {
   viewerParams,
 } from "../visibility";
 
-const listBoards = db.query<BoardRow & { guidelines: string; visibility: string }>(
-  `SELECT b.id, b.slug, b.name, b.icon, b.guidelines, b.visibility FROM boards b
+const listBoards = db.query<
+  BoardRow & { guidelines: string; visibility: string; following: boolean }
+>(
+  `SELECT b.id, b.slug, b.name, b.icon, b.guidelines, b.visibility,
+          EXISTS (SELECT 1 FROM board_followers f
+                  WHERE f.board_id = b.id AND f.user_id = $viewerId::int) AS following
+   FROM boards b
    WHERE ${boardVisibleSql("b")} ORDER BY b.position, b.id`,
 );
 const setGuidelines = db.query<BoardRow & { guidelines: string }>(
@@ -160,6 +167,24 @@ export const boards = new Hono<AppEnv>()
       });
       await recordAudit(c, "board.order", "Changed the order of the boards");
       return c.json({ ok: true });
+    },
+  )
+
+  .put(
+    "/:slug/follow",
+    requireUser,
+    rateLimit(60, 60),
+    vValidator("param", v.object({ slug: v.string() })),
+    vValidator("json", v.object({ following: v.boolean() })),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const { slug } = c.req.valid("param");
+      const { following } = c.req.valid("json");
+      const board = (await canViewBoard(viewerOf(c), slug)) ? await findBoard.get(slug) : null;
+      if (!board) return c.json({ error: "Board not found" }, 404);
+      await followBoard(board.id, user.id, following);
+      return c.json({ following });
     },
   )
 

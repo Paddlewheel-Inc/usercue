@@ -36,7 +36,13 @@ import { checkCaptcha } from "../captcha";
 import { type CommentLock, commentLock, commentLockSql } from "../commentLock";
 import { type Cooldown, claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { type CommentRow, db, type PostRow } from "../db";
-import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
+import {
+  autoFollow,
+  noteVoteChange,
+  notifyBoardFollowers,
+  notifyStaffComment,
+  queueStatusNotice,
+} from "../followers";
 import { markPrivateChange } from "../live";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
@@ -1022,6 +1028,7 @@ export const posts = new Hono<AppEnv>()
     if (!(await isPublicPost(post.id))) markPrivateChange(c.req.raw);
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post, GUEST));
+    void notifyBoardFollowers(post.id, team?.id ?? null);
     void emitWebhook("post.created", webhookPost(origin, serialize(post, "all")));
     void pmPostCreated(post.id, origin);
     if (tagIds.length) await runAutoReplies(created.id, origin);

@@ -68,6 +68,40 @@ export async function isFollowing(postId: number, userId: number): Promise<boole
   return Boolean((await readFollowing.get({ post: postId, user: userId }))?.following);
 }
 
+const addBoardFollow = db.query(
+  "INSERT INTO board_followers (board_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+);
+const removeBoardFollow = db.query(
+  "DELETE FROM board_followers WHERE board_id = ? AND user_id = ?",
+);
+const insertBoardNotices = db.query<{ user_id: number }>(
+  `INSERT INTO notifications (user_id, kind, actor_id, actor_name, actor_avatar, title, excerpt, path)
+   SELECT u.id, 'post', p.author_id, p.author_name, COALESCE(a.avatar_url, ''), p.title, b.name,
+          '/post/' || p.id
+   FROM posts p
+   JOIN boards b ON b.id = p.board_id
+   JOIN board_followers f ON f.board_id = b.id
+   JOIN users u ON u.id = f.user_id
+   LEFT JOIN users a ON a.id = p.author_id
+   WHERE p.id = $post::int AND u.suspended = 0 AND u.kind = 'person'
+     AND u.id IS DISTINCT FROM $skip::int
+     AND ${userSeesPostSql("p.id", "u.id")}
+   RETURNING user_id`,
+);
+
+export async function followBoard(boardId: number, userId: number, following: boolean) {
+  await (following ? addBoardFollow : removeBoardFollow).run(boardId, userId);
+}
+
+export async function notifyBoardFollowers(postId: number, authorId: number | null) {
+  try {
+    const rows = await insertBoardNotices.all({ post: postId, skip: authorId });
+    await pruneInboxes(rows.map((row) => row.user_id));
+  } catch (error) {
+    console.error("board follower notice failed", error instanceof Error ? error.message : error);
+  }
+}
+
 export type NoticeKind = "status" | "comment";
 
 interface NoticeBody {
