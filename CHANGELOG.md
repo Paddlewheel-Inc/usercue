@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The browser tab no longer shows "UserCue" before your site's name when you refresh a page.
 - Automod: one slow pattern no longer lets a message through without the other patterns being checked. A pattern that matches most ordinary messages is now refused.
 
 ## [1.10.0]

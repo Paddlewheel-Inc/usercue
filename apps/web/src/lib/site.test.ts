@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { applyFavicon } from "./site";
+import { applyFavicon, saveSiteName } from "./site";
 
 const html = await Bun.file(new URL("../../index.html", import.meta.url)).text();
 
-function page(saved: Record<string, string>, hasIcon = true) {
+function page(saved: Record<string, string>, hasIcon = true, title = "UserCue") {
   const attributes = new Map([
     ["href", "/usercue.svg"],
     ["type", "image/svg+xml"],
@@ -16,6 +16,7 @@ function page(saved: Record<string, string>, hasIcon = true) {
     },
   };
   const document = {
+    title,
     documentElement: { dataset: {}, style: { setProperty() {} } },
     querySelector: (selector: string) =>
       selector === 'link[rel="icon"]' ? (hasIcon ? icon : null) : { content: "" },
@@ -33,7 +34,7 @@ function page(saved: Record<string, string>, hasIcon = true) {
 }
 
 function boot({ document, localStorage }: ReturnType<typeof page>) {
-  const beforeApp = html.slice(html.indexOf('rel="icon"'));
+  const beforeApp = html.slice(html.indexOf("<title>"));
   const scripts = [...beforeApp.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   for (const [, code = ""] of scripts) {
     new Function("document", "localStorage", code)(document, localStorage);
@@ -75,4 +76,26 @@ test("pages without a saved favicon or an icon link still start", () => {
   boot(fresh);
   expect(fresh.attributes.get("href")).toBe("/usercue.svg");
   expect(() => boot(page({ "usercue-favicon": "/api/uploads/brand.png" }, false))).not.toThrow();
+});
+
+test("a saved site name shows in the tab before the app loads", () => {
+  const saved: Record<string, string> = {};
+  Object.assign(globalThis, page(saved));
+  saveSiteName("Acme Feedback");
+
+  const next = page(saved);
+  boot(next);
+  expect(next.document.title).toBe("Acme Feedback");
+});
+
+test("the server's own title is not replaced", () => {
+  const next = page({ "usercue-site-name": "Acme Feedback" }, true, "");
+  boot(next);
+  expect(next.document.title).toBe("");
+});
+
+test("a tab without a saved site name keeps the default title", () => {
+  const next = page({});
+  boot(next);
+  expect(next.document.title).toBe("UserCue");
 });

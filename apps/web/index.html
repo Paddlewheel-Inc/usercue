@@ -29,6 +29,12 @@
     <title>UserCue</title>
     <script>
       try {
+        var siteName = localStorage.getItem("usercue-site-name");
+        if (siteName && document.title === "UserCue") document.title = siteName;
+      } catch {}
+    </script>
+    <script>
+      try {
         if (localStorage.getItem("usercue-theme-default") !== "dark") {
           localStorage.removeItem("usercue-theme");
           localStorage.setItem("usercue-theme-default", "dark");
