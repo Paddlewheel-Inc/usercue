@@ -25,6 +25,8 @@ function imageSrc(value: string) {
   return /^(?:https?:\/\/\S+|\/(?:api\/)?uploads\/[\w.-]+)$/i.test(value) ? value : null;
 }
 
+const VIDEO_UPLOAD = /^\/(?:api\/)?uploads\/[\w.-]+\.(?:mp4|webm|mov)$/i;
+
 function wrapped(delimiter: string, char: string) {
   return `${delimiter}([^${char}\\s](?:[^${char}]*[^${char}\\s])?)${delimiter}`;
 }
@@ -40,7 +42,9 @@ export const INLINE_RULES: InlineRule[] = [
     source: String.raw`!\[([^\]]*)\]\(([^)\s]+)\)`,
     render: (m) => {
       const src = imageSrc(m[2] ?? "");
-      return src ? `<img src="${src}" alt="${m[1] ?? ""}">` : null;
+      if (!src) return null;
+      if (VIDEO_UPLOAD.test(src)) return `<video src="${src}"></video>`;
+      return `<img src="${src}" alt="${m[1] ?? ""}">`;
     },
   },
   {

@@ -1463,7 +1463,7 @@ function isImage(file: File) {
   return file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/gif";
 }
 
-function isMedia(file: File) {
+export function isMedia(file: File) {
   return isImage(file) || isVideo(file);
 }
 

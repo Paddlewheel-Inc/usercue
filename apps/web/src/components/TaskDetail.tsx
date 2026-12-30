@@ -1,5 +1,6 @@
 import {
   type Health,
+  markdownToHtml,
   TASK_STATUS_LABELS,
   type TaskPriority,
   type TaskStatus,
@@ -31,7 +32,9 @@ import { ChevronDown, ChevronLeft, Trash } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { RequestLinks } from "./RequestLinks";
+import { RichText } from "./RichText";
 import { Select } from "./Select";
+import { TaskDescription } from "./TaskDescription";
 import { TaskMembers } from "./TaskMembers";
 import { TaskTags } from "./TaskTags";
 import { Avatar, Empty, useToast } from "./ui";
@@ -61,7 +64,6 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
   const remove = useDeleteTask();
   const { data: staff = [] } = useTaskStaff();
   const title = useFieldEdit(task.title, true);
-  const description = useFieldEdit(task.description);
 
   const patch = (changes: Partial<TaskInput>) =>
     update.mutate(
@@ -132,18 +134,9 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 if (next !== null) patch({ title: next });
               }}
             />
-            <AutoTextarea
-              aria-label="Description"
-              placeholder="Add a description…"
-              value={description.text}
-              maxLength={WORK_LIMITS.taskDescription}
-              className="-mx-2.5 min-h-12 w-[calc(100%+1.25rem)] rounded-xl bg-transparent px-2.5 py-2 text-[14px] leading-6 text-fg/90 outline-none transition-colors placeholder:text-faint hover:bg-hover/50 focus:bg-hover/70"
-              onChange={(e) => description.change(e.target.value)}
-              onFocus={description.focus}
-              onBlur={() => {
-                const next = description.blur();
-                if (next !== null) patch({ description: next });
-              }}
+            <TaskDescription
+              value={task.description}
+              onSave={(description) => patch({ description })}
             />
           </div>
         </div>
@@ -537,9 +530,9 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
             </button>
           )}
         </div>
-        <p className="mt-1 text-[13px] leading-6 break-words whitespace-pre-wrap text-fg/90">
-          {item.body}
-        </p>
+        <div className="mt-1 text-[13px] leading-6 text-fg/90">
+          <RichText html={markdownToHtml(item.body, { headings: true })} />
+        </div>
       </div>
     </li>
   );

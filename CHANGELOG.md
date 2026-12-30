@@ -4,6 +4,7 @@
 
 - Tasks: add tags from Settings, Tags to a task. They show in the task list and on the task board, and you can filter tasks by one.
 - Tasks: when you start typing a new task, a box below lets you set its status, priority, manager, due date and tags before you add it.
+- Tasks: descriptions and comments show Markdown, such as lists, links and bold text, and take images and videos. Paste or drop a file, or use the image button. Text you already have stays, and any Markdown in it now shows formatted.
 - Bulk actions: select up to 50 suggestions in the workspace's Requests list and change their status, assignee, board or tags in one go. If some can't be changed, they stay selected and you see why.
 - Follow a board: select Follow board above the list to get a notification in UserCue for each new suggestion on it. No emails are sent.
 - Tags: limit a tag to certain boards in Settings, Tags. When a suggestion moves or merges into a board that doesn't use one of its tags, UserCue asks whether to keep, replace or remove it. Existing tags stay on every board until you change them.
