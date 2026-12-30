@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Tasks: add tags from Settings, Tags to a task. They show in the task list and on the task board, and you can filter tasks by one.
 - Bulk actions: select up to 50 suggestions in the workspace's Requests list and change their status, assignee, board or tags in one go. If some can't be changed, they stay selected and you see why.
 - Follow a board: select Follow board above the list to get a notification in UserCue for each new suggestion on it. No emails are sent.
 - Tags: limit a tag to certain boards in Settings, Tags. When a suggestion moves or merges into a board that doesn't use one of its tags, UserCue asks whether to keep, replace or remove it. Existing tags stay on every board until you change them.
@@ -13,6 +14,7 @@
 - Roadmap: hide it from everyone except staff by clearing Show the roadmap in Settings, General. Suggestions and their statuses stay visible on the boards.
 - The browser tab no longer shows "UserCue" before your site's name when you refresh a page.
 - Automod: one slow pattern no longer lets a message through without the other patterns being checked. A pattern that matches most ordinary messages is now refused.
+- API: tasks have `tags`, take `tagIds`, and can be filtered with `tag`.
 - API: `PUT /api/v1/boards/order` reorders boards, `PUT /api/v1/boards/:slug/follow` follows one, `POST /api/v1/posts/:id/lock` locks comments and `POST /api/v1/posts/:id/comments/:commentId/pin` pins one. Tags have `boardIds`, posts have `commentLock` and comments have `pinned`.
 
 ## [1.10.0]

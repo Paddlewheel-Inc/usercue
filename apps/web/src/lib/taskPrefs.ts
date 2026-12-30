@@ -10,6 +10,7 @@ export interface TaskPrefs {
   view: TaskView;
   group: TaskGroup;
   priority: TaskPriority | "";
+  tag: number;
   finished: boolean;
   cancelled: boolean;
   subtasks: boolean;
@@ -23,6 +24,7 @@ const DEFAULTS: TaskPrefs = {
   view: "list",
   group: "status",
   priority: "",
+  tag: 0,
   finished: false,
   cancelled: false,
   subtasks: true,

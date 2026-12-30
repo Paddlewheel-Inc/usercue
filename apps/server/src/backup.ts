@@ -75,6 +75,7 @@ export const BACKUP_TABLES = [
   "task_blockers",
   "task_activity",
   "task_members",
+  "task_tags",
   "staff_page_groups",
   "staff_page_entries",
   "saved_views",

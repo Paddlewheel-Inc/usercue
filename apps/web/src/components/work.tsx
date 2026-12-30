@@ -15,7 +15,7 @@ import type { Task } from "../lib/api";
 import { useUpdateTask } from "../lib/workQueries";
 import { AutoTextarea } from "./AutoTextarea";
 import { Select } from "./Select";
-import { Avatar, ErrorText, useToast } from "./ui";
+import { Avatar, ErrorText, TagChip, useToast } from "./ui";
 
 const DUE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 
@@ -322,6 +322,24 @@ function SubtaskProgress({ task }: { task: Task }) {
   );
 }
 
+function TaskTagList({ tags, max }: { tags: Task["tags"]; max: number }) {
+  if (tags.length === 0) return null;
+  const more = tags.length - max;
+  return (
+    <span
+      className="flex min-w-0 shrink-0 items-center gap-1"
+      title={tags.map((tag) => tag.name).join(", ")}
+    >
+      {tags.slice(0, max).map((tag) => (
+        <span key={tag.id} className="flex max-w-24">
+          <TagChip name={tag.name} color={tag.color} size="sm" />
+        </span>
+      ))}
+      {more > 0 && <span className="text-[10px] text-faint tabular-nums">+{more}</span>}
+    </span>
+  );
+}
+
 export function TaskRow({
   task,
   active = false,
@@ -355,6 +373,14 @@ export function TaskRow({
         >
           {task.title}
         </span>
+        <span className={compact ? "contents" : "contents sm:hidden"}>
+          <TaskTagList tags={task.tags} max={1} />
+        </span>
+        {!compact && (
+          <span className="hidden sm:contents">
+            <TaskTagList tags={task.tags} max={3} />
+          </span>
+        )}
         <SubtaskProgress task={task} />
         {task.openBlockers > 0 && !compact && (
           <span className="hidden shrink-0 text-[11px] font-medium whitespace-nowrap text-rose-500 sm:inline">
@@ -409,6 +435,7 @@ export function TaskCard({ task }: { task: Task }) {
           {task.title}
         </span>
       </div>
+      <TaskTagList tags={task.tags} max={2} />
       <div className="flex items-center gap-2.5">
         <PriorityMark priority={task.priority} />
         {task.health && <HealthDot health={task.health as Health} />}

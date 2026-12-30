@@ -42,8 +42,15 @@ export interface TaskRow {
   updated_at: number;
   completed_at: number | null;
   members: string;
+  tags: string;
   manager_name: string | null;
   manager_avatar: string | null;
+}
+
+interface TagJson {
+  id: number;
+  name: string;
+  color: string;
 }
 
 interface PersonJson {
@@ -83,6 +90,15 @@ export const TASK_SELECT = `
           JOIN tasks b ON b.id = tb.blocker_id
           WHERE tb.task_id = t.id AND b.status NOT IN ('done', 'cancelled'))::int AS open_blockers,
          ${MEMBERS_JSON("t")} AS members,
+         (SELECT COALESCE(
+            json_agg(
+              json_build_object('id', g.id, 'name', g.name, 'color', g.color)
+              ORDER BY lower(g.name), g.id
+            ),
+            '[]'::json
+          )::text
+          FROM task_tags tt JOIN tags g ON g.id = tt.tag_id
+          WHERE tt.task_id = t.id) AS tags,
          mg.name AS manager_name, mg.avatar_url AS manager_avatar
   FROM tasks t
   LEFT JOIN users mg ON mg.id = t.manager_id
@@ -111,6 +127,7 @@ export function serializeTask(row: TaskRow, today: string) {
     dueDate: row.due_date || null,
     overdue: Boolean(row.due_date) && row.due_date < today && isOpenTask(row.status),
     members: parseMembers(row.members),
+    tags: JSON.parse(row.tags) as TagJson[],
     parentId: row.parent_id,
     parentTitle: row.parent_title,
     subtasks: { total: row.subtask_total, done: row.subtask_done },

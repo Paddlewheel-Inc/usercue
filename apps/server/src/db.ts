@@ -1622,6 +1622,12 @@ const MIGRATE = `
     PRIMARY KEY (tag_id, board_id)
   );
   CREATE INDEX IF NOT EXISTS tag_boards_board ON tag_boards(board_id);
+  CREATE TABLE IF NOT EXISTS task_tags (
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, tag_id)
+  );
+  CREATE INDEX IF NOT EXISTS task_tags_tag ON task_tags(tag_id);
   ALTER TABLE auto_replies ALTER COLUMN author_id DROP NOT NULL;
   ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS persona_name TEXT NOT NULL DEFAULT '';
   ALTER TABLE auto_replies ADD COLUMN IF NOT EXISTS persona_avatar TEXT NOT NULL DEFAULT '';

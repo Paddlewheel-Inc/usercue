@@ -28,13 +28,17 @@ export async function tagIdsForBoard(board: number): Promise<Set<number>> {
   return new Set((await fittingTags.all({ board })).map((tag) => tag.id));
 }
 
+export async function tagsExist(tagIds: number[]): Promise<boolean> {
+  const known = new Set((await allTags.all()).map((tag) => tag.id));
+  return tagIds.every((id) => known.has(id));
+}
+
 export async function tagProblem(
   tagIds: number[],
   board: number,
   postId?: number,
 ): Promise<string | null> {
-  const known = new Set((await allTags.all()).map((tag) => tag.id));
-  if (tagIds.some((id) => !known.has(id))) return "Unknown tag.";
+  if (!(await tagsExist(tagIds))) return "Unknown tag.";
   const allowed = await tagIdsForBoard(board);
   if (postId !== undefined) for (const row of await postTags.all(postId)) allowed.add(row.tag_id);
   return tagIds.every((id) => allowed.has(id)) ? null : "That tag isn't used on this board.";

@@ -33,6 +33,7 @@ import { QuickAdd } from "./QuickAdd";
 import { RequestLinks } from "./RequestLinks";
 import { Select } from "./Select";
 import { TaskMembers } from "./TaskMembers";
+import { TaskTags } from "./TaskTags";
 import { Avatar, Empty, useToast } from "./ui";
 import {
   CommentComposer,
@@ -204,6 +205,12 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 value={(task.health ?? "") as Health | ""}
                 options={HEALTH_CHOICES}
                 onChange={(health: Health | "") => patch({ health })}
+              />
+            </PropertyRow>
+            <PropertyRow label="Tags">
+              <TaskTags
+                value={task.tags.map((tag) => tag.id)}
+                onChange={(tagIds) => patch({ tagIds })}
               />
             </PropertyRow>
             {task.subtasks.total === 0 && (

@@ -19,6 +19,7 @@ import {
   type SessionUser,
 } from "../middleware";
 import { hasPermission } from "../roles";
+import { tagsExist } from "../tagBoards";
 import { vValidator } from "../validator";
 import type { LinkedPostRow } from "../work";
 import {
@@ -73,6 +74,7 @@ const taskFilter = `WHERE ($person::int IS NULL
      AND ($status::text IS NULL OR t.status = $status::text)
      AND ($open::int = 0 OR t.status IN ('todo', 'in_progress', 'blocked'))
     AND ($priority::text IS NULL OR t.priority = $priority)
+    AND ($tag::int IS NULL OR EXISTS (SELECT 1 FROM task_tags tt WHERE tt.task_id = t.id AND tt.tag_id = $tag::int))
     AND ($roots::boolean = false OR t.parent_id IS NULL)
     AND ($q::text IS NULL OR strpos(lower(t.title), lower($q)) > 0 OR strpos(lower(pt.title), lower($q)) > 0)
     AND ($title::text IS NULL OR strpos(lower(t.title), lower($title)) > 0)`;
@@ -201,6 +203,8 @@ const addMember = db.query<{ user_id: number }>(
 const removeMember = db.query<{ user_id: number }>(
   "DELETE FROM task_members WHERE task_id = ? AND user_id = ? RETURNING user_id",
 );
+const clearTaskTags = db.query("DELETE FROM task_tags WHERE task_id = ?");
+const addTaskTag = db.query("INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)");
 const findUserName = db.query<{ name: string }>("SELECT name FROM users WHERE id = ?");
 const listTaskPosts = db.query<LinkedPostRow>(
   `SELECT p.id, p.title, p.status, p.vote_count, b.name AS board_name
@@ -225,6 +229,7 @@ const listQuery = v.object({
   q: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300))),
   title: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(300))),
   subtasks: v.optional(v.picklist(["true", "false"])),
+  tag: v.optional(idParam),
   limit: v.optional(
     v.pipe(v.string(), v.transform(Number), v.integer(), v.minValue(1), v.maxValue(200)),
     "200",
@@ -236,7 +241,17 @@ const listQuery = v.object({
 });
 
 function listParams(
-  { person, status, priority, q, title, subtasks, limit, offset }: v.InferOutput<typeof listQuery>,
+  {
+    person,
+    status,
+    priority,
+    q,
+    title,
+    subtasks,
+    tag,
+    limit,
+    offset,
+  }: v.InferOutput<typeof listQuery>,
   userId: number,
 ) {
   return {
@@ -248,10 +263,12 @@ function listParams(
     q: q || null,
     title: title || null,
     roots: subtasks === "false",
+    tag: tag ?? null,
     limit,
     offset,
   };
 }
+const tagIds = v.pipe(v.array(idNumber), v.maxLength(8));
 const createBody = v.object({
   title,
   description: v.optional(description, ""),
@@ -261,6 +278,7 @@ const createBody = v.object({
   status: v.optional(v.picklist(TASK_STATUSES), "todo"),
   priority: v.optional(v.picklist(TASK_PRIORITIES), "none"),
   dueDate: v.optional(dateValue, ""),
+  tagIds: v.optional(tagIds, []),
 });
 const patchBody = v.object({
   title: v.optional(title),
@@ -270,6 +288,7 @@ const patchBody = v.object({
   status: v.optional(v.picklist(TASK_STATUSES)),
   priority: v.optional(v.picklist(TASK_PRIORITIES)),
   dueDate: optionalDate,
+  tagIds: v.optional(tagIds),
   health: v.optional(v.picklist(["", ...HEALTH_VALUES])),
   blockedReason: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(WORK_LIMITS.blockedReason))),
 });
@@ -304,6 +323,11 @@ const serializeActivity = (row: ActivityRow, viewer: { id: number; canManage: bo
 });
 
 const taskPath = (id: number) => `/admin/tasks/${id}`;
+
+async function saveTaskTags(taskId: number, tagIds: number[]) {
+  await clearTaskTags.run(taskId);
+  for (const tagId of new Set(tagIds)) await addTaskTag.run(taskId, tagId);
+}
 
 async function parentError(taskId: number | null, parentId: number): Promise<string | null> {
   if (taskId === parentId) return "A task can't be its own sub-task.";
@@ -399,6 +423,7 @@ export const tasks = new Hono<AppEnv>()
       const problem = await parentError(null, input.parentId);
       if (problem) return c.json({ error: problem }, 400);
     }
+    if (!(await tagsExist(input.tagIds))) return c.json({ error: "Unknown tag." }, 400);
     const created = await db.transaction(async () => {
       const task = await insertTask.get({
         parent: input.parentId ?? null,
@@ -413,6 +438,7 @@ export const tasks = new Hono<AppEnv>()
       });
       if (task) {
         for (const memberId of new Set(input.memberIds)) await addMember.run(task.id, memberId);
+        await saveTaskTags(task.id, input.tagIds);
       }
       return task;
     });
@@ -451,6 +477,9 @@ export const tasks = new Hono<AppEnv>()
         const problem = await parentError(id, patch.parentId);
         if (problem) return c.json({ error: problem }, 400);
       }
+      if (patch.tagIds && !(await tagsExist(patch.tagIds))) {
+        return c.json({ error: "Unknown tag." }, 400);
+      }
 
       const change = await db.transaction(async () => {
         const current = await lockTask.get(id);
@@ -478,6 +507,7 @@ export const tasks = new Hono<AppEnv>()
           manager: next.managerId,
           due: next.dueDate,
         });
+        if (patch.tagIds) await saveTaskTags(id, patch.tagIds);
         if (patch.parentId !== undefined) await setParent.run(patch.parentId, id);
         if (statusChanged) {
           await insertActivity.run(id, user.id, user.name, "status", "", next.status, "");

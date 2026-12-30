@@ -906,6 +906,8 @@ function refreshTags(qc: ReturnType<typeof useQueryClient>) {
     qc.invalidateQueries({ queryKey: ["tags"] }),
     qc.invalidateQueries({ queryKey: ["posts"] }),
     qc.invalidateQueries({ queryKey: ["post"] }),
+    qc.invalidateQueries({ queryKey: ["tasks"] }),
+    qc.invalidateQueries({ queryKey: ["task"] }),
   ]);
 }
 

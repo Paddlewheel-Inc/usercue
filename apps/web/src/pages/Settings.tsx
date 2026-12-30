@@ -2399,7 +2399,9 @@ function TagsSettings() {
             onColor={(next) => update.mutate({ id: tag.id, color: next })}
             onBoards={(boardIds) => update.mutate({ id: tag.id, boardIds })}
             onDelete={() => {
-              if (confirm(`Delete the “${tag.name}” tag? It will come off every suggestion.`)) {
+              if (
+                confirm(`Delete the “${tag.name}” tag? It will come off every suggestion and task.`)
+              ) {
                 remove.mutate(tag.id);
               }
             }}
