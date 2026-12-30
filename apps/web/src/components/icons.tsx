@@ -93,6 +93,11 @@ export const ListView = (p: P) => (
     <path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01" strokeWidth="2" />
   </Icon>
 );
+export const TimelineView = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 4h6M5.5 8h6M8.5 12h5" />
+  </Icon>
+);
 export const BoardView = (p: P) => (
   <Icon {...p}>
     <rect x="2.25" y="2.5" width="3" height="11" rx="1" />

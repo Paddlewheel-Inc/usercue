@@ -2,7 +2,7 @@ import type { TaskPriority } from "@usercue/shared";
 import { useCallback, useState } from "react";
 
 export type TaskScope = "mine" | "everyone" | "unowned";
-export type TaskView = "list" | "board";
+export type TaskView = "list" | "board" | "timeline";
 export type TaskGroup = "status" | "priority" | "manager" | "due" | "none";
 
 export interface TaskPrefs {

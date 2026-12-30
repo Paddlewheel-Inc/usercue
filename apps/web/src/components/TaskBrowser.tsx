@@ -18,11 +18,12 @@ import {
   useTaskCounts,
   useTaskPages,
 } from "../lib/workQueries";
-import { BoardView, ChevronDown, ListView, Plus, Search } from "./icons";
+import { BoardView, ChevronDown, ListView, Plus, Search, TimelineView } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { Select } from "./Select";
 import { TaskBoard } from "./TaskBoard";
+import { TaskTimeline } from "./TaskTimeline";
 import { Avatar } from "./ui";
 import { PriorityMark, Segmented, TaskRow, TaskStatusIcon } from "./work";
 
@@ -35,6 +36,7 @@ const SCOPES: { value: TaskScope; label: string }[] = [
 const VIEWS: { value: TaskView; label: string; icon: ReactNode }[] = [
   { value: "list", label: "List", icon: <ListView /> },
   { value: "board", label: "Board", icon: <BoardView /> },
+  { value: "timeline", label: "Timeline", icon: <TimelineView /> },
 ];
 
 const GROUPS: { value: TaskGroup; label: string }[] = [
@@ -175,6 +177,7 @@ export function TaskBrowser({
   const [addingTo, setAddingTo] = useState<string | null>(null);
 
   const board = prefs.view === "board" && !compact;
+  const timeline = prefs.view === "timeline" && !compact;
   const allStatuses = board || prefs.finished;
   const filters: TaskFilters = {
     person: prefs.scope === "mine" ? "me" : prefs.scope === "unowned" ? "none" : undefined,
@@ -247,7 +250,7 @@ export function TaskBrowser({
               {!compact && totals && <Summary {...totals} />}
             </div>
             {!compact && (
-              <div className="w-28">
+              <div className="w-36">
                 <Segmented
                   label="View"
                   value={prefs.view}
@@ -281,7 +284,7 @@ export function TaskBrowser({
             </div>
             {!compact && (
               <>
-                {!board && (
+                {!board && !timeline && (
                   <div className="w-44">
                     <Select
                       label="Group tasks"
@@ -370,7 +373,8 @@ export function TaskBrowser({
               />
             </div>
 
-            {groups.map((group) => {
+            {timeline && tasks.length > 0 && <TaskTimeline tasks={tasks} />}
+            {(timeline ? [] : groups).map((group) => {
               const closed = collapsed.has(group.key);
               return (
                 <section key={group.key} className="flex flex-col">
