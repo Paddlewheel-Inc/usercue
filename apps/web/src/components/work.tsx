@@ -118,6 +118,24 @@ export const HEALTH_OPTIONS = HEALTH_VALUES.map((value) => ({
   icon: <HealthDot health={value} />,
 }));
 
+export function personOptions(
+  staff: { id: number; name: string; avatarUrl: string | null }[],
+  empty: string,
+) {
+  return [
+    {
+      value: "0",
+      label: empty,
+      icon: <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />,
+    },
+    ...staff.map((person) => ({
+      value: String(person.id),
+      label: person.name,
+      icon: <Avatar name={person.name} src={person.avatarUrl} size="sm" />,
+    })),
+  ];
+}
+
 const OVERLAP_CUT =
   "radial-gradient(circle at calc(100% + 6px) 50%, transparent 11px, #000 11.75px)";
 

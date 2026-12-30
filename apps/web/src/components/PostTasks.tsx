@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
+import { type TaskOptions, useCreateTask, useLinkTaskPost, usePostTasks } from "../lib/workQueries";
 import { SectionTitle } from "./details";
 import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
@@ -15,9 +15,9 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
 
   const fail = (e: Error) => toast({ message: e.message, tone: "error" });
 
-  function add(taskTitle: string, done?: () => void) {
+  function add(taskTitle: string, options?: TaskOptions, done?: () => void) {
     create.mutate(
-      { title: taskTitle },
+      { title: taskTitle, ...options },
       {
         onSuccess: (task) =>
           link.mutate(
@@ -61,7 +61,7 @@ export function PostTasks({ postId, title }: { postId: number; title: string }) 
             placeholder="Add a task for this request"
             pending={pending}
             error={create.error ?? link.error}
-            onSubmit={(text, done) => add(text, done)}
+            onSubmit={add}
           />
         </div>
       )}

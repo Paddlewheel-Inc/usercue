@@ -13,7 +13,7 @@ import type { TaskGroup, TaskPrefs, TaskScope, TaskView } from "../lib/taskPrefs
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import {
   type TaskFilters,
-  type TaskInput,
+  type TaskOptions,
   useCreateTask,
   useTaskCounts,
   useTaskPages,
@@ -63,7 +63,7 @@ interface Group {
   label: string;
   icon?: ReactNode;
   items: Task[];
-  defaults?: Partial<TaskInput>;
+  defaults?: TaskOptions;
 }
 
 function groupTasks(tasks: Task[], by: TaskGroup): Group[] {
@@ -204,12 +204,12 @@ export function TaskBrowser({
     return () => document.removeEventListener("keydown", onKey);
   }, [board]);
 
-  function add(title: string, defaults: Partial<TaskInput>, done: () => void) {
+  function add(title: string, options: TaskOptions, done: () => void) {
     create.mutate(
       {
         title,
         memberIds: prefs.scope === "mine" && me?.user ? [me.user.id] : [],
-        ...defaults,
+        ...options,
       },
       { onSuccess: done },
     );
@@ -348,7 +348,7 @@ export function TaskBrowser({
             showCancelled={prefs.cancelled}
             creating={create.isPending}
             error={create.error}
-            onCreate={(title, status, done) => add(title, { status }, done)}
+            onCreate={add}
           />
         </div>
       ) : (
@@ -366,7 +366,7 @@ export function TaskBrowser({
                 }
                 pending={create.isPending}
                 error={create.error}
-                onSubmit={(title, done) => add(title, {}, done)}
+                onSubmit={add}
               />
             </div>
 
@@ -416,7 +416,8 @@ export function TaskBrowser({
                           pending={create.isPending}
                           error={create.error}
                           onCancel={() => setAddingTo(null)}
-                          onSubmit={(title, done) => add(title, group.defaults ?? {}, done)}
+                          defaults={group.defaults}
+                          onSubmit={add}
                         />
                       )}
                       {group.items.map((task) => (

@@ -28,6 +28,11 @@ export interface TaskInput {
   blockedReason?: string;
 }
 
+export type TaskOptions = Pick<
+  TaskInput,
+  "status" | "priority" | "managerId" | "dueDate" | "tagIds"
+>;
+
 const strId = (id: number) => ({ id: String(id) });
 
 function useRefreshWork() {

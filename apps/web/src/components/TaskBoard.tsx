@@ -1,7 +1,7 @@
 import { TASK_STATUS_LABELS, type TaskStatus } from "@usercue/shared";
 import { type DragEvent, useState } from "react";
 import type { Task } from "../lib/api";
-import { useUpdateTask } from "../lib/workQueries";
+import { type TaskOptions, useUpdateTask } from "../lib/workQueries";
 import { Plus } from "./icons";
 import { QuickAdd } from "./QuickAdd";
 import { useToast } from "./ui";
@@ -21,7 +21,7 @@ export function TaskBoard({
   tasks: Task[];
   showDone: boolean;
   showCancelled: boolean;
-  onCreate: (title: string, status: TaskStatus, done: () => void) => void;
+  onCreate: (title: string, options: TaskOptions, done: () => void) => void;
   creating: boolean;
   error: Error | null;
 }) {
@@ -65,7 +65,7 @@ function Column({
   status: TaskStatus;
   items: Task[];
   total: number;
-  onCreate: (title: string, status: TaskStatus, done: () => void) => void;
+  onCreate: (title: string, options: TaskOptions, done: () => void) => void;
   creating: boolean;
   error: Error | null;
 }) {
@@ -125,7 +125,8 @@ function Column({
             pending={creating}
             error={error}
             onCancel={() => setAdding(false)}
-            onSubmit={(title, done) => onCreate(title, status, done)}
+            defaults={{ status }}
+            onSubmit={onCreate}
           />
         )}
         {items.map((task) => (

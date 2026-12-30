@@ -40,6 +40,7 @@ import {
   HEALTH_CHOICES,
   HealthBadge,
   MemberStack,
+  personOptions,
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
   TaskRow,
@@ -67,19 +68,6 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
       { id: task.id, ...changes },
       { onError: (e) => toast({ message: e.message, tone: "error" }) },
     );
-
-  const personOptions = (empty: string) => [
-    {
-      value: "0",
-      label: empty,
-      icon: <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />,
-    },
-    ...staff.map((person) => ({
-      value: String(person.id),
-      label: person.name,
-      icon: <Avatar name={person.name} src={person.avatarUrl} size="sm" />,
-    })),
-  ];
 
   return (
     <article className="@container flex flex-col gap-8">
@@ -185,7 +173,7 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 quiet
                 label="Manager"
                 value={String(task.manager?.id ?? 0)}
-                options={personOptions("No manager")}
+                options={personOptions(staff, "No manager")}
                 onChange={(value) => patch({ managerId: Number(value) || null })}
               />
             </PropertyRow>
@@ -308,12 +296,13 @@ function Subtasks({ task }: { task: TaskDetailData }) {
           placeholder="Add a sub-task"
           pending={create.isPending}
           error={create.error}
-          onSubmit={(text, finished) =>
+          defaults={{ managerId: task.manager?.id ?? null }}
+          onSubmit={(text, options, finished) =>
             create.mutate(
               {
                 title: text,
                 parentId: task.id,
-                managerId: task.manager?.id ?? null,
+                ...options,
                 memberIds: task.members.map((member) => member.id),
               },
               { onSuccess: finished },
