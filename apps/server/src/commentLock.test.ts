@@ -93,6 +93,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     const triage = await person("Triage", ["dashboard", "change_post_status"]);
     assert.equal((await comment(triage.headers, closed)).status, 403);
     assert.equal((await comment(member.headers, closed, { status: "open" })).status, 403);
+    assert.equal((await comment(triage.headers, closed, { status: "closed" })).status, 403);
     assert.equal((await comment(triage.headers, closed, { status: "open" })).status, 201);
     assert.equal((await post(closed)).commentLock, null);
     await move(closed, "closed");

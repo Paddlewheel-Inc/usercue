@@ -1109,20 +1109,19 @@ export const posts = new Hono<AppEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       const { body, name, parentId, status, captchaToken } = c.req.valid("json");
+      const target = status === undefined ? undefined : await findPublicStatus(status);
       if (status !== undefined) {
         const mover = c.get("user");
         if (!mover || mover.suspended || !hasPermission(mover.permissions, "change_post_status")) {
           return c.json({ error: "You need the Change post status permission." }, 403);
         }
-        if (!(await findPublicStatus(status))) {
-          return c.json({ error: "Unknown workflow status" }, 400);
-        }
+        if (!target) return c.json({ error: "Unknown workflow status" }, 400);
       }
       const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
       if (captchaFailure) return captchaFailure;
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
       const lock = await commentLock(id);
-      const reopening = lock === "closed" && status !== undefined;
+      const reopening = lock === "closed" && target && target.category !== "closed";
       if (lock && !reopening && !hasPermission(c.get("user")?.permissions, "manage_posts")) {
         return c.json({ error: "Comments on this suggestion are locked." }, 403);
       }
