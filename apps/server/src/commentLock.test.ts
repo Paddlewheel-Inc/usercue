@@ -90,6 +90,15 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     assert.equal((await comment(member.headers, closed)).status, 403);
     assert.equal((await comment(headers, closed)).status, 201);
     assert.equal((await comment(member.headers, done)).status, 201);
+    const triage = await person("Triage", ["dashboard", "change_post_status"]);
+    assert.equal((await comment(triage.headers, closed)).status, 403);
+    assert.equal((await comment(member.headers, closed, { status: "open" })).status, 403);
+    assert.equal((await comment(triage.headers, closed, { status: "open" })).status, 201);
+    assert.equal((await post(closed)).commentLock, null);
+    await move(closed, "closed");
+    await send("/api/posts/" + closed + "/lock", headers, "POST", { locked: true });
+    assert.equal((await comment(triage.headers, closed, { status: "open" })).status, 403);
+    await send("/api/posts/" + closed + "/lock", headers, "POST", { locked: false });
 
     await move(closed, "open");
     assert.equal((await post(closed)).commentLock, null);

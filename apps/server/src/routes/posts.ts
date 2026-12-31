@@ -1121,7 +1121,9 @@ export const posts = new Hono<AppEnv>()
       const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
       if (captchaFailure) return captchaFailure;
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
-      if ((await commentLock(id)) && !hasPermission(c.get("user")?.permissions, "manage_posts")) {
+      const lock = await commentLock(id);
+      const reopening = lock === "closed" && status !== undefined;
+      if (lock && !reopening && !hasPermission(c.get("user")?.permissions, "manage_posts")) {
         return c.json({ error: "Comments on this suggestion are locked." }, 403);
       }
 
