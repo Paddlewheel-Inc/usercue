@@ -105,7 +105,10 @@ export const automod = new Hono<AppEnv>()
       const patch = c.req.valid("json");
       const current = await findRule.get(id);
       if (!current) return c.json({ error: "Rule not found" }, 404);
-      const checked = await readPattern(patch.pattern ?? current.pattern);
+      const checked =
+        patch.pattern === undefined
+          ? { pattern: current.pattern }
+          : await readPattern(patch.pattern);
       if ("error" in checked) return c.json({ error: checked.error }, 400);
       await updateRule.run(
         checked.pattern,

@@ -191,6 +191,12 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
                               <span className="text-muted"> replied on </span>
                               <span className="font-medium">{item.title}</span>
                             </>
+                          ) : item.kind === "post" ? (
+                            <>
+                              <span className="font-medium">{item.actorName}</span>
+                              <span className="text-muted"> suggested </span>
+                              <span className="font-medium">{item.title}</span>
+                            </>
                           ) : item.kind === "approval" ? (
                             <>
                               <span className="font-medium">{item.actorName}</span>

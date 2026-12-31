@@ -18,7 +18,7 @@ const KEYS: Record<LiveArea, string[]> = {
     "report-count",
   ],
   changelog: ["changelog", "post", "notifications"],
-  tags: ["tags", "posts", "post"],
+  tags: ["tags", "posts", "post", "tasks", "task"],
   boards: ["boards", "posts", "post", "counts"],
   workflow: ["workflow", "posts", "post", "counts"],
   tasks: ["tasks", "task", "notifications"],

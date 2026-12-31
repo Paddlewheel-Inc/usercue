@@ -236,6 +236,24 @@ function ModerationSection() {
 
       <section className="flex flex-col gap-3">
         <div>
+          <h2 className="text-[13px] font-medium">Closed suggestions</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Locked suggestions stay visible and can still get votes. Staff who can edit posts can
+            still comment, and reopening one unlocks it.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.lockClosedComments}
+          disabled={save.isPending}
+          onChange={(lockClosedComments) => save.mutate({ lockClosedComments })}
+        >
+          Lock comments when a suggestion is closed
+        </Checkbox>
+        <ErrorText error={errorFor("lockClosedComments")} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
           <h2 className="text-[13px] font-medium">Auto-archive</h2>
           <p className="mt-1 text-[12px] text-muted">
             Archive suggestions a set number of days after they reach a complete or closed status.

@@ -9,7 +9,12 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { SectionHead } from "../../components/SectionHead";
 import { Checkbox, CopyField, ErrorText, useToast } from "../../components/ui";
-import { changelogChange, confirmChange, guestFeedbackChange } from "../../lib/confirmChange";
+import {
+  changelogChange,
+  confirmChange,
+  guestFeedbackChange,
+  roadmapChange,
+} from "../../lib/confirmChange";
 import { useSaveSettings, useSettings } from "../../lib/queries";
 
 export function GeneralSettings() {
@@ -83,6 +88,27 @@ export function GeneralSettings() {
             </p>
           </div>
         )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-[13px] font-medium">Roadmap</h2>
+          <p className="mt-1 text-[12px] text-muted">
+            Hiding it removes the page and its links for visitors. Suggestions and their statuses
+            stay public, and staff can still open it.
+          </p>
+        </div>
+        <Checkbox
+          checked={data.roadmapEnabled}
+          disabled={save.isPending}
+          onChange={async (roadmapEnabled) => {
+            if (await confirmChange(roadmapChange(roadmapEnabled))) {
+              save.mutate({ roadmapEnabled });
+            }
+          }}
+        >
+          Show the roadmap
+        </Checkbox>
       </section>
 
       <section className="flex flex-col gap-3">

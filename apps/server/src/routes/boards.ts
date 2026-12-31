@@ -3,12 +3,15 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { recordAudit } from "../audit";
 import { type BoardRow, db } from "../db";
-import { type AppEnv, requirePermission, requireTeam } from "../middleware";
+import { followBoard } from "../followers";
+import { type AppEnv, rateLimit, requirePermission, requireTeam, requireUser } from "../middleware";
+import { tagsOnlyOnBoard } from "../tagBoards";
 import { optionalStepUpError, stepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
   boardRoleMap,
   boardVisibleSql,
+  canViewBoard,
   isBoardVisibility,
   knownRoles,
   saveBoardVisibility,
@@ -16,9 +19,14 @@ import {
   viewerParams,
 } from "../visibility";
 
-const listBoards = db.query<BoardRow & { guidelines: string; visibility: string }>(
-  `SELECT b.id, b.slug, b.name, b.icon, b.guidelines, b.visibility FROM boards b
-   WHERE ${boardVisibleSql("b")} ORDER BY b.id`,
+const listBoards = db.query<
+  BoardRow & { guidelines: string; visibility: string; following: boolean }
+>(
+  `SELECT b.id, b.slug, b.name, b.icon, b.guidelines, b.visibility,
+          EXISTS (SELECT 1 FROM board_followers f
+                  WHERE f.board_id = b.id AND f.user_id = $viewerId::int) AS following
+   FROM boards b
+   WHERE ${boardVisibleSql("b")} ORDER BY b.position, b.id`,
 );
 const setGuidelines = db.query<BoardRow & { guidelines: string }>(
   "UPDATE boards SET guidelines = ? WHERE slug = ? RETURNING id, slug, name, icon, guidelines",
@@ -27,11 +35,17 @@ const listRoleChoices = db.query<{ id: number; name: string }>(
   "SELECT id, name FROM roles ORDER BY position, id",
 );
 const insertBoard = db.query<BoardRow>(
-  "INSERT INTO boards (slug, name) VALUES (?, ?) RETURNING id, slug, name, icon",
+  `INSERT INTO boards (slug, name, position)
+   VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM boards))
+   RETURNING id, slug, name, icon`,
 );
 const renameBoard = db.query<BoardRow>(
   "UPDATE boards SET name = ? WHERE slug = ? RETURNING id, slug, name, icon",
 );
+const listBoardIds = db.query<{ id: number }>(
+  "SELECT id FROM boards ORDER BY position, id FOR UPDATE",
+);
+const setBoardPosition = db.query("UPDATE boards SET position = ? WHERE id = ?");
 const deleteBoard = db.query<{ id: number }>("DELETE FROM boards WHERE slug = ? RETURNING id");
 const findBoard = db.query<BoardRow>("SELECT id, slug, name, icon FROM boards WHERE slug = ?");
 const wipePosts = db.query<{ count: number }>(
@@ -121,6 +135,59 @@ export const boards = new Hono<AppEnv>()
     },
   )
 
+  .put(
+    "/order",
+    requirePermission("manage_boards"),
+    vValidator(
+      "json",
+      v.object({
+        ids: v.pipe(
+          v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
+          v.minLength(1),
+          v.maxLength(500),
+        ),
+      }),
+    ),
+    async (c) => {
+      const { ids } = c.req.valid("json");
+      const visible = new Set(
+        (await listBoards.all(viewerParams(viewerOf(c)))).map((board) => board.id),
+      );
+      const complete =
+        ids.length === visible.size &&
+        new Set(ids).size === ids.length &&
+        ids.every((id) => visible.has(id));
+      if (!complete) return c.json({ error: "Send every board in the new order." }, 400);
+      await db.transaction(async () => {
+        const next = [...ids];
+        for (const [position, board] of (await listBoardIds.all()).entries()) {
+          const id = visible.has(board.id) ? next.shift() : board.id;
+          await setBoardPosition.run(position, id ?? board.id);
+        }
+      });
+      await recordAudit(c, "board.order", "Changed the order of the boards");
+      return c.json({ ok: true });
+    },
+  )
+
+  .put(
+    "/:slug/follow",
+    requireUser,
+    rateLimit(60, 60),
+    vValidator("param", v.object({ slug: v.string() })),
+    vValidator("json", v.object({ following: v.boolean() })),
+    async (c) => {
+      const user = c.get("user");
+      if (!user) return c.json({ error: "Unauthorized" }, 401);
+      const { slug } = c.req.valid("param");
+      const { following } = c.req.valid("json");
+      const board = (await canViewBoard(viewerOf(c), slug)) ? await findBoard.get(slug) : null;
+      if (!board) return c.json({ error: "Board not found" }, 404);
+      await followBoard(board.id, user.id, following);
+      return c.json({ following });
+    },
+  )
+
   .patch(
     "/:slug",
     requirePermission("manage_boards"),
@@ -186,6 +253,15 @@ export const boards = new Hono<AppEnv>()
       const stale = await stepUpError(c);
       if (stale) return stale;
       const { slug } = c.req.valid("param");
+      const tags = await tagsOnlyOnBoard(slug);
+      if (tags.length) {
+        return c.json(
+          {
+            error: `Some tags are only used on this board: ${tags.join(", ")}. Change their boards in Settings, Tags first.`,
+          },
+          400,
+        );
+      }
       const board = await deleteBoard.get(slug);
       if (!board) return c.json({ error: "Board not found" }, 404);
       return c.json({ ok: true });

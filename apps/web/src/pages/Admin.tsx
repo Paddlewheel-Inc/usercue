@@ -1,10 +1,12 @@
 import type { IconChoice } from "@usercue/shared";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
+import { BulkActions } from "../components/BulkActions";
 import { IconPreview } from "../components/CustomIcons";
 import {
   Archive,
   ArrowUpRight,
+  ChevronDown,
   Flag,
   Gear,
   Heart,
@@ -26,11 +28,15 @@ import { PostRow } from "../components/PostRow";
 import { Logo } from "../components/PublicLayout";
 import { RequestFilters, RequestSort } from "../components/RequestFilters";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Avatar, Empty, RoleStack, useToast } from "../components/ui";
+import { Avatar, Checkbox, Empty, RoleStack, useToast } from "../components/ui";
 import { StatusIcon, StatusName, WorkflowGlyph } from "../components/WorkflowIcon";
 import { type Filter, filterHref, filterQuery, isNarrowed, parseFilter } from "../lib/adminFilter";
+import { api, type Post, unwrap } from "../lib/api";
+import { BULK_LIMIT } from "../lib/bulkPosts";
 import { useReportCount } from "../lib/communityQueries";
+import { downloadCsv } from "../lib/csv";
 import { useSiteLinks } from "../lib/customize";
+import { collectPosts, postRows } from "../lib/exportPosts";
 import {
   can,
   useAuth,
@@ -43,8 +49,10 @@ import {
   usePost,
   usePostPages,
   useRenameBoard,
+  useReorderBoards,
   useSavedViews,
 } from "../lib/queries";
+import { moveItem } from "../lib/reorder";
 import { useApprovalCount } from "../lib/securityQueries";
 import { usePageTitle } from "../lib/title";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
@@ -348,11 +356,15 @@ function BoardRow({
   active,
   href,
   canRename,
+  onMoveUp,
+  onMoveDown,
 }: {
   board: { slug: string; name: string; icon?: string; visibility?: string };
   active: boolean;
   href: string;
   canRename: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
   const rename = useRenameBoard();
   const remove = useDeleteBoard();
@@ -439,6 +451,21 @@ function BoardRow({
               : "text-faint pointer-fine:opacity-0 group-hover:opacity-100"
           }`}
         >
+          {[
+            { label: `Move ${board.name} up`, move: onMoveUp, icon: "rotate-180" },
+            { label: `Move ${board.name} down`, move: onMoveDown, icon: "" },
+          ].map(({ label, move, icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              className="inline-flex h-6 w-4 items-center justify-center rounded-full hover:bg-hover hover:text-fg disabled:opacity-30"
+              disabled={!move}
+              onClick={move}
+            >
+              <ChevronDown width={12} height={12} className={icon} />
+            </button>
+          ))}
           <button
             type="button"
             aria-label={`Rename ${board.name}`}
@@ -477,15 +504,26 @@ function BoardsNav({
   muted = false,
 }: {
   filter: Filter;
-  boards: { slug: string; name: string; icon?: string; visibility?: string }[];
+  boards: { id: number; slug: string; name: string; icon?: string; visibility?: string }[];
   muted?: boolean;
 }) {
   const { data: me } = useMe();
   const create = useCreateBoard();
+  const reorder = useReorderBoards();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const allowCreate = can(me, "manage_boards");
+
+  function move(index: number, delta: number) {
+    if (reorder.isPending || !boards[index + delta]) return undefined;
+    return () =>
+      moveItem(boards, index, delta, (ids) =>
+        reorder.mutate(ids, {
+          onError: (error) => toast({ message: error.message, tone: "error" }),
+        }),
+      );
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -500,13 +538,15 @@ function BoardsNav({
 
   return (
     <Section title="Boards">
-      {boards.map((b) => (
+      {boards.map((b, index) => (
         <BoardRow
           key={b.slug}
           board={b}
           active={!muted && filter.board === b.slug}
           href={href({ ...filter, board: b.slug })}
           canRename={allowCreate}
+          onMoveUp={move(index, -1)}
+          onMoveDown={move(index, 1)}
         />
       ))}
       {allowCreate && adding ? (
@@ -541,11 +581,12 @@ function BoardsNav({
 function RequestList({ filter, selected }: { filter: Filter; selected?: number }) {
   const [, navigate] = useLocation();
   const q = useDebouncedValue(filter.q?.trim() ?? "", 250);
-  const page = usePostPages({
-    ...filter,
-    sort: filter.sort ?? "new",
-    q: q || undefined,
-  });
+  const query = { ...filter, sort: filter.sort ?? "new", q: q || undefined };
+  const page = usePostPages(query);
+  const { data: me } = useMe();
+  const canEdit = can(me, "manage_posts");
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Post[]>([]);
   const { data: posts, isLoading } = page;
   const { data: counts } = useCounts(filter.board);
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
@@ -554,6 +595,12 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
     : filter.status
       ? counts?.[filter.status]
       : total;
+
+  const filterKey = filterQuery(filter);
+
+  useEffect(() => {
+    setPicked([]);
+  }, [filterKey]);
 
   function change(patch: Partial<Filter>) {
     navigate(href({ ...filter, ...patch }, selected), { replace: true });
@@ -581,21 +628,103 @@ function RequestList({ filter, selected }: { filter: Filter; selected?: number }
       <div className="max-h-[55dvh] shrink-0 overflow-y-auto px-4 pb-3">
         <RequestFilters filter={filter} onChange={change} />
       </div>
+      {(canEdit || can(me, "change_post_status")) && (
+        <div className="flex shrink-0 items-center gap-1 px-4 pb-2">
+          <button
+            type="button"
+            className="btn-quiet h-7 px-2.5"
+            aria-pressed={selecting}
+            disabled={!selecting && !posts?.length}
+            onClick={() => {
+              setSelecting(!selecting);
+              setPicked([]);
+            }}
+          >
+            {selecting ? "Done" : "Select"}
+          </button>
+          {selecting ? (
+            <button
+              type="button"
+              className="btn-quiet h-7 px-2.5"
+              onClick={() => setPicked(picked.length ? [] : (posts ?? []).slice(0, BULK_LIMIT))}
+            >
+              {picked.length ? "Clear" : "Select all"}
+            </button>
+          ) : (
+            canEdit && <ExportButton filter={query} disabled={!posts?.length} />
+          )}
+        </div>
+      )}
+      {selecting && <BulkActions picked={picked} onPick={setPicked} />}
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">
-        {posts?.map((post, i) => (
-          <PostRow
-            key={post.id}
-            post={post}
-            href={href(filter, post.id)}
-            active={post.id === selected}
-            compact
-            index={i}
-          />
-        ))}
+        {posts?.map((post, i) => {
+          const row = (
+            <PostRow
+              key={post.id}
+              post={post}
+              href={href(filter, post.id)}
+              active={post.id === selected}
+              compact
+              index={i}
+            />
+          );
+          if (!selecting) return row;
+          const on = picked.some((item) => item.id === post.id);
+          return (
+            <div key={post.id} className="flex items-center gap-1 pl-1.5">
+              <Checkbox
+                checked={on}
+                disabled={!on && picked.length >= BULK_LIMIT}
+                onChange={() =>
+                  setPicked(on ? picked.filter((item) => item.id !== post.id) : [...picked, post])
+                }
+              >
+                <span className="sr-only">Select {post.title}</span>
+              </Checkbox>
+              <div className="min-w-0 flex-1">{row}</div>
+            </div>
+          );
+        })}
         <LoadMore page={page} />
         {!isLoading && posts?.length === 0 && <Empty title="No requests" />}
       </div>
     </section>
+  );
+}
+
+function ExportButton({ filter, disabled }: { filter: Filter; disabled: boolean }) {
+  const { all } = useWorkflow();
+  const toast = useToast();
+  const [count, setCount] = useState<number | null>(null);
+
+  async function save() {
+    setCount(0);
+    try {
+      const posts = await collectPosts(
+        (page) => unwrap(api.posts.$get({ query: { ...filter, ...page, sort: "new" } })),
+        setCount,
+      );
+      const statusName = (id: string) => all.find((status) => status.id === id)?.name ?? id;
+      downloadCsv("suggestions.csv", postRows(posts, statusName, window.location.origin));
+    } catch (error) {
+      toast({
+        message: error instanceof Error ? error.message : "Couldn't export the suggestions.",
+        tone: "error",
+      });
+    } finally {
+      setCount(null);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="btn-quiet h-7 px-2.5"
+      disabled={disabled || count !== null}
+      onClick={save}
+    >
+      {count === null ? "Export CSV" : `Exporting ${count}…`}
+    </button>
   );
 }
 

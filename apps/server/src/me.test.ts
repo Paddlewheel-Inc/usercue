@@ -25,7 +25,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     assert.equal((await me()).text, JSON.stringify({
       user: null, identity: null, needsSetup: true, setupKeyRequired: false, allowGuestFeedback: true,
-      customerTags: false, customerTagsRequired: false, changelogEnabled: false, staffPageEnabled: false,
+      customerTags: false, customerTagsRequired: false, changelogEnabled: false, roadmapEnabled: true, staffPageEnabled: false,
       liveUpdates: true, uploadLimits: { imageBytes: 1500000, videoBytes: 32000000 }, assignmentMode: "off",
       aiEnabled: false, triageBoards: [], captcha: captcha(null, false, false), analyticsId: null,
       installPrompt: true, accent: "pink", logoUrl: null, logoDarkUrl: null, siteName: "UserCue", faviconUrl: "/usercue.svg",
@@ -63,7 +63,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
 
     const guest = {
       user: null, identity: null, needsSetup: false, setupKeyRequired: false, allowGuestFeedback: false,
-      customerTags: true, customerTagsRequired: true, changelogEnabled: true, staffPageEnabled: true,
+      customerTags: true, customerTagsRequired: true, changelogEnabled: true, roadmapEnabled: true, staffPageEnabled: true,
       liveUpdates: true, uploadLimits: { imageBytes: 3000000, videoBytes: 100000000 }, assignmentMode: "auto",
       aiEnabled: false, triageBoards: [], captcha: captcha("altcha", true, true), analyticsId: "G-TEST123",
       installPrompt: true, accent: "#aabbcc", logoUrl: "https://cdn.example.test/logo.png", logoDarkUrl: null,

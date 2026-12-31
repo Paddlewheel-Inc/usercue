@@ -1,5 +1,6 @@
 import {
   type Health,
+  markdownToHtml,
   TASK_STATUS_LABELS,
   type TaskPriority,
   type TaskStatus,
@@ -31,14 +32,18 @@ import { ChevronDown, ChevronLeft, Trash } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { RequestLinks } from "./RequestLinks";
+import { RichText } from "./RichText";
 import { Select } from "./Select";
+import { TaskDescription } from "./TaskDescription";
 import { TaskMembers } from "./TaskMembers";
+import { TaskTags } from "./TaskTags";
 import { Avatar, Empty, useToast } from "./ui";
 import {
   CommentComposer,
   HEALTH_CHOICES,
   HealthBadge,
   MemberStack,
+  personOptions,
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
   TaskRow,
@@ -59,26 +64,12 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
   const remove = useDeleteTask();
   const { data: staff = [] } = useTaskStaff();
   const title = useFieldEdit(task.title, true);
-  const description = useFieldEdit(task.description);
 
   const patch = (changes: Partial<TaskInput>) =>
     update.mutate(
       { id: task.id, ...changes },
       { onError: (e) => toast({ message: e.message, tone: "error" }) },
     );
-
-  const personOptions = (empty: string) => [
-    {
-      value: "0",
-      label: empty,
-      icon: <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />,
-    },
-    ...staff.map((person) => ({
-      value: String(person.id),
-      label: person.name,
-      icon: <Avatar name={person.name} src={person.avatarUrl} size="sm" />,
-    })),
-  ];
 
   return (
     <article className="@container flex flex-col gap-8">
@@ -143,18 +134,9 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 if (next !== null) patch({ title: next });
               }}
             />
-            <AutoTextarea
-              aria-label="Description"
-              placeholder="Add a description…"
-              value={description.text}
-              maxLength={WORK_LIMITS.taskDescription}
-              className="-mx-2.5 min-h-12 w-[calc(100%+1.25rem)] rounded-xl bg-transparent px-2.5 py-2 text-[14px] leading-6 text-fg/90 outline-none transition-colors placeholder:text-faint hover:bg-hover/50 focus:bg-hover/70"
-              onChange={(e) => description.change(e.target.value)}
-              onFocus={description.focus}
-              onBlur={() => {
-                const next = description.blur();
-                if (next !== null) patch({ description: next });
-              }}
+            <TaskDescription
+              value={task.description}
+              onSave={(description) => patch({ description })}
             />
           </div>
         </div>
@@ -184,7 +166,7 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 quiet
                 label="Manager"
                 value={String(task.manager?.id ?? 0)}
-                options={personOptions("No manager")}
+                options={personOptions(staff, "No manager")}
                 onChange={(value) => patch({ managerId: Number(value) || null })}
               />
             </PropertyRow>
@@ -204,6 +186,12 @@ function TaskBody({ task, onDeleted }: { task: TaskDetailData; onDeleted: () => 
                 value={(task.health ?? "") as Health | ""}
                 options={HEALTH_CHOICES}
                 onChange={(health: Health | "") => patch({ health })}
+              />
+            </PropertyRow>
+            <PropertyRow label="Tags">
+              <TaskTags
+                value={task.tags.map((tag) => tag.id)}
+                onChange={(tagIds) => patch({ tagIds })}
               />
             </PropertyRow>
             {task.subtasks.total === 0 && (
@@ -301,12 +289,13 @@ function Subtasks({ task }: { task: TaskDetailData }) {
           placeholder="Add a sub-task"
           pending={create.isPending}
           error={create.error}
-          onSubmit={(text, finished) =>
+          defaults={{ managerId: task.manager?.id ?? null }}
+          onSubmit={(text, options, finished) =>
             create.mutate(
               {
                 title: text,
                 parentId: task.id,
-                managerId: task.manager?.id ?? null,
+                ...options,
                 memberIds: task.members.map((member) => member.id),
               },
               { onSuccess: finished },
@@ -541,9 +530,9 @@ function ActivityItem({ taskId, item }: { taskId: number; item: TaskActivity }) 
             </button>
           )}
         </div>
-        <p className="mt-1 text-[13px] leading-6 break-words whitespace-pre-wrap text-fg/90">
-          {item.body}
-        </p>
+        <div className="mt-1 text-[13px] leading-6 text-fg/90">
+          <RichText html={markdownToHtml(item.body, { headings: true })} />
+        </div>
       </div>
     </li>
   );

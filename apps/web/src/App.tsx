@@ -14,7 +14,7 @@ import { lazyPage } from "./lib/lazyPage";
 import { useLiveUpdates } from "./lib/live";
 import { type PreloadPage, pagesToPreload } from "./lib/preloadPages";
 import { useMe } from "./lib/queries";
-import { applyFavicon } from "./lib/site";
+import { applyFavicon, saveSiteName } from "./lib/site";
 import { PageTitle } from "./lib/title";
 import { useHostedAvailability } from "./lib/useHostedAvailability";
 import { useOnline } from "./lib/useOnline";
@@ -150,6 +150,9 @@ export function App() {
   useEffect(() => {
     if (me?.faviconUrl) applyFavicon(me.faviconUrl);
   }, [me?.faviconUrl]);
+  useEffect(() => {
+    if (me?.siteName) saveSiteName(me.siteName);
+  }, [me?.siteName]);
   const staff = Boolean(me?.user?.staff);
   usePreloadPages({
     signedIn: Boolean(me?.user),

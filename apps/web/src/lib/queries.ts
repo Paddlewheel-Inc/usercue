@@ -35,6 +35,7 @@ import {
   type PostDetail,
   unwrap,
 } from "./api";
+import { updateEach } from "./bulkPosts";
 import { clearAllDrafts } from "./drafts";
 import { type CachedRows, mapRows, usePagedList } from "./pagination";
 import { withStepUp } from "./stepUp";
@@ -306,7 +307,7 @@ export function useMergeHistory(postId: number) {
 export function useMergePost(postId: number) {
   const invalidate = useInvalidatePosts();
   return useMutation({
-    mutationFn: (json: { targetId: number; approved?: string[] }) =>
+    mutationFn: (json: { targetId: number; approved?: string[]; tagIds?: number[] }) =>
       withStepUp(async () => {
         const response = await api.posts[":id"].merge.$post({
           param: { id: String(postId) },
@@ -582,6 +583,41 @@ export function useUpdatePost(id: number) {
   });
 }
 
+export function useUpdatePosts() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: ({
+      posts,
+      patchFor,
+      onProgress,
+    }: {
+      posts: Post[];
+      patchFor: (tagIds: number[]) => {
+        board?: string;
+        status?: Status;
+        assigneeId?: number | null;
+        tagIds?: number[];
+      };
+      onProgress: (done: number) => void;
+    }) =>
+      updateEach(
+        posts,
+        async ({ id }) => {
+          const param = { id: String(id) };
+          const current = await unwrap(api.posts[":id"].$get({ param }));
+          const json = patchFor(current.tags.map((tag) => tag.id));
+          await unwrap(api.posts[":id"].$patch({ param, json }));
+        },
+        onProgress,
+      ),
+    onSettled: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["triage"] });
+    },
+  });
+}
+
 export function insertByVotes(pages: Post[][], post: Post): Post[][] {
   const after = (row: Post) =>
     row.voteCount < post.voteCount || (row.voteCount === post.voteCount && row.id < post.id);
@@ -808,6 +844,14 @@ export function useRenameBoard() {
   });
 }
 
+export function useReorderBoards() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => unwrap(api.boards.order.$put({ json: { ids } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["boards"] }),
+  });
+}
+
 export function useDeleteBoard() {
   const qc = useQueryClient();
   return useMutation({
@@ -862,6 +906,8 @@ function refreshTags(qc: ReturnType<typeof useQueryClient>) {
     qc.invalidateQueries({ queryKey: ["tags"] }),
     qc.invalidateQueries({ queryKey: ["posts"] }),
     qc.invalidateQueries({ queryKey: ["post"] }),
+    qc.invalidateQueries({ queryKey: ["tasks"] }),
+    qc.invalidateQueries({ queryKey: ["task"] }),
   ]);
 }
 
@@ -876,7 +922,8 @@ export function useTags(enabled = true) {
 export function useCreateTag() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; color: TagColor }) => unwrap(api.tags.$post({ json: body })),
+    mutationFn: (body: { name: string; color: TagColor; boardIds?: number[] }) =>
+      unwrap(api.tags.$post({ json: body })),
     onSuccess: () => refreshTags(qc),
   });
 }
@@ -884,8 +931,15 @@ export function useCreateTag() {
 export function useUpdateTag() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...patch }: { id: number; name?: string; color?: TagColor }) =>
-      unwrap(api.tags[":id"].$patch({ param: { id: String(id) }, json: patch })),
+    mutationFn: ({
+      id,
+      ...patch
+    }: {
+      id: number;
+      name?: string;
+      color?: TagColor;
+      boardIds?: number[];
+    }) => unwrap(api.tags[":id"].$patch({ param: { id: String(id) }, json: patch })),
     onSuccess: () => refreshTags(qc),
   });
 }
@@ -1187,6 +1241,7 @@ export function useSaveSettings() {
       analyticsEnabled?: boolean;
       analyticsId?: string;
       installPrompt?: boolean;
+      roadmapEnabled?: boolean;
       taskOnPlanned?: boolean;
       taskOnProgress?: boolean;
     }) => unwrap(api.settings.$patch({ json })),

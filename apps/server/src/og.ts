@@ -6,7 +6,7 @@ import { db } from "./db";
 import { fillPostCard, type PostCardValues, plainDescription, postCardTemplate } from "./postCard";
 import { publicPostSql } from "./visibility";
 import { roadmapPage } from "./workflow";
-import { type Branding, changelogFlags, staffPageEnabled } from "./workspace";
+import { type Branding, changelogFlags, roadmapEnabled, staffPageEnabled } from "./workspace";
 
 const DESCRIPTION_LIMIT = 200;
 const DEFAULT_ACCENT = "#ff2b87";
@@ -135,7 +135,7 @@ const ROUTE_TITLES: Record<string, string> = {
 };
 
 export async function routeTitle(path: string): Promise<string | null> {
-  if (path === "/roadmap") return (await roadmapPage()).title;
+  if (path === "/roadmap") return (await roadmapEnabled()) ? (await roadmapPage()).title : null;
   if (path === "/changelog") return (await changelogFlags()).enabled ? "Changelog" : null;
   if (path === "/staff") return (await staffPageEnabled()) ? "Staff" : null;
   return ROUTE_TITLES[path] ?? null;

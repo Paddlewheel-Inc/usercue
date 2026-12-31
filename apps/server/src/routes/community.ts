@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { autoArchiveDays, setAutoArchiveDays } from "../archive";
 import { recordAudit } from "../audit";
+import { lockClosedComments, setLockClosedComments } from "../commentLock";
 import { cooldownSettings, setCooldowns } from "../cooldowns";
 import { db } from "../db";
 import { type AppEnv, requirePermission } from "../middleware";
@@ -30,6 +31,7 @@ async function snapshot() {
     recapEnabled: await recapEnabled(),
     visitorGuide: await visitorGuideEnabled(),
     onlineIndicators: await onlineIndicatorsEnabled(),
+    lockClosedComments: await lockClosedComments(),
     ...(await cooldownSettings()),
   };
 }
@@ -50,6 +52,7 @@ export const community = new Hono<AppEnv>()
         recapEnabled: v.optional(v.boolean()),
         visitorGuide: v.optional(v.boolean()),
         onlineIndicators: v.optional(v.boolean()),
+        lockClosedComments: v.optional(v.boolean()),
         postCooldownSeconds: v.optional(cooldownSeconds),
         commentCooldownSeconds: v.optional(cooldownSeconds),
       }),
@@ -61,6 +64,9 @@ export const community = new Hono<AppEnv>()
       if (body.recapEnabled !== undefined) await setRecapEnabled(body.recapEnabled);
       if (body.visitorGuide !== undefined) await setVisitorGuide(body.visitorGuide);
       if (body.onlineIndicators !== undefined) await setOnlineIndicators(body.onlineIndicators);
+      if (body.lockClosedComments !== undefined) {
+        await setLockClosedComments(body.lockClosedComments);
+      }
       await setCooldowns(body);
       const changed = Object.keys(body);
       if (changed.length) {

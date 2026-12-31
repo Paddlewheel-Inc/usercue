@@ -7,6 +7,7 @@ export interface TaskFilters {
   person?: string;
   priority?: TaskPriority;
   subtasks?: "true" | "false";
+  tag?: string;
   q?: string;
   title?: string;
   limit?: string;
@@ -23,8 +24,14 @@ export interface TaskInput {
   status?: TaskStatus;
   priority?: TaskPriority;
   dueDate?: string;
+  tagIds?: number[];
   blockedReason?: string;
 }
+
+export type TaskOptions = Pick<
+  TaskInput,
+  "status" | "priority" | "managerId" | "dueDate" | "tagIds"
+>;
 
 const strId = (id: number) => ({ id: String(id) });
 

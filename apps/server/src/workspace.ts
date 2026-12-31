@@ -109,6 +109,7 @@ export interface WorkspaceRow {
   visitor_guide: number;
   online_indicators: number;
   install_prompt: number;
+  roadmap_enabled: number;
   task_on_planned: number;
   task_on_progress: number;
 }
@@ -145,6 +146,7 @@ export interface WorkspaceExtras {
   analyticsEnabled?: boolean;
   analyticsId?: string;
   installPrompt?: boolean;
+  roadmapEnabled?: boolean;
   taskOnPlanned?: boolean;
   taskOnProgress?: boolean;
   captchaProvider?: string;
@@ -317,6 +319,7 @@ const empty: WorkspaceRow = {
   visitor_guide: 0,
   online_indicators: 1,
   install_prompt: 1,
+  roadmap_enabled: 1,
   task_on_planned: 0,
   task_on_progress: 0,
 };
@@ -432,6 +435,7 @@ async function saveExtras(patch: WorkspaceExtras, current: WorkspaceRow) {
   if (patch.analyticsId !== undefined)
     columns.analytics_id = patch.analyticsId.trim().toUpperCase();
   if (patch.installPrompt !== undefined) columns.install_prompt = flag(patch.installPrompt);
+  if (patch.roadmapEnabled !== undefined) columns.roadmap_enabled = flag(patch.roadmapEnabled);
   if (patch.taskOnPlanned !== undefined) columns.task_on_planned = flag(patch.taskOnPlanned);
   if (patch.taskOnProgress !== undefined) columns.task_on_progress = flag(patch.taskOnProgress);
 
@@ -688,6 +692,10 @@ export async function uploadLimits(workspace?: WorkspaceRow) {
   };
 }
 
+export async function roadmapEnabled(workspace?: WorkspaceRow): Promise<boolean> {
+  return (workspace ?? (await getWorkspace())).roadmap_enabled === 1;
+}
+
 export async function voteLimit(): Promise<number> {
   return (await getWorkspace()).vote_limit;
 }
@@ -697,10 +705,10 @@ export async function notifyVotersEnabled(): Promise<boolean> {
 }
 
 const listTriageBoards = db.query<{ slug: string }>(
-  "SELECT slug FROM boards WHERE triage = 1 ORDER BY id",
+  "SELECT slug FROM boards WHERE triage = 1 ORDER BY position, id",
 );
 const listAllBoards = db.query<{ slug: string; name: string; triage: number }>(
-  "SELECT slug, name, triage FROM boards ORDER BY id",
+  "SELECT slug, name, triage FROM boards ORDER BY position, id",
 );
 const postTriage = db.query<{ triage: number }>(
   "SELECT b.triage FROM posts p JOIN boards b ON b.id = p.board_id WHERE p.id = ?",

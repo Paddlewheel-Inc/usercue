@@ -13,7 +13,10 @@ export function syncFieldEdit(draft: FieldEdit, saved: string): FieldEdit {
   return { ...draft, saved, text: draft.start === null ? saved : draft.text };
 }
 
-export const focusFieldEdit = (draft: FieldEdit): FieldEdit => ({ ...draft, start: draft.text });
+export const focusFieldEdit = (draft: FieldEdit): FieldEdit => ({
+  ...draft,
+  start: draft.start ?? draft.text,
+});
 
 export function blurFieldEdit(
   draft: FieldEdit,

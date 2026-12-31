@@ -8,3 +8,9 @@ export function applyFavicon(faviconUrl: string) {
     localStorage.setItem("usercue-favicon", faviconUrl);
   } catch {}
 }
+
+export function saveSiteName(name: string) {
+  try {
+    localStorage.setItem("usercue-site-name", name);
+  } catch {}
+}

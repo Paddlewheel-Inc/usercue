@@ -9,13 +9,14 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@usercue/shared";
-import { type DragEvent, type FormEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { Task } from "../lib/api";
 import { useUpdateTask } from "../lib/workQueries";
 import { AutoTextarea } from "./AutoTextarea";
+import { MediaButton, useMediaUpload } from "./MediaUpload";
 import { Select } from "./Select";
-import { Avatar, ErrorText, useToast } from "./ui";
+import { Avatar, ErrorText, TagChip, useToast } from "./ui";
 
 const DUE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 
@@ -117,6 +118,24 @@ export const HEALTH_OPTIONS = HEALTH_VALUES.map((value) => ({
   label: HEALTH_META[value].label,
   icon: <HealthDot health={value} />,
 }));
+
+export function personOptions(
+  staff: { id: number; name: string; avatarUrl: string | null }[],
+  empty: string,
+) {
+  return [
+    {
+      value: "0",
+      label: empty,
+      icon: <span className="size-5 shrink-0 rounded-full border border-dashed border-faint/60" />,
+    },
+    ...staff.map((person) => ({
+      value: String(person.id),
+      label: person.name,
+      icon: <Avatar name={person.name} src={person.avatarUrl} size="sm" />,
+    })),
+  ];
+}
 
 const OVERLAP_CUT =
   "radial-gradient(circle at calc(100% + 6px) 50%, transparent 11px, #000 11.75px)";
@@ -322,6 +341,24 @@ function SubtaskProgress({ task }: { task: Task }) {
   );
 }
 
+function TaskTagList({ tags, max }: { tags: Task["tags"]; max: number }) {
+  if (tags.length === 0) return null;
+  const more = tags.length - max;
+  return (
+    <span
+      className="flex min-w-0 shrink-0 items-center gap-1"
+      title={tags.map((tag) => tag.name).join(", ")}
+    >
+      {tags.slice(0, max).map((tag) => (
+        <span key={tag.id} className="flex max-w-24">
+          <TagChip name={tag.name} color={tag.color} size="sm" />
+        </span>
+      ))}
+      {more > 0 && <span className="text-[10px] text-faint tabular-nums">+{more}</span>}
+    </span>
+  );
+}
+
 export function TaskRow({
   task,
   active = false,
@@ -355,6 +392,14 @@ export function TaskRow({
         >
           {task.title}
         </span>
+        <span className={compact ? "contents" : "contents sm:hidden"}>
+          <TaskTagList tags={task.tags} max={1} />
+        </span>
+        {!compact && (
+          <span className="hidden sm:contents">
+            <TaskTagList tags={task.tags} max={3} />
+          </span>
+        )}
         <SubtaskProgress task={task} />
         {task.openBlockers > 0 && !compact && (
           <span className="hidden shrink-0 text-[11px] font-medium whitespace-nowrap text-rose-500 sm:inline">
@@ -409,6 +454,7 @@ export function TaskCard({ task }: { task: Task }) {
           {task.title}
         </span>
       </div>
+      <TaskTagList tags={task.tags} max={2} />
       <div className="flex items-center gap-2.5">
         <PriorityMark priority={task.priority} />
         {task.health && <HealthDot health={task.health as Health} />}
@@ -455,7 +501,9 @@ export function CommentComposer({
   const [nextHealth, setNextHealth] = useState<Health | "" | null>(null);
   const shownStatus = nextStatus ?? status;
   const shownHealth = nextHealth ?? health;
-  const ready = body.trim().length > 0 && !pending;
+  const input = useRef<HTMLTextAreaElement>(null);
+  const media = useMediaUpload({ input, maxLength, onInsert: setBody });
+  const ready = body.trim().length > 0 && !pending && !media.busy;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -473,6 +521,7 @@ export function CommentComposer({
   return (
     <form onSubmit={submit} className="flex flex-col rounded-2xl bg-hover/60 p-2">
       <AutoTextarea
+        inputRef={input}
         aria-label={label}
         placeholder={placeholder}
         value={body}
@@ -482,9 +531,11 @@ export function CommentComposer({
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}
+        {...media.handlers}
       />
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex min-w-0 items-center gap-1">
+          <MediaButton busy={media.busy} onPick={media.add} />
           <div className="w-36">
             <Select
               quiet
@@ -508,9 +559,9 @@ export function CommentComposer({
           Comment
         </button>
       </div>
-      {error && (
+      {(error ?? media.error) && (
         <div className="px-2.5 pt-1.5 pb-1">
-          <ErrorText error={error} />
+          <ErrorText error={error ?? media.error} />
         </div>
       )}
     </form>

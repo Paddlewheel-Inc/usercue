@@ -30,6 +30,11 @@ test("typing then undoing back to the start saves nothing", () => {
   expect(blurFieldEdit(typing).save).toBeNull();
 });
 
+test("coming back to a field with unsaved text still saves it", () => {
+  const typing = { ...focusFieldEdit(newFieldEdit("Some notes")), text: "Some notes and more" };
+  expect(blurFieldEdit(focusFieldEdit(typing)).save).toBe("Some notes and more");
+});
+
 test("emptying a required field puts the saved text back", () => {
   const typing = { ...focusFieldEdit(newFieldEdit("Ship dark mode")), text: "   " };
   const { draft, save } = blurFieldEdit(typing, true);

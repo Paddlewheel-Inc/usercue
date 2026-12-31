@@ -68,6 +68,15 @@ export function changelogChange(publish: boolean): ConfirmRequest | null {
   };
 }
 
+export function roadmapChange(show: boolean): ConfirmRequest | null {
+  if (show) return null;
+  return {
+    title: "Hide the roadmap?",
+    body: "Visitors won't see the roadmap page or its links until you show it again. Suggestions and their statuses stay public.",
+    action: "Hide roadmap",
+  };
+}
+
 export function passwordSignInChange(oauthOnly: boolean): ConfirmRequest | null {
   if (!oauthOnly) return null;
   return {

@@ -42,6 +42,8 @@ const videoReferenced = db.query<{ ok: number }>(
   `SELECT 1 AS ok WHERE EXISTS (SELECT 1 FROM posts WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM comments WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM post_notes WHERE body LIKE ? ESCAPE '!')
+    OR EXISTS (SELECT 1 FROM tasks WHERE description LIKE ? ESCAPE '!')
+    OR EXISTS (SELECT 1 FROM task_activity WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM changelog_entries WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM staff_page_entries WHERE bio LIKE ? ESCAPE '!')`,
@@ -105,7 +107,7 @@ async function sweepOrphanVideos(dir: string) {
     }
     if (now - mtime < ORPHAN_VIDEO_MS) continue;
     const pattern = likeName(name);
-    const used = await videoReferenced.get(pattern, pattern, pattern, pattern, pattern, pattern);
+    const used = await videoReferenced.get(...Array(8).fill(pattern));
     if (used) continue;
     try {
       unlinkSync(path);

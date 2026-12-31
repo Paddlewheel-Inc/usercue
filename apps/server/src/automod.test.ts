@@ -18,6 +18,9 @@ const helpers = `
   const member = { Cookie: "sid=" + token, "Content-Type": "application/json" };
   const post = (title, as = member, extra = {}) => call("/posts", "POST", { board: board.slug, title, ...extra }, as);
   const add = (json) => call("/automod/rules", "POST", json);
+  const slowPattern = "(.+).*\\\\1.*\\\\1!";
+  const slowText = Array.from({ length: 400 }, (_, i) =>
+    String.fromCharCode(97 + (((i + 1) ** 2 * 7 + (i + 1) ** 3) % 26))).join("") + "#!";
   const reports = () => db.query("SELECT post_id, comment_id, reporter_name FROM reports ORDER BY id").all();
 `;
 
@@ -94,17 +97,62 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       assert.equal((await post(title)).status, 201, title);
     }
 
-    const { rules } = await (await add({ pattern: "(a+)+$" })).json();
+    const { rules } = await (await add({ pattern: slowPattern })).json();
     const started = performance.now();
-    await matchAutomod("posts", ["a".repeat(20000) + "!"]);
-    assert.ok(performance.now() - started < 3000);
+    assert.equal(await matchAutomod("posts", [slowText]), null);
+    const took = performance.now() - started;
+    assert.ok(took > 400 && took < 3000, String(took));
     const off = await (await call("/automod/rules/" + rules[0].id, "PATCH", { enabled: false })).json();
     assert.equal(off.rules[0].enabled, false);
-    assert.equal(await matchAutomod("posts", ["aaa"]), null);
-    const backup = await (await call("/backup")).json();
-    assert.equal(backup.tables.automod_rules[0].pattern, "(a+)+$");
+        const backup = await (await call("/backup")).json();
+    assert.equal(backup.tables.automod_rules[0].pattern, slowPattern);
     assert.equal(backup.settings.automod_defaults, 1);
     assert.equal((await (await call("/automod/rules/" + rules[0].id, "DELETE")).json()).rules.length, 0);
+  `),
+  60000,
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "a slow automod pattern doesn't stop the others from being checked",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    ${helpers}
+    await call("/automod", "PATCH", { defaults: true });
+    assert.equal((await add({ pattern: slowPattern })).status, 201);
+    assert.equal((await add({ pattern: "dodgy", action: "report" })).status, 201);
+    assert.equal((await add({ pattern: "spamword" })).status, 201);
+    const started = performance.now();
+    assert.equal((await matchAutomod("posts", ["dodgy spamword " + slowText]))?.pattern, "spamword");
+    assert.equal((await matchAutomod("posts", ["dodgy " + slowText]))?.action, "report");
+    assert.equal((await matchAutomod("posts", ["wanker " + slowText]))?.action, "block");
+    assert.equal(await matchAutomod("posts", ["fine " + slowText]), null);
+    assert.ok(performance.now() - started < 12000);
+  `),
+  60000,
+);
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "automod refuses patterns that match most messages",
+  () =>
+    withDatabase(`
+    ${staffSession}
+    ${helpers}
+    for (const pattern of [".", "e", "\\\\w", "\\\\s", "[a-z]+", "^", "the|a", "(?!x)."]) {
+      const refused = await add({ pattern });
+      assert.equal(refused.status, 400, pattern);
+      assert.match((await refused.json()).error, /most messages/, pattern);
+    }
+    for (const pattern of ["\\\\bcasino\\\\b", "https?://", "\\\\d{6,}", "[^\\\\x01-\\\\x7f]", "please", "^.{1,3}$", "(.)\\\\1{5,}"]) {
+      const accepted = await add({ pattern });
+      assert.equal(accepted.status, 201, pattern + " " + (await accepted.clone().text()));
+    }
+
+    const { id } = await db.query("INSERT INTO automod_rules (pattern, applies_to, action) VALUES ('.', 'all', 'block') RETURNING id").get();
+    assert.equal((await post("Fine")).status, 400);
+    assert.equal((await call("/automod/rules/" + id, "PATCH", { enabled: false })).status, 200);
+    assert.equal((await post("Fine")).status, 201);
+    assert.equal((await call("/automod/rules/" + id, "PATCH", { pattern: "e" })).status, 400);
   `),
   60000,
 );

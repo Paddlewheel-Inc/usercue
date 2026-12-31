@@ -1,6 +1,16 @@
 import { useState } from "react";
-import { useMergeHistory, useMergePost, usePosts } from "../lib/queries";
+import type { Post } from "../lib/api";
+import {
+  useBoards,
+  useMergeHistory,
+  useMergePost,
+  usePost,
+  usePosts,
+  useTags,
+} from "../lib/queries";
+import { strayTags } from "../lib/tagBoards";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
+import { MoveTagsDialog } from "./MoveTagsDialog";
 import { Checkbox, ErrorText } from "./ui";
 import { StatusIcon } from "./WorkflowIcon";
 
@@ -20,10 +30,27 @@ export function MergePanel({
   const history = useMergeHistory(postId);
   const [target, setTarget] = useState<{ id: number; title: string } | null>(null);
   const [approved, setApproved] = useState<string[]>([]);
-  function submit(post: { id: number; title: string }, ids: string[] = []) {
+  const { data: source } = usePost(postId);
+  const { data: boards = [] } = useBoards();
+  const { data: tags = [] } = useTags();
+  const sourceTags = source?.tags.map((tag) => tag.id) ?? [];
+  const [keptTags, setKeptTags] = useState<number[]>();
+  const [choosing, setChoosing] = useState<Post | null>(null);
+  const boardOf = (post: Post) => boards.find((board) => board.slug === post.board);
+  const strayFor = (post: Post) => {
+    const board = boardOf(post);
+    const onTarget = post.tags.map((tag) => tag.id);
+    return board
+      ? strayTags(sourceTags, tags, board.id).filter((tag) => !onTarget.includes(tag.id))
+      : [];
+  };
+  const choosingBoard = choosing ? boardOf(choosing) : undefined;
+
+  function submit(post: { id: number; title: string }, ids: string[] = [], tagIds?: number[]) {
     setTarget(post);
+    setKeptTags(tagIds);
     merge.mutate(
-      { targetId: post.id, approved: ids },
+      { targetId: post.id, approved: ids, tagIds },
       {
         onSuccess: (result) => {
           if ("targetId" in result) onMerged(result.targetId);
@@ -88,7 +115,7 @@ export function MergePanel({
             type="button"
             className="btn-primary"
             disabled={merge.isPending || review.some((item) => !approved.includes(item.id))}
-            onClick={() => submit(target, approved)}
+            onClick={() => submit(target, approved, keptTags)}
           >
             Save history and merge
           </button>
@@ -113,9 +140,8 @@ export function MergePanel({
                   disabled={merge.isPending}
                   className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] transition-colors hover:bg-hover"
                   onClick={() => {
-                    if (confirm(`Merge into “${post.title}”?`)) {
-                      submit(post);
-                    }
+                    if (strayFor(post).length) setChoosing(post);
+                    else if (confirm(`Merge into “${post.title}”?`)) submit(post);
                   }}
                 >
                   <StatusIcon status={post.status} labelled />
@@ -129,6 +155,19 @@ export function MergePanel({
             )}
           </ul>
         </>
+      )}
+      {choosing && choosingBoard && (
+        <MoveTagsDialog
+          stray={strayFor(choosing)}
+          tags={tags}
+          board={choosingBoard}
+          action="Merge"
+          onClose={() => setChoosing(null)}
+          onConfirm={(change) => {
+            setChoosing(null);
+            submit(choosing, [], change(sourceTags));
+          }}
+        />
       )}
       <ErrorText error={merge.error} />
     </div>

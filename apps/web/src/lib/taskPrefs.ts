@@ -2,7 +2,7 @@ import type { TaskPriority } from "@usercue/shared";
 import { useCallback, useState } from "react";
 
 export type TaskScope = "mine" | "everyone" | "unowned";
-export type TaskView = "list" | "board";
+export type TaskView = "list" | "board" | "timeline";
 export type TaskGroup = "status" | "priority" | "manager" | "due" | "none";
 
 export interface TaskPrefs {
@@ -10,6 +10,7 @@ export interface TaskPrefs {
   view: TaskView;
   group: TaskGroup;
   priority: TaskPriority | "";
+  tag: number;
   finished: boolean;
   cancelled: boolean;
   subtasks: boolean;
@@ -23,6 +24,7 @@ const DEFAULTS: TaskPrefs = {
   view: "list",
   group: "status",
   priority: "",
+  tag: 0,
   finished: false,
   cancelled: false,
   subtasks: true,

@@ -1,5 +1,6 @@
 import { tagColorHex } from "@usercue/shared";
-import { usePostAuthors, useTags } from "../lib/queries";
+import { useBoards, usePostAuthors, useTags } from "../lib/queries";
+import { tagFits } from "../lib/tagBoards";
 import { Select } from "./Select";
 
 export interface ExtraFilters {
@@ -19,14 +20,19 @@ const MIN_VOTE_OPTIONS = ["", "3", "5", "10", "25", "50"].map((value) => ({
 export function TagFilter({
   filter,
   onChange,
+  board,
   scroll = false,
 }: {
   filter: Pick<ExtraFilters, "tag" | "tagMode">;
   onChange: (patch: Partial<ExtraFilters>) => void;
+  board?: string;
   scroll?: boolean;
 }) {
-  const { data: tags = [] } = useTags();
+  const { data: allTags = [] } = useTags();
+  const { data: boards = [] } = useBoards();
+  const boardId = boards.find((item) => item.slug === board)?.id;
   const selected = filter.tag?.split(",").filter(Boolean) ?? [];
+  const tags = allTags.filter((tag) => tagFits(tag, boardId) || selected.includes(String(tag.id)));
   if (tags.length === 0) return null;
 
   function toggleTag(id: number) {
@@ -103,7 +109,7 @@ export function PostFilterExtras({
 
   return (
     <div className="flex flex-col gap-2">
-      <TagFilter filter={filter} onChange={onChange} />
+      <TagFilter filter={filter} onChange={onChange} board={board} />
       <div className="grid gap-2 sm:grid-cols-2">
         {authorAsText ? (
           <label className="flex flex-col gap-1">

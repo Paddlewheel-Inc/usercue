@@ -23,9 +23,10 @@ const post = {
   boardVisibility: "public",
 };
 
-function render(permissions: Permission[] | null, path = "/roadmap") {
+function page(permissions: Permission[] | null, path = "/roadmap", roadmapEnabled = true) {
   const client = new QueryClient();
   client.setQueryData(["me"], {
+    roadmapEnabled,
     user: permissions && { id: 1, name: "Ava", permissions, staff: permissions.length > 0 },
   });
   client.setQueryData(["posts", "pages", { status: "planned" }], {
@@ -39,9 +40,24 @@ function render(permissions: Permission[] | null, path = "/roadmap") {
     }),
   );
   client.clear();
+  return html;
+}
+
+function render(permissions: Permission[] | null, path?: string) {
+  const html = page(permissions, path);
   expect(html).toContain("Dark mode");
   return html;
 }
+
+test("a hidden roadmap shows only to staff", () => {
+  for (const html of [page(null, "/roadmap", false), page([], "/embed/roadmap", false)]) {
+    expect(html).toContain("Roadmap isn&#x27;t available");
+    expect(html).not.toContain("Dark mode");
+  }
+  const staff = page(["dashboard"], "/roadmap", false);
+  expect(staff).toContain("Dark mode");
+  expect(staff).toContain("visible to staff");
+});
 
 test("people who can change a post's status can drag roadmap cards", () => {
   expect(render(["dashboard", "change_post_status"])).toContain('draggable="true"');

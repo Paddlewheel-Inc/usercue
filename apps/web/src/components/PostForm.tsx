@@ -25,6 +25,7 @@ import {
   useRules,
   useTags,
 } from "../lib/queries";
+import { tagFits } from "../lib/tagBoards";
 import { isEmbedded } from "../lib/visitor";
 import { type Answers, answersPayload, FieldInput, missingAnswers } from "./BoardFields";
 import { Captcha, type CaptchaHandle, useCaptcha } from "./Captcha";
@@ -93,7 +94,8 @@ function BoardPostForm({
   const [, navigate] = useLocation();
   const allowTags = Boolean(me?.customerTags);
   const requireTags = Boolean(me?.customerTagsRequired);
-  const { data: tags = [] } = useTags(allowTags);
+  const { data: allTags = [] } = useTags(allowTags);
+  const tags = allTags.filter((tag) => tagFits(tag, form?.boardId));
   const { data: rules = [] } = useRules();
   const [open, setOpen] = useState(defaultOpen);
   const [postedId, setPostedId] = useState<number | null>(null);
@@ -110,7 +112,8 @@ function BoardPostForm({
   const [answers, setAnswers] = useState<Answers>({});
   const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState(getSavedName);
-  const [tagIds, setTagIds] = useState<number[]>([]);
+  const [picked, setTagIds] = useState<number[]>([]);
+  const tagIds = picked.filter((id) => tags.some((tag) => tag.id === id));
   const [agreedTo, setAgreedTo] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState<{ visibility: PostVisibility; roleIds: number[] }>({
@@ -129,7 +132,7 @@ function BoardPostForm({
   const mustSignIn = guest && !allowGuest;
   const canSignInHere = Boolean(methods?.providers.length) && !isEmbedded();
   const suspended = Boolean(user?.suspended);
-  const needsTag = requireTags && tagIds.length === 0;
+  const needsTag = requireTags && tags.length > 0 && tagIds.length === 0;
   const applicableRules = user?.staff
     ? []
     : rules.filter(

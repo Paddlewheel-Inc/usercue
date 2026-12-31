@@ -10,6 +10,7 @@ import { type AppEnv, rateLimit, requirePermission, requireTeam } from "../middl
 import { publicOrigin } from "../oauth";
 import { hasPermission } from "../roles";
 import { similarPosts } from "../similar";
+import { tagProblem } from "../tagBoards";
 import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import { mergeKeepsPrivacy, viewerOf } from "../visibility";
@@ -40,6 +41,9 @@ const similarQuery = v.object({
 const mergeBody = v.object({
   approved: v.optional(v.array(v.pipe(v.string(), v.length(64)))),
   targetId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  tagIds: v.optional(
+    v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.maxLength(8)),
+  ),
 });
 const noteBody = v.object({
   body: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(NOTE_LIMIT)),
@@ -47,11 +51,12 @@ const noteBody = v.object({
 
 const findPost = db.query<{
   id: number;
+  board_id: number;
   title: string;
   vote_count: number;
   impact: number | null;
   effort: number | null;
-}>("SELECT id, title, vote_count, impact, effort FROM posts WHERE id = ?");
+}>("SELECT id, board_id, title, vote_count, impact, effort FROM posts WHERE id = ?");
 const listNotes = db.query<NoteRow>(
   `SELECT id, author_id, author_name, body, created_at
    FROM post_notes
@@ -156,12 +161,14 @@ export const triage = new Hono<AppEnv>()
     vValidator("json", mergeBody),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { targetId } = c.req.valid("json");
+      const { targetId, tagIds } = c.req.valid("json");
       if (id === targetId) return c.json({ error: "Pick a different post to merge into." }, 400);
       const source = await findPost.get(id);
       if (!source) return c.json({ error: "Not found" }, 404);
       const target = await findPost.get(targetId);
       if (!target) return c.json({ error: "The post to merge into was not found." }, 404);
+      const badTag = tagIds ? await tagProblem(tagIds, target.board_id, id) : null;
+      if (badTag) return c.json({ error: badTag }, 400);
       const stale = await optionalStepUpError(c, "merge_posts");
       if (stale) return stale;
       if (!(await mergeKeepsPrivacy(id, targetId))) {
@@ -175,7 +182,12 @@ export const triage = new Hono<AppEnv>()
       }
 
       const staff = c.get("user")?.staff;
-      const result = await mergePosts(id, targetId, staff ? c.req.valid("json").approved : []);
+      const result = await mergePosts(
+        id,
+        targetId,
+        staff ? c.req.valid("json").approved : [],
+        tagIds,
+      );
       if (!result) return c.json({ error: "Post no longer exists" }, 404);
       if (Array.isArray(result)) {
         if (!staff)

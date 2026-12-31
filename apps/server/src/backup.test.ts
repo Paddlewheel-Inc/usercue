@@ -52,6 +52,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
       const task = await q("INSERT INTO tasks (title, creator_name) VALUES ('Build it', 'Staff') RETURNING id");
       const sub = await q("INSERT INTO tasks (title, creator_name, parent_id) VALUES ('Sub', 'Staff', ?) RETURNING id", task.id);
       await q("INSERT INTO task_posts (task_id, post_id) VALUES (?, ?)", task.id, post.id);
+      await q("INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)", task.id, tag.id);
       await q("INSERT INTO task_blockers (task_id, blocker_id) VALUES (?, ?)", task.id, sub.id);
       await q("INSERT INTO post_github_links (post_id, kind, owner, repo, ref, url, title, state) VALUES (?, 'pull', 'acme', 'app', '7', 'https://github.com/acme/app/pull/7', 'Add dark mode', 'merged')", post.id);
       await q("INSERT INTO post_validations (post_id, voter_key, user_id, author_name, answer, comment) VALUES (?, 'user:' || ?, ?, 'Member', 'partly', 'Needs a toggle')", post.id, member.id, member.id);

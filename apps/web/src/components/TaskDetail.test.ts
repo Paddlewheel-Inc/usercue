@@ -16,6 +16,7 @@ const task = {
   health: null,
   manager: null,
   members: [],
+  tags: [],
   posts: [],
   subtaskList: [],
   subtasks: { done: 0, total: 0 },

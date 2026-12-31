@@ -33,9 +33,16 @@ import {
   visibleAnswers,
 } from "../boardForm";
 import { checkCaptcha } from "../captcha";
+import { type CommentLock, commentLock, commentLockSql } from "../commentLock";
 import { type Cooldown, claimCooldown, cooldownFor, cooldownRefusal } from "../cooldowns";
 import { type CommentRow, db, type PostRow } from "../db";
-import { autoFollow, noteVoteChange, notifyStaffComment, queueStatusNotice } from "../followers";
+import {
+  autoFollow,
+  noteVoteChange,
+  notifyBoardFollowers,
+  notifyStaffComment,
+  queueStatusNotice,
+} from "../followers";
 import { markPrivateChange } from "../live";
 import { notifyMentions } from "../mentions";
 import { redirectTarget } from "../merge";
@@ -69,6 +76,7 @@ import {
   userRolesSql,
 } from "../roles";
 import { queueShipped } from "../shipping";
+import { tagIdsForBoard, tagProblem } from "../tagBoards";
 import { optionalStepUpError } from "../two-factor";
 import { vValidator } from "../validator";
 import {
@@ -245,6 +253,7 @@ const POST_COLUMNS = `
   p.author_name, p.author_id, p.vote_count, p.comment_count, p.created_at, p.edited_at,
   p.assignee_id, p.pinned_at, p.archived_at,
   p.visibility, p.private_status, b.visibility AS board_visibility,
+  ${commentLockSql("p")} AS comment_lock,
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', vr.id, 'name', vr.name) ORDER BY vr.position, vr.id)
     FROM post_view_roles pvr JOIN roles vr ON vr.id = pvr.role_id
@@ -271,6 +280,7 @@ type PostListRow = PostRow & {
   edited_at: number | null;
   pinned_at: number | null;
   archived_at: number | null;
+  comment_lock: CommentLock;
   visibility: string;
   private_status: string | null;
   board_visibility: string;
@@ -373,13 +383,14 @@ const authorOptions = db.query<{ id: number | null; name: string }>(`
 
 export type CommentListRow = CommentRow & {
   edited_at: number | null;
+  pinned_at: number | null;
   author_avatar: string | null;
   author_kind: string | null;
   author_roles: unknown;
   author_role_perms: string | null;
 };
 
-export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at,
+export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.parent_id, c.author_name, c.author_id, c.body, c.is_team, c.created_at, c.edited_at, c.pinned_at,
           COALESCE(NULLIF(c.author_avatar, ''), u.avatar_url) AS author_avatar, u.kind AS author_kind,
           ${userRolesSql("u.id")} AS author_roles,
           ${userPermissionsSql("u.id")} AS author_role_perms
@@ -459,7 +470,7 @@ const listVoters = db.query<{ name: string; avatar_url: string | null }>(
 const insertComment = db.query<CommentListRow>(
   `INSERT INTO comments (post_id, parent_id, author_name, body, is_team, author_id)
    VALUES (?, ?, ?, ?, ?, ?)
-   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at,
+   RETURNING id, post_id, parent_id, author_name, author_id, body, is_team, created_at, edited_at, pinned_at,
      CAST(NULL AS TEXT) AS author_avatar,
      CAST(NULL AS TEXT) AS author_kind,
      CAST(NULL AS TEXT) AS author_roles,
@@ -565,6 +576,7 @@ const serialize = (row: PostListRow, viewer: Viewer | "all") => {
     authorRoles: roleBadges(row.author_roles, row.author_role_perms),
     pinned: row.pinned_at !== null,
     archived: row.archived_at !== null,
+    commentLock: row.comment_lock ?? null,
     voteCount: row.vote_count,
     commentCount: row.comment_count,
     createdAt: row.created_at,
@@ -608,6 +620,7 @@ export const serializeComment = (row: CommentListRow) => ({
   isTeam: row.is_team === 1,
   createdAt: row.created_at,
   editedAt: row.edited_at ?? null,
+  pinned: row.pinned_at != null,
 });
 
 function readTags(value: unknown): { id: number; name: string; color: string }[] {
@@ -705,7 +718,7 @@ const setPrivateStatus = db.query("UPDATE posts SET private_status = ? WHERE id 
 const setAssignee = db.query("UPDATE posts SET assignee_id = ? WHERE id = ?");
 const clearArchive = db.query("UPDATE posts SET archived_at = NULL WHERE id = ?");
 const setBoard = db.query("UPDATE posts SET board_id = ? WHERE id = ?");
-const listTagIds = db.query<{ id: number }>("SELECT id FROM tags");
+const boardOf = db.query<{ id: number }>("SELECT board_id AS id FROM posts WHERE id = ?");
 const clearPostTags = db.query("DELETE FROM post_tags WHERE post_id = ?");
 const insertPostTag = db.query("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)");
 
@@ -930,16 +943,14 @@ export const posts = new Hono<AppEnv>()
     const tags = await customerTagMode();
     const tagIds = tags.allowed ? [...new Set(rawTagIds ?? [])] : [];
     if (tagIds.length > 8) return c.json({ error: "A suggestion can have up to 8 tags." }, 400);
-    if (tags.required && tagIds.length === 0) return c.json({ error: "Choose a tag." }, 400);
-    if (tagIds.length) {
-      const known = new Set((await listTagIds.all()).map((tag) => tag.id));
-      if (tagIds.some((tagId) => !known.has(tagId))) {
-        return c.json({ error: "Unknown tag." }, 400);
-      }
-    }
 
     const form = (await canViewBoard(viewer, board)) ? await loadBoardForm(board) : null;
     if (!form) return c.json({ error: "Board not found" }, 404);
+    if (tags.required && !tagIds.length && (await tagIdsForBoard(form.boardId)).size) {
+      return c.json({ error: "Choose a tag." }, 400);
+    }
+    const badTag = tagIds.length ? await tagProblem(tagIds, form.boardId) : null;
+    if (badTag) return c.json({ error: badTag }, 400);
     if (visibility !== "public" && !hasPermission(team?.permissions, "manage_posts")) {
       return c.json({ error: "You need the Edit posts permission to make a private post." }, 403);
     }
@@ -1017,6 +1028,7 @@ export const posts = new Hono<AppEnv>()
     if (!(await isPublicPost(post.id))) markPrivateChange(c.req.raw);
     const origin = publicOrigin(c);
     void notifyNewPost(origin, serialize(post, GUEST));
+    void notifyBoardFollowers(post.id, team?.id ?? null);
     void emitWebhook("post.created", webhookPost(origin, serialize(post, "all")));
     void pmPostCreated(post.id, origin);
     if (tagIds.length) await runAutoReplies(created.id, origin);
@@ -1097,18 +1109,22 @@ export const posts = new Hono<AppEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       const { body, name, parentId, status, captchaToken } = c.req.valid("json");
+      const target = status === undefined ? undefined : await findPublicStatus(status);
       if (status !== undefined) {
         const mover = c.get("user");
         if (!mover || mover.suspended || !hasPermission(mover.permissions, "change_post_status")) {
           return c.json({ error: "You need the Change post status permission." }, 403);
         }
-        if (!(await findPublicStatus(status))) {
-          return c.json({ error: "Unknown workflow status" }, 400);
-        }
+        if (!target) return c.json({ error: "Unknown workflow status" }, 400);
       }
       const captchaFailure = await checkCaptcha(c, "comments", captchaToken);
       if (captchaFailure) return captchaFailure;
       if (!(await postExists.get(id))) return c.json({ error: "Not found" }, 404);
+      const lock = await commentLock(id);
+      const reopening = lock === "closed" && target && target.category !== "closed";
+      if (lock && !reopening && !hasPermission(c.get("user")?.permissions, "manage_posts")) {
+        return c.json({ error: "Comments on this suggestion are locked." }, 403);
+      }
 
       let replyTo: number | null = null;
       if (parentId) {
@@ -1475,10 +1491,8 @@ export const posts = new Hono<AppEnv>()
       const tagIds = patch.tagIds === undefined ? undefined : [...new Set(patch.tagIds)];
       if (tagIds !== undefined) {
         if (tagIds.length > 8) return c.json({ error: "A suggestion can have up to 8 tags." }, 400);
-        const known = new Set((await listTagIds.all()).map((tag) => tag.id));
-        if (tagIds.some((tagId) => !known.has(tagId))) {
-          return c.json({ error: "Unknown tag." }, 400);
-        }
+        const badTag = await tagProblem(tagIds, boardId ?? (await boardOf.get(id))?.id ?? 0, id);
+        if (badTag) return c.json({ error: badTag }, 400);
       }
 
       const actor = c.get("user");

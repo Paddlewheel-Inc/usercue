@@ -3,7 +3,7 @@ import { type DragEvent, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Plus } from "../components/icons";
 import { LoadMore } from "../components/LoadMore";
-import { Avatar, TagChip, useToast, VoteButton } from "../components/ui";
+import { Avatar, Empty, TagChip, useToast, VoteButton } from "../components/ui";
 import { PrivateMarker, privacyLabel } from "../components/Visibility";
 import { StatusIcon, StatusName } from "../components/WorkflowIcon";
 import type { Post } from "../lib/api";
@@ -224,6 +224,17 @@ function Lane({
 const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3"];
 
 export function Roadmap() {
+  const { data: me } = useMe();
+  if (!me) return null;
+  return me.roadmapEnabled || me.user?.staff ? <RoadmapBoard /> : <RoadmapHidden />;
+}
+
+function RoadmapHidden() {
+  usePageTitle(["Roadmap isn't available"]);
+  return <Empty title="Roadmap isn't available" />;
+}
+
+function RoadmapBoard() {
   const { statuses } = useWorkflow();
   const { data: page } = useRoadmapPage();
   const { data: me } = useMe();
@@ -253,6 +264,20 @@ export function Roadmap() {
           <Plus /> New
         </Link>
       </div>
+      {!me?.roadmapEnabled && (
+        <p className="rounded-2xl bg-hover/70 px-4 py-3 text-[13px] leading-5 text-muted">
+          The roadmap is visible to staff.
+          {can(me, "manage_settings") && (
+            <>
+              {" "}
+              <Link href="/admin/settings" className="font-medium text-fg">
+                Show the roadmap in Settings
+              </Link>{" "}
+              when you want everyone to see it.
+            </>
+          )}
+        </p>
+      )}
       {lanes.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-faint">
           <p>Nothing on the roadmap yet</p>

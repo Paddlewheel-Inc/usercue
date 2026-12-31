@@ -84,3 +84,38 @@ test.skipIf(!process.env.TEST_DATABASE_URL)("API keys can upload images through 
   `,
   ),
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "clearing out unused videos keeps the ones in tasks",
+  async () => {
+    const work = mkdtempSync(join(tmpdir(), "uc_data_videos_"));
+    const previous = process.env.DATA_DIR;
+    process.env.DATA_DIR = work;
+    try {
+      await withDatabase(`${staffSession}
+        import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
+        import { join } from "node:path";
+        const dir = join(process.env.DATA_DIR, "uploads");
+        mkdirSync(dir, { recursive: true });
+        const [described, commented, unused] = ["a", "b", "c"].map((letter) => letter.repeat(16) + ".mp4");
+        for (const name of [described, commented, unused]) {
+          writeFileSync(join(dir, name), "video");
+          utimesSync(join(dir, name), 1700000000, 1700000000);
+        }
+        const send = (path, body) => app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+        const task = await (await send("/api/tasks", { title: "Demo", description: "![demo](/api/uploads/" + described + ")" })).json();
+        assert.equal((await send("/api/tasks/" + task.id + "/activity", { body: "![demo](/api/uploads/" + commented + ")" })).status, 201);
+
+        const form = new FormData();
+        form.append("file", new File([new TextEncoder().encode("\\0\\0\\0\\x18ftypisom")], "new.mp4", { type: "video/mp4" }));
+        const uploaded = await app.request("/api/uploads", { method: "POST", headers: { Cookie: cookie }, body: form });
+        assert.equal(uploaded.status, 201, await uploaded.clone().text());
+        assert.deepEqual([described, commented, unused].map((name) => existsSync(join(dir, name))), [true, true, false]);
+      `);
+    } finally {
+      if (previous === undefined) delete process.env.DATA_DIR;
+      else process.env.DATA_DIR = previous;
+      rmSync(work, { recursive: true, force: true });
+    }
+  },
+);

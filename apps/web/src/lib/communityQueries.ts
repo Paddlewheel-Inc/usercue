@@ -75,6 +75,29 @@ export function usePinPost(id: number) {
   });
 }
 
+export function useLockComments(id: number) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (locked: boolean) =>
+      unwrap(api.posts[":id"].lock.$post({ param: { id: String(id) }, json: { locked } })),
+    onSuccess: () => refresh(["post"]),
+  });
+}
+
+export function usePinComment(postId: number) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, pinned }: { id: number; pinned: boolean }) =>
+      unwrap(
+        api.posts[":id"].comments[":commentId"].pin.$post({
+          param: { id: String(postId), commentId: String(id) },
+          json: { pinned },
+        }),
+      ),
+    onSuccess: () => refresh(["post"]),
+  });
+}
+
 export function useArchivePost(id: number) {
   const refresh = useRefresh();
   return useMutation({
@@ -100,6 +123,7 @@ export function useSaveCommunitySettings() {
       recapEnabled?: boolean;
       visitorGuide?: boolean;
       onlineIndicators?: boolean;
+      lockClosedComments?: boolean;
       postCooldownSeconds?: number;
       commentCooldownSeconds?: number;
     }) => unwrap(api.community.settings.$patch({ json })),

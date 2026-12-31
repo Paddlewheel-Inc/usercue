@@ -20,6 +20,7 @@ import {
   WORKFLOW_COLUMNS,
   workflowFor,
 } from "../workflow";
+import { roadmapEnabled } from "../workspace";
 
 const fields = {
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
@@ -55,7 +56,12 @@ const them = (n: number) => (n === 1 ? "it" : "them");
 
 export const workflow = new Hono<AppEnv>()
   .get("/", async (c) => c.json(await workflowFor(viewerOf(c).staff)))
-  .get("/roadmap", async (c) => c.json(await roadmapPage()))
+  .get("/roadmap", async (c) => {
+    if (!viewerOf(c).staff && !(await roadmapEnabled())) {
+      return c.json({ error: "The roadmap isn't available." }, 404);
+    }
+    return c.json(await roadmapPage());
+  })
   .put(
     "/roadmap",
     requirePermission("manage_settings"),

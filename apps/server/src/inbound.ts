@@ -1,6 +1,7 @@
 import { type BoardVisibility, LIMITS, stripHtml } from "@usercue/shared";
 import { matchAutomod, reportAutomod } from "./automod";
 import { db } from "./db";
+import { notifyBoardFollowers } from "./followers";
 import { inboundAllowList, recipientAllowed } from "./inboundfilter";
 import { createIntakePost } from "./intake";
 import { postboundCredentials } from "./mail";
@@ -46,8 +47,8 @@ const claimEmail = db.query<{ email_id: string }>(
   "INSERT INTO inbound_emails (email_id) VALUES (?) ON CONFLICT DO NOTHING RETURNING email_id",
 );
 const releaseEmail = db.query("DELETE FROM inbound_emails WHERE email_id = ?");
-const findUser = db.query<{ suspended: number }>(
-  "SELECT suspended FROM users WHERE lower(email) = ?",
+const findUser = db.query<{ id: number; suspended: number }>(
+  "SELECT id, suspended FROM users WHERE lower(email) = ?",
 );
 interface BoardRow {
   id: number;
@@ -199,6 +200,7 @@ export async function ingest(received: ReceivedEmail): Promise<InboundActivity> 
   });
 
   if (match) await reportAutomod(id, null, match);
+  void notifyBoardFollowers(id, user?.id ?? null);
 
   const created = outcome(true, `Created request #${id} on ${board.name} from ${sender.email}.`);
   const origin = jobOrigin();

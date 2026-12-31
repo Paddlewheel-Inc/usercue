@@ -98,6 +98,7 @@ import {
   type AuthProvider,
   can,
   useApiKeys,
+  useBoards,
   useClearUserBio,
   useCreateApiKey,
   useCreateRole,
@@ -123,6 +124,7 @@ import {
   useUpdateWorkspaceUser,
   useWorkspaceUsers,
 } from "../lib/queries";
+import { moveItem } from "../lib/reorder";
 import { useApprovalCount, useResetLink } from "../lib/securityQueries";
 import { canOpenSettingsPage, SETTINGS_PAGES, type SettingsPageId } from "../lib/settingsPages";
 import { usePageTitle } from "../lib/title";
@@ -1942,21 +1944,6 @@ function UserMore({
   );
 }
 
-function moveRole(
-  roles: { id: number }[],
-  index: number,
-  delta: number,
-  save: (ids: number[]) => void,
-) {
-  const next = index + delta;
-  if (next < 0 || next >= roles.length) return;
-  const ids = roles.map((role) => role.id);
-  const [id] = ids.splice(index, 1);
-  if (id === undefined) return;
-  ids.splice(next, 0, id);
-  save(ids);
-}
-
 function RolesSettings() {
   const { data, isLoading, error } = useRoles();
   const create = useCreateRole();
@@ -2025,7 +2012,7 @@ function RolesSettings() {
                       aria-label={`Move ${role.name} up`}
                       className="inline-flex size-4 items-center justify-center text-faint hover:text-fg disabled:opacity-30"
                       disabled={index === 0 || reorder.isPending}
-                      onClick={() => moveRole(data.roles, index, -1, (ids) => reorder.mutate(ids))}
+                      onClick={() => moveItem(data.roles, index, -1, (ids) => reorder.mutate(ids))}
                     >
                       <ChevronDown width={12} height={12} className="rotate-180" />
                     </button>
@@ -2034,7 +2021,7 @@ function RolesSettings() {
                       aria-label={`Move ${role.name} down`}
                       className="inline-flex size-4 items-center justify-center text-faint hover:text-fg disabled:opacity-30"
                       disabled={index === data.roles.length - 1 || reorder.isPending}
-                      onClick={() => moveRole(data.roles, index, 1, (ids) => reorder.mutate(ids))}
+                      onClick={() => moveItem(data.roles, index, 1, (ids) => reorder.mutate(ids))}
                     >
                       <ChevronDown width={12} height={12} />
                     </button>
@@ -2410,8 +2397,11 @@ function TagsSettings() {
             }
             onRename={(next) => update.mutate({ id: tag.id, name: next })}
             onColor={(next) => update.mutate({ id: tag.id, color: next })}
+            onBoards={(boardIds) => update.mutate({ id: tag.id, boardIds })}
             onDelete={() => {
-              if (confirm(`Delete the “${tag.name}” tag? It will come off every suggestion.`)) {
+              if (
+                confirm(`Delete the “${tag.name}” tag? It will come off every suggestion and task.`)
+              ) {
                 remove.mutate(tag.id);
               }
             }}
@@ -2460,18 +2450,22 @@ function TagRow({
   error,
   onRename,
   onColor,
+  onBoards,
   onDelete,
 }: {
-  tag: { id: number; name: string; color: string };
+  tag: { id: number; name: string; color: string; boardIds: number[] };
   pending: boolean;
   error: Error | null;
   onRename: (name: string) => void;
   onColor: (color: TagColor) => void;
+  onBoards: (boardIds: number[]) => void;
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(tag.name);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"colour" | "boards" | null>(null);
+  const { data: boards = [] } = useBoards();
+  const limited = tag.boardIds.length > 0;
   const done = useRef(false);
 
   function save() {
@@ -2530,8 +2524,18 @@ function TagRow({
         <button
           type="button"
           className="btn-quiet h-7 px-2.5"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open === "boards"}
+          onClick={() => setOpen((value) => (value === "boards" ? null : "boards"))}
+        >
+          {limited
+            ? `${tag.boardIds.length} ${tag.boardIds.length === 1 ? "board" : "boards"}`
+            : "Every board"}
+        </button>
+        <button
+          type="button"
+          className="btn-quiet h-7 px-2.5"
+          aria-expanded={open === "colour"}
+          onClick={() => setOpen((value) => (value === "colour" ? null : "colour"))}
         >
           Colour
         </button>
@@ -2545,7 +2549,33 @@ function TagRow({
           <Trash width={13} height={13} />
         </button>
       </div>
-      {open && <ColorSwatches value={tag.color} onChange={onColor} />}
+      {open === "colour" && <ColorSwatches value={tag.color} onChange={onColor} />}
+      {open === "boards" && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] text-muted">
+            Choose the boards this tag can be used on. Suggestions that already have it keep it.
+          </p>
+          <Checkbox checked={!limited} disabled={pending || !limited} onChange={() => onBoards([])}>
+            Every board
+          </Checkbox>
+          {boards.map((board) => (
+            <Checkbox
+              key={board.id}
+              checked={tag.boardIds.includes(board.id)}
+              disabled={pending}
+              onChange={(on) =>
+                onBoards(
+                  on
+                    ? [...tag.boardIds, board.id]
+                    : tag.boardIds.filter((boardId) => boardId !== board.id),
+                )
+              }
+            >
+              {board.name}
+            </Checkbox>
+          ))}
+        </div>
+      )}
       {error && <ErrorText error={error} />}
     </div>
   );

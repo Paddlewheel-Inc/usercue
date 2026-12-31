@@ -3,7 +3,12 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useCommentAnchor } from "../lib/anchor";
 import { type Comment, isGone } from "../lib/api";
-import { useArchivePost, usePinPost } from "../lib/communityQueries";
+import {
+  useArchivePost,
+  useLockComments,
+  usePinComment,
+  usePinPost,
+} from "../lib/communityQueries";
 import { useDraft } from "../lib/drafts";
 import { getSavedName, saveName, shortDate, timeAgo } from "../lib/format";
 import { useCanMessage } from "../lib/messages";
@@ -21,6 +26,7 @@ import {
   useUpdatePost,
   useVote,
 } from "../lib/queries";
+import { strayTags, tagFits } from "../lib/tagBoards";
 import { useSavePostVisibility } from "../lib/visibilityQueries";
 import { useWorkflow, useWorkflowStatus } from "../lib/workflow";
 import { useTaskStaff } from "../lib/workQueries";
@@ -31,10 +37,11 @@ import { PropertyRow, SectionTitle } from "./details";
 import { EditedLabel } from "./EditHistory";
 import { Editor } from "./Editor";
 import { FollowButton } from "./FollowButton";
-import { Archive, Check, Flag, More, Pencil, Pin, Plus, Trash } from "./icons";
+import { Archive, Check, Flag, Lock, More, Pencil, Pin, Plus, Trash } from "./icons";
 import { LinkPreviewDialog } from "./LinkPreviewDialog";
 import { MergePanel } from "./MergeDialog";
 import { DeletePostDialog, MessageDialog } from "./MessageDialog";
+import { MoveTagsDialog } from "./MoveTagsDialog";
 import { OAuthButtons } from "./OAuthButtons";
 import { CardRow } from "./PostCard";
 import { PostDevelopment, PostValidation } from "./PostGithub";
@@ -74,6 +81,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
   const remove = useDeletePost(id);
   const pin = usePinPost(id);
   const archive = useArchivePost(id);
+  const lock = useLockComments(id);
   const [location, navigate] = useLocation();
   const [merging, setMerging] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -152,8 +160,10 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                     <PostMenu
                       pinned={post.pinned}
                       archived={post.archived}
+                      locked={post.commentLock === "staff"}
                       onPin={canEdit ? () => pin.mutate(!post.pinned) : undefined}
                       onArchive={canEdit ? () => archive.mutate(!post.archived) : undefined}
+                      onLock={canEdit ? () => lock.mutate(post.commentLock !== "staff") : undefined}
                       onMerge={canEdit ? () => setMerging(true) : undefined}
                       onPreview={canEdit ? () => setPreviewing(true) : undefined}
                       onMessage={canMessage && messageable ? () => setMessaging(true) : undefined}
@@ -180,7 +190,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
                   )}
                 </p>
               )}
-              <ErrorText error={pin.error ?? archive.error} />
+              <ErrorText error={pin.error ?? archive.error ?? lock.error} />
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                 <Avatar
                   name={post.authorName}
@@ -218,6 +228,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
 
             <PostTags
               tags={post.tags}
+              board={post.board}
               canTriage={canEdit}
               onChange={(tagIds) => update.mutate({ tagIds })}
             />
@@ -337,6 +348,7 @@ export function PostDetail({ id, onDeleted }: PostDetailProps) {
               status={post.status}
               comments={post.comments}
               history={post.history ?? []}
+              lock={post.commentLock}
             />
           </div>
         </div>
@@ -437,6 +449,9 @@ function Properties({
   const update = useUpdatePost(post.id);
   const { data: me } = useMe();
   const { data: boards = [] } = useBoards();
+  const { data: tags = [] } = useTags(canEdit);
+  const tagIds = post.tags.map((tag) => tag.id);
+  const [movingTo, setMovingTo] = useState<{ id: number; slug: string; name: string } | null>(null);
   const { statuses, privateStatuses } = useWorkflow();
   const { scoring } = useTriageAccess(post);
   const mode = me?.assignmentMode ?? "off";
@@ -502,9 +517,27 @@ function Properties({
             disabled={!canEdit}
             value={post.board}
             options={boards.map((item) => ({ value: item.slug, label: item.name }))}
-            onChange={(board) => update.mutate({ board })}
+            onChange={(slug) => {
+              const board = boards.find((item) => item.slug === slug);
+              if (!board || slug === post.board) return;
+              if (strayTags(tagIds, tags, board.id).length) setMovingTo(board);
+              else update.mutate({ board: slug });
+            }}
           />
         </PropertyRow>
+      )}
+      {movingTo && (
+        <MoveTagsDialog
+          stray={strayTags(tagIds, tags, movingTo.id)}
+          tags={tags}
+          board={movingTo}
+          action="Move"
+          onClose={() => setMovingTo(null)}
+          onConfirm={(change) => {
+            update.mutate({ board: movingTo.slug, tagIds: change(tagIds) });
+            setMovingTo(null);
+          }}
+        />
       )}
       {mode !== "off" && (
         <PropertyRow label="Assignee">
@@ -604,8 +637,10 @@ export function AuthorName({
 function PostMenu({
   pinned,
   archived,
+  locked,
   onPin,
   onArchive,
+  onLock,
   onMerge,
   onPreview,
   onMessage,
@@ -614,8 +649,10 @@ function PostMenu({
 }: {
   pinned: boolean;
   archived: boolean;
+  locked: boolean;
   onPin?: () => void;
   onArchive?: () => void;
+  onLock?: () => void;
   onMerge?: () => void;
   onPreview?: () => void;
   onMessage?: () => void;
@@ -681,6 +718,20 @@ function PostMenu({
             >
               <Archive width={14} height={14} />
               {archived ? "Unarchive" : "Archive"}
+            </button>
+          )}
+          {onLock && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item gap-2"
+              onClick={() => {
+                setOpen(false);
+                onLock();
+              }}
+            >
+              <Lock width={14} height={14} />
+              {locked ? "Unlock comments" : "Lock comments"}
             </button>
           )}
           {onPreview && (
@@ -828,13 +879,18 @@ function Discussion({
   status,
   comments,
   history,
+  lock,
 }: {
   postId: number;
   status: string;
   comments: Comment[];
   history: StatusStop[];
+  lock: PostData["commentLock"];
 }) {
+  const { data: me } = useMe();
   const [reply, setReply] = useState<{ id: number; name: string } | null>(null);
+  const pinned = comments.find((comment) => comment.pinned);
+  const canComment = !lock || can(me, "manage_posts");
 
   const feed: FeedItem[] = [
     ...history
@@ -860,8 +916,12 @@ function Discussion({
     <section className="flex flex-col gap-5">
       <SectionTitle title="Activity" count={comments.length > 0 ? comments.length : undefined} />
 
+      {pinned && <PinnedComment comment={pinned} />}
+
       {feed.length === 0 && (
-        <p className="text-[13px] text-faint">No comments yet. Start the thread.</p>
+        <p className="text-[13px] text-faint">
+          {canComment ? "No comments yet. Start the thread." : "No comments."}
+        </p>
       )}
 
       <ul className="flex flex-col gap-5">
@@ -876,14 +936,42 @@ function Discussion({
               comments={comments}
               postId={postId}
               reply={reply}
-              onReply={setReply}
+              onReply={canComment ? setReply : undefined}
             />
           ),
         )}
       </ul>
 
-      <CommentForm postId={postId} status={status} />
+      {lock && (
+        <p className="flex items-center gap-1.5 text-[13px] text-muted">
+          <Lock width={13} height={13} className="shrink-0" />
+          {canComment
+            ? "Comments are locked. Only staff who can edit posts can comment."
+            : "Comments are locked."}
+        </p>
+      )}
+      {canComment && <CommentForm postId={postId} status={status} />}
     </section>
+  );
+}
+
+function PinnedComment({ comment }: { comment: Comment }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-accent-soft px-4 py-3.5">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+        <span className="inline-flex items-center gap-1 font-medium text-accent-text">
+          <Pin width={12} height={12} />
+          Pinned
+        </span>
+        <span>{comment.authorName}</span>
+        <a href={`#comment-${comment.id}`} className="hover:text-fg hover:underline">
+          See it in the thread
+        </a>
+      </p>
+      <div className="text-[14px] leading-6">
+        <RichText html={comment.body} />
+      </div>
+    </div>
   );
 }
 
@@ -918,7 +1006,7 @@ function CommentNode({
   comments: Comment[];
   postId: number;
   reply: { id: number; name: string } | null;
-  onReply: (reply: { id: number; name: string } | null) => void;
+  onReply?: (reply: { id: number; name: string } | null) => void;
 }) {
   const replies = comments.filter((item) => item.parentId === comment.id).sort(byTime);
   const open = reply?.id === comment.id;
@@ -930,9 +1018,11 @@ function CommentNode({
         comment={comment}
         hasReplies={replies.length > 0}
         active={open}
-        onReply={() => onReply(open ? null : { id: comment.id, name: comment.authorName })}
+        onReply={
+          onReply && (() => onReply(open ? null : { id: comment.id, name: comment.authorName }))
+        }
       />
-      {open && reply && (
+      {open && reply && onReply && (
         <div className={depth < 3 ? "pl-9" : ""}>
           <CommentForm
             postId={postId}
@@ -974,10 +1064,11 @@ function CommentItem({
   comment: Comment;
   hasReplies: boolean;
   active: boolean;
-  onReply: () => void;
+  onReply?: () => void;
 }) {
   const { data: me } = useMe();
   const remove = useDeleteComment(postId);
+  const pin = usePinComment(postId);
   const canDelete = can(me, "delete_posts") && !me?.user?.suspended;
   const canReport = useCanReport(comment.authorId) && !can(me, "delete_posts");
   const editor = can(me, "manage_posts");
@@ -1025,7 +1116,14 @@ function CommentItem({
           </div>
         )}
         <div className="mt-1 flex items-center gap-1 text-[12px]">
-          <CommentAction active={active} onClick={onReply} label="Reply" />
+          {onReply && <CommentAction active={active} onClick={onReply} label="Reply" />}
+          {editor && (
+            <CommentAction
+              disabled={pin.isPending}
+              label={comment.pinned ? "Unpin" : "Pin"}
+              onClick={() => pin.mutate({ id: comment.id, pinned: !comment.pinned })}
+            />
+          )}
           {canEditComment && !editing && (
             <CommentAction label="Edit" onClick={() => setEditing(true)} />
           )}
@@ -1044,7 +1142,7 @@ function CommentItem({
             />
           )}
         </div>
-        <ErrorText error={remove.error} />
+        <ErrorText error={remove.error ?? pin.error} />
         {reporting && (
           <ReportDialog
             postId={postId}
@@ -1168,14 +1266,21 @@ function CommentAction({
 
 function PostTags({
   tags,
+  board,
   canTriage,
   onChange,
 }: {
   tags: { id: number; name: string; color: string }[];
+  board: string;
   canTriage: boolean;
   onChange: (tagIds: number[]) => void;
 }) {
-  const { data: allTags = [] } = useTags(canTriage);
+  const { data: everyTag = [] } = useTags(canTriage);
+  const { data: boards = [] } = useBoards();
+  const boardId = boards.find((item) => item.slug === board)?.id;
+  const allTags = everyTag.filter(
+    (tag) => tagFits(tag, boardId) || tags.some((item) => item.id === tag.id),
+  );
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 

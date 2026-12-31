@@ -8,21 +8,22 @@ import {
 } from "@usercue/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Task } from "../lib/api";
-import { useMe } from "../lib/queries";
+import { useMe, useTags } from "../lib/queries";
 import type { TaskGroup, TaskPrefs, TaskScope, TaskView } from "../lib/taskPrefs";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import {
   type TaskFilters,
-  type TaskInput,
+  type TaskOptions,
   useCreateTask,
   useTaskCounts,
   useTaskPages,
 } from "../lib/workQueries";
-import { BoardView, ChevronDown, ListView, Plus, Search } from "./icons";
+import { BoardView, ChevronDown, ListView, Plus, Search, TimelineView } from "./icons";
 import { LoadMore } from "./LoadMore";
 import { QuickAdd } from "./QuickAdd";
 import { Select } from "./Select";
 import { TaskBoard } from "./TaskBoard";
+import { TaskTimeline } from "./TaskTimeline";
 import { Avatar } from "./ui";
 import { PriorityMark, Segmented, TaskRow, TaskStatusIcon } from "./work";
 
@@ -35,6 +36,7 @@ const SCOPES: { value: TaskScope; label: string }[] = [
 const VIEWS: { value: TaskView; label: string; icon: ReactNode }[] = [
   { value: "list", label: "List", icon: <ListView /> },
   { value: "board", label: "Board", icon: <BoardView /> },
+  { value: "timeline", label: "Timeline", icon: <TimelineView /> },
 ];
 
 const GROUPS: { value: TaskGroup; label: string }[] = [
@@ -63,7 +65,7 @@ interface Group {
   label: string;
   icon?: ReactNode;
   items: Task[];
-  defaults?: Partial<TaskInput>;
+  defaults?: TaskOptions;
 }
 
 function groupTasks(tasks: Task[], by: TaskGroup): Group[] {
@@ -167,17 +169,21 @@ export function TaskBrowser({
   compact?: boolean;
 }) {
   const { data: me } = useMe();
+  const { data: tags = [] } = useTags();
+  const tag = tags.find((item) => item.id === prefs.tag);
   const create = useCreateTask();
   const composer = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [addingTo, setAddingTo] = useState<string | null>(null);
 
   const board = prefs.view === "board" && !compact;
+  const timeline = prefs.view === "timeline" && !compact;
   const allStatuses = board || prefs.finished;
   const filters: TaskFilters = {
     person: prefs.scope === "mine" ? "me" : prefs.scope === "unowned" ? "none" : undefined,
     status: allStatuses ? undefined : "open",
     priority: prefs.priority || undefined,
+    tag: tag && String(tag.id),
     q: useDebouncedValue(prefs.q.trim(), 250) || undefined,
     subtasks: prefs.subtasks ? "true" : "false",
   };
@@ -186,7 +192,7 @@ export function TaskBrowser({
   const { data: tasks = [], isLoading } = page;
 
   const groups = useMemo(() => groupTasks(tasks, prefs.group), [tasks, prefs.group]);
-  const filtering = Boolean(prefs.q.trim() || prefs.priority);
+  const filtering = Boolean(prefs.q.trim() || prefs.priority || tag);
 
   useEffect(() => {
     if (board) return;
@@ -201,12 +207,12 @@ export function TaskBrowser({
     return () => document.removeEventListener("keydown", onKey);
   }, [board]);
 
-  function add(title: string, defaults: Partial<TaskInput>, done: () => void) {
+  function add(title: string, options: TaskOptions, done: () => void) {
     create.mutate(
       {
         title,
         memberIds: prefs.scope === "mine" && me?.user ? [me.user.id] : [],
-        ...defaults,
+        ...options,
       },
       { onSuccess: done },
     );
@@ -244,7 +250,7 @@ export function TaskBrowser({
               {!compact && totals && <Summary {...totals} />}
             </div>
             {!compact && (
-              <div className="w-28">
+              <div className="w-36">
                 <Segmented
                   label="View"
                   value={prefs.view}
@@ -278,7 +284,7 @@ export function TaskBrowser({
             </div>
             {!compact && (
               <>
-                {!board && (
+                {!board && !timeline && (
                   <div className="w-44">
                     <Select
                       label="Group tasks"
@@ -296,6 +302,19 @@ export function TaskBrowser({
                     onChange={(priority: TaskPriority | "") => onChange({ priority })}
                   />
                 </div>
+                {tags.length > 0 && (
+                  <div className="w-36">
+                    <Select
+                      label="Filter by tag"
+                      value={String(tag?.id ?? 0)}
+                      options={[
+                        { value: "0", label: "Any tag" },
+                        ...tags.map((item) => ({ value: String(item.id), label: item.name })),
+                      ]}
+                      onChange={(value) => onChange({ tag: Number(value) })}
+                    />
+                  </div>
+                )}
               </>
             )}
             <Toggle
@@ -332,7 +351,7 @@ export function TaskBrowser({
             showCancelled={prefs.cancelled}
             creating={create.isPending}
             error={create.error}
-            onCreate={(title, status, done) => add(title, { status }, done)}
+            onCreate={add}
           />
         </div>
       ) : (
@@ -350,11 +369,12 @@ export function TaskBrowser({
                 }
                 pending={create.isPending}
                 error={create.error}
-                onSubmit={(title, done) => add(title, {}, done)}
+                onSubmit={add}
               />
             </div>
 
-            {groups.map((group) => {
+            {timeline && tasks.length > 0 && <TaskTimeline tasks={tasks} />}
+            {(timeline ? [] : groups).map((group) => {
               const closed = collapsed.has(group.key);
               return (
                 <section key={group.key} className="flex flex-col">
@@ -400,7 +420,8 @@ export function TaskBrowser({
                           pending={create.isPending}
                           error={create.error}
                           onCancel={() => setAddingTo(null)}
-                          onSubmit={(title, done) => add(title, group.defaults ?? {}, done)}
+                          defaults={group.defaults}
+                          onSubmit={add}
                         />
                       )}
                       {group.items.map((task) => (
@@ -428,7 +449,7 @@ export function TaskBrowser({
                 </p>
                 <p className="max-w-[16rem] text-[12px] leading-5 text-muted">
                   {filtering
-                    ? "Try a different search or clear the priority filter."
+                    ? "Try a different search or clear the filters."
                     : prefs.scope === "mine"
                       ? "Add a task above, or switch to Everyone to see what the team is up to."
                       : "Add one above to get started."}
