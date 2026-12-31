@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.11.0]
+
 - Tasks: add tags from Settings, Tags to a task. They show in the task list and on the task board, and you can filter tasks by one.
 - Tasks: when you start typing a new task, a box below lets you set its status, priority, manager, due date and tags before you add it.
 - Tasks: descriptions and comments show Markdown, such as lists, links and bold text, and take images and videos. Paste or drop a file, or use the image button. Text you already have stays, and any Markdown in it now shows formatted.
