@@ -21,7 +21,7 @@
     "hono": "^5.0.6",
     "imapflow": "^2.15.2",
     "mailparser": "^3.15.16",
-    "nodemailer": "^10.6.5",
+    "nodemailer": "^11.4.1",
     "satori": "^0.67.1",
     "valibot": "^1.6.0"
   },
