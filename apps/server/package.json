@@ -19,14 +19,14 @@
     "@usercue/shared": "workspace:*",
     "altcha-lib": "^2.10.0",
     "hono": "^5.0.6",
-    "imapflow": "^2.15.2",
-    "mailparser": "^3.15.16",
+    "imapflow": "^2.15.3",
+    "mailparser": "^3.15.17",
     "nodemailer": "^10.6.5",
-    "satori": "^0.67.1",
+    "satori": "^0.67.2",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@types/bun": "~1.4.5",
+    "@types/bun": "~1.5.0",
     "@types/nodemailer": "^8.0.2"
   }
 }
