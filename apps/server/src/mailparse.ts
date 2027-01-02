@@ -4,14 +4,18 @@ import { clip } from "./text";
 
 const FALLBACK_TITLE = "Email feedback";
 
-const NAMED_ADDRESS = /^\s*"?([^"<]*?)"?\s*<([^<>\s,;]+@[^<>\s,;]+)>\s*$/;
-const BARE_ADDRESS = /^\s*([^<>\s,;]+@[^<>\s,;]+)\s*$/;
+const ADDRESS = /^[^<>\s,;@]+@[^<>\s,;@]+$/;
+const SENDER_MAX_LENGTH = 1000;
 
+// Kept free of backtracking patterns, so long values still parse quickly.
 export function parseSender(raw: string): { name: string; email: string } | null {
-  const named = NAMED_ADDRESS.exec(raw);
-  const email = (named?.[2] ?? BARE_ADDRESS.exec(raw)?.[1])?.toLowerCase();
-  if (!email) return null;
-  return { name: named?.[1]?.trim() || email.split("@")[0] || email, email };
+  const value = raw.trim();
+  if (value.length > SENDER_MAX_LENGTH) return null;
+  const open = value.endsWith(">") ? value.lastIndexOf("<") : -1;
+  const email = (open < 0 ? value : value.slice(open + 1, -1)).toLowerCase();
+  const name = value.slice(0, Math.max(open, 0)).trim().replace(/^"|"$/g, "").trim();
+  if (!ADDRESS.test(email) || /["<]/.test(name)) return null;
+  return { name: name || email.split("@")[0] || email, email };
 }
 
 export function cleanSubject(subject: string): string {

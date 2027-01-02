@@ -21,7 +21,7 @@ import {
   ownerRoleId,
   staffRoleId,
 } from "./roles";
-import { uploadsDir } from "./routes/uploads";
+import { uploadsDir } from "./uploadsDir";
 import type { ZipSource } from "./zip";
 
 export const BACKUP_FORMAT = "usercue-backup";
@@ -34,6 +34,7 @@ export const BACKUP_TABLES = [
   "discord_role_links",
   "oauth_accounts",
   "custom_icons",
+  "guest_uploads",
   "site_links",
   "workflow_statuses",
   "boards",

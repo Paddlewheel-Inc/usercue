@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { CUSTOM_ICON_LIMITS, isBuiltinIcon, isCustomIconUrl } from "@usercue/shared";
 import { db } from "./db";
-import { uploadsDir } from "./routes/uploads";
+import { uploadsDir } from "./uploadsDir";
 
 export interface CustomIconRow {
   id: number;

@@ -147,3 +147,10 @@ test("keeps quotes without attributes", () => {
     "<blockquote><div>Quoted</div></blockquote>",
   );
 });
+
+test("plain text keeps a lone angle bracket and reads many quickly", () => {
+  expect(stripHtml("1 < 2 <b>yes</b>")).toBe("1 < 2 yes");
+  const started = performance.now();
+  stripHtml("<".repeat(100_000));
+  expect(performance.now() - started).toBeLessThan(1000);
+});

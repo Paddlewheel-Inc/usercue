@@ -154,15 +154,17 @@ function outcome(ok: boolean, message: string): InboundActivity {
   return { at: Math.floor(Date.now() / 1000), ok, message };
 }
 
+const EMAIL_LIMITS = { subject: 1000, text: 100_000, html: 500_000 };
+
 const withoutNul = (value: string | null | undefined) => value?.replaceAll("\u0000", "");
 
 export async function ingest(received: ReceivedEmail): Promise<InboundActivity> {
   const email: ReceivedEmail = {
     from: withoutNul(received.from),
     to: received.to?.map((address) => address.replaceAll("\u0000", "")),
-    subject: withoutNul(received.subject),
-    text: withoutNul(received.text),
-    html: withoutNul(received.html),
+    subject: withoutNul(received.subject)?.slice(0, EMAIL_LIMITS.subject),
+    text: withoutNul(received.text)?.slice(0, EMAIL_LIMITS.text),
+    html: withoutNul(received.html)?.slice(0, EMAIL_LIMITS.html),
   };
   if (!recipientAllowed(email.to ?? [], await inboundAllowList())) {
     return outcome(false, "Ignored a message sent to an address that is not an accepted address.");
