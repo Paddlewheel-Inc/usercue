@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { db } from "./db";
-import { uploadsDir } from "./routes/uploads";
+import { uploadsDir } from "./uploadsDir";
 
 export const APP_ICON_SIZES = [180, 192, 512] as const;
 export type AppIconSize = (typeof APP_ICON_SIZES)[number];

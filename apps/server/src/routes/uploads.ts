@@ -2,9 +2,10 @@ import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { db } from "../db";
-import { env } from "../env";
+import { reserveGuestUpload } from "../guestUploads";
 import { type AppEnv, randomToken, rateLimit } from "../middleware";
 import { fixedWindow } from "../request-limit";
+import { uploadsDir } from "../uploadsDir";
 import { guestsAllowed, uploadLimits } from "../workspace";
 
 const FORM_OVERHEAD = 64 * 1024;
@@ -48,10 +49,6 @@ const videoReferenced = db.query<{ ok: number }>(
     OR EXISTS (SELECT 1 FROM changelog_comments WHERE body LIKE ? ESCAPE '!')
     OR EXISTS (SELECT 1 FROM staff_page_entries WHERE bio LIKE ? ESCAPE '!')`,
 );
-
-export function uploadsDir(): string {
-  return join(env.dataDir, "uploads");
-}
 
 function extension(file: File): string | null {
   const fromType = TYPES[file.type];
@@ -192,6 +189,15 @@ export const uploads = new Hono<AppEnv>()
     }
 
     const name = `${randomToken(16)}.${ext}`;
+    if (!user && !c.get("identity") && !(await reserveGuestUpload(name, file.size))) {
+      return c.json(
+        {
+          error:
+            "Guest uploads are full for now. Sign in to upload this image, or try again later.",
+        },
+        429,
+      );
+    }
     const dir = uploadsDir();
     mkdirSync(dir, { recursive: true });
     await Bun.write(join(dir, name), file);

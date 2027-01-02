@@ -119,3 +119,57 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
     }
   },
 );
+
+test.skipIf(!process.env.TEST_DATABASE_URL)(
+  "unused guest images are removed and limited",
+  async () => {
+    const work = mkdtempSync(join(tmpdir(), "uc_data_guests_"));
+    const previous = process.env.DATA_DIR;
+    process.env.DATA_DIR = work;
+    try {
+      await withDatabase(`${staffSession}
+        import { existsSync } from "node:fs";
+        import { join } from "node:path";
+        import { GUEST_UPLOAD_QUOTA, sweepGuestUploads } from "./apps/server/src/guestUploads";
+        let address = 0;
+        const upload = async (auth = {}) => {
+          const form = new FormData();
+          form.append("file", new File([Uint8Array.of(0x89, 0x50, 0x4e, 0x47)], "a.png", { type: "image/png" }));
+          return app.request("/api/uploads", { method: "POST", headers: auth, body: form });
+        };
+        const name = async (auth) => {
+          const res = await upload(auth);
+          assert.equal(res.status, 201, await res.clone().text());
+          return (await res.json()).url.split("/").pop();
+        };
+        const path = (file) => join(process.env.DATA_DIR, "uploads", file);
+        const age = () => db.query("UPDATE guest_uploads SET created_at = 0").run();
+
+        const unused = await name();
+        const posted = await name();
+        const logo = await name();
+        const staff = await name({ Cookie: cookie });
+        await db.query("INSERT INTO boards (slug, name) VALUES ('art', 'Art')").run();
+        await db.query("INSERT INTO posts (board_id, title, body, author_name) SELECT id, 'Picture', ?, 'Guest' FROM boards WHERE slug = 'art'")
+          .run('<img src="/api/uploads/' + posted + '">');
+        await db.query("UPDATE workspace SET logo_url = ? WHERE id = 1").run("/api/uploads/" + logo);
+
+        await sweepGuestUploads();
+        assert.equal(existsSync(path(unused)), true);
+        await age();
+        await sweepGuestUploads();
+        assert.deepEqual([unused, posted, logo, staff].map((file) => existsSync(path(file))), [false, true, true, true]);
+        assert.equal((await db.query("SELECT name FROM guest_uploads").all()).length, 0);
+
+        await db.query("INSERT INTO guest_uploads (name, bytes, created_at) VALUES ('full.png', ?, ?)")
+          .run(GUEST_UPLOAD_QUOTA, Math.floor(Date.now() / 1000));
+        assert.equal((await upload()).status, 429);
+        assert.equal((await upload({ Cookie: cookie })).status, 201);
+      `);
+    } finally {
+      if (previous === undefined) delete process.env.DATA_DIR;
+      else process.env.DATA_DIR = previous;
+      rmSync(work, { recursive: true, force: true });
+    }
+  },
+);

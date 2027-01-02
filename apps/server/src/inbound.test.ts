@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
+import { withDatabase } from "../test/database";
 import { cleanBody, cleanSubject, parseSender } from "./mailparse";
 import { signWebhook, verifyWebhookSignature } from "./signatures";
 import { textToHtml } from "./text";
@@ -67,6 +68,24 @@ describe("parseSender", () => {
   test("rejects garbage", () => {
     expect(parseSender("not an email")).toBeNull();
   });
+
+  test("reads quoted and unnamed senders", () => {
+    expect(parseSender(" <ada@example.com> ")).toEqual({ name: "ada", email: "ada@example.com" });
+    expect(parseSender('"Lovelace, Ada" <ada@example.com>')?.name).toBe("Lovelace, Ada");
+    expect(parseSender('"a" <b> c <d@example.com>')).toBeNull();
+    expect(parseSender("a@b@example.com")).toBeNull();
+  });
+
+  test("reads a long malformed sender quickly", () => {
+    const raw = `${" ".repeat(900)}<a b@example.com>`;
+    const started = performance.now();
+    for (let i = 0; i < 20; i++) expect(parseSender(raw)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  test("refuses a very long sender", () => {
+    expect(parseSender(`${"a".repeat(1000)} <ada@example.com>`)).toBeNull();
+  });
 });
 
 describe("cleanSubject", () => {
@@ -90,3 +109,20 @@ describe("textToHtml", () => {
     expect(textToHtml("a <b>\nc\n\nd")).toBe("<p>a &lt;b&gt;<br>c</p><p>d</p>");
   });
 });
+
+test.skipIf(!process.env.TEST_DATABASE_URL)("very large emails are cut before they are read", () =>
+  withDatabase(`
+    import { ingest } from "./apps/server/src/inbound";
+    await db.query("INSERT INTO boards (slug, name) VALUES ('ideas', 'Ideas') ON CONFLICT DO NOTHING").run();
+    const result = await ingest({
+      from: "ada@example.test",
+      to: ["ideas@example.test"],
+      subject: "Large",
+      html: "<p>Start</p>" + "<b></b>".repeat(80000) + "<p>Tail</p>",
+    });
+    assert.equal(result.ok, true, result.message);
+    const post = await db.query("SELECT body FROM posts WHERE title = 'Large'").get();
+    assert.match(post.body, /Start/);
+    assert.doesNotMatch(post.body, /Tail/);
+  `),
+);

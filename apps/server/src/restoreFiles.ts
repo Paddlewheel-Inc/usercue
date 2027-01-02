@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 import { db } from "./db";
 import { env } from "./env";
-import { uploadsDir } from "./routes/uploads";
+import { uploadsDir } from "./uploadsDir";
 import type { ZipSource } from "./zip";
 
 export const UPLOAD_NAME = /^[A-Za-z0-9_-]{1,100}\.[a-z0-9]{2,5}$/;

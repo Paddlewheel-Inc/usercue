@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.11.1]
+
+- Email in: large or unusual emails no longer slow the server down. Very long messages are cut before they become suggestions.
+- Uploads: an image a guest uploads and never uses is now removed after 24 hours, and unused guest images share a 200 MB limit. Images uploaded before this update are not touched.
+
 ## [1.11.0]
 
 - Tasks: add tags from Settings, Tags to a task. They show in the task list and on the task board, and you can filter tasks by one.

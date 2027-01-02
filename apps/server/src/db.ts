@@ -1381,6 +1381,12 @@ const MIGRATE = `
     PRIMARY KEY (subscriber_id, entry_id)
   );
 
+  CREATE TABLE IF NOT EXISTS guest_uploads (
+    name       TEXT PRIMARY KEY,
+    bytes      BIGINT NOT NULL,
+    created_at BIGINT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS post_card_template (
     id  INTEGER PRIMARY KEY CHECK (id = 1),
     svg TEXT NOT NULL

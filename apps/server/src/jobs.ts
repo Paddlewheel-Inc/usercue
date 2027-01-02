@@ -5,6 +5,7 @@ import { deliverChangelogEmails } from "./changelogSubscribers";
 import { deliverAnnouncements } from "./deliveries";
 import { runDigest } from "./digest";
 import { syncAllDiscordMembers } from "./discordRoles";
+import { sweepGuestUploads } from "./guestUploads";
 import { runImapPoll } from "./imapPoll";
 import { flushHeldEmails, pruneEmailSends } from "./mailpolicy";
 import { jobOrigin } from "./origin";
@@ -49,6 +50,7 @@ async function tick() {
       await attempt("Audit log cleanup", pruneAudit);
       await attempt("Email usage cleanup", pruneEmailSends);
       await attempt("Expired session cleanup", () => pruneSessions());
+      await attempt("Guest upload cleanup", sweepGuestUploads);
       void attempt("Discord role sync", async () => {
         await syncAllDiscordMembers();
       });
